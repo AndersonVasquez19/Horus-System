@@ -121,8 +121,16 @@ final class OpcionesMatricula
     private static function consultaCursos(string $contexto): Builder
     {
         return match ($contexto) {
-            // Crear: cursos activos con cupos. Editar: cualquier curso no eliminado.
-            self::CREAR => Curso::query()->where('estado', 'activo')->where('cupos_disponibles', '>', 0),
+            // Crear: cursos activos con cupo propio o con alguna edición matriculable con cupos disponibles.
+            self::CREAR => Curso::query()
+                ->where('estado', 'activo')
+                ->where(function (Builder $q): void {
+                    $q->where('cupos_disponibles', '>', 0)
+                        ->orWhereHas('convocatorias', function (Builder $c): void {
+                            $c->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)
+                                ->where('cupos_disponibles', '>', 0);
+                        });
+                }),
             // El filtro del listado incluye los cursos eliminados, como antes.
             self::FILTRO => Curso::withTrashed(),
             default => Curso::query(),

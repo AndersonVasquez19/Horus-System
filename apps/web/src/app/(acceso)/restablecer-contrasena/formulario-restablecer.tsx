@@ -1,7 +1,7 @@
 'use client';
 
 import { KeyRound, Lock } from 'lucide-react';
-import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { errorDeCampo, llamarBff } from '@/lib/panel/cliente';
 import type { ErrorPanel } from '@/lib/panel/tipos';
@@ -13,14 +13,8 @@ interface Enlace {
 }
 
 const CLAVE_ENLACE = 'horus:restablecer-enlace';
-let enlaceCache: Enlace | null | undefined;
-
-function suscribirVacio() {
-  return () => {};
-}
 
 function limpiarEnlaceGuardado(): void {
-  enlaceCache = null;
   try {
     window.sessionStorage.removeItem(CLAVE_ENLACE);
   } catch {
@@ -32,22 +26,20 @@ function limpiarEnlaceGuardado(): void {
  * Lee token y correo del fragmento (#), los resguarda en sessionStorage (solo esta pestaña) para tolerar
  * recargas accidentales (F5) y los retira de la barra de direcciones y del historial.
  */
-function obtenerEnlaceCliente(): Enlace | null {
-  if (enlaceCache !== undefined) return enlaceCache;
-
+function leerEnlaceCliente(): Enlace | null {
   const parametros = new URLSearchParams(window.location.hash.replace(/^#/, ''));
   const token = parametros.get('token') ?? '';
   const email = parametros.get('email') ?? '';
   if (window.location.hash) window.history.replaceState(null, '', window.location.pathname);
 
   if (token && email) {
-    enlaceCache = { token, email };
+    const enlace = { token, email };
     try {
-      window.sessionStorage.setItem(CLAVE_ENLACE, JSON.stringify(enlaceCache));
+      window.sessionStorage.setItem(CLAVE_ENLACE, JSON.stringify(enlace));
     } catch {
       // ignora fallos de almacenamiento
     }
-    return enlaceCache;
+    return enlace;
   }
 
   try {
@@ -55,25 +47,29 @@ function obtenerEnlaceCliente(): Enlace | null {
     if (guardado) {
       const parsed = JSON.parse(guardado) as Partial<Enlace>;
       if (typeof parsed.token === 'string' && parsed.token && typeof parsed.email === 'string' && parsed.email) {
-        enlaceCache = { token: parsed.token, email: parsed.email };
-        return enlaceCache;
+        return { token: parsed.token, email: parsed.email };
       }
     }
   } catch {
     // ignora JSON inválido
   }
 
-  enlaceCache = null;
-  return enlaceCache;
+  return null;
 }
 
 export function FormularioRestablecer() {
-  const enlace = useSyncExternalStore(suscribirVacio, obtenerEnlaceCliente, () => undefined);
+  const [enlace, setEnlace] = useState<Enlace | null | undefined>(undefined);
   const [password, setPassword] = useState('');
   const [confirmacion, setConfirmacion] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [listo, setListo] = useState<string | null>(null);
+
+  useEffect(() => {
+    const resuelto = leerEnlaceCliente();
+    const id = window.setTimeout(() => setEnlace(resuelto), 0);
+    return () => window.clearTimeout(id);
+  }, []);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();

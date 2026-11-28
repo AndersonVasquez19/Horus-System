@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { CalendarPlus, Plus, UserPlus, Wallet } from 'lucide-react';
 import { Suspense } from 'react';
+import { AccesosRapidosTablero } from '@/components/academico/accesos-tablero';
 import { TableroAcademico } from '@/components/academico/tablero';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoVacio } from '@/components/shared/ui/estados';
@@ -21,38 +21,7 @@ export default function AcademicoInicioPage() {
       <EncabezadoPagina
         titulo="Panel académico"
         descripcion="Vista ejecutiva, alertas prioritarias y accesos rápidos."
-        acciones={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/admin/academico/matriculas/nueva"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-academico-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-academico-800"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Nueva matrícula
-            </Link>
-            <Link
-              href="/admin/academico/pagos"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-panel-border bg-panel-surface px-3 py-2 text-xs font-semibold text-panel-text transition hover:bg-panel-bg"
-            >
-              <Wallet className="h-3.5 w-3.5 text-academico-700" aria-hidden="true" />
-              Pagos
-            </Link>
-            <Link
-              href="/admin/academico/estudiantes"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-panel-border bg-panel-surface px-3 py-2 text-xs font-semibold text-panel-text transition hover:bg-panel-bg"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-academico-700" aria-hidden="true" />
-              Estudiantes
-            </Link>
-            <Link
-              href="/admin/academico/convocatorias"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-panel-border bg-panel-surface px-3 py-2 text-xs font-semibold text-panel-text transition hover:bg-panel-bg"
-            >
-              <CalendarPlus className="h-3.5 w-3.5 text-academico-700" aria-hidden="true" />
-              Ediciones
-            </Link>
-          </div>
-        }
+        acciones={<AccesosRapidosTablero />}
       />
       <Suspense fallback={<EsqueletoResumen />}>
         <Resumen />
@@ -72,7 +41,9 @@ async function Resumen() {
     i.estudiantes_activos !== undefined ||
     i.cursos_activos !== undefined ||
     i.matriculas_mes !== undefined ||
-    [d.acciones, d.negocio, d.academico].some((bloque) => bloque !== undefined && Object.keys(bloque).length > 0);
+    [d.acciones, d.negocio, d.academico].some((bloque) => bloque !== undefined && Object.keys(bloque).length > 0) ||
+    d.seguimiento?.aprobaciones_pendientes !== undefined ||
+    (d.seguimiento?.auditoria_reciente?.length ?? 0) > 0;
 
   if (!hayContenido) {
     return (

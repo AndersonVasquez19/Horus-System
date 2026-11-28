@@ -134,8 +134,21 @@ class GestionCertificados
                 continue;
             }
 
-            $this->emitirParaMatricula($matricula, $actor);
-            $emitidos++;
+            try {
+                $this->emitirParaMatricula($matricula, $actor);
+                $emitidos++;
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                if ($e->getStatusCode() === 409) {
+                    $yaEmitidos++;
+                } else {
+                    $omitidos++;
+                }
+            } catch (ValidationException $e) {
+                $omitidos++;
+                if (array_key_exists('deuda', $e->errors())) {
+                    $porDeuda++;
+                }
+            }
         }
 
         return [

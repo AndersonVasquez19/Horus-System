@@ -74,6 +74,12 @@ final class GestionMatriculas
                     'estudiante_id' => 'El estudiante seleccionado no está activo.',
                 ]);
             }
+            $nacimiento = $estudiante->getAttribute('fecha_nacimiento');
+            if ($nacimiento instanceof \Carbon\CarbonInterface && $nacimiento->toDateString() > '2010-12-31') {
+                throw ValidationException::withMessages([
+                    'estudiante_id' => 'Solo se pueden matricular estudiantes nacidos hasta el año 2010.',
+                ]);
+            }
 
             if ($datos['estado'] !== 'anulada') {
                 $this->assertNoActiveDuplicate(Entrada::entero($datos['estudiante_id']), Entrada::entero($curso->id));
@@ -332,7 +338,9 @@ final class GestionMatriculas
                 }
             }
 
-            $matricula->motivo_anulacion = null;
+            if ($matricula->estado !== 'anulada') {
+                $matricula->motivo_anulacion = null;
+            }
             $matricula->restore();
 
             // Última escritura de la transacción: restaurar una vigente vuelve a ocupar cupo; una anulada no.

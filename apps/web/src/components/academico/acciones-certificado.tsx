@@ -46,6 +46,7 @@ export function AccionesFilaCertificado({
     const r = await ejecutar<{ message?: string }>(`academico/certificados/${encodeURIComponent(identificador)}/enviar-correo`, 'POST');
     setEnviandoCorreo(false);
     mostrar(r.ok ? 'exito' : 'error', r.ok ? (r.datos?.message ?? 'El certificado se enviará por correo.') : r.error.message);
+    if (r.ok) router.refresh();
   }
 
   async function anular(e: FormEvent) {
@@ -106,6 +107,7 @@ export function AccionesFilaCertificado({
       <Dialogo
         abierto={abiertoAnular}
         onCerrar={() => setAbiertoAnular(false)}
+        bloqueado={enviando}
         titulo={`Anular certificado ${codigo}`}
         descripcion="La anulación queda registrada en auditoría y el código pasará a figurar como inválido en la verificación pública."
       >
@@ -146,16 +148,19 @@ export function BotonEmitirLoteCertificados({
   const { ejecutar } = useOperacionPanel();
   const puedeEmitir = usePuede('certificados.emitir');
   const [ocupado, setOcupado] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
 
   if (!puedeEmitir) return null;
 
   async function emitirLote() {
+    if (ocupado) return;
     setOcupado(true);
     const r = await ejecutar<{ message?: string; data?: { emitidos: number; ya_emitidos: number; omitidos: number; omitidos_por_deuda?: number } }>(
       `academico/convocatorias/${encodeURIComponent(convocatoriaId)}/certificados/emitir-lote`,
       'POST',
     );
     setOcupado(false);
+    setConfirmar(false);
     if (!r.ok) {
       mostrar('error', r.error.message);
       return;
@@ -169,14 +174,30 @@ export function BotonEmitirLoteCertificados({
   }
 
   return (
-    <Boton
-      variante="primario"
-      icono={<Award className="h-4 w-4" aria-hidden="true" />}
-      onClick={emitirLote}
-      cargando={ocupado}
-    >
-      Emitir certificados elegibles
-    </Boton>
+    <>
+      <Boton
+        variante="primario"
+        icono={<Award className="h-4 w-4" aria-hidden="true" />}
+        onClick={() => setConfirmar(true)}
+        cargando={ocupado}
+      >
+        Emitir certificados elegibles
+      </Boton>
+      <Dialogo
+        abierto={confirmar}
+        onCerrar={() => setConfirmar(false)}
+        bloqueado={ocupado}
+        titulo="Emitir certificados en lote"
+        descripcion={`Se emitirán los certificados de todas las matrículas elegibles de la edición ${codigoEdicion} que aún no tengan uno vigente.`}
+      >
+        <div className="pie-acciones">
+          <Boton variante="secundario" onClick={() => setConfirmar(false)} disabled={ocupado}>Cancelar</Boton>
+          <Boton cargando={ocupado} icono={<Award className="h-4 w-4" aria-hidden="true" />} onClick={() => void emitirLote()}>
+            Confirmar emisión
+          </Boton>
+        </div>
+      </Dialogo>
+    </>
   );
 }
 
@@ -212,10 +233,14 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
   // Antes de emitir se consultan los requisitos: si hay bloqueos (deuda o edición sin cerrar) se advierten; solo admin puede seguir con motivo.
   async function revisar() {
     setOcupado(true);
-    const r = await ejecutar<{ data: { elegible: boolean; bloqueos: { codigo: string; mensaje: string }[]; puede_excepcion: boolean } }>(`academico/matriculas/${matriculaId}/certificado/elegibilidad`, 'GET');
+    const r = await ejecutar<{ data: { elegible: boolean; certificado_vigente?: { codigo: string } | null; bloqueos: { codigo: string; mensaje: string }[]; puede_excepcion: boolean } }>(`academico/matriculas/${matriculaId}/certificado/elegibilidad`, 'GET');
     setOcupado(false);
     if (!r.ok) {
       mostrar('error', r.error.message);
+      return;
+    }
+    if (r.datos.data.certificado_vigente) {
+      mostrar('aviso', `Esta matrícula ya tiene el certificado vigente ${r.datos.data.certificado_vigente.codigo}.`);
       return;
     }
     if (r.datos.data.bloqueos.length === 0) {

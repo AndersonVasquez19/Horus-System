@@ -39,7 +39,14 @@ final class CursoController extends Controller implements HasMiddleware
 
     /** Acciones de auditoría que forman el historial de un curso (incluida su ficha pública). */
     private const ACCIONES_HISTORIAL = [
-        'curso_creado', 'curso_actualizado', 'curso_archivado', 'curso_restaurado', 'curso_publicado', 'curso_despublicado',
+        'curso_creado',
+        'curso_actualizado',
+        'curso_archivado',
+        'curso_restaurado',
+        'curso_publicado',
+        'curso_despublicado',
+        'curso_publicacion_imagen_actualizada',
+        'curso_publicacion_imagen_eliminada',
     ];
 
     private const ORDENABLES = [
@@ -75,7 +82,7 @@ final class CursoController extends Controller implements HasMiddleware
     public function exportar(Request $request): StreamedResponse|BinaryFileResponse
     {
         [$query, $filtros] = $this->consultaFiltrada($request);
-        $filas = $query->get()->map(fn (Curso $c): array => [
+        $filas = $query->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (Curso $c): array => [
             $c->id,
             $c->codigo,
             $c->nombre,

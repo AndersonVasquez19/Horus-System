@@ -10,7 +10,7 @@
         $est = $obligacion->matricula?->estudiante;
         $curso = $obligacion->matricula?->curso;
         $conv = $obligacion->matricula?->convocatoria;
-        $transaccionesVisibles = collect($detalle['transacciones'] ?? [])->whereIn('estado', ['confirmada', 'revertida'])->values();
+        $transaccionesVisibles = collect($detalle['transacciones'] ?? [])->where('estado', 'confirmada')->values();
     @endphp
 
     @include('pdf.header', [
@@ -19,12 +19,24 @@
     ])
 
     @php
-        $esCancelado = ($detalle['estado'] ?? '') === 'pagada' && ((float) ($detalle['saldo'] ?? 1)) <= 0.0;
+        $estadoCobro = (string) ($detalle['estado'] ?? 'pendiente');
+        $esCancelado = $estadoCobro === 'pagada' && ((float) ($detalle['saldo'] ?? 1)) <= 0.0;
+        $esAnulada = $estadoCobro === 'anulada';
+        $esParcial = $estadoCobro === 'parcial';
+        $bannerBorde = $esCancelado ? '#16a34a' : ($esAnulada ? '#dc2626' : '#d97706');
+        $bannerFondo = $esCancelado ? '#f0fdf4' : ($esAnulada ? '#fef2f2' : '#fffbeb');
+        $bannerTextoColor = $esCancelado ? '#166534' : ($esAnulada ? '#991b1b' : '#92400e');
+        $bannerTexto = match (true) {
+            $esCancelado => 'CANCELADO AL 100 %',
+            $esAnulada => 'OBLIGACIÓN ANULADA',
+            $esParcial => 'ABONO PARCIAL · SALDO PENDIENTE: '.\App\Support\ConfiguracionSistema::monto($detalle['saldo']),
+            default => 'PENDIENTE DE PAGO · SALDO: '.\App\Support\ConfiguracionSistema::monto($detalle['saldo']),
+        };
         $cuotasPendientes = collect($detalle['cuotas'] ?? [])->filter(fn ($c) => ((float) ($c['saldo'] ?? 0)) > 0)->values();
     @endphp
 
-    <div style="margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; border: 1px solid {{ $esCancelado ? '#16a34a' : '#d97706' }}; background: {{ $esCancelado ? '#f0fdf4' : '#fffbeb' }}; color: {{ $esCancelado ? '#166534' : '#92400e' }}; font-weight: bold; font-size: 12px; text-align: center;">
-        {{ $esCancelado ? 'CANCELADO AL 100 %' : 'ABONO PARCIAL · SALDO PENDIENTE: '.\App\Support\ConfiguracionSistema::monto($detalle['saldo']) }}
+    <div style="margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; border: 1px solid {{ $bannerBorde }}; background: {{ $bannerFondo }}; color: {{ $bannerTextoColor }}; font-weight: bold; font-size: 12px; text-align: center;">
+        {{ $bannerTexto }}
     </div>
 
     <div class="meta-card">

@@ -40,6 +40,9 @@ class GestionPagos
 
     public const MAX_CUOTAS = 24;
 
+    /** Métodos de pago que exigen comprobante adjunto antes de confirmar (Yape y Plin). */
+    public const METODOS_COMPROBANTE_OBLIGATORIO = ['yape', 'plin'];
+
     /** Convierte «123.45» (hasta 8 enteros y 2 decimales, > 0) en céntimos; si no es válido, error de validación en `$campo`. */
     public static function centimos(mixed $valor, string $campo): int
     {
@@ -66,10 +69,22 @@ class GestionPagos
         return hash('sha256', json_encode([$metodo, $centimos, $fechaPago, $referencia, $confirmar], JSON_THROW_ON_ERROR));
     }
 
-    /** Céntimos de un importe leído de la base (numérico o texto). */
+    /** Céntimos de un importe leído de la base (numérico o texto), sin aritmética `float`. */
     public static function leer(mixed $valor): int
     {
-        return (int) round((Entrada::decimal($valor)) * 100);
+        $texto = trim((string) (is_scalar($valor) ? $valor : '0'));
+        if ($texto === '') {
+            return 0;
+        }
+        $negativo = str_starts_with($texto, '-');
+        $sinSigno = ltrim($texto, '+-');
+        if (! preg_match('/\A\d+(\.\d+)?\z/', $sinSigno)) {
+            return (int) round(Entrada::decimal($valor) * 100);
+        }
+        [$enteros, $decimales] = array_pad(explode('.', $sinSigno, 2), 2, '0');
+        $centimos = ((int) $enteros) * 100 + (int) substr(str_pad($decimales, 2, '0'), 0, 2);
+
+        return $negativo ? -$centimos : $centimos;
     }
 
     /**
@@ -278,6 +293,7 @@ class GestionPagos
             $autor = $this->autorizar($request, 'pagos.registrar');
             if ($confirmar) {
                 $this->autorizar($request, 'pagos.confirmar');
+                abort_if(! $autor->hasRole('admin'), 403, 'Quien registra un pago no puede confirmarlo.');
             }
 
             $previa = TransaccionPago::query()->where('obligacion_pago_id', $obligacion->id)->where('clave_idempotencia', $clave)->first();
@@ -467,7 +483,11 @@ class GestionPagos
             abort_unless($t->tipo === 'pago' && $t->estado === 'pendiente', 409, 'Solo se confirma un pago pendiente.');
             abort_unless($obligacion->estado === 'vigente', 409, 'La obligación está anulada.');
             abort_if($t->registrado_por === $autor->id && ! $autor->hasRole('admin'), 403, 'Quien registra un pago no puede confirmarlo.');
-            abort_unless(ComprobantePago::query()->where('transaccion_pago_id', $t->id)->exists(), 409, 'Adjunta la captura del comprobante de pago antes de confirmar.');
+            $t->loadMissing('metodo');
+            $requiereComprobante = in_array($t->metodo?->codigo, self::METODOS_COMPROBANTE_OBLIGATORIO, true);
+            if ($requiereComprobante) {
+                abort_unless(ComprobantePago::query()->where('transaccion_pago_id', $t->id)->exists(), 409, 'Adjunta la captura del comprobante de pago antes de confirmar.');
+            }
 
             $this->aplicarConfirmacion($obligacion, $t, $autor);
 

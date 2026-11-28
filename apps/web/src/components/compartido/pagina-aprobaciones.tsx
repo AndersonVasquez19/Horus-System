@@ -9,7 +9,7 @@ import { Insignia, type ColorInsignia } from '@/components/shared/ui/insignia';
 import { Paginacion, type MetaListado } from '@/components/shared/ui/paginacion';
 import { EsqueletoListado } from '@/components/shared/ui/tabla';
 import type { TonoUi } from '@/components/shared/ui/boton';
-import { ETIQUETAS_AUTORIDAD, ETIQUETAS_TIPO_APROBACION, ETIQUETAS_TIPO_APROBACION_LISTADO } from '@/features/notificaciones/aprobaciones';
+import { ETIQUETAS_AUTORIDAD, ETIQUETAS_TIPO_APROBACION_LISTADO } from '@/features/notificaciones/aprobaciones';
 import type { AprobacionFila } from '@/features/notificaciones/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
 import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
@@ -94,7 +94,7 @@ async function Lista({ tono, searchParams }: { tono: TonoUi; searchParams: Promi
         {parametro(parametros, 'alcance') ? <input type="hidden" name="alcance" value={parametro(parametros, 'alcance')} /> : null}
         <CampoBusqueda tono={tono} nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="Título, descripción o referencia" />
         <SelectorFiltro tono={tono} nombre="estado" etiqueta="Estado" valor={parametro(parametros, 'estado')} opciones={Object.fromEntries(Object.entries(ESTADOS).map(([clave, { texto }]) => [clave, texto]))} />
-        <SelectorFiltro tono={tono} nombre="tipo" etiqueta="Tipo" valor={parametro(parametros, 'tipo')} opciones={ETIQUETAS_TIPO_APROBACION} />
+        <SelectorFiltro tono={tono} nombre="tipo" etiqueta="Tipo" valor={parametro(parametros, 'tipo')} opciones={ETIQUETAS_TIPO_APROBACION_LISTADO} />
         <SelectorPorPagina tono={tono} valor={parametro(parametros, 'per_page')} />
       </FiltrosListado>
 

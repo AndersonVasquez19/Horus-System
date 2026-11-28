@@ -315,7 +315,7 @@ final class ResumenAcademico
         })->all());
     }
 
-    /** @return list<array{obligacion: string, estudiante: string, telefono: string|null, concepto: string, vence: string, saldo: string}> */
+    /** @return list<array{obligacion: string, matricula_id: int, estudiante: string, telefono: string|null, concepto: string, vence: string, saldo: string}> */
     private function cuotasVencidasDetalle(): array
     {
         $hoy = HoraLocal::hoy();
@@ -329,10 +329,11 @@ final class ResumenAcademico
             ->whereNull('m.deleted_at')
             ->where('m.estado', '!=', 'anulada')
             ->whereDate('c.vence', '<', $hoy)
-            ->groupBy('c.id', 'o.identificador', 'o.concepto', 'e.nombres', 'e.apellidos', 'e.telefono', 'c.monto', 'c.vence')
-            ->selectRaw('o.identificador as obligacion, o.concepto, e.nombres, e.apellidos, e.telefono, c.monto, c.vence, COALESCE(SUM(a.monto), 0) as pagado')
+            ->groupBy('c.id', 'o.identificador', 'm.id', 'o.concepto', 'e.nombres', 'e.apellidos', 'e.telefono', 'c.monto', 'c.vence')
+            ->selectRaw('o.identificador as obligacion, m.id as matricula_id, o.concepto, e.nombres, e.apellidos, e.telefono, c.monto, c.vence, COALESCE(SUM(a.monto), 0) as pagado')
+            ->havingRaw(self::centimos('c.monto').' - COALESCE(SUM('.self::centimos('a.monto').'), 0) > 0')
             ->orderBy('c.vence')
-            ->limit(25)
+            ->limit(6)
             ->get();
 
         $resultado = [];
@@ -344,15 +345,13 @@ final class ResumenAcademico
             $tel = Entrada::texto($f->telefono ?? '');
             $resultado[] = [
                 'obligacion' => Entrada::texto($f->obligacion),
+                'matricula_id' => Entrada::entero($f->matricula_id),
                 'estudiante' => trim(Entrada::texto($f->nombres).' '.Entrada::texto($f->apellidos)),
                 'telefono' => $tel !== '' ? $tel : null,
                 'concepto' => Entrada::texto($f->concepto),
                 'vence' => substr(Entrada::texto($f->vence), 0, 10),
                 'saldo' => GestionPagos::formato($saldo),
             ];
-            if (count($resultado) >= 6) {
-                break;
-            }
         }
 
         return $resultado;

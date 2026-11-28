@@ -102,7 +102,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
             'Código',
             'Estudiante',
             'Curso y edición',
-            'Rendimiento',
+            'Envío y observaciones',
             'Estado',
             'Emitido',
             { texto: 'Acciones', derecha: true },
@@ -139,10 +139,19 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
                   )}
                 </div>
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-xs text-panel-muted">
-                {c.porcentaje_asistencia !== null ? <div>Asistencia: {c.porcentaje_asistencia.toFixed(1)}%</div> : null}
-                {c.nota_final !== null ? <div>Nota final: {c.nota_final.toFixed(2)}</div> : null}
-                {c.porcentaje_asistencia === null && c.nota_final === null ? '—' : null}
+              <td className="px-4 py-3 text-xs text-panel-muted">
+                {c.correo_enviado_en ? (
+                  <div className="text-emerald-700">Correo enviado: {fecha(c.correo_enviado_en)}</div>
+                ) : c.correo_error ? (
+                  <div className="text-estado-error">Error de envío ({c.correo_error})</div>
+                ) : (
+                  <div>Sin envío de correo</div>
+                )}
+                {c.motivo_excepcion ? (
+                  <div className="mt-0.5 max-w-[14rem] truncate text-amber-800" title={c.motivo_excepcion}>
+                    Excepción: {c.motivo_excepcion}
+                  </div>
+                ) : null}
               </td>
               <td className="whitespace-nowrap px-4 py-3">
                 <Insignia color={c.estado === 'emitido' ? 'verde' : 'rojo'}>

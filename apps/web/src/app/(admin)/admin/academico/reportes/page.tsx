@@ -86,9 +86,10 @@ function consultaApi(parametros: Parametros, conLote: boolean): string {
 function formatearVistaPrevia(tipo: TipoReporte, datos: RespuestaReporte): VistaPreviaReporte {
   if (tipo === 'cobranza') {
     const filas = datos.data as unknown as FilaCobranza[];
+    const etiquetasCobro: Record<string, string> = { pendiente: 'Pendiente', parcial: 'Parcial', pagada: 'Pagada', anulada: 'Anulada' };
     return {
       titulo: 'Reporte de Pagos',
-      subtitulo: `Obligaciones filtradas (${datos.meta.total})`,
+      subtitulo: `Lote ${datos.meta.lote} de ${datos.meta.lotes} · ${datos.meta.total} obligaciones`,
       resumen: [
         { etiqueta: 'Obligaciones', valor: numero(Number(datos.resumen.obligaciones ?? 0)) },
         { etiqueta: 'Facturado', valor: moneda(String(datos.resumen.total_facturado ?? '0')) },
@@ -103,7 +104,7 @@ function formatearVistaPrevia(tipo: TipoReporte, datos: RespuestaReporte): Vista
         moneda(f.total),
         moneda(f.pagado),
         moneda(f.saldo),
-        f.estado,
+        etiquetasCobro[f.estado] ?? f.estado,
       ]),
     };
   }
@@ -160,14 +161,16 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
     return <>{encabezado()}<EstadoProhibido volver="/admin/academico" /></>;
   }
   if (resultado.estado === 'no_encontrado') {
-    return <>{encabezado()}<EstadoSinResultados titulo="Ese lote ya no existe" texto="Los resultados cambiaron." accion={<Link href={RUTA} className="text-sm font-semibold text-academico-700 hover:underline">Ver el reporte desde el inicio</Link>} /></>;
+    const rutaBase = tipo === 'matriculas' ? RUTA : `${RUTA}?tipo=${tipo}`;
+    return <>{encabezado()}<EstadoSinResultados titulo="Ese lote ya no existe" texto="Los resultados cambiaron." accion={<Link href={rutaBase} className="text-sm font-semibold text-academico-700 hover:underline">Ver el reporte desde el inicio</Link>} /></>;
   }
   if (resultado.estado !== 'ok') return <>{encabezado()}<EstadoError texto="Inténtalo de nuevo en unos minutos." /></>;
 
   const datos = resultado.datos;
   const { meta, resumen } = datos;
   const actuales = Object.fromEntries(FILTROS.filter((nombre) => parametro(parametros, nombre) !== '').map((nombre) => [nombre, parametro(parametros, nombre)]));
-  const hayFiltros = Object.keys(meta.filtros).length > 0;
+  const hayFiltros = Object.keys(meta.filtros).some((k) => k !== 'tipo');
+  const rutaLimpia = tipo === 'matriculas' ? RUTA : `${RUTA}?tipo=${tipo}`;
   const vistaPrevia = formatearVistaPrevia(tipo, datos);
 
   const opcionesEstado: Record<string, string> = tipo === 'cobranza'
@@ -224,8 +227,8 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
 
         {grafico}
 
-        <FiltrosListado tono="academico" ruta={RUTA} hayFiltros={hayFiltros}>
-          <SelectorFiltro tono="academico" nombre="tipo" etiqueta="Tipo de reporte" valor={tipo} todos={null} opciones={TIPOS_REPORTE} />
+        <FiltrosListado tono="academico" ruta={rutaLimpia} hayFiltros={hayFiltros}>
+          {tipo !== 'matriculas' ? <input type="hidden" name="tipo" value={tipo} /> : null}
           <CampoBusqueda tono="academico" nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="Estudiante, DNI, curso o edición" />
           <SelectorFiltro
             tono="academico"

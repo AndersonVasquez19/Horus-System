@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
-import { usePuede } from '@/components/shared/sesion-panel-contexto';
+import { usePuede, useSesionPanel } from '@/components/shared/sesion-panel-contexto';
 import { useFormularioPanel } from '@/components/shared/use-formulario-panel';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
@@ -19,6 +19,15 @@ import type { ImagenRepetida, ObligacionDetalle, TransaccionPagoVista } from '@/
 import { ACEPTA_CAPTURA, IMPORTE, normalizarImporte, validarCaptura } from '@/lib/panel/captura';
 import { fecha, hoyLima, moneda } from '@/lib/panel/formato';
 import { copiarAlPortapapeles, enlaceWaMe, mensajeRecordatorioCuota } from '@/lib/panel/whatsapp-plantillas';
+
+const METODOS_CAPTURA_OBLIGATORIA = new Set(['yape', 'plin']);
+const requiereCapturaMetodo = (metodo: string): boolean => METODOS_CAPTURA_OBLIGATORIA.has(metodo.trim().toLowerCase());
+const aCentimos = (valor: string): number => {
+  const n = normalizarImporte(valor);
+  if (!IMPORTE.test(n)) return Number.NaN;
+  const [e, d = '0'] = n.split('.');
+  return Number(e) * 100 + Number(d.padEnd(2, '0').slice(0, 2));
+};
 
 const COLOR_COBRO = { pendiente: 'ambar', parcial: 'azul', pagada: 'verde', anulada: 'rojo' } as const;
 const COLOR_TX = { pendiente: 'ambar', confirmada: 'verde', rechazada: 'rojo' } as const;
@@ -76,18 +85,19 @@ function FormularioObligacion({ matriculaId, onOcupado, onCerrar }: { matriculaI
     onOcupado,
     enviar: async (d) => {
       setErrorCuotas(null);
+      const cuotasNormalizadas = cuotas.map((c) => ({ monto: normalizarImporte(c.monto), vence: c.vence }));
       if (d.plan === 'fraccionado') {
-        const suma = cuotas.reduce((t, c) => t + Math.round(Number(c.monto) * 100), 0);
-        if (cuotas.some((c) => !IMPORTE.test(c.monto) || c.vence === '')) {
+        if (cuotasNormalizadas.some((c) => !IMPORTE.test(c.monto) || c.vence === '')) {
           setErrorCuotas('Completa el importe y el vencimiento de cada cuota.');
           return { ok: false as const, estado: 422, error: { message: 'Revisa las cuotas.', code: 'cuotas' } };
         }
-        if (suma !== Math.round(Number(d.monto_total) * 100)) {
+        const suma = cuotasNormalizadas.reduce((t, c) => t + aCentimos(c.monto), 0);
+        if (suma !== aCentimos(d.monto_total)) {
           setErrorCuotas('La suma de las cuotas debe igualar el monto total.');
           return { ok: false as const, estado: 422, error: { message: 'Revisa las cuotas.', code: 'cuotas' } };
         }
       }
-      return ejecutar<{ message: string }>(`academico/matriculas/${matriculaId}/obligacion`, 'POST', { ...d, cuotas: d.plan === 'fraccionado' ? cuotas : undefined });
+      return ejecutar<{ message: string }>(`academico/matriculas/${matriculaId}/obligacion`, 'POST', { ...d, cuotas: d.plan === 'fraccionado' ? cuotasNormalizadas : undefined });
     },
     onExito: (r) => {
       onCerrar();
@@ -116,7 +126,7 @@ function FormularioObligacion({ matriculaId, onOcupado, onCerrar }: { matriculaI
               <Boton variante="fantasma" aria-label={`Quitar cuota ${i + 1}`} disabled={cuotas.length <= 2} onClick={() => setCuotas((p) => p.filter((_, k) => k !== i))} icono={<Trash2 className="h-4 w-4" aria-hidden="true" />} />
             </div>
           ))}
-          {errorCuotas ? <p className="text-sm text-estado-error">{errorCuotas}</p> : null}
+          {errorCuotas ?? f.errorLista('cuotas' as never) ? <p className="text-sm text-estado-error">{errorCuotas ?? f.errorLista('cuotas' as never)}</p> : null}
           <Boton variante="secundario" disabled={cuotas.length >= 24} onClick={() => setCuotas((p) => [...p, { monto: '', vence: '' }])} icono={<CirclePlus className="h-4 w-4" aria-hidden="true" />}>Añadir cuota</Boton>
         </fieldset>
       ) : null}
@@ -145,10 +155,14 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
+  const sesion = useSesionPanel();
+  const esAdmin = sesion.roles.includes('admin');
   const puedeRegistrar = usePuede('pagos.registrar');
   const puedeConfirmar = usePuede('pagos.confirmar');
   const puedeReversar = usePuede('pagos.reversar');
   const puedePlanificar = usePuede('pagos.planificar');
+  const saldoDisponibleCentimos = Math.max(0, aCentimos(o.saldo) - aCentimos(o.pendiente_confirmar));
+  const tienePagosActivos = aCentimos(o.pagado) > 0 || aCentimos(o.pendiente_confirmar) > 0;
   const [pago, setPago] = useState(false);
   const [motivo, setMotivo] = useState<Motivo | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -174,7 +188,7 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
       {error ? <Alerta tipo="error">{error}</Alerta> : null}
       {vigente ? (
         <div className="flex flex-wrap gap-2">
-          {puedeRegistrar && Number(o.saldo) - Number(o.pendiente_confirmar) > 0 ? <Boton icono={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setPago(true)}>Registrar pago</Boton> : null}
+          {puedeRegistrar && saldoDisponibleCentimos > 0 ? <Boton icono={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setPago(true)}>Registrar pago</Boton> : null}
           {Number(o.saldo) > 0 ? (() => {
             const textoRecordatorio = mensajeRecordatorioCuota({
               estudiante: o.estudiante.nombre,
@@ -208,7 +222,17 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
               </>
             );
           })() : null}
-          {puedePlanificar ? <Boton variante="secundario" icono={<Ban className="h-4 w-4" aria-hidden="true" />} onClick={() => setMotivo({ tipo: 'anular', destino: `academico/pagos/obligaciones/${o.identificador}/anular`, titulo: 'Anular obligación', boton: 'Anular obligación' })}>Anular obligación</Boton> : null}
+          {puedePlanificar ? (
+            <Boton
+              variante="secundario"
+              disabled={tienePagosActivos}
+              title={tienePagosActivos ? 'No se puede anular una obligación con pagos confirmados o por confirmar.' : undefined}
+              icono={<Ban className="h-4 w-4" aria-hidden="true" />}
+              onClick={() => setMotivo({ tipo: 'anular', destino: `academico/pagos/obligaciones/${o.identificador}/anular`, titulo: 'Anular obligación', boton: 'Anular obligación' })}
+            >
+              Anular obligación
+            </Boton>
+          ) : null}
         </div>
       ) : null}
 
@@ -235,7 +259,15 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
                 {t.tipo === 'pago' ? <ComprobanteTransaccion transaccion={t} puedeAdjuntar={t.estado === 'pendiente' && puedeRegistrar && vigente} /> : null}
                 {t.tipo === 'pago' && t.estado === 'pendiente' && puedeConfirmar && vigente ? (
                   <>
-                    <Boton variante="fantasma" disabled={!t.tiene_comprobante} title={t.tiene_comprobante ? undefined : 'Adjunta primero la captura del comprobante'} icono={<Check className="h-4 w-4" aria-hidden="true" />} onClick={() => setPorVerificar(t)}>Confirmar</Boton>
+                    <Boton
+                      variante="fantasma"
+                      disabled={requiereCapturaMetodo(t.metodo) && !t.tiene_comprobante}
+                      title={requiereCapturaMetodo(t.metodo) && !t.tiene_comprobante ? 'Adjunta primero la captura del comprobante' : undefined}
+                      icono={<Check className="h-4 w-4" aria-hidden="true" />}
+                      onClick={() => setPorVerificar(t)}
+                    >
+                      Confirmar
+                    </Boton>
                     <Boton variante="fantasma" icono={<X className="h-4 w-4" aria-hidden="true" />} onClick={() => setMotivo({ tipo: 'rechazar', destino: `academico/pagos/transacciones/${t.identificador}/rechazar`, titulo: 'Rechazar pago', boton: 'Rechazar' })}>Rechazar</Boton>
                   </>
                 ) : null}
@@ -255,8 +287,8 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
         </ul>
       )}
 
-      <Dialogo abierto={pago} lado="derecha" titulo="Registrar pago" descripcion={`Yape · saldo disponible ${moneda(String(Number(o.saldo) - Number(o.pendiente_confirmar)))}`} onCerrar={() => setPago(false)} bloqueado={ocupado}>
-        {pago ? <FormularioPago obligacion={o} puedeConfirmar={puedeConfirmar} onOcupado={setOcupado} onCerrar={() => setPago(false)} /> : null}
+      <Dialogo abierto={pago} lado="derecha" titulo="Registrar pago" descripcion={`Saldo disponible ${moneda((saldoDisponibleCentimos / 100).toFixed(2))}`} onCerrar={() => setPago(false)} bloqueado={ocupado}>
+        {pago ? <FormularioPago obligacion={o} puedeConfirmar={puedeConfirmar && esAdmin} onOcupado={setOcupado} onCerrar={() => setPago(false)} /> : null}
       </Dialogo>
       <Dialogo abierto={porVerificar !== null} titulo="Antes de confirmar" descripcion="Comprueba el pago en tu app, no solo en la captura." onCerrar={() => setPorVerificar(null)} bloqueado={confirmando}>
         {porVerificar ? (
@@ -288,7 +320,8 @@ function FormularioPago({ obligacion: o, puedeConfirmar, onOcupado, onCerrar }: 
   const [confirmar, setConfirmar] = useState(false);
   const [captura, setCaptura] = useState<File | null>(null);
   const [errorCaptura, setErrorCaptura] = useState<string | null>(null);
-  // Una intención = una clave: si la red falla y se reintenta, Laravel devuelve el pago original sin duplicarlo.
+  const [alertaReferencia, setAlertaReferencia] = useState<string | null>(null);
+  // Una intención = una clave: si el paso 1 falla con 4xx de validación/conflicto se regenera para poder corregir y reintentar.
   const claveIntento = useRef(clave());
   const f = useFormularioPanel({
     esquema: esquemaPago,
@@ -296,31 +329,47 @@ function FormularioPago({ obligacion: o, puedeConfirmar, onOcupado, onCerrar }: 
     onOcupado,
     enviar: async (d) => {
       setErrorCaptura(null);
-      const problema = validarCaptura(captura);
-      if (problema || captura === null) {
-        setErrorCaptura(problema ?? 'Adjunta la captura del comprobante.');
-        return { ok: false as const, estado: 422, error: { message: 'Falta la captura del comprobante.', code: 'captura' } };
+      const obligaCaptura = requiereCapturaMetodo(d.metodo);
+      const problema = validarCaptura(captura, obligaCaptura);
+      if (problema) {
+        setErrorCaptura(problema);
+        return { ok: false as const, estado: 422, error: { message: problema, code: 'captura' } };
       }
-      const registro = await ejecutar<{ message: string; data: ObligacionDetalle }>(`academico/pagos/obligaciones/${o.identificador}/pagos`, 'POST', {
+      const registro = await ejecutar<{ message: string; transaccion?: string; data: ObligacionDetalle }>(`academico/pagos/obligaciones/${o.identificador}/pagos`, 'POST', {
         metodo: d.metodo, monto: d.monto, fecha_pago: d.fecha_pago, referencia: d.referencia === '' ? null : d.referencia, _clave: claveIntento.current,
       });
-      if (!registro.ok) return registro;
-
-      // El pago más reciente por confirmar es el recién registrado (o el original si fue una repetición idempotente).
-      const nuevo = [...registro.datos.data.transacciones].reverse().find((t) => t.tipo === 'pago' && t.estado === 'pendiente');
-      if (!nuevo) return registro;
-      const formulario = new FormData();
-      formulario.append('imagen', captura);
-      const subida = await subir<{ message: string }>(`academico/pagos/transacciones/${nuevo.identificador}/comprobante`, formulario);
-      if (!subida.ok) {
-        router.refresh();
-        return { ok: false as const, estado: subida.estado, error: { message: `El pago se registró, pero no se pudo adjuntar la captura: ${subida.error.message} Adjúntala desde la lista de pagos.`, code: 'captura' } };
+      if (!registro.ok) {
+        if (registro.estado === 422 || registro.estado === 409) {
+          claveIntento.current = clave();
+        }
+        return registro;
       }
+
+      const txId = registro.datos.transaccion
+        ?? [...registro.datos.data.transacciones].reverse().find((t) => t.tipo === 'pago' && t.estado === 'pendiente')?.identificador;
+      if (!txId) return registro;
+
+      if (captura !== null) {
+        const formulario = new FormData();
+        formulario.append('imagen', captura);
+        const subida = await subir<{ message: string; advertencias?: { imagen_repetida?: ImagenRepetida | null } }>(`academico/pagos/transacciones/${txId}/comprobante`, formulario);
+        if (!subida.ok) {
+          router.refresh();
+          return { ok: false as const, estado: subida.estado, error: { message: `El pago se registró, pero no se pudo adjuntar la captura: ${subida.error.message} Adjúntala desde la lista de pagos.`, code: 'captura' } };
+        }
+        if (subida.datos.advertencias?.imagen_repetida) {
+          router.refresh();
+          mostrar('aviso', 'El pago quedó por confirmar porque esta captura ya se usó en otra matrícula. Revísalo antes de confirmar.');
+          onCerrar();
+          return registro;
+        }
+      }
+
       if (confirmar && puedeConfirmar) {
-        const confirmacion = await ejecutar<{ message: string }>(`academico/pagos/transacciones/${nuevo.identificador}/confirmar`, 'POST', {});
+        const confirmacion = await ejecutar<{ message: string }>(`academico/pagos/transacciones/${txId}/confirmar`, 'POST', {});
         if (!confirmacion.ok) {
           router.refresh();
-          return { ok: false as const, estado: confirmacion.estado, error: { message: `El pago y la captura se registraron, pero no se pudo confirmar: ${confirmacion.error.message}`, code: 'confirmacion' } };
+          return { ok: false as const, estado: confirmacion.estado, error: { message: `El pago se registró, pero no se pudo confirmar: ${confirmacion.error.message}`, code: 'confirmacion' } };
         }
       }
       return registro;
@@ -331,6 +380,39 @@ function FormularioPago({ obligacion: o, puedeConfirmar, onOcupado, onCerrar }: 
       router.refresh();
     },
   });
+
+  const metodoActual = f.form.watch('metodo');
+  const capturaObligatoria = requiereCapturaMetodo(metodoActual ?? 'yape');
+  const refActual = f.form.watch('referencia');
+  const refLimpia = (refActual ?? '').trim();
+
+  useEffect(() => {
+    if (refLimpia.length < 3) return;
+    let cancelado = false;
+    const timer = setTimeout(async () => {
+      const r = await ejecutar<{ data: { duplicada: boolean; coincidencias: { matricula_id: number; fecha_pago: string }[] } }>(
+        `academico/pagos/verificar-referencia?referencia=${encodeURIComponent(refLimpia)}`,
+        'GET',
+      );
+      if (cancelado) return;
+      if (r.ok && r.datos.data.duplicada) {
+        const primera = r.datos.data.coincidencias[0];
+        setAlertaReferencia(
+          primera
+            ? `Advertencia: este código de operación ya se registró en la matrícula #${primera.matricula_id} (${primera.fecha_pago}).`
+            : 'Advertencia: este código de operación ya fue registrado anteriormente.',
+        );
+      } else {
+        setAlertaReferencia(null);
+      }
+    }, 350);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [ejecutar, refLimpia]);
+
+  const alertaVisible = refLimpia.length >= 3 ? alertaReferencia : null;
 
   useEffect(() => {
     let activo = true;
@@ -359,7 +441,7 @@ function FormularioPago({ obligacion: o, puedeConfirmar, onOcupado, onCerrar }: 
           {...f.registro('monto', { setValueAs: normalizarImporte })}
           error={f.error('monto')}
         />
-        <Campo etiqueta="Fecha del pago" type="date" {...f.registro('fecha_pago')} error={f.error('fecha_pago')} />
+        <Campo etiqueta="Fecha del pago" type="date" max={hoyLima()} {...f.registro('fecha_pago')} error={f.error('fecha_pago')} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoSeleccion
@@ -370,13 +452,17 @@ function FormularioPago({ obligacion: o, puedeConfirmar, onOcupado, onCerrar }: 
         />
         <Campo etiqueta="Código de operación (opcional)" {...f.registro('referencia')} error={f.error('referencia')} />
       </div>
+      {alertaVisible ? <Alerta tipo="aviso">{alertaVisible}</Alerta> : null}
       <CampoArchivo
-        etiqueta="Captura del comprobante de pago"
-        requerido
+        etiqueta={capturaObligatoria ? 'Comprobante de pago (obligatorio)' : 'Comprobante de pago (opcional)'}
+        requerido={capturaObligatoria}
         accept={ACEPTA_CAPTURA}
-        onArchivo={setCaptura}
+        onArchivo={(archivo) => {
+          setCaptura(archivo);
+          setErrorCaptura(null);
+        }}
         error={errorCaptura ?? undefined}
-        ayuda="JPG, PNG, WebP o PDF de hasta 3 MB. Es obligatorio."
+        ayuda={capturaObligatoria ? 'JPG, PNG, WebP o PDF de hasta 3 MB. Obligatorio para Yape y Plin.' : 'JPG, PNG, WebP o PDF de hasta 3 MB (opcional).'}
       />
       {puedeConfirmar ? (
         <Casilla etiqueta="Confirmar el pago ahora" checked={confirmar} onChange={(e) => setConfirmar(e.target.checked)} />

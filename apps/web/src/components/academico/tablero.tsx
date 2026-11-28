@@ -50,7 +50,7 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
     a.pagos_por_confirmar && (
       <TarjetaAccion
         key="confirmar"
-        href="/admin/academico/pagos/comprobantes?estado=por_confirmar"
+        href="/admin/academico/matriculas?estado_cobro=pendiente"
         alerta={a.pagos_por_confirmar.cantidad > 0}
         etiqueta="Pagos por confirmar"
         valor={numero(a.pagos_por_confirmar.cantidad)}
@@ -61,18 +61,18 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
     a.matriculas_con_saldo && (
       <TarjetaAccion
         key="saldo"
-        href="/admin/academico/pagos"
+        href="/admin/academico/matriculas?estado_cobro=pendiente"
         alerta={(a.cuotas?.vencidas ?? 0) > 0}
         etiqueta="Saldo por cobrar"
         valor={moneda(a.matriculas_con_saldo.monto)}
-        detalle={`${numero(a.matriculas_con_saldo.cantidad)} matrícula(s) con saldo · ${detalleSaldo(a.matriculas_con_saldo.monto, a.cuotas)}`}
+        detalle={`${numero(a.matriculas_con_saldo.cantidad)} matrícula(s) con saldo${detalleSaldo(a.cuotas)}`}
         icono={<CircleDollarSign className="h-5 w-5" />}
       />
     ),
     n.cobrado_mes !== undefined && (
       <TarjetaAccion
         key="cobrado"
-        href="/admin/academico/pagos/completos"
+        href="/admin/academico/matriculas?estado_cobro=pagada"
         alerta={false}
         etiqueta="Cobrado en el mes"
         valor={moneda(n.cobrado_mes)}
@@ -170,9 +170,13 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
         </section>
       ) : null}
 
-      {ac.cupos ? (
-        <GrupoTablero id="titulo-academico" titulo="Cupos" descripcion="Ediciones abiertas y en curso.">
-          <div className="grid gap-6 xl:grid-cols-2">
+      {ac.cupos || sal.cuotas_vencidas ? (
+        <GrupoTablero
+          id="titulo-academico"
+          titulo="Seguimiento operativo"
+          descripcion="Cupos en ediciones vigentes y cuotas vencidas con contacto directo por WhatsApp."
+        >
+          <div className={`grid gap-6 ${ac.cupos && sal.cuotas_vencidas ? 'xl:grid-cols-2' : ''}`}>
             {ac.cupos ? (
               <Lista titulo="Cupos por edición" vacio="No hay ediciones abiertas ni en curso.">
                 {ac.cupos.map((c) => (
@@ -187,21 +191,16 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
                 ))}
               </Lista>
             ) : null}
-          </div>
-        </GrupoTablero>
-      ) : null}
 
-      {sal.cuotas_vencidas ? (
-        <GrupoTablero id="tablero-salud-grupo" titulo="Salud del grupo" descripcion="Alertas accionables de pagos vencidos con contacto directo por WhatsApp.">
-          <div className="grid gap-4 lg:grid-cols-2">
             {sal.cuotas_vencidas ? (
               <Lista titulo="Cuotas vencidas" vacio="No hay cuotas vencidas.">
-                {sal.cuotas_vencidas.map((c) => {
+                {sal.cuotas_vencidas.map((c, idx) => {
                   const wa = enlaceWaMe(c.telefono, mensajeRecordatorioCuota({ estudiante: c.estudiante, curso: c.concepto, saldo: c.saldo, vence: fecha(c.vence) }));
+                  const destino = c.matricula_id ? `/admin/academico/matriculas/${c.matricula_id}` : '/admin/academico/matriculas?estado_cobro=pendiente';
                   return (
-                    <li key={`${c.obligacion}-${c.vence}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                    <li key={`${c.obligacion}-${c.vence}-${idx}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                       <div className="min-w-0">
-                        <Link href={`/admin/academico/pagos/${c.obligacion}`} className="block truncate font-medium text-panel-text hover:text-academico-800 hover:underline">
+                        <Link href={destino} className="block truncate font-medium text-panel-text hover:text-academico-800 hover:underline">
                           {c.estudiante}
                         </Link>
                         <p className="truncate text-xs text-panel-muted">{c.concepto} · venció {fecha(c.vence)}</p>
@@ -209,7 +208,14 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
                       <div className="flex shrink-0 items-center gap-2">
                         <Insignia color="rojo">{moneda(c.saldo)}</Insignia>
                         {wa ? (
-                          <a href={wa} target="_blank" rel="noopener noreferrer" title="Recordar por WhatsApp" className="rounded-lg border border-emerald-600/30 bg-emerald-50 p-1.5 text-emerald-800 hover:bg-emerald-100">
+                          <a
+                            href={wa}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Recordar por WhatsApp"
+                            aria-label={`Recordar cuota vencida a ${c.estudiante} por WhatsApp`}
+                            className="rounded-lg border border-emerald-600/30 bg-emerald-50 p-1.5 text-emerald-800 hover:bg-emerald-100"
+                          >
                             <MessageCircle className="h-4 w-4" aria-hidden="true" />
                           </a>
                         ) : null}
@@ -238,9 +244,8 @@ function Lista({ titulo, vacio, children }: { titulo: string; vacio: string; chi
   );
 }
 
-function detalleSaldo(monto: string, cuotas?: NonNullable<Datos['acciones']>['cuotas']): string {
-  const base = `${moneda(monto)} por cobrar`;
-  if (!cuotas) return `${base}.`;
+function detalleSaldo(cuotas?: NonNullable<Datos['acciones']>['cuotas']): string {
+  if (!cuotas) return '.';
   const partes: string[] = [];
   if (cuotas.vencidas > 0) {
     partes.push(`${numero(cuotas.vencidas)} ${cuotas.vencidas === 1 ? 'cuota vencida' : 'cuotas vencidas'} (${moneda(cuotas.monto_vencido)})`);
@@ -248,7 +253,7 @@ function detalleSaldo(monto: string, cuotas?: NonNullable<Datos['acciones']>['cu
   if (cuotas.por_vencer > 0) {
     partes.push(`${numero(cuotas.por_vencer)} por vencer (${moneda(cuotas.monto_por_vencer)})`);
   }
-  return partes.length > 0 ? `${base} · ${partes.join(' · ')}.` : `${base}.`;
+  return partes.length > 0 ? ` · ${partes.join(' · ')}.` : '.';
 }
 
 /** «+3 frente al mes anterior (5)»; sin referencia anterior, solo el dato disponible. */

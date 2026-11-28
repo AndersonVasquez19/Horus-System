@@ -65,6 +65,8 @@ final class ReportesMatriculas
                     BusquedaLike::contiene($estudiante, ['dni', 'nombres', 'apellidos'], $busqueda);
                 })->orWhereHas('curso', function (Builder $curso) use ($busqueda): void {
                     BusquedaLike::contiene($curso, ['codigo', 'nombre'], $busqueda);
+                })->orWhereHas('convocatoria', function (Builder $conv) use ($busqueda): void {
+                    BusquedaLike::contiene($conv, ['codigo', 'nombre'], $busqueda);
                 });
             });
         }
@@ -125,9 +127,9 @@ final class ReportesMatriculas
      * @param  callable(string): mixed  $escribir
      * @param  array<string, mixed>  $filtros
      */
-    public function descargaTemporal(string $extension, string $accionAuditoria, callable $escribir, array $filtros = []): BinaryFileResponse
+    public function descargaTemporal(string $extension, string $accionAuditoria, callable $escribir, array $filtros = [], string $prefijo = 'reporte-matriculas'): BinaryFileResponse
     {
-        $nombre = 'reporte-matriculas-'.now()->format('Ymd-His').'.'.$extension;
+        $nombre = $prefijo.'-'.now()->format('Ymd-His').'.'.$extension;
         $disco = Storage::disk('local');
         if (! $disco->makeDirectory('exports')) {
             throw new RuntimeException('No se pudo crear el directorio temporal de exportación.');
@@ -146,7 +148,10 @@ final class ReportesMatriculas
 
             AuditLog::record($accionAuditoria, Matricula::class, null, ['filename' => $nombre, 'filtros' => $filtros]);
 
-            return response()->download($temporal, $nombre)->deleteFileAfterSend(true);
+            return response()->download($temporal, $nombre, [
+                'Cache-Control' => 'no-store, private',
+                'X-Content-Type-Options' => 'nosniff',
+            ])->deleteFileAfterSend(true);
         } catch (Throwable $error) {
             if (is_file($archivo)) {
                 unlink($archivo);
@@ -192,15 +197,21 @@ final class ReportesMatriculas
                 if (isset($filtros['curso_id'])) {
                     $m->where('curso_id', Entrada::entero($filtros['curso_id']));
                 }
-                if (isset($filtros['busqueda'])) {
-                    $b = Entrada::texto($filtros['busqueda']);
-                    $m->where(function (Builder $sub) use ($b): void {
-                        $sub->whereHas('estudiante', fn (Builder $e) => BusquedaLike::contiene($e, ['dni', 'nombres', 'apellidos'], $b))
-                            ->orWhereHas('curso', fn (Builder $c) => BusquedaLike::contiene($c, ['codigo', 'nombre'], $b));
-                    });
-                }
-            })
-            ->orderByDesc('id');
+            });
+
+        if (isset($filtros['busqueda'])) {
+            $b = Entrada::texto($filtros['busqueda']);
+            $query->where(function (Builder $sub) use ($b): void {
+                BusquedaLike::contiene($sub, ['concepto'], $b);
+                $sub->orWhereHas('matricula', function (Builder $m) use ($b): void {
+                    $m->whereHas('estudiante', fn (Builder $e) => BusquedaLike::contiene($e, ['dni', 'nombres', 'apellidos'], $b))
+                        ->orWhereHas('curso', fn (Builder $c) => BusquedaLike::contiene($c, ['codigo', 'nombre'], $b))
+                        ->orWhereHas('convocatoria', fn (Builder $cv) => BusquedaLike::contiene($cv, ['codigo', 'nombre'], $b));
+                });
+            });
+        }
+
+        $query->orderByDesc('id');
 
         if (($filtros['estado'] ?? null) === 'anulada') {
             $query->where('estado', 'anulada');
@@ -215,38 +226,41 @@ final class ReportesMatriculas
         $totalCobrado = 0;
         $totalSaldo = 0;
 
-        foreach ($query->get() as $ob) {
-            $saldos = $pagos->saldos($ob);
-            $estadoCobro = match (true) {
-                $ob->estado === 'anulada' => 'anulada',
-                $saldos['confirmado'] >= $saldos['total'] => 'pagada',
-                $saldos['confirmado'] > 0 => 'parcial',
-                default => 'pendiente',
-            };
-            if (in_array($estadoFiltro, ['pendiente', 'parcial', 'pagada'], true) && $estadoCobro !== $estadoFiltro) {
-                continue;
+        $query->chunkById(200, function ($lote) use ($pagos, $estadoFiltro, &$filas, &$totalFacturado, &$totalCobrado, &$totalSaldo): void {
+            foreach ($lote as $ob) {
+                $saldos = $pagos->saldos($ob);
+                $saldoContable = max(0, $saldos['total'] - $saldos['confirmado']);
+                $estadoCobro = match (true) {
+                    $ob->estado === 'anulada' => 'anulada',
+                    $saldos['confirmado'] >= $saldos['total'] => 'pagada',
+                    $saldos['confirmado'] > 0 => 'parcial',
+                    default => 'pendiente',
+                };
+                if (in_array($estadoFiltro, ['pendiente', 'parcial', 'pagada'], true) && $estadoCobro !== $estadoFiltro) {
+                    continue;
+                }
+                $mat = $ob->matricula;
+                $est = $mat?->estudiante;
+                $curso = $mat?->curso;
+
+                $totalFacturado += $saldos['total'];
+                $totalCobrado += $saldos['confirmado'];
+                $totalSaldo += $saldoContable;
+
+                $filas[] = [
+                    'id' => $ob->matricula_id,
+                    'obligacion' => $ob->identificador,
+                    'estudiante' => $est ? trim($est->nombres.' '.$est->apellidos) : null,
+                    'dni' => $est?->dni,
+                    'curso' => $curso ? ['codigo' => $curso->codigo, 'nombre' => $curso->nombre] : null,
+                    'concepto' => $ob->concepto,
+                    'total' => GestionPagos::formato($saldos['total']),
+                    'pagado' => GestionPagos::formato($saldos['confirmado']),
+                    'saldo' => GestionPagos::formato($saldoContable),
+                    'estado' => $estadoCobro,
+                ];
             }
-            $mat = $ob->matricula;
-            $est = $mat?->estudiante;
-            $curso = $mat?->curso;
-
-            $totalFacturado += $saldos['total'];
-            $totalCobrado += $saldos['confirmado'];
-            $totalSaldo += $saldos['saldo'];
-
-            $filas[] = [
-                'id' => $ob->matricula_id,
-                'obligacion' => $ob->identificador,
-                'estudiante' => $est ? trim($est->nombres.' '.$est->apellidos) : null,
-                'dni' => $est?->dni,
-                'curso' => $curso ? ['codigo' => $curso->codigo, 'nombre' => $curso->nombre] : null,
-                'concepto' => $ob->concepto,
-                'total' => GestionPagos::formato($saldos['total']),
-                'pagado' => GestionPagos::formato($saldos['confirmado']),
-                'saldo' => GestionPagos::formato($saldos['saldo']),
-                'estado' => $estadoCobro,
-            ];
-        }
+        });
 
         return [
             'rows' => $filas,

@@ -114,40 +114,54 @@ final class GestionCursos
     /** Duplica la definición del curso en estado inactivo, con código único y sin copiar el enlace de WhatsApp. */
     public function duplicar(Curso $origen, int $actor): Curso
     {
-        return DB::transaction(function () use ($origen, $actor): Curso {
-            $base = mb_substr(trim($origen->codigo), 0, 12);
-            $candidato = $base.'-COPIA';
-            $intento = 2;
-            while (Curso::withTrashed()->where('codigo', $candidato)->exists()) {
-                $sufijo = '-C'.$intento;
-                $candidato = mb_substr($origen->codigo, 0, 20 - strlen($sufijo)).$sufijo;
-                $intento++;
+        $maxCupos = \App\Support\Entrada::entero(config('academico.cupos_maximos', 10));
+        $cuposCopia = min(max(1, (int) $origen->cupos_maximos), $maxCupos);
+        $codigoLimpio = trim($origen->codigo);
+        $base = mb_substr($codigoLimpio, 0, 12);
+
+        $nombre = trim($origen->nombre);
+        $sufijoNombre = ' (copia)';
+        if (mb_strlen($nombre) + mb_strlen($sufijoNombre) > 150) {
+            $nombre = mb_substr($nombre, 0, 150 - mb_strlen($sufijoNombre));
+        }
+
+        for ($reintento = 0; $reintento < 5; $reintento++) {
+            try {
+                return DB::transaction(function () use ($origen, $actor, $base, $codigoLimpio, $nombre, $sufijoNombre, $cuposCopia, $reintento): Curso {
+                    $candidato = $reintento === 0 ? $base.'-COPIA' : mb_substr($codigoLimpio, 0, 20 - strlen('-C'.($reintento + 1))).'-C'.($reintento + 1);
+                    $intento = 2 + $reintento;
+                    while (Curso::withTrashed()->where('codigo', $candidato)->exists()) {
+                        $sufijo = '-C'.$intento;
+                        $candidato = mb_substr($codigoLimpio, 0, 20 - strlen($sufijo)).$sufijo;
+                        $intento++;
+                    }
+
+                    $copia = Curso::create([
+                        'codigo' => $candidato,
+                        'nombre' => $nombre.$sufijoNombre,
+                        'descripcion' => $origen->descripcion,
+                        'categoria' => $origen->categoria,
+                        'duracion_horas' => $origen->duracion_horas,
+                        'precio' => $origen->precio,
+                        'modalidad' => $origen->modalidad,
+                        'horario' => $origen->horario,
+                        'enlace_grupo_whatsapp' => null,
+                        'cupos_maximos' => $cuposCopia,
+                        'cupos_disponibles' => $cuposCopia,
+                        'estado' => 'inactivo',
+                    ]);
+
+                    AuditoriaAcademica::registrarCreacion('curso_creado', $copia, AuditoriaAcademica::CURSO, $actor);
+
+                    return $copia;
+                });
+            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                if ($reintento === 4) {
+                    throw $e;
+                }
             }
+        }
 
-            $nombre = trim($origen->nombre);
-            $sufijoNombre = ' (copia)';
-            if (mb_strlen($nombre) + mb_strlen($sufijoNombre) > 150) {
-                $nombre = mb_substr($nombre, 0, 150 - mb_strlen($sufijoNombre));
-            }
-
-            $copia = Curso::create([
-                'codigo' => $candidato,
-                'nombre' => $nombre.$sufijoNombre,
-                'descripcion' => $origen->descripcion,
-                'categoria' => $origen->categoria,
-                'duracion_horas' => $origen->duracion_horas,
-                'precio' => $origen->precio,
-                'modalidad' => $origen->modalidad,
-                'horario' => $origen->horario,
-                'enlace_grupo_whatsapp' => null,
-                'cupos_maximos' => $origen->cupos_maximos,
-                'cupos_disponibles' => $origen->cupos_maximos,
-                'estado' => 'inactivo',
-            ]);
-
-            AuditoriaAcademica::registrarCreacion('curso_creado', $copia, AuditoriaAcademica::CURSO, $actor);
-
-            return $copia;
-        });
+        throw new \RuntimeException('No se pudo generar un código único para duplicar el curso.');
     }
 }

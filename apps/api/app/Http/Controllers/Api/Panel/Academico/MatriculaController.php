@@ -185,8 +185,18 @@ final class MatriculaController extends Controller implements HasMiddleware
         ]);
 
         $modelo = Matricula::query()->findOrFail($matricula);
-        $modelo->setAttribute('etiqueta', $datos['etiqueta'] ?? null);
+        $anterior = $modelo->getAttribute('etiqueta');
+        $nueva = $datos['etiqueta'] ?? null;
+        $modelo->setAttribute('etiqueta', $nueva);
         $modelo->save();
+
+        \App\Models\AuditLog::record(
+            'matricula_etiqueta_actualizada',
+            Matricula::class,
+            $modelo->id,
+            ['anterior' => $anterior, 'nueva' => $nueva],
+            $request->user()?->id,
+        );
 
         return response()->json([
             'message' => 'Etiqueta actualizada.',
@@ -198,6 +208,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     public function encuesta(int $matricula): JsonResponse
     {
         $modelo = Matricula::query()->findOrFail($matricula);
+        abort_if($modelo->estado === 'anulada', 409, 'No se puede generar encuesta para una matrícula anulada.');
         abort_if($modelo->convocatoria_id === null, 422, 'La matrícula debe pertenecer a una edición.');
 
         $encuesta = \App\Models\EncuestaCurso::query()->where('matricula_id', $modelo->id)->first();

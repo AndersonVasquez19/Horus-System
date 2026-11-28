@@ -232,7 +232,7 @@ export function MenuFilaCurso({ curso }: { curso: CursoResumen }) {
         tono="primario"
         icono={<CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />}
       />
-      {puedeCrear ? (
+      {!curso.eliminado && puedeCrear ? (
         <BotonAccionFila
           onClick={() => void duplicar()}
           disabled={duplicando}

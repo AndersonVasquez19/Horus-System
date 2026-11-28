@@ -80,7 +80,7 @@ async function atender(request: NextRequest, metodo: Metodo, { params }: Context
 
   const resultado = await llamarLaravel<unknown>(destino, opciones);
   const respuesta = resultado.ok ? jsonSinCache(resultado.datos, resultado.estado) : errorJson(resultado.estado, resultado.error);
-  if (!resultado.ok && resultado.estado === 429) respuesta.headers.set('Retry-After', '60');
+  if (!resultado.ok && resultado.estado === 429) respuesta.headers.set('Retry-After', resultado.retryAfter ?? '60');
 
   return cerrarSiExpiro(aplicarCookieSesion(respuesta, resultado.cookie), resultado.estado);
 }

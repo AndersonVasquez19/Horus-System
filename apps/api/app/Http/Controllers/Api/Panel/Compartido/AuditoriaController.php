@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Support\AuditoriaAcademica;
 use App\Support\ConsultaAuditoria;
 use App\Support\Entrada;
+use App\Support\HoraLocal;
 use App\Support\Panel\ConsultaListadoAuditoria;
 use App\Support\Panel\ExportacionListado;
 use App\Support\Panel\Listado;
@@ -99,7 +100,7 @@ final class AuditoriaController extends Controller implements HasMiddleware
 
             $filas = $consulta->lazyByIdDesc(500)->map(fn (AuditLog $log): array => [
                 $log->id,
-                $log->created_at->format('Y-m-d H:i:s'),
+                $log->created_at->copy()->timezone(HoraLocal::ZONA)->format('Y-m-d H:i:s'),
                 $log->user->name ?? 'Sistema',
                 $log->user->email ?? 'N/A',
                 $log->action,
@@ -152,7 +153,7 @@ final class AuditoriaController extends Controller implements HasMiddleware
                     'modelo_id' => $log->model_id,
                     'ip' => $log->ip_address,
                     'cambios' => $log->changes === null || $log->changes === [] ? null : $log->redactedChanges(),
-                    'fecha' => $log->created_at->format('Y-m-d H:i:s'),
+                    'fecha' => $log->created_at->copy()->timezone(HoraLocal::ZONA)->format('Y-m-d H:i:s'),
                 ], JSON_UNESCAPED_UNICODE);
 
                 echo ($primero ? '' : ",\n").$fila;

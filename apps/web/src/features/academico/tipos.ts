@@ -37,7 +37,7 @@ export interface ResumenAcademico {
     auditoria_reciente?: { id: number; fecha_local: string; usuario: string | null; accion: string; accion_etiqueta?: string }[];
   };
   salud_grupo?: {
-    cuotas_vencidas?: { obligacion: string; estudiante: string; telefono: string | null; concepto: string; vence: string; saldo: string }[];
+    cuotas_vencidas?: { obligacion: string; matricula_id?: number; estudiante: string; telefono: string | null; concepto: string; vence: string; saldo: string }[];
   };
 }
 
@@ -137,6 +137,11 @@ export interface EstudianteDetalle extends EstudianteResumen {
     curso: { id: number; codigo: string; nombre: string; enlace_grupo_whatsapp?: string | null } | null;
     estado: string;
     fecha: string | null;
+    /** Solo con permiso `pagos.ver`. */
+    estado_cobro?: 'pendiente' | 'parcial' | 'pagada' | 'sin_obligacion';
+    monto_total?: string | null;
+    pagado?: string | null;
+    saldo?: string | null;
   }[];
 }
 
@@ -352,6 +357,8 @@ export interface CertificadoResumen {
   anulado_en: string | null;
   anulado_por: string | null;
   motivo_anulacion: string | null;
+  correo_enviado_en?: string | null;
+  correo_error?: string | null;
 }
 
 // ---- Estudiante 360° ----

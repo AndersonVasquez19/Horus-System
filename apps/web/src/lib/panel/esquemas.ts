@@ -64,8 +64,12 @@ export const esquemaEstudiante = z.object({
 export type DatosEstudiante = z.infer<typeof esquemaEstudiante>;
 
 export const esquemaCurso = z.object({
-  codigo: obligatorio('Indica el código.', 20),
-  nombre: obligatorio('Indica el nombre.', 150),
+  codigo: obligatorio('Indica el código.', 20)
+    .min(2, 'El código debe tener al menos 2 caracteres.')
+    .refine((v) => /^[A-Za-z0-9_-]+$/.test(v), 'Solo letras, números, guiones y guion bajo.'),
+  nombre: obligatorio('Indica el nombre.', 150)
+    .min(3, 'El nombre debe tener al menos 3 caracteres.')
+    .refine((v) => !/[<>]/.test(v), 'No se permiten los caracteres < ni >.'),
   descripcion: obligatorio('Indica la descripción.', 5000),
   categoria: z.string().min(1),
   modalidad: z.string().min(1),
@@ -77,8 +81,14 @@ export const esquemaCurso = z.object({
     .trim()
     .min(1, 'Indica el precio.')
     .refine((v) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= LIMITE_PRECIO, `Precio válido: hasta 2 decimales y como máximo ${LIMITE_PRECIO}.`),
-  cupos_maximos: enteroPositivo('Indica los cupos máximos.'),
-  enlace_grupo_whatsapp: texto(255),
+  cupos_maximos: enteroPositivo('Indica los cupos máximos.').refine(
+    (v) => Number(v) <= 10,
+    'El máximo permitido por curso es 10 cupos.',
+  ),
+  enlace_grupo_whatsapp: texto(255).refine(
+    (v) => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,120}$/.test(v),
+    'Usa un enlace válido de grupo de WhatsApp (https://chat.whatsapp.com/...).',
+  ),
 });
 export type DatosCurso = z.infer<typeof esquemaCurso>;
 
@@ -91,8 +101,8 @@ export function crearEsquemaUsuario(edicion: boolean) {
     .object({
       name: obligatorio('Indica el nombre.', 255),
       email: obligatorio('Indica el correo.', 255).refine((v) => FORMA_CORREO.test(v), 'Escribe un correo válido.'),
-      password: z.string().max(255, 'Hasta 255 caracteres.'),
-      password_confirmation: z.string().max(255, 'Hasta 255 caracteres.'),
+      password: z.string().max(72, 'Hasta 72 caracteres.'),
+      password_confirmation: z.string().max(72, 'Hasta 72 caracteres.'),
       temporal: z.boolean(),
       roles: z.array(z.string()),
     })

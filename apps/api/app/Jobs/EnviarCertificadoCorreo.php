@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Services\CorreoCertificados;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
 
 /** Envía el correo de un certificado por la cola. Lleva solo el ID: ningún dato personal se serializa. */
-class EnviarCertificadoCorreo implements ShouldQueue
+class EnviarCertificadoCorreo implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
@@ -18,7 +19,14 @@ class EnviarCertificadoCorreo implements ShouldQueue
 
     public int $tries = 4;
 
+    public int $uniqueFor = 120;
+
     public function __construct(public int $certificadoId) {}
+
+    public function uniqueId(): string
+    {
+        return 'certificado-correo-'.$this->certificadoId;
+    }
 
     /** @return list<int> */
     public function backoff(): array

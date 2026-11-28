@@ -143,7 +143,7 @@ class RespaldoController extends Controller implements HasMiddleware
             'historial' => $historial,
             'es_respaldo_restaurable' => false,
             'aviso' => 'Resumen de la información principal del sistema. No incluye contraseñas ni claves de acceso y no permite restaurar el sistema.',
-        ]]);
+        ]])->header('Cache-Control', 'no-store, private');
     }
 
     /**
@@ -238,7 +238,11 @@ class RespaldoController extends Controller implements HasMiddleware
             ]);
 
             $respuesta = response()
-                ->download($zipPath, $nombre, ['Content-Type' => 'application/zip'])
+                ->download($zipPath, $nombre, [
+                    'Content-Type' => 'application/zip',
+                    'Cache-Control' => 'no-store, private',
+                    'X-Content-Type-Options' => 'nosniff',
+                ])
                 ->deleteFileAfterSend(true);
             $entregable = true;
 

@@ -78,8 +78,8 @@ class GestionAprobaciones
             $solicitud->update([
                 'titulo' => $datos['titulo'],
                 'descripcion' => $datos['descripcion'] ?? null,
-                'comentario' => $datos['comentario'] ?? $solicitud->comentario,
-                'referencia' => $datos['referencia'] ?? $solicitud->referencia,
+                'comentario' => array_key_exists('comentario', $datos) ? $datos['comentario'] : $solicitud->comentario,
+                'referencia' => array_key_exists('referencia', $datos) ? $datos['referencia'] : $solicitud->referencia,
             ]);
 
             $this->auditar('aprobacion_actualizada', $solicitud, $actor, $solicitud->estado, $solicitud->estado, 'actualizar');

@@ -71,7 +71,7 @@ final class AprobacionController extends Controller implements HasMiddleware
     public function exportar(Request $request): StreamedResponse|BinaryFileResponse
     {
         [$consulta, $filtros] = $this->consultaFiltrada($request);
-        $filas = $consulta->limit(self::LIMITE_EXPORTACION)->get()->map(fn (AprobacionInterna $a): array => [
+        $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (AprobacionInterna $a): array => [
             $a->id,
             $a->titulo,
             $a->tipo,
@@ -101,7 +101,7 @@ final class AprobacionController extends Controller implements HasMiddleware
         $usuario = $this->usuario($request);
         $filtros = [
             'estado' => ListFilter::in($request, 'estado', AprobacionInterna::ESTADOS),
-            'tipo' => ListFilter::in($request, 'tipo', AprobacionInterna::TIPOS_PERMITIDOS),
+            'tipo' => ListFilter::in($request, 'tipo', array_keys(AprobacionInterna::TIPOS_AUTORIDAD)),
             'alcance' => ListFilter::in($request, 'alcance', ['para_mi', 'mias', 'todas']),
             'busqueda' => ListFilter::text($request, 'busqueda'),
         ];

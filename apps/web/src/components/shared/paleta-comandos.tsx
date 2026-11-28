@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowRight, Award, BookOpen, Calendar, CreditCard, FileBarChart, GraduationCap, LayoutDashboard, Search, UserPlus, Users, X } from 'lucide-react';
+import { ArrowRight, Award, BookOpen, Calendar, FileBarChart, GraduationCap, LayoutDashboard, Search, UserPlus, Users, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useSesionPanel } from './sesion-panel-contexto';
 import { useOperacionPanel } from './use-operacion-panel';
 
 interface ResultadoGrupo {
@@ -11,38 +12,41 @@ interface ResultadoGrupo {
   matriculas?: { id: number; texto: string; detalle: string }[];
   ediciones?: { identificador: string; texto: string; detalle: string }[];
   certificados?: { codigo: string; texto: string; detalle: string }[];
-  pagos?: { identificador: string; texto: string; detalle: string }[];
 }
 
-const ATAJOS = [
+const ATAJOS: readonly { etiqueta: string; href: string; palabras: string; icono: typeof LayoutDashboard; permiso?: string }[] = [
   { etiqueta: 'Tablero académico', href: '/admin/academico', palabras: 'tablero inicio resumen', icono: LayoutDashboard },
-  { etiqueta: 'Nueva matrícula', href: '/admin/academico/matriculas/nueva', palabras: 'nueva matricula inscribir', icono: UserPlus },
-  { etiqueta: 'Matrículas', href: '/admin/academico/matriculas', palabras: 'matriculas inscripciones', icono: GraduationCap },
-  { etiqueta: 'Pagos y deudores', href: '/admin/academico/pagos', palabras: 'pagos caja yape cuotas cobros deudores', icono: CreditCard },
-  { etiqueta: 'Certificados', href: '/admin/academico/certificados', palabras: 'certificados diplomas codigo', icono: Award },
-  { etiqueta: 'Estudiantes', href: '/admin/academico/estudiantes', palabras: 'estudiantes alumnos dni', icono: Users },
-  { etiqueta: 'Cursos', href: '/admin/academico/cursos', palabras: 'cursos catalogo', icono: BookOpen },
-  { etiqueta: 'Ediciones', href: '/admin/academico/convocatorias', palabras: 'ediciones convocatorias horarios sesiones', icono: Calendar },
-  { etiqueta: 'Reportes', href: '/admin/academico/reportes', palabras: 'reportes excel pdf', icono: FileBarChart },
-] as const;
+  { etiqueta: 'Nueva matrícula', href: '/admin/academico/matriculas/nueva', palabras: 'nueva matricula inscribir pago comprobante', icono: UserPlus, permiso: 'matriculas.crear' },
+  { etiqueta: 'Matrículas', href: '/admin/academico/matriculas', palabras: 'matriculas inscripciones pagos saldo comprobantes', icono: GraduationCap, permiso: 'matriculas.ver' },
+  { etiqueta: 'Certificados', href: '/admin/academico/certificados', palabras: 'certificados diplomas codigo', icono: Award, permiso: 'certificados.ver' },
+  { etiqueta: 'Estudiantes', href: '/admin/academico/estudiantes', palabras: 'estudiantes alumnos dni', icono: Users, permiso: 'estudiantes.ver' },
+  { etiqueta: 'Cursos', href: '/admin/academico/cursos', palabras: 'cursos catalogo', icono: BookOpen, permiso: 'cursos.ver' },
+  { etiqueta: 'Ediciones', href: '/admin/academico/convocatorias', palabras: 'ediciones convocatorias horarios', icono: Calendar, permiso: 'convocatorias.ver' },
+  { etiqueta: 'Reportes', href: '/admin/academico/reportes', palabras: 'reportes excel pdf recaudacion', icono: FileBarChart, permiso: 'reportes.ver' },
+];
 
 /**
  * Paleta de comandos global (`Ctrl + K` / `Cmd + K`): atajos de navegación + búsqueda en vivo
- * por DNI, nombre, teléfono, matrícula, edición o número de operación Yape.
+ * por DNI, nombre, teléfono, matrícula o edición.
  */
 export function PaletaComandos() {
   const router = useRouter();
+  const { permisos } = useSesionPanel();
   const { ejecutar } = useOperacionPanel();
   const [abierto, setAbierto] = useState(false);
   const [consulta, setConsulta] = useState('');
   const [resultados, setResultados] = useState<ResultadoGrupo | null>(null);
+  const [errorBusqueda, setErrorBusqueda] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const secuenciaRef = useRef(0);
 
   const cerrar = () => {
+    secuenciaRef.current += 1;
     setAbierto(false);
     setConsulta('');
     setResultados(null);
+    setErrorBusqueda(null);
     setBuscando(false);
   };
 
@@ -52,19 +56,21 @@ export function PaletaComandos() {
         e.preventDefault();
         setAbierto((v) => {
           if (v) {
+            secuenciaRef.current += 1;
             setConsulta('');
             setResultados(null);
+            setErrorBusqueda(null);
             setBuscando(false);
           }
           return !v;
         });
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && abierto) {
         cerrar();
       }
     };
     window.addEventListener('keydown', manejarTecla);
     return () => window.removeEventListener('keydown', manejarTecla);
-  }, []);
+  }, [abierto]);
 
   useEffect(() => {
     if (abierto) {
@@ -80,12 +86,18 @@ export function PaletaComandos() {
       return;
     }
 
+    const idConsulta = ++secuenciaRef.current;
     const timer = setTimeout(async () => {
       setBuscando(true);
+      setErrorBusqueda(null);
       const r = await ejecutar<{ data: { grupos: ResultadoGrupo } }>(`academico/busqueda?q=${encodeURIComponent(limpio)}`, 'GET');
+      if (idConsulta !== secuenciaRef.current) return;
       setBuscando(false);
       if (r.ok) {
         setResultados(r.datos.data.grupos);
+      } else {
+        setResultados(null);
+        setErrorBusqueda(r.error.message);
       }
     }, 220);
 
@@ -97,9 +109,18 @@ export function PaletaComandos() {
     router.push(href);
   };
 
+  const atajosPermitidos = ATAJOS.filter((a) => !a.permiso || permisos.includes(a.permiso));
   const atajosFiltrados = consulta.trim() === ''
-    ? ATAJOS
-    : ATAJOS.filter((a) => `${a.etiqueta} ${a.palabras}`.toLowerCase().includes(consulta.trim().toLowerCase()));
+    ? atajosPermitidos
+    : atajosPermitidos.filter((a) => `${a.etiqueta} ${a.palabras}`.toLowerCase().includes(consulta.trim().toLowerCase()));
+
+  const totalResultados = resultados
+    ? (resultados.estudiantes?.length ?? 0)
+      + (resultados.cursos?.length ?? 0)
+      + (resultados.matriculas?.length ?? 0)
+      + (resultados.ediciones?.length ?? 0)
+      + (resultados.certificados?.length ?? 0)
+    : 0;
 
   return (
     <>
@@ -175,8 +196,9 @@ export function PaletaComandos() {
               ) : null}
 
               {buscando ? <p className="text-xs text-panel-muted">Buscando en el sistema…</p> : null}
+              {errorBusqueda ? <p role="alert" className="text-xs text-estado-error">{errorBusqueda}</p> : null}
 
-              {resultados ? (
+              {resultados && totalResultados > 0 ? (
                 <div className="space-y-3">
                   {resultados.estudiantes?.length ? (
                     <GrupoResultados titulo="Estudiantes" items={resultados.estudiantes.map((e) => ({ clave: `e-${e.id}`, texto: e.texto, detalle: e.detalle, href: `/admin/academico/estudiantes/${e.id}` }))} onElegir={ir} />
@@ -193,10 +215,11 @@ export function PaletaComandos() {
                   {resultados.certificados?.length ? (
                     <GrupoResultados titulo="Certificados" items={resultados.certificados.map((c) => ({ clave: `cert-${c.codigo}`, texto: c.texto, detalle: c.detalle, href: `/admin/academico/certificados?buscar=${encodeURIComponent(c.codigo)}` }))} onElegir={ir} />
                   ) : null}
-                  {resultados.pagos?.length ? (
-                    <GrupoResultados titulo="Pagos / Operaciones" items={resultados.pagos.map((p, idx) => ({ clave: `p-${p.identificador}-${idx}`, texto: p.texto, detalle: p.detalle, href: `/admin/academico/pagos/${p.identificador}` }))} onElegir={ir} />
-                  ) : null}
                 </div>
+              ) : null}
+
+              {!buscando && !errorBusqueda && consulta.trim().length >= 2 && atajosFiltrados.length === 0 && totalResultados === 0 ? (
+                <p className="py-6 text-center text-sm text-panel-muted">No se encontraron resultados para «{consulta.trim()}».</p>
               ) : null}
             </div>
           </div>

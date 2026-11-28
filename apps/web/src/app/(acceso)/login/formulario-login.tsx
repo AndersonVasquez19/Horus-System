@@ -85,7 +85,13 @@ export function FormularioLogin() {
         maxLength={255}
         placeholder="tu@correo.com"
         value={email}
-        onChange={(evento) => setEmail(evento.target.value)}
+        onChange={(evento) => {
+          setEmail(evento.target.value);
+          if (requiere2fa) {
+            setRequiere2fa(false);
+            setCodigo2fa('');
+          }
+        }}
         error={errorEmail}
         icono={<Mail className="h-4 w-4" />}
       />
@@ -113,6 +119,7 @@ export function FormularioLogin() {
           etiqueta="Código de verificación en dos pasos (2FA)"
           type="text"
           name="codigo_2fa"
+          required
           autoComplete="one-time-code"
           inputMode="text"
           autoCapitalize="none"

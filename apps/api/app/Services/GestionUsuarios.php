@@ -221,6 +221,9 @@ final class GestionUsuarios
             $objetivo = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
             $this->adminProtection->assertCanModifyUser($alcance, $objetivo, 'usuario.invitar');
+            if ($objetivo->estaDadoDeBaja()) {
+                throw ValidationException::withMessages(['usuario' => 'No puedes enviar enlace de acceso a una cuenta dada de baja.']);
+            }
             if ($objetivo->estaSuspendido()) {
                 throw ValidationException::withMessages(['usuario' => 'No puedes enviar enlace de acceso a una cuenta suspendida.']);
             }
@@ -235,6 +238,7 @@ final class GestionUsuarios
             $objetivo->notify(new RestablecerContrasenaWebNotification($token));
         } catch (Throwable) {
             Log::warning('auth.user_invite', ['outcome' => 'delivery_failed']);
+            abort(503, 'No se pudo enviar el correo de invitación. Revisa la configuración de correo e inténtalo de nuevo.');
         }
     }
 

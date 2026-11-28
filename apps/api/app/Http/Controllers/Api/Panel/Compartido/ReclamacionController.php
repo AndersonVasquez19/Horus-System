@@ -201,7 +201,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
     public function asignarLote(Request $request): JsonResponse
     {
         $datos = $request->validate([
-            'identificadores' => ['required', 'array', 'min:1', 'max:50'],
+            'identificadores' => ['required', 'array', 'min:1', 'max:100'],
             'identificadores.*' => ['required', 'uuid'],
             'responsable_id' => ['nullable', 'integer', 'min:1'],
         ]);

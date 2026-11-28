@@ -184,6 +184,7 @@ final class ReporteController extends Controller implements HasMiddleware
             'report_pdf_exported',
             fn (string $archivo) => $pdf->save($archivo),
             [...$this->reportes->filtrosAuditados($request), 'tipo' => $tipo, 'completo' => true],
+            $tipo === 'cobranza' ? 'reporte-pagos' : 'reporte-matriculas',
         );
     }
 

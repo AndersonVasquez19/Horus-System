@@ -180,9 +180,11 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             ->middleware('throttle:admin-heavy-read')->name('convocatorias.matricula-masiva.vista-previa');
         Route::post('convocatorias/{identificador}/matricula-masiva', [Academico\MatriculaMasivaController::class, 'confirmar'])
             ->middleware('throttle:admin-write')->name('convocatorias.matricula-masiva.confirmar');
-        Route::get('convocatorias/{identificador}/lista-espera',[Academico\ListaEsperaController::class, 'index'])->name('convocatorias.lista-espera.index');
-        Route::post('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'store'])->name('convocatorias.lista-espera.store');
-        Route::delete('convocatorias/{identificador}/lista-espera/{entrada}', [Academico\ListaEsperaController::class, 'destroy'])->whereUuid('entrada')->name('convocatorias.lista-espera.destroy');
+        Route::get('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'index'])->name('convocatorias.lista-espera.index');
+        Route::post('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'store'])
+            ->middleware('throttle:admin-write')->name('convocatorias.lista-espera.store');
+        Route::delete('convocatorias/{identificador}/lista-espera/{entrada}', [Academico\ListaEsperaController::class, 'destroy'])
+            ->middleware('throttle:admin-write')->whereUuid('entrada')->name('convocatorias.lista-espera.destroy');
         Route::post('convocatorias/{identificador}/lista-aula/pdf', [Academico\ConvocatoriaController::class, 'listaAulaPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.lista-aula.pdf');
         Route::post('convocatorias/{identificador}/contactos/csv', [Academico\ConvocatoriaController::class, 'contactosCsv'])
@@ -226,7 +228,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::get('pagos/transacciones/{transaccion}/comprobante', [Academico\PagoController::class, 'verComprobante'])->middleware('throttle:comprobante-ver')->name('pagos.comprobante.ver');
         Route::post('pagos/exportar', [Academico\PagoController::class, 'exportar'])->middleware('throttle:admin-export')->name('pagos.exportar');
         Route::get('pagos/obligaciones/{obligacion}',[Academico\PagoController::class, 'show'])->name('pagos.obligaciones.show');
-        Route::get('pagos/obligaciones/{obligacion}/recibo', [Academico\PagoController::class, 'recibo'])->name('pagos.obligaciones.recibo');
+        Route::get('pagos/obligaciones/{obligacion}/recibo', [Academico\PagoController::class, 'recibo'])
+            ->middleware('throttle:admin-export')->name('pagos.obligaciones.recibo');
         Route::get('matriculas/{matricula}/obligacion', [Academico\PagoController::class, 'deMatricula'])->whereNumber('matricula')->name('pagos.obligaciones.matricula');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('matriculas/{matricula}/obligacion', [Academico\PagoController::class, 'crearObligacion'])->whereNumber('matricula')->name('pagos.obligaciones.store');

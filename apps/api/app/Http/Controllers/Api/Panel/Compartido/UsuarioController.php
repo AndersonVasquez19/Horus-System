@@ -68,7 +68,7 @@ final class UsuarioController extends Controller implements HasMiddleware
     public function exportar(Request $request): StreamedResponse|BinaryFileResponse
     {
         [$consulta, $filtros] = $this->consultaFiltrada($request);
-        $filas = $consulta->limit(self::LIMITE_EXPORTACION)->get()->map(fn (User $u): array => [
+        $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (User $u): array => [
             $u->id,
             $u->name,
             $u->email,

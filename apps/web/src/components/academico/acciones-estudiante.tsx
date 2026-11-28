@@ -54,8 +54,10 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
   const puedeEditar = usePuede('estudiantes.editar');
   const puedeEliminar = usePuede('estudiantes.eliminar');
   const puedeRestaurar = usePuede('estudiantes.restaurar');
+  const puedeMatriculas = usePuede('matriculas.ver');
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [descargandoPdf, setDescargandoPdf] = useState(false);
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -84,6 +86,22 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
 
   return (
     <>
+      {puedeMatriculas ? (
+        <Boton
+          variante="fantasma"
+          icono={<FileText className="h-4 w-4" aria-hidden="true" />}
+          cargando={descargandoPdf}
+          onClick={async () => {
+            if (descargandoPdf) return;
+            setDescargandoPdf(true);
+            const r = await descargar(`academico/estudiantes/${estudiante.id}/historial/pdf`);
+            setDescargandoPdf(false);
+            mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Historial académico descargado en PDF.' : r.error.message);
+          }}
+        >
+          Historial PDF
+        </Boton>
+      ) : null}
       {estudiante.eliminado ? (
         puedeRestaurar ? (
           <Boton variante="secundario" icono={<ArchiveRestore className="h-4 w-4" aria-hidden="true" />} onClick={() => setConfirmacion('restaurar')}>
@@ -92,16 +110,6 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
         ) : null
       ) : (
         <>
-          <Boton
-            variante="fantasma"
-            icono={<FileText className="h-4 w-4" aria-hidden="true" />}
-            onClick={async () => {
-              const r = await descargar(`academico/estudiantes/${estudiante.id}/historial/pdf`);
-              mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Historial académico descargado en PDF.' : r.error.message);
-            }}
-          >
-            Historial PDF
-          </Boton>
           {enlaceWaMe(estudiante.telefono) ? (
             <a
               href={enlaceWaMe(estudiante.telefono) ?? '#'}

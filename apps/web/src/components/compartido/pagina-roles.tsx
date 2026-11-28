@@ -67,10 +67,10 @@ async function Roles({ tono }: { tono: TonoUi }) {
                   </div>
                   <Insignia color={rol.tipo === 'principal' ? 'azul' : 'gris'}>{TIPOS[rol.tipo]}</Insignia>
                 </div>
-                {rol.permisos.length === 0 ? (
+                {visibles.length === 0 ? (
                   <p className="text-sm text-panel-muted">Sin permisos</p>
                 ) : (
-                  <details className="rounded-lg border border-panel-border bg-panel-bg/60 p-3" open={rol.permisos.length <= 16}>
+                  <details className="rounded-lg border border-panel-border bg-panel-bg/60 p-3" open={visibles.length <= 16}>
                     <summary className="cursor-pointer select-none text-xs font-semibold text-panel-text">
                       Ver permisos por módulo ({grupos.length} {grupos.length === 1 ? 'módulo' : 'módulos'})
                     </summary>

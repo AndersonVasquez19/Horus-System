@@ -36,7 +36,7 @@ final class Estudiante360Controller extends Controller implements HasMiddleware
         /** @var User $actor */
         $actor = $request->user();
 
-        return response()->json(['data' => $this->vista->lineaDeTiempo(Estudiante::query()->findOrFail($estudiante), $actor)])
+        return response()->json(['data' => $this->vista->lineaDeTiempo(Estudiante::withTrashed()->findOrFail($estudiante), $actor)])
             ->header('Cache-Control', 'no-store, private');
     }
 

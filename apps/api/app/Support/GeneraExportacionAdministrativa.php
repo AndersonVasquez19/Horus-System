@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Models\AuditLog;
+use App\Support\HoraLocal;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -29,6 +31,7 @@ trait GeneraExportacionAdministrativa
      */
     private const COLUMNAS_PERSONALES = [
         'reclamaciones' => [
+            'nombres', 'apellidos',
             'tipo_documento', 'numero_documento', 'domicilio', 'telefono', 'email',
             'representante_nombre', 'representante_domicilio', 'representante_telefono', 'representante_email',
             'detalle', 'pedido', 'respuesta',
@@ -172,10 +175,10 @@ trait GeneraExportacionAdministrativa
             if ($columns !== []) {
                 $consulta = DB::table($table)->select($columns);
                 if ($desde !== null) {
-                    $consulta->whereDate('created_at', '>=', $desde);
+                    $consulta->where('created_at', '>=', Carbon::parse($desde, HoraLocal::ZONA)->startOfDay()->utc());
                 }
                 if ($hasta !== null) {
-                    $consulta->whereDate('created_at', '<=', $hasta);
+                    $consulta->where('created_at', '<=', Carbon::parse($hasta, HoraLocal::ZONA)->endOfDay()->utc());
                 }
                 foreach ($consulta->cursor() as $row) {
                     fputcsv($handle, $this->csvRow($table, $columns, $row));

@@ -285,7 +285,7 @@ export function FormularioMatricula({
       if (capturaObligatoria) {
         const errArchivo = validarCaptura(captura);
         if (errArchivo) {
-          setErrorCaptura('Adjunta el comprobante (obligatorio para Yape y Plin).');
+          setErrorCaptura(captura === null ? 'Adjunta el comprobante (obligatorio para Yape y Plin).' : errArchivo);
           return;
         }
       } else if (captura !== null) {

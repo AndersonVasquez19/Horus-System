@@ -14,7 +14,7 @@ import { Boton } from '@/components/shared/ui/boton';
 import { Campo } from '@/components/shared/ui/campo';
 import { Dialogo } from '@/components/shared/ui/dialogo';
 import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
-import { IMPORTE, MAX_CAPTURA } from '@/lib/panel/captura';
+import { ACEPTA_CAPTURA, IMPORTE, validarCaptura } from '@/lib/panel/captura';
 import { hoyLima } from '@/lib/panel/formato';
 import { copiarAlPortapapeles, mensajeBienvenidaMatricula } from '@/lib/panel/whatsapp-plantillas';
 
@@ -31,13 +31,6 @@ interface Props {
   disponible: boolean;
   /** Texto de apoyo con el precio del curso, p. ej. «S/ 250.00». */
   precio?: string;
-}
-
-function validarCaptura(archivo: File | null): string | null {
-  if (archivo === null) return 'Adjunta la captura del comprobante de Yape.';
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(archivo.type)) return 'Sube una captura en JPG, PNG o WebP.';
-  if (archivo.size > MAX_CAPTURA) return 'La captura no puede pasar de 3 MB.';
-  return null;
 }
 
 /**
@@ -70,7 +63,7 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
   const [captura, setCaptura] = useState<File | null>(null);
   const [errorCaptura, setErrorCaptura] = useState<string | undefined>();
   const [alertaReferencia, setAlertaReferencia] = useState<string | null>(null);
-  const [creada, setCreada] = useState<{ obligacion: string } | null>(null);
+  const [creada, setCreada] = useState<{ matriculaId: number; mensaje: string } | null>(null);
   // Una intención = una clave: si la red falla y se reintenta, Laravel devuelve lo ya creado sin duplicar nada.
   const clave = useRef(crypto.randomUUID());
 
@@ -92,7 +85,7 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
       setErrorEstudiante(undefined);
       setErrorCaptura(undefined);
       const sinEstudiante = estudiante === null ? 'Selecciona el estudiante.' : undefined;
-      const sinCaptura = validarCaptura(captura) ?? undefined;
+      const sinCaptura = validarCaptura(captura, true) ?? undefined;
       if (sinEstudiante || sinCaptura || estudiante === null || captura === null) {
         setErrorEstudiante(sinEstudiante);
         setErrorCaptura(sinCaptura);
@@ -106,27 +99,26 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
       if (d.referencia !== '') formulario.append('referencia', d.referencia);
       formulario.append('_clave', clave.current);
       formulario.append('imagen', captura);
-      return subir<{ message: string; data: { obligacion: string } }>('academico/matriculas/con-pago', formulario);
+      return subir<{ message: string; data: { matricula_id: number; obligacion: string } }>('academico/matriculas/con-pago', formulario);
     },
     onExito: (r) => {
       mostrar('exito', r.message);
-      setCreada({ obligacion: r.data.obligacion });
+      setCreada({ matriculaId: r.data.matricula_id, mensaje: r.message });
       router.refresh();
     },
   });
 
   const refActual = f.form.watch('referencia');
+  const refLimpia = (refActual ?? '').trim();
   useEffect(() => {
-    const limpio = (refActual ?? '').trim();
-    if (limpio.length < 3) {
-      setAlertaReferencia(null);
-      return;
-    }
+    if (refLimpia.length < 3) return;
+    let cancelado = false;
     const timer = setTimeout(async () => {
       const r = await ejecutar<{ data: { duplicada: boolean; coincidencias: { matricula_id: number; fecha_pago: string }[] } }>(
-        `academico/pagos/verificar-referencia?referencia=${encodeURIComponent(limpio)}`,
+        `academico/pagos/verificar-referencia?referencia=${encodeURIComponent(refLimpia)}`,
         'GET',
       );
+      if (cancelado) return;
       if (r.ok && r.datos.data.duplicada) {
         const primera = r.datos.data.coincidencias[0];
         setAlertaReferencia(
@@ -138,13 +130,18 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
         setAlertaReferencia(null);
       }
     }, 350);
-    return () => clearTimeout(timer);
-  }, [ejecutar, refActual]);
+    return () => {
+      cancelado = true;
+      clearTimeout(timer);
+    };
+  }, [ejecutar, refLimpia]);
+
+  const alertaVisible = refLimpia.length >= 3 ? alertaReferencia : null;
 
   if (creada) {
     return (
       <div className="space-y-4">
-        <Alerta tipo="exito">La matrícula quedó registrada, pagada y con su comprobante.</Alerta>
+        <Alerta tipo="exito">{creada.mensaje}</Alerta>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Boton
             variante="fantasma"
@@ -161,7 +158,7 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
           >
             Copiar bienvenida
           </Boton>
-          <Link href={`/admin/academico/pagos/${creada.obligacion}`} className="text-sm font-semibold text-academico-700 hover:underline sm:self-center">Ver el pago</Link>
+          <Link href={`/admin/academico/matriculas/${creada.matriculaId}`} className="text-sm font-semibold text-academico-700 hover:underline sm:self-center">Ver matrícula</Link>
           <Boton onClick={onCerrar}>Cerrar</Boton>
         </div>
       </div>
@@ -171,6 +168,7 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
   return (
     <form onSubmit={f.enviar} noValidate className="space-y-4">
       {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
+      {f.hayErroresDeCampo && !f.errorGeneral ? <Alerta tipo="error">Revisa los campos marcados antes de continuar.</Alerta> : null}
       <SelectorRemoto
         etiqueta="Estudiante"
         valor={estudiante}
@@ -181,17 +179,20 @@ function Formulario({ convocatoria, precio, onOcupado, onCerrar }: { convocatori
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Importe (S/)" inputMode="decimal" {...f.registro('monto')} error={f.error('monto')} ayuda={precio ? `Vacío = precio del curso (${precio}).` : 'Vacío = precio del curso.'} />
-        <Campo etiqueta="Fecha del pago" type="date" {...f.registro('fecha_pago')} error={f.error('fecha_pago')} />
+        <Campo etiqueta="Fecha del pago" type="date" max={hoyLima()} {...f.registro('fecha_pago')} error={f.error('fecha_pago')} />
       </div>
       <Campo etiqueta="Código de operación Yape (opcional)" {...f.registro('referencia')} error={f.error('referencia')} />
-      {alertaReferencia ? <Alerta tipo="aviso">{alertaReferencia}</Alerta> : null}
+      {alertaVisible ? <Alerta tipo="aviso">{alertaVisible}</Alerta> : null}
       <Campo
-        etiqueta="Captura del comprobante de Yape"
+        etiqueta="Comprobante de pago (Yape)"
         type="file"
-        accept="image/jpeg,image/png,image/webp"
-        onChange={(e) => setCaptura(e.target.files?.[0] ?? null)}
-        error={errorCaptura}
-        ayuda="JPG, PNG o WebP de hasta 3 MB. Es obligatoria."
+        accept={ACEPTA_CAPTURA}
+        onChange={(e) => {
+          setCaptura(e.target.files?.[0] ?? null);
+          setErrorCaptura(undefined);
+        }}
+        error={errorCaptura ?? f.error('imagen' as never)}
+        ayuda="JPG, PNG, WebP o PDF de hasta 3 MB. Es obligatorio."
       />
       <div className="pie-acciones">
         <Boton variante="secundario" onClick={onCerrar} disabled={f.guardando}>Cancelar</Boton>

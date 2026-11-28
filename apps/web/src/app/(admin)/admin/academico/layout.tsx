@@ -16,7 +16,6 @@ const NAVEGACION: ModeloNavegacion = [
     etiqueta: 'Operación diaria',
     elementos: [
       { id: 'matriculas', etiqueta: 'Matrículas', href: '/admin/academico/matriculas', icono: 'matriculas', permisosRequeridos: ['matriculas.ver'] },
-      { id: 'pagos', etiqueta: 'Pagos y deudores', href: '/admin/academico/pagos', icono: 'pagos', permisosRequeridos: ['pagos.ver'] },
       { id: 'certificados', etiqueta: 'Certificados', href: '/admin/academico/certificados', icono: 'certificados', permisosRequeridos: ['certificados.ver'] },
     ],
   },

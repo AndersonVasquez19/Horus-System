@@ -20,10 +20,15 @@ class ReportMatriculasRequest extends FormRequest
     /** @return array<string, list<string|In|Exists>> */
     public function rules(): array
     {
+        $esCobranza = $this->input('tipo') === 'cobranza';
+        $estadosPermitidos = $esCobranza
+            ? ['pendiente', 'parcial', 'pagada', 'anulada', 'vigente']
+            : ['pendiente', 'pagada', 'anulada'];
+
         return [
             'tipo' => ['nullable', Rule::in(['matriculas', 'cobranza'])],
             'busqueda' => ['nullable', 'string', 'max:200'],
-            'estado' => ['nullable', Rule::in(['pendiente', 'pagada', 'anulada', 'parcial', 'vigente'])],
+            'estado' => ['nullable', Rule::in($estadosPermitidos)],
             'curso_id' => ['nullable', 'integer', Rule::exists('cursos', 'id')],
             'eliminados' => ['nullable', 'boolean'],
             'completo' => ['nullable', 'boolean'],

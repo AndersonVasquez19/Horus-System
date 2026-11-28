@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { useForm, type DefaultValues, type FieldValues, type Path } from 'react-hook-form';
 import type { ZodType, ZodTypeDef } from 'zod';
 import { errorDeCampo, type ResultadoBff } from '@/lib/panel/cliente';
@@ -30,25 +30,34 @@ export function useFormularioPanel<T extends FieldValues, R>({ esquema, valores,
   const form = useForm<T>({ resolver: zodResolver(esquema), defaultValues: valores, mode: 'onSubmit' });
   const [errorServidor, setErrorServidor] = useState<ErrorPanel | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const enviandoRef = useRef(false);
 
-  const enviarFormulario = form.handleSubmit(async (datos) => {
-    setGuardando(true);
-    onOcupado?.(true);
-    setErrorServidor(null);
-    let resultado: ResultadoBff<R> | null = null;
-    try {
-      resultado = await enviar(datos);
-    } catch {
-      // Un fallo inesperado no debe dejar el diálogo bloqueado (también bloquea Escape).
-      setErrorServidor({ message: 'No se pudo completar la operación. Inténtalo de nuevo.', code: 'error_inesperado' });
-    } finally {
-      setGuardando(false);
-      onOcupado?.(false);
+  const enviarFormulario = (evento?: FormEvent<HTMLFormElement>) => {
+    if (enviandoRef.current) {
+      evento?.preventDefault();
+      return Promise.resolve();
     }
-    if (!resultado) return;
-    if (resultado.ok) onExito(resultado.datos);
-    else setErrorServidor(resultado.error);
-  });
+    return form.handleSubmit(async (datos) => {
+      enviandoRef.current = true;
+      setGuardando(true);
+      onOcupado?.(true);
+      setErrorServidor(null);
+      let resultado: ResultadoBff<R> | null = null;
+      try {
+        resultado = await enviar(datos);
+      } catch {
+        // Un fallo inesperado no debe dejar el diálogo bloqueado (también bloquea Escape).
+        setErrorServidor({ message: 'No se pudo completar la operación. Inténtalo de nuevo.', code: 'error_inesperado' });
+      } finally {
+        enviandoRef.current = false;
+        setGuardando(false);
+        onOcupado?.(false);
+      }
+      if (!resultado) return;
+      if (resultado.ok) onExito(resultado.datos);
+      else setErrorServidor(resultado.error);
+    })(evento);
+  };
 
   /** Mensaje del campo: primero el del navegador, luego el que devolvió Laravel. */
   const error = (campo: Path<T>): string | undefined => {

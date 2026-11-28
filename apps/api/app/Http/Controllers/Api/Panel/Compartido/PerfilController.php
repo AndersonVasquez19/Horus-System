@@ -238,7 +238,7 @@ final class PerfilController extends Controller
 
     public function iniciar2fa(Request $request): JsonResponse
     {
-        $this->validarClave($request);
+        $this->validarClave($request, 'configurar la verificación en dos pasos');
         /** @var User $actual */
         $actual = $request->user();
         $secreto = Totp::generarSecreto();
@@ -346,12 +346,12 @@ final class PerfilController extends Controller
         return response()->json(['message' => 'Verificación en dos pasos desactivada.']);
     }
 
-    private function validarClave(Request $request): void
+    private function validarClave(Request $request, string $motivo = 'continuar'): void
     {
         $request->validate([
             'current_password' => ['required', 'string', 'current_password'],
         ], [
-            'current_password.required' => 'Escribe tu contraseña actual para cerrar sesiones.',
+            'current_password.required' => "Escribe tu contraseña actual para {$motivo}.",
             'current_password.current_password' => 'La contraseña actual no es correcta.',
         ]);
     }

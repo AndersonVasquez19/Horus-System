@@ -54,6 +54,12 @@ class Curso extends Model
         return $this->hasMany(Matricula::class);
     }
 
+    /** @return HasMany<Convocatoria, $this> */
+    public function convocatorias(): HasMany
+    {
+        return $this->hasMany(Convocatoria::class);
+    }
+
     /** @return HasOne<CursoPublicacion, $this> */
     public function publicacion(): HasOne
     {

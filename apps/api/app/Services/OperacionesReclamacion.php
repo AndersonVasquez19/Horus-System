@@ -96,6 +96,10 @@ final class OperacionesReclamacion
         }
 
         return array_values(User::permission('reclamaciones.ver')
+            ->whereNull('deleted_at')
+            ->where(function ($q): void {
+                $q->whereNull('bloqueado_hasta')->orWhere('bloqueado_hasta', '<=', now());
+            })
             ->role(RolesAndPermissionsSeeder::STAFF_ROLES)
             ->orderBy('name')
             ->get(['id', 'name'])

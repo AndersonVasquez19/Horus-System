@@ -70,6 +70,8 @@ export const ETIQUETAS = {
     curso_restaurado: 'Curso restaurado',
     curso_publicado: 'Ficha pública autorizada',
     curso_despublicado: 'Ficha pública retirada',
+    curso_publicacion_imagen_actualizada: 'Imagen de ficha pública actualizada',
+    curso_publicacion_imagen_eliminada: 'Imagen de ficha pública eliminada',
   },
   campoCurso: {
     codigo: 'código',
@@ -83,6 +85,7 @@ export const ETIQUETAS = {
     cupos_maximos: 'cupos',
     cupos_disponibles: 'cupos disponibles',
     estado: 'estado',
+    enlace_grupo_whatsapp: 'grupo de WhatsApp',
   },
   efectoCupo: { ocupa: 'Ocupó un cupo', libera: 'Liberó un cupo', traslada: 'Trasladó el cupo', ninguno: 'Sin efecto en cupos' },
   campoMatricula: {

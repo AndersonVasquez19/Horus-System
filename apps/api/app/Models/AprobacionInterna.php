@@ -131,6 +131,7 @@ class AprobacionInterna extends Model
         }
 
         return array_values(User::query()
+            ->whereNull('deleted_at')
             ->whereHas('roles', fn ($q) => $q->where('name', $rol)->where('guard_name', 'web'))
             ->orderBy('id')
             ->pluck('id')

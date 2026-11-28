@@ -82,7 +82,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             });
         }
 
-        $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, 'emitido_en', 'desc');
+        $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, '-emitido_en');
 
         return Listado::responder(
             Listado::paginar($consulta, $request),
@@ -253,13 +253,13 @@ final class CertificadoController extends Controller implements HasMiddleware
             ] : null,
             'porcentaje_asistencia' => $c->porcentaje_asistencia !== null ? (float) $c->porcentaje_asistencia : null,
             'nota_final' => $c->nota_final !== null ? (float) $c->nota_final : null,
-            'emitido_en' => $c->emitido_en->format('Y-m-d H:i'),
+            'emitido_en' => $c->emitido_en->copy()->timezone(HoraLocal::ZONA)->toIso8601String(),
             'emitido_por' => $c->emisor?->name,
             'motivo_excepcion' => $c->motivo_excepcion,
-            'anulado_en' => $c->anulado_en?->format('Y-m-d H:i'),
+            'anulado_en' => $c->anulado_en?->copy()->timezone(HoraLocal::ZONA)->toIso8601String(),
             'anulado_por' => $c->anulador?->name,
             'motivo_anulacion' => $c->motivo_anulacion,
-            'correo_enviado_en' => $c->correo_enviado_at?->format('Y-m-d H:i'),
+            'correo_enviado_en' => $c->correo_enviado_at?->copy()->timezone(HoraLocal::ZONA)->toIso8601String(),
             'correo_error' => $c->correo_error,
         ];
     }

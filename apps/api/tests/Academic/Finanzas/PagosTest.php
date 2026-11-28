@@ -578,14 +578,12 @@ it('el listado por comprobante exige autenticación y pagos.ver y no expone clav
     expect($texto)->not->toContain('clave-ver-000001')->and($texto)->not->toContain('comprobantes/');
 });
 
-it('acepta métodos manuales como efectivo, y confirmar sigue exigiendo el comprobante adjunto', function (): void {
+it('acepta métodos manuales como efectivo sin exigir comprobante, y rechaza métodos inválidos', function (): void {
     $m = pagoMatricula('60000051');
     $admin = $this->usuarioConRol('admin', 'adm-efectivo@example.invalid');
 
     $r = pagoDeMatricula($this, $admin, $m->id, '100', 'clave-efectivo-001', ['metodo' => 'efectivo', 'referencia' => null])->assertCreated();
     $tx = $r->json('transaccion');
-    $this->panelComo($admin, 'POST', "academico/pagos/transacciones/{$tx}/confirmar")->assertStatus(409);
-    pagoComprobante($this, $admin, $tx)->assertOk();
     $this->panelComo($admin, 'POST', "academico/pagos/transacciones/{$tx}/confirmar")->assertOk()->assertJsonPath('data.estado', 'pagada');
     pagoDeMatricula($this, $admin, pagoMatricula('60000052')->id, '10', 'clave-efectivo-002', ['metodo' => 'bitcoin'])->assertStatus(422)->assertJsonValidationErrors('metodo');
 });

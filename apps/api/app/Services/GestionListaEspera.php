@@ -72,8 +72,15 @@ final class GestionListaEspera
             abort_unless(in_array($convocatoria->estado, Convocatoria::MATRICULABLES, true), 409, 'La edición no admite matrículas, así que no tiene lista de espera.');
             abort_if($convocatoria->cupos_disponibles > 0, 409, 'La edición aún tiene cupos: matricula directamente.');
             abort_unless($estudiante->estado === 'activo', 409, 'Solo un estudiante activo puede entrar a la lista de espera.');
-            abort_if(Matricula::query()->where('convocatoria_id', $convocatoria->id)->where('estudiante_id', $estudiante->id)->where('estado', '!=', 'anulada')->exists(),
-                409, 'El estudiante ya está matriculado en esta edición.');
+            abort_if(
+                Matricula::query()
+                    ->where('curso_id', $convocatoria->curso_id)
+                    ->where('estudiante_id', $estudiante->id)
+                    ->where('estado', '!=', 'anulada')
+                    ->exists(),
+                409,
+                'El estudiante ya tiene una matrícula vigente en este curso.',
+            );
 
             $this->sincronizar((int) $convocatoria->id);
             $esperando = ListaEspera::query()->where('convocatoria_id', $convocatoria->id)->where('estado', ListaEspera::ESPERANDO);

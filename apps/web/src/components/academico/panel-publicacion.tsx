@@ -1,6 +1,7 @@
 'use client';
 
 import { Globe, GlobeLock, ImagePlus, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
@@ -50,6 +51,7 @@ function rutaRelativaStorage(url: string | null | undefined): string | null {
  * La visibilidad real depende además de la vigencia y de que el curso siga activo (lo decide el catálogo público).
  */
 export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
+  const router = useRouter();
   const puede = usePuede('cursos.publicar');
   const { ejecutar } = useOperacionPanel();
   const { mostrar } = useAvisos();
@@ -75,7 +77,13 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
     };
   }, [puede, curso.id, ejecutar, lectura]);
 
-  if (!puede) return null;
+  if (!puede) {
+    return (
+      <Seccion id="titulo-ficha" titulo="Ficha pública" descripcion="Autorización editorial del curso en la web pública.">
+        <p className="text-sm text-panel-muted">Tu rol no tiene permiso para ver ni editar la publicación editorial de este curso.</p>
+      </Seccion>
+    );
+  }
 
   async function retirar(revision: string) {
     setOcupado(true);
@@ -90,6 +98,7 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
     setRetirando(false);
     mostrar('exito', resultado.datos.message ?? 'La ficha dejó de estar publicada.');
     setEstado({ tipo: 'ok', datos: resultado.datos.data });
+    router.refresh();
   }
 
   const datos = estado.tipo === 'ok' ? estado.datos : null;
@@ -193,10 +202,14 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
                 onOcupado={setOcupado}
                 onCancelar={() => setEditando(false)}
                 onExpirada={cargar}
+                onActualizarParcial={(nuevo) => {
+                  setEstado({ tipo: 'ok', datos: nuevo });
+                }}
                 onGuardado={(nuevo, mensaje) => {
                   setEditando(false);
                   mostrar('exito', mensaje);
                   setEstado({ tipo: 'ok', datos: nuevo });
+                  router.refresh();
                 }}
               />
             ) : null}
@@ -222,10 +235,11 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
 const CAMPOS = ['titulo', 'resumen', 'modalidad', 'horario', 'fecha_inicio', 'duracion', 'certificacion', 'temario', 'inscripcion', 'vigente_desde', 'vigente_hasta'] as const;
 type DatosFicha = Record<(typeof CAMPOS)[number], string>;
 
-function FormularioFicha({ curso, datos, onGuardado, onCancelar, onOcupado, onExpirada }: {
+function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial, onCancelar, onOcupado, onExpirada }: {
   curso: CursoDetalle;
   datos: PublicacionCurso;
   onGuardado: (datos: PublicacionCurso, mensaje: string) => void;
+  onActualizarParcial: (datos: PublicacionCurso) => void;
   onCancelar: () => void;
   onOcupado: (ocupado: boolean) => void;
   onExpirada: () => void;
@@ -301,7 +315,10 @@ function FormularioFicha({ curso, datos, onGuardado, onCancelar, onOcupado, onEx
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (errorImagen) return;
+    if (guardando) return;
+    if (errorImagen && imagenArchivo === null) {
+      setErrorImagen(null);
+    }
 
     setGuardando(true);
     onOcupado(true);
@@ -323,6 +340,7 @@ function FormularioFicha({ curso, datos, onGuardado, onCancelar, onOcupado, onEx
     }
 
     let datosFinales = resultado.datos.data;
+    onActualizarParcial(datosFinales);
     const mensajeBase = resultado.datos.message ?? 'La ficha pública fue autorizada.';
 
     if (imagenArchivo) {

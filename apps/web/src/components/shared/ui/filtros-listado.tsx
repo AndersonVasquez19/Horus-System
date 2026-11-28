@@ -55,7 +55,7 @@ export function CampoBusqueda({ tono, nombre, valor, marcador, etiqueta = 'Busca
       <label htmlFor={nombre} className="mb-1 block text-sm font-medium text-panel-muted">{etiqueta}</label>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-panel-muted" aria-hidden="true" />
-        <input id={nombre} name={nombre} type="search" defaultValue={valor} placeholder={marcador} maxLength={200} className={`${claseControl(tono)} w-full pl-9`} />
+        <input key={valor} id={nombre} name={nombre} type="search" defaultValue={valor} placeholder={marcador} maxLength={200} className={`${claseControl(tono)} w-full pl-9`} />
       </div>
     </div>
   );
@@ -65,7 +65,7 @@ export function SelectorFiltro({ tono, nombre, etiqueta, valor, opciones, todos 
   return (
     <div>
       <label htmlFor={nombre} className="mb-1 block text-sm font-medium text-panel-muted">{etiqueta}</label>
-      <select id={nombre} name={nombre} defaultValue={valor} className={claseControl(tono)}>
+      <select key={valor} id={nombre} name={nombre} defaultValue={valor} className={claseControl(tono)}>
         {todos !== null ? <option value="">{todos}</option> : null}
         {Object.entries(opciones).map(([clave, texto]) => (
           <option key={clave} value={clave}>{texto}</option>
@@ -79,7 +79,7 @@ export function CampoFecha({ tono, nombre, etiqueta, valor }: { tono: TonoUi; no
   return (
     <div>
       <label htmlFor={nombre} className="mb-1 block text-sm font-medium text-panel-muted">{etiqueta}</label>
-      <input id={nombre} name={nombre} type="date" defaultValue={valor} className={claseControl(tono)} />
+      <input key={valor} id={nombre} name={nombre} type="date" defaultValue={valor} className={claseControl(tono)} />
     </div>
   );
 }

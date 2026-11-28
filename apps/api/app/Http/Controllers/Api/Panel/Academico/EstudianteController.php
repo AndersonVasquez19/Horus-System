@@ -7,9 +7,11 @@ namespace App\Http\Controllers\Api\Panel\Academico;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreEstudianteRequest;
 use App\Http\Requests\UpdateEstudianteRequest;
+use App\Models\AuditLog;
 use App\Models\Estudiante;
 use App\Models\Matricula;
 use App\Services\GestionEstudiantes;
+use App\Services\GestionPagos;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
 use App\Support\HoraLocal;
@@ -53,6 +55,7 @@ final class EstudianteController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:estudiantes.ver', only: ['index', 'show', 'exportar', 'historialPdf']),
+            new Middleware('permission:matriculas.ver', only: ['historialPdf']),
             new Middleware('permission:estudiantes.crear', only: ['store']),
             new Middleware('permission:estudiantes.editar', only: ['update']),
             new Middleware('permission:estudiantes.eliminar', only: ['destroy']),
@@ -135,14 +138,18 @@ final class EstudianteController extends Controller implements HasMiddleware
     {
         $modelo = Estudiante::withTrashed()->findOrFail($estudiante);
 
-        return response()->json(['data' => $this->detalle($modelo, $request->user()?->can('matriculas.ver') === true)]);
+        return response()->json(['data' => $this->detalle(
+            $modelo,
+            $request->user()?->can('matriculas.ver') === true,
+            $request->user()?->can('pagos.ver') === true,
+        )]);
     }
 
     /** Descarga el historial académico del estudiante en PDF. */
     public function historialPdf(Request $request, int $estudiante): Response
     {
         $modelo = Estudiante::withTrashed()->findOrFail($estudiante);
-        $matriculas = Matricula::withTrashed()
+        $matriculas = Matricula::query()
             ->where('estudiante_id', $modelo->id)
             ->with(['curso:id,codigo,nombre', 'convocatoria:id,codigo'])
             ->orderByDesc('fecha_matricula')
@@ -156,6 +163,14 @@ final class EstudianteController extends Controller implements HasMiddleware
                 'estado' => (string) $m->estado,
             ])
             ->all();
+
+        AuditLog::record(
+            'estudiante_historial_pdf_exportado',
+            Estudiante::class,
+            $modelo->id,
+            ['total_matriculas' => count($matriculas)],
+            $request->user()?->id,
+        );
 
         $pdf = Pdf::loadView('pdf.historial-estudiante', [
             'estudiante' => $modelo,
@@ -186,7 +201,11 @@ final class EstudianteController extends Controller implements HasMiddleware
 
         return response()->json([
             'message' => 'Los datos del estudiante se actualizaron correctamente.',
-            'data' => $this->detalle($actualizado->refresh(), $request->user()?->can('matriculas.ver') === true),
+            'data' => $this->detalle(
+                $actualizado->refresh(),
+                $request->user()?->can('matriculas.ver') === true,
+                $request->user()?->can('pagos.ver') === true,
+            ),
         ]);
     }
 
@@ -228,7 +247,7 @@ final class EstudianteController extends Controller implements HasMiddleware
     }
 
     /** @return array<string, mixed> */
-    private function detalle(Estudiante $estudiante, bool $conMatriculas): array
+    private function detalle(Estudiante $estudiante, bool $conMatriculas, bool $conPagos = false): array
     {
         $nacimiento = $estudiante->getAttribute('fecha_nacimiento');
         $datos = [
@@ -239,25 +258,51 @@ final class EstudianteController extends Controller implements HasMiddleware
             'historial' => HistorialAuditoria::de(Estudiante::class, $estudiante->id, self::ACCIONES_HISTORIAL),
         ];
 
-        // Las matrículas solo con `matriculas.ver` (el Blade las mostraba a todo el que veía al estudiante, pero el
-        // panel nuevo separa los módulos). Sin montos ni observaciones: eso pertenece al detalle de la matrícula.
+        // Las matrículas solo con `matriculas.ver` y los importes/saldos solo con `pagos.ver`.
         if ($conMatriculas) {
+            $relaciones = ['curso:id,codigo,nombre,enlace_grupo_whatsapp,deleted_at'];
+            if ($conPagos) {
+                $relaciones[] = 'obligacionPago.transacciones';
+            }
+            $pagosService = $conPagos ? app(GestionPagos::class) : null;
+
             $datos['matriculas'] = $estudiante->matriculas()
-                ->with('curso:id,codigo,nombre,enlace_grupo_whatsapp,deleted_at')
+                ->with($relaciones)
                 ->latest('fecha_matricula')
                 ->latest('id')
                 ->get(['id', 'curso_id', 'estudiante_id', 'estado', 'fecha_matricula'])
-                ->map(fn (Matricula $matricula): array => [
-                    'id' => $matricula->id,
-                    'curso' => $matricula->curso === null ? null : [
-                        'id' => $matricula->curso->id,
-                        'codigo' => $matricula->curso->codigo,
-                        'nombre' => $matricula->curso->nombre,
-                        'enlace_grupo_whatsapp' => $matricula->estado !== 'anulada' ? \App\Models\Curso::enlaceGrupoVisible($matricula->curso->enlace_grupo_whatsapp) : null,
-                    ],
-                    'estado' => $matricula->estado,
-                    'fecha' => $matricula->fecha_matricula->toDateString(),
-                ])
+                ->map(function (Matricula $matricula) use ($conPagos, $pagosService): array {
+                    $fila = [
+                        'id' => $matricula->id,
+                        'curso' => $matricula->curso === null ? null : [
+                            'id' => $matricula->curso->id,
+                            'codigo' => $matricula->curso->codigo,
+                            'nombre' => $matricula->curso->nombre,
+                            'enlace_grupo_whatsapp' => $matricula->estado !== 'anulada' ? \App\Models\Curso::enlaceGrupoVisible($matricula->curso->enlace_grupo_whatsapp) : null,
+                        ],
+                        'estado' => $matricula->estado,
+                        'fecha' => $matricula->fecha_matricula->toDateString(),
+                    ];
+
+                    if ($conPagos && $pagosService !== null) {
+                        $obligacion = $matricula->obligacionPago;
+                        if ($obligacion === null) {
+                            $fila['estado_cobro'] = 'sin_obligacion';
+                            $fila['monto_total'] = null;
+                            $fila['pagado'] = null;
+                            $fila['saldo'] = null;
+                        } else {
+                            $saldos = $pagosService->saldos($obligacion);
+                            $saldoReal = max(0, $saldos['total'] - $saldos['confirmado']);
+                            $fila['estado_cobro'] = $saldoReal === 0 ? 'pagada' : ($saldos['confirmado'] > 0 ? 'parcial' : 'pendiente');
+                            $fila['monto_total'] = GestionPagos::formato($saldos['total']);
+                            $fila['pagado'] = GestionPagos::formato($saldos['confirmado']);
+                            $fila['saldo'] = GestionPagos::formato($saldoReal);
+                        }
+                    }
+
+                    return $fila;
+                })
                 ->all();
         }
 

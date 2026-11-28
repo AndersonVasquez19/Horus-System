@@ -94,8 +94,8 @@ class GestionMatriculaConPago
 
         $guardado = null;
         if ($imagen !== null) {
-            // La imagen se guarda antes (decodifica y vuelve a codificar; rechaza lo corrupto) y se borra si algo falla después.
-            $guardado = $this->comprobantes->guardar($imagen);
+            // El archivo se guarda antes (imagen recodificada o PDF validado) y se borra si algo falla después.
+            $guardado = $this->comprobantes->guardar($imagen, permitirPdf: true);
 
             $repetida = $this->pagos->imagenYaUsada($guardado['sha256']);
             if ($repetida !== null) {

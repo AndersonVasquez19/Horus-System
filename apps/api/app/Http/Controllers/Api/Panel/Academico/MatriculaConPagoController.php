@@ -27,6 +27,7 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
     {
         return [
             new Middleware('permission:matriculas.crear'),
+            new Middleware('permission:pagos.planificar'),
             new Middleware('permission:pagos.registrar'),
             new Middleware('permission:pagos.confirmar'),
         ];
@@ -48,7 +49,7 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
             'curso_id' => ['nullable', 'required_without:convocatoria', 'integer', Rule::exists('cursos', 'id')->where('estado', 'activo')->whereNull('deleted_at')],
             'metodo' => ['nullable', 'string', 'max:20', Rule::exists('metodos_pago', 'codigo')->where('activo', true)],
             'monto' => ['nullable'],
-            'fecha_pago' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'fecha_pago' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.\App\Support\HoraLocal::hoy()],
             'referencia' => ['nullable', 'string', 'max:80', 'not_regex:/[<>]/u'],
             'imagen' => $reglasImagen,
         ], [

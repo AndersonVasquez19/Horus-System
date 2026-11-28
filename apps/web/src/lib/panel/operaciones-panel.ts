@@ -145,12 +145,12 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/recibo$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^academico\/matriculas\/[0-9]{1,10}\/obligacion$/, campos: ['concepto', 'plan', 'monto_total'], cuotas: true },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/obligacion/generar$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', 'confirmar', '_clave'] },
-  // «Subir comprobante» de Pagos: busca la matrícula, lee su obligación (si la tiene) y registra el pago sobre la matrícula
-  // (Laravel crea la obligación si falta). Caja diaria y aviso de código de operación repetido, usados desde la misma pantalla.
+  { metodo: 'POST', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', '_clave'] },
+  // «Subir comprobante»: busca la matrícula, lee su obligación (si la tiene) y registra el pago sobre la matrícula
+  // (Laravel crea la obligación si falta). Aviso de código de operación repetido.
   { metodo: 'GET', patron: /^academico\/matriculas$/, consulta: ['busqueda', 'estado', 'per_page'] },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/obligacion$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', 'confirmar', '_clave'] },
+  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', '_clave'] },
   { metodo: 'GET', patron: /^academico\/pagos\/verificar-referencia$/, consulta: ['referencia'] },
   { metodo: 'GET', patron: /^academico\/pagos\/caja-diaria\/resumen$/, consulta: ['fecha'] },
   { metodo: 'POST', patron: /^academico\/pagos\/caja-diaria\/pdf$/, archivo: ['application/pdf'] },
@@ -167,6 +167,7 @@ export const OPERACIONES: readonly Operacion[] = [
 
 
   // Estudiantes
+  { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}$`) },
   { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}/360$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/notas$`), campos: ['texto'] },
   { metodo: 'POST', patron: /^academico\/estudiantes\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'eliminados', 'sort'], archivo: ['text/csv', XLSX] },
@@ -208,7 +209,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'DELETE', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera/${UUID}$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-aula/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/contactos/csv$`), archivo: ['text/csv'] },
-  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/siguiente$`), campos: ['fecha_inicio', 'fecha_fin', 'cupos_maximos', 'nombre'] },
+  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/siguiente$`), campos: ['fecha_inicio', 'fecha_fin', 'cupos_maximos', 'nombre', 'abrir'] },
   { metodo: 'POST', patron: /^academico\/convocatorias$/, campos: CAMPOS_CONVOCATORIA },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}$`), campos: CAMPOS_CONVOCATORIA },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/estado$`), campos: ['estado', '_revision'] },
@@ -225,9 +226,10 @@ export const OPERACIONES: readonly Operacion[] = [
 
   // Matrículas
   { metodo: 'GET', patron: /^academico\/matriculas\/opciones\/(estudiantes|cursos)$/, consulta: ['q', 'contexto'] },
+  { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}$`) },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/constancia$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/encuesta$`) },
-  { metodo: 'PUT', patron: new RegExp(`^academico/matriculas/${ID}/etiqueta$`), campos: ['etiqueta'] },
+  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/etiqueta$`), campos: ['etiqueta'] },
   { metodo: 'POST', patron: /^academico\/matriculas$/, campos: CAMPOS_MATRICULA_ALTA },
   { metodo: 'PUT', patron: new RegExp(`^academico/matriculas/${ID}$`), campos: CAMPOS_MATRICULA },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/anular$`), campos: ['motivo'] },
@@ -248,7 +250,7 @@ export function cuerpoPermitido(operacion: Operacion, cuerpo: Record<string, unk
   for (const campo of operacion.campos ?? []) {
     const valor = cuerpo[campo];
     if (valor === null || typeof valor === 'string' || typeof valor === 'number' || typeof valor === 'boolean') {
-      resultado[campo] = typeof valor === 'string' ? valor.slice(0, 4000) : valor;
+      resultado[campo] = typeof valor === 'string' ? valor.slice(0, 5000) : valor;
     }
   }
   for (const campo of operacion.listas ?? []) {

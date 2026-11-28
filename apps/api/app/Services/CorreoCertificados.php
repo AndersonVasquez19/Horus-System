@@ -48,6 +48,10 @@ final class CorreoCertificados
         $certificado->loadMissing('estudiante');
         abort_if($this->destinatario($certificado) === null, 422, 'El estudiante no tiene un correo válido registrado.');
 
+        if ($certificado->correo_error !== null) {
+            $certificado->forceFill(['correo_error' => null])->save();
+        }
+
         AuditLog::record('certificado_correo_solicitado', Certificado::class, $certificado->id,
             ['codigo' => $certificado->codigo, 'reenvio' => $certificado->correo_enviado_at !== null], $actor->id);
         $this->encolar($certificado);

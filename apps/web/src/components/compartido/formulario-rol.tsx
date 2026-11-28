@@ -93,7 +93,17 @@ export function FormularioRol({ rol, inicial, permisos, tono, onGuardado, onCanc
           Los cambios en este rol afectarán a {rol.usuarios === 1 ? '1 persona' : `${rol.usuarios} personas`} asignadas actualmente.
         </Alerta>
       ) : null}
-      <Campo tono={tono} etiqueta="Nombre del rol" {...f.registro('name')} error={f.error('name')} required maxLength={255} autoComplete="off" />
+      <Campo
+        tono={tono}
+        etiqueta="Nombre del rol"
+        {...f.registro('name')}
+        error={f.error('name')}
+        required
+        readOnly={Boolean(rol && rol.tipo !== 'personalizado')}
+        ayuda={rol && rol.tipo !== 'personalizado' ? 'El nombre de los roles del sistema no se puede modificar.' : undefined}
+        maxLength={255}
+        autoComplete="off"
+      />
 
       <fieldset className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -111,7 +121,8 @@ export function FormularioRol({ rol, inicial, permisos, tono, onGuardado, onCanc
           {gruposFiltrados.length === 0 ? (
             <p className="text-xs text-panel-muted">Ningún permiso coincide con «{busqueda}».</p>
           ) : gruposFiltrados.map((grupo) => {
-            const clavesConcedibles = grupo.permisos.map((p) => p.clave).filter(puedeConceder);
+            const esCriticoAdmin = (clave: string) => rol?.nombre === 'admin' && ['usuarios.ver', 'usuarios.editar', 'usuarios.asignar-roles', 'roles.ver', 'roles.editar'].includes(clave);
+            const clavesConcedibles = grupo.permisos.map((p) => p.clave).filter((c) => puedeConceder(c) && !esCriticoAdmin(c));
             const todos = clavesConcedibles.length > 0 && clavesConcedibles.every((c) => seleccion.includes(c));
             return (
               <div key={grupo.modulo}>
@@ -125,7 +136,7 @@ export function FormularioRol({ rol, inicial, permisos, tono, onGuardado, onCanc
                 </div>
                 <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
                   {grupo.permisos.map((permiso) => {
-                    const bloqueado = !puedeConceder(permiso.clave);
+                    const bloqueado = !puedeConceder(permiso.clave) || esCriticoAdmin(permiso.clave);
                     return (
                       <Casilla
                         key={permiso.clave}

@@ -118,7 +118,7 @@ it('rechaza lo que no es un PDF aunque se llame .pdf, y los PDF de más de 3 MB'
     expect(ComprobantePago::query()->count())->toBe(0);
 });
 
-it('«matricular con pago» sigue aceptando solo capturas, no PDF', function (): void {
+it('«matricular con pago» acepta también comprobante en PDF', function (): void {
     config(['horus-web.service_token' => 'token-de-servicio-del-bff-para-pruebas-0123456789']);
     [$c, $e] = cpEscenario(20, '90000099');
     $admin = $this->usuarioConRol('admin', 'adm-pdf@example.invalid');
@@ -126,7 +126,7 @@ it('«matricular con pago» sigue aceptando solo capturas, no PDF', function ():
     $cuerpo = cpDatos($c, $e) + ['imagen' => UploadedFile::fake()->createWithContent('voucher.pdf', pdfDe())];
     (fn () => $this->actingAs($admin)->post('/api/panel/v1/academico/matriculas/con-pago', $cuerpo, [
         'X-Horus-Web-Token' => 'token-de-servicio-del-bff-para-pruebas-0123456789', 'Accept' => 'application/json', 'Idempotency-Key' => 'clave-con-pago-pdf',
-    ]))->call($this)->assertStatus(422)->assertJsonValidationErrors('imagen');
+    ]))->call($this)->assertCreated();
 });
 
 it('detecta el mismo PDF subido a dos pagos', function (): void {

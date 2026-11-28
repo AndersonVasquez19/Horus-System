@@ -35,9 +35,11 @@ class Estudiante360
         $matriculas = Matricula::query()->where('estudiante_id', $estudiante->id)->with(['curso:id,nombre', 'convocatoria:id,codigo'])->orderBy('id')->get();
         $ids = array_values(array_map(static fn (Matricula $m): int => $m->id, $matriculas->all()));
 
-        foreach ($matriculas as $m) {
-            $curso = $m->curso->nombre ?? 'Curso';
-            $eventos[] = $this->evento('matricula', substr((string) $m->fecha_matricula, 0, 10), "Matrícula en {$curso}", 'Estado: '.$m->estado.($m->convocatoria ? ' · Edición '.$m->convocatoria->codigo : ''), "/admin/academico/matriculas/{$m->id}");
+        if ($actor->can('matriculas.ver')) {
+            foreach ($matriculas as $m) {
+                $curso = $m->curso->nombre ?? 'Curso';
+                $eventos[] = $this->evento('matricula', substr((string) $m->fecha_matricula, 0, 10), "Matrícula en {$curso}", 'Estado: '.$m->estado.($m->convocatoria ? ' · Edición '.$m->convocatoria->codigo : ''), "/admin/academico/matriculas/{$m->id}");
+            }
         }
 
         if ($ids !== [] && $actor->can('pagos.ver')) {

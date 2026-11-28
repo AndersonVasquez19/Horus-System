@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { llamarBff, type ResultadoBff } from '@/lib/panel/cliente';
 import { urlLogin } from '@/lib/panel/redireccion';
 import type { ErrorPanel, SesionPanel } from '@/lib/panel/tipos';
@@ -25,6 +25,9 @@ export function useOperacionPanel() {
   const router = useRouter();
   const ruta = usePathname();
   const csrf = useRef(sesion.csrf_token);
+  useEffect(() => {
+    csrf.current = sesion.csrf_token;
+  }, [sesion.csrf_token]);
 
   const ejecutar = useCallback(
     async <T,>(destino: string, metodo: Metodo = 'GET', cuerpo?: unknown): Promise<ResultadoBff<T>> => {

@@ -12,7 +12,17 @@ import { BotonMarcarLeida, BotonMarcarTodas, EnlaceNotificacion } from './accion
 
 type Parametros = Record<string, string | string[] | undefined>;
 
-const COLOR_TIPO: Record<string, 'verde' | 'ambar' | 'rojo' | 'azul'> = { success: 'verde', warning: 'ambar', danger: 'rojo', reclamacion: 'azul', reclamacion_plazo: 'ambar', contacto: 'azul' };
+const COLOR_TIPO: Record<string, 'verde' | 'ambar' | 'rojo' | 'azul'> = {
+  success: 'verde',
+  warning: 'ambar',
+  danger: 'rojo',
+  reclamacion: 'azul',
+  reclamacion_plazo: 'ambar',
+  reclamacion_rebote: 'rojo',
+  contacto: 'azul',
+  recordatorio_cuota: 'ambar',
+  recordatorio_contacto: 'ambar',
+};
 const PARAMETROS = ['estado', 'tipo', 'desde', 'hasta', 'per_page', 'page'] as const;
 
 /** Bandeja de notificaciones del usuario. La monta cada panel bajo su propia ruta: `/admin/<panel>/notificaciones`. */

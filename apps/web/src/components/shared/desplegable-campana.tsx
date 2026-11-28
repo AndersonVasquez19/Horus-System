@@ -32,10 +32,17 @@ export function DesplegableCampana({ tono, iniciales, pendientesIniciales }: Des
   const [abierto, setAbierto] = useState(false);
   const [leidasIds, setLeidasIds] = useState<number[]>([]);
   const [pendientesRemoto, setPendientesRemoto] = useState<number | null>(null);
-  const [ocupadoId, setOcupadoId] = useState<number | null>(null);
+  const [pendientesPrevios, setPendientesPrevios] = useState<number | null>(pendientesIniciales);
+  const [ocupados, setOcupados] = useState<Set<number>>(() => new Set());
   const contenedorRef = useRef<HTMLDivElement>(null);
   const botonRef = useRef<HTMLButtonElement>(null);
   const idPanel = useId();
+
+  if (pendientesIniciales !== pendientesPrevios) {
+    setPendientesPrevios(pendientesIniciales);
+    setPendientesRemoto(null);
+    setLeidasIds([]);
+  }
 
   const items = iniciales.filter((item) => !leidasIds.includes(item.id));
   const pendientes = pendientesRemoto ?? pendientesIniciales;
@@ -62,9 +69,14 @@ export function DesplegableCampana({ tono, iniciales, pendientesIniciales }: Des
   }, [abierto]);
 
   async function marcarLeida(id: number) {
-    setOcupadoId(id);
+    if (ocupados.has(id)) return;
+    setOcupados((prev) => new Set(prev).add(id));
     const resultado = await ejecutar<{ meta?: { pendientes?: number } }>(`compartido/notificaciones/${id}/leida`, 'POST');
-    setOcupadoId(null);
+    setOcupados((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     if (!resultado.ok) {
       mostrar('error', resultado.error.message);
       return;
@@ -136,7 +148,7 @@ export function DesplegableCampana({ tono, iniciales, pendientesIniciales }: Des
                     <button
                       type="button"
                       onClick={() => void marcarLeida(n.id)}
-                      disabled={ocupadoId === n.id}
+                      disabled={ocupados.has(n.id)}
                       title="Marcar como leída"
                       aria-label={`Marcar «${n.titulo}» como leída`}
                       className="-mr-1 -mt-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-panel-muted hover:bg-panel-bg hover:text-panel-text focus-visible:outline-2 focus-visible:outline-academico-700 disabled:opacity-50 sm:h-8 sm:w-8"

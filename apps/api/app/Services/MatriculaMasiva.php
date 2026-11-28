@@ -160,10 +160,11 @@ final class MatriculaMasiva
         $puedeCrear = $actor->can('estudiantes.crear');
         $cupos = max(0, (int) $convocatoria->cupos_disponibles);
         $vistos = [];
+        $emailsVistos = [];
         $resultados = [];
 
         foreach ($filas as $f) {
-            [$accion, $motivo, $nombre] = $this->evaluar($f, $convocatoria, $puedeCrear, $vistos);
+            [$accion, $motivo, $nombre] = $this->evaluar($f, $convocatoria, $puedeCrear, $vistos, $emailsVistos);
             if (in_array($accion, [self::MATRICULAR, self::CREAR_Y_MATRICULAR], true)) {
                 if ($cupos <= 0) {
                     [$accion, $motivo] = [self::SIN_CUPO, 'No quedan cupos libres.'];
@@ -215,6 +216,8 @@ final class MatriculaMasiva
                     [$r['accion'], $r['motivo']] = [self::ERROR, Entrada::texto(collect($e->errors())->flatten()->first() ?? 'No se pudo matricular.')];
                 } catch (HttpException $e) {
                     [$r['accion'], $r['motivo']] = [self::ERROR, $e->getMessage() !== '' ? $e->getMessage() : 'No se pudo matricular.'];
+                } catch (\Illuminate\Database\QueryException) {
+                    [$r['accion'], $r['motivo']] = [self::ERROR, 'Conflicto de unicidad (DNI o correo ya registrado).'];
                 }
             }
             if (isset($resumen[$r['accion']])) {
@@ -264,9 +267,10 @@ final class MatriculaMasiva
     /**
      * @param  Fila  $f
      * @param  array<string, true>  $vistos
+     * @param  array<string, true>  $emailsVistos
      * @return array{0: string, 1: string|null, 2: string}
      */
-    private function evaluar(array $f, Convocatoria $convocatoria, bool $puedeCrear, array &$vistos): array
+    private function evaluar(array $f, Convocatoria $convocatoria, bool $puedeCrear, array &$vistos, array &$emailsVistos): array
     {
         $nombre = trim($f['nombres'].' '.$f['apellidos']);
         if (preg_match('/\A\d{8}\z/', $f['dni']) !== 1 || $f['dni'] === '00000000') {
@@ -296,7 +300,7 @@ final class MatriculaMasiva
         if (! $puedeCrear) {
             return [self::ERROR, 'El DNI no está registrado y no tienes permiso para crear estudiantes.', $nombre];
         }
-        $error = $this->validarNuevo($f);
+        $error = $this->validarNuevo($f, $emailsVistos);
         if ($error !== null) {
             return [self::ERROR, $error, $nombre];
         }
@@ -304,8 +308,11 @@ final class MatriculaMasiva
         return [self::CREAR_Y_MATRICULAR, null, $nombre];
     }
 
-    /** @param  Fila  $f */
-    private function validarNuevo(array $f): ?string
+    /**
+     * @param  Fila  $f
+     * @param  array<string, true>  $emailsVistos
+     */
+    private function validarNuevo(array $f, array &$emailsVistos): ?string
     {
         $patron = '/\A[\p{L}\s\'\-\.]{2,100}\z/u';
         if (preg_match($patron, $f['nombres']) !== 1 || preg_match($patron, $f['apellidos']) !== 1) {
@@ -316,12 +323,17 @@ final class MatriculaMasiva
             return 'El teléfono debe tener 9 dígitos e iniciar con 9.';
         }
         if ($f['email'] !== '') {
-            if (filter_var($f['email'], FILTER_VALIDATE_EMAIL) === false || strlen($f['email']) > 150) {
+            $correo = strtolower($f['email']);
+            if (filter_var($correo, FILTER_VALIDATE_EMAIL) === false || strlen($correo) > 150) {
                 return 'El email no es válido.';
             }
-            if (Estudiante::withTrashed()->where('email', strtolower($f['email']))->exists()) {
+            if (isset($emailsVistos[$correo])) {
+                return 'Ese email se repite en otra fila de la planilla.';
+            }
+            if (Estudiante::withTrashed()->where('email', $correo)->exists()) {
                 return 'Ese email ya está registrado en otro estudiante.';
             }
+            $emailsVistos[$correo] = true;
         }
 
         return null;

@@ -396,7 +396,11 @@ final class PagoController extends Controller implements HasMiddleware
         ], ['metodo.required' => 'Selecciona el método de pago.', 'monto.required' => 'Indica el importe.', 'fecha_pago.date_format' => 'La fecha debe tener el formato AAAA-MM-DD.']);
         [$t, $creada] = $this->gestion->registrarPago($request, $this->buscar($obligacion)->identificador, $datos, $request->header('Idempotency-Key'));
 
-        return $this->json(['message' => $creada ? 'El pago se registró.' : 'Este pago ya estaba registrado.', 'data' => $this->detalle($this->buscar($obligacion))], $creada ? 201 : 200);
+        return $this->json([
+            'message' => $creada ? 'El pago se registró.' : 'Este pago ya estaba registrado.',
+            'transaccion' => $t->identificador,
+            'data' => $this->detalle($this->buscar($obligacion)),
+        ], $creada ? 201 : 200);
     }
 
     /**
@@ -508,8 +512,8 @@ final class PagoController extends Controller implements HasMiddleware
 
     private function motivo(Request $request): string
     {
-        $datos = $request->validate(['motivo' => ['required', 'string', 'min:10', 'max:200']], [
-            'motivo.required' => 'Indica el motivo.', 'motivo.min' => 'El motivo debe tener al menos 10 caracteres.', 'motivo.max' => 'El motivo admite hasta 200 caracteres.',
+        $datos = $request->validate(['motivo' => ['required', 'string', 'min:10', 'max:200', 'not_regex:/[<>]/u']], [
+            'motivo.required' => 'Indica el motivo.', 'motivo.min' => 'El motivo debe tener al menos 10 caracteres.', 'motivo.max' => 'El motivo admite hasta 200 caracteres.', 'motivo.not_regex' => 'El motivo no puede contener los caracteres < ni >.',
         ]);
 
         return trim($datos['motivo']);

@@ -80,8 +80,8 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
       return;
     }
     const persona = resultado.datos.data;
-    if (persona.nombres) f.form.setValue('nombres', persona.nombres, { shouldDirty: true });
-    if (persona.apellidos) f.form.setValue('apellidos', persona.apellidos, { shouldDirty: true });
+    if (persona.nombres) f.form.setValue('nombres', persona.nombres, { shouldDirty: true, shouldValidate: true });
+    if (persona.apellidos) f.form.setValue('apellidos', persona.apellidos, { shouldDirty: true, shouldValidate: true });
     if (persona.ya_registrado_como_estudiante && (!estudiante || estudiante.dni !== dni)) {
       setAvisoDni('Este DNI ya figura registrado como estudiante en el sistema.');
     } else {
@@ -104,7 +104,7 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           maxLength={8}
           autoComplete="off"
           ayuda={puedeConsultarDni ? '8 dígitos. La lupa carga los nombres.' : '8 dígitos'}
-          {...f.registro('dni', { onChange: () => setAvisoDni(null) })}
+          {...f.registro('dni', { onChange: () => { setAvisoDni(null); setErrorDni(null); } })}
           error={f.error('dni')}
           accesorio={
             puedeConsultarDni ? (
@@ -129,7 +129,7 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           etiqueta="Teléfono (opcional)"
           type="tel"
           inputMode="numeric"
-          maxLength={9}
+          maxLength={15}
           ayuda="9 dígitos (celular peruano, inicia en 9)."
           {...f.registro('telefono')}
           error={f.error('telefono')}

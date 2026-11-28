@@ -42,7 +42,7 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
   onCancelar: () => void;
   onOcupado: (ocupado: boolean) => void;
 }) {
-  const { ejecutar, descargar } = useOperacionPanel();
+  const { ejecutar } = useOperacionPanel();
   const [datos, setDatos] = useState<DatosConvocatoria>({
     nombre: convocatoria?.nombre_propio ?? '',
     modalidad: convocatoria?.modalidad ?? 'presencial',
@@ -187,6 +187,7 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
   const puedeEditar = usePuede('convocatorias.editar');
   const puedeCrear = usePuede('convocatorias.crear');
   const puedeCerrar = usePuede('convocatorias.cerrar');
+  const puedeMatriculas = usePuede('matriculas.ver');
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar, descargar } = useOperacionPanel();
@@ -198,11 +199,12 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
   const [sigCupos, setSigCupos] = useState(String(convocatoria.cupos.maximos));
   const [sigAbrir, setSigAbrir] = useState(true);
   const [ocupado, setOcupado] = useState(false);
+  const [descargandoPdf, setDescargandoPdf] = useState(false);
+  const [descargandoCsv, setDescargandoCsv] = useState(false);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [confirmar, setConfirmar] = useState<'cerrada' | 'cancelada' | null>(null);
 
   const visibles = transiciones.filter((estado) => (estado === 'cerrada' || estado === 'cancelada' ? puedeCerrar : puedeEditar));
-  if (visibles.length === 0 && !puedeEditar && !puedeCrear) return null;
 
   async function cambiarEstado(estado: EstadoConvocatoria) {
     setOcupado(true);
@@ -265,26 +267,38 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
       >
         Copiar cronograma
       </Boton>
-      <Boton
-        variante="fantasma"
-        icono={<FileText className="h-4 w-4" aria-hidden="true" />}
-        onClick={async () => {
-          const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/lista-aula/pdf`);
-          mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Lista imprimible de aula descargada.' : r.error.message);
-        }}
-      >
-        Lista aula PDF
-      </Boton>
-      <Boton
-        variante="fantasma"
-        icono={<Contact className="h-4 w-4" aria-hidden="true" />}
-        onClick={async () => {
-          const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/contactos/csv`);
-          mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Contactos CSV descargados para WhatsApp.' : r.error.message);
-        }}
-      >
-        Contactos WhatsApp
-      </Boton>
+      {puedeMatriculas ? (
+        <>
+          <Boton
+            variante="fantasma"
+            icono={<FileText className="h-4 w-4" aria-hidden="true" />}
+            cargando={descargandoPdf}
+            onClick={async () => {
+              if (descargandoPdf) return;
+              setDescargandoPdf(true);
+              const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/lista-aula/pdf`);
+              setDescargandoPdf(false);
+              mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Lista imprimible de aula descargada.' : r.error.message);
+            }}
+          >
+            Lista aula PDF
+          </Boton>
+          <Boton
+            variante="fantasma"
+            icono={<Contact className="h-4 w-4" aria-hidden="true" />}
+            cargando={descargandoCsv}
+            onClick={async () => {
+              if (descargandoCsv) return;
+              setDescargandoCsv(true);
+              const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/contactos/csv`);
+              setDescargandoCsv(false);
+              mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Contactos CSV descargados para WhatsApp.' : r.error.message);
+            }}
+          >
+            Contactos WhatsApp
+          </Boton>
+        </>
+      ) : null}
       {error && !editando && !duplicando && confirmar === null ? <p role="alert" className="basis-full text-sm text-estado-error">{error.message}</p> : null}
 
       <Dialogo abierto={editando} lado="derecha" titulo="Editar edición" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
@@ -369,7 +383,7 @@ export function EditorHorarios({ convocatoria, editable }: { convocatoria: Convo
   const puede = usePuede('convocatorias.editar') && editable;
   const router = useRouter();
   const { mostrar } = useAvisos();
-  const { ejecutar, descargar } = useOperacionPanel();
+  const { ejecutar } = useOperacionPanel();
   const [editando, setEditando] = useState(false);
   const [bloques, setBloques] = useState<BloqueEditable[]>([]);
   const [ocupado, setOcupado] = useState(false);

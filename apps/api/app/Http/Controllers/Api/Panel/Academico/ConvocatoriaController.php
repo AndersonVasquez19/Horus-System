@@ -14,6 +14,7 @@ use App\Services\GestionConvocatorias;
 use App\Services\GestionPagos;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
+use App\Support\Entrada;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
 use App\Support\Panel\Listado;
@@ -192,16 +193,18 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     /** Crea una nueva edición copiando estructura y horarios de la actual. */
     public function siguiente(Request $request, string $identificador): JsonResponse
     {
+        $maxCupos = Entrada::entero(config('academico.cupos_maximos', 10));
         $datos = $request->validate([
             'fecha_inicio' => ['required', 'date_format:Y-m-d'],
             'fecha_fin' => ['required', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio'],
             'nombre' => ['nullable', 'string', 'max:120'],
-            'cupos_maximos' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'cupos_maximos' => ['nullable', 'integer', 'min:1', 'max:'.$maxCupos],
             'abrir' => ['nullable', 'boolean'],
         ], [
             'fecha_inicio.required' => 'Indica la fecha de inicio.',
             'fecha_fin.required' => 'Indica la fecha de fin.',
             'fecha_fin.after_or_equal' => 'La fecha de fin debe ser igual o posterior al inicio.',
+            'cupos_maximos.max' => "El máximo permitido por edición es {$maxCupos} cupos.",
         ]);
 
         $origen = $this->buscar($identificador);
@@ -228,6 +231,14 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             ])
             ->all();
 
+        \App\Models\AuditLog::record(
+            'convocatoria_lista_aula_exportada',
+            Convocatoria::class,
+            $convocatoria->id,
+            ['codigo' => $convocatoria->codigo, 'total' => count($alumnos)],
+            $request->user()?->id,
+        );
+
         $pdf = Pdf::loadView('pdf.lista-aula', [
             'convocatoria' => $convocatoria,
             'alumnos' => $alumnos,
@@ -242,7 +253,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     }
 
     /** Exportación CSV de contactos lista para importar a Google Contacts / WhatsApp. */
-    public function contactosCsv(string $identificador): StreamedResponse
+    public function contactosCsv(Request $request, string $identificador): StreamedResponse
     {
         $convocatoria = $this->buscar($identificador);
         $matriculas = Matricula::query()
@@ -250,6 +261,14 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             ->where('estado', '!=', 'anulada')
             ->with('estudiante:id,nombres,apellidos,telefono')
             ->get();
+
+        \App\Models\AuditLog::record(
+            'convocatoria_contactos_exportados',
+            Convocatoria::class,
+            $convocatoria->id,
+            ['codigo' => $convocatoria->codigo, 'total' => $matriculas->count()],
+            $request->user()?->id,
+        );
 
         $prefijo = $convocatoria->codigo;
 

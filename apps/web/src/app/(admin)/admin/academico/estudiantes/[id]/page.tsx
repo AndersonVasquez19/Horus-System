@@ -14,7 +14,7 @@ import { EsqueletoFicha, ListaDatos, Seccion, Tabla } from '@/components/shared/
 import type { CertificadoResumen, EstudianteDetalle, EventoLineaTiempo, LineaTiempoEstudiante } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeEstudiante } from '@/lib/panel/contacto';
-import { etiqueta, fecha } from '@/lib/panel/formato';
+import { etiqueta, fecha, moneda } from '@/lib/panel/formato';
 
 export const metadata = { title: 'Ficha del estudiante · Gestión académica' };
 
@@ -119,7 +119,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
             {estudiante.matriculas.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-panel-muted">Este estudiante todavía no tiene matrículas.</p>
             ) : (
-              <Tabla plana titulo={`Matrículas de ${nombre}`} columnas={['Curso', 'Fecha', 'Estado']}>
+              <Tabla plana titulo={`Matrículas de ${nombre}`} columnas={['Curso', 'Fecha', 'Estado', 'Pago']}>
                     {estudiante.matriculas.map((matricula) => (
                       <tr key={matricula.id}>
                         <td className="px-4 py-3">
@@ -136,6 +136,29 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                               <BotonesGrupoWhatsApp enlace={matricula.curso.enlace_grupo_whatsapp} compacto />
                             ) : null}
                           </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs">
+                          {matricula.estado === 'anulada' ? (
+                            <span className="text-panel-muted">—</span>
+                          ) : matricula.estado_cobro === 'pagada' ? (
+                            <Link href={`/admin/academico/matriculas/${matricula.id}`} className="inline-flex flex-col gap-0.5 hover:underline">
+                              <Insignia color="verde">Pagado completo</Insignia>
+                              {matricula.pagado ? <span className="tabular-nums text-panel-muted">{moneda(matricula.pagado)}</span> : null}
+                            </Link>
+                          ) : matricula.estado_cobro === 'parcial' || matricula.estado_cobro === 'pendiente' ? (
+                            <Link href={`/admin/academico/matriculas/${matricula.id}`} className="inline-flex flex-col gap-0.5 hover:underline">
+                              <Insignia color="ambar">
+                                {matricula.saldo ? `Pendiente ${moneda(matricula.saldo)}` : 'Pendiente'}
+                              </Insignia>
+                              {matricula.pagado && Number(matricula.pagado) > 0 ? (
+                                <span className="tabular-nums text-panel-muted">Pagado {moneda(matricula.pagado)}</span>
+                              ) : null}
+                            </Link>
+                          ) : (
+                            <Link href={`/admin/academico/matriculas/${matricula.id}`} className="text-panel-muted hover:text-academico-700 hover:underline">
+                              Ver detalle
+                            </Link>
+                          )}
                         </td>
                       </tr>
                     ))}

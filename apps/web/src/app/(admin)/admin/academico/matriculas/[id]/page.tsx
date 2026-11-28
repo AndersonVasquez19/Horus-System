@@ -9,11 +9,11 @@ import {
 } from '@/components/academico/acciones-matricula';
 import { BotonEmitirCertificadoMatricula } from '@/components/academico/acciones-certificado';
 import {
+  AccionesObligacion,
   BotonCrearObligacion,
   BotonReciboPdf,
   COLOR_COBRO,
   ETIQUETA_COBRO,
-  EnlaceObligacion,
   ResumenFinancieroMatricula,
 } from '@/components/academico/paneles-pagos';
 import { Alerta } from '@/components/shared/ui/alerta';
@@ -249,11 +249,15 @@ async function PagosDeLaMatricula({ matriculaId, permiteCrear }: { matriculaId: 
       acciones={
         <div className="flex flex-wrap items-center gap-2">
           <BotonReciboPdf identificador={o.identificador} />
-          <EnlaceObligacion identificador={o.identificador} etiqueta="Ver pagos y cuotas" />
         </div>
       }
     >
-      <ResumenFinancieroMatricula obligacion={o} />
+      <div className="space-y-5">
+        <ResumenFinancieroMatricula obligacion={o} />
+        <div className="border-t border-panel-border pt-4">
+          <AccionesObligacion obligacion={o} />
+        </div>
+      </div>
     </Seccion>
   );
 }
