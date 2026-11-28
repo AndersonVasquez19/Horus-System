@@ -846,7 +846,7 @@
   {
     "query": "¿Dónde están ubicados?",
     "reply": {
-      "answer": "La sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
       "intent": "contact_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -886,7 +886,7 @@
   {
     "query": "¿Cuál es su dirección?",
     "reply": {
-      "answer": "La sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
       "intent": "contact_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -1006,7 +1006,7 @@
   {
     "query": "¿Dónde están ubicados y cuál es su horario de atención?",
     "reply": {
-      "answer": "La sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nAtendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m.",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nAtendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m.",
       "intent": "contact_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -1610,7 +1610,7 @@
   {
     "query": "¿Puedo estudiar desde Lima?",
     "reply": {
-      "answer": "Nuestra sede física está en Cajamarca (Jr. José Gálvez N.° 322), pero puedes llevar nuestros cursos virtuales desde Lima, Trujillo, Chiclayo o cualquier ciudad del Perú. Las clases virtuales son en vivo por Google Meet y quedan grabadas para repasar.",
+      "answer": "Nuestra sede física está en Cajamarca (Jr. Silva Santisteban 1170 - Barrio San Sebastián), pero puedes llevar nuestros cursos virtuales desde Lima, Trujillo, Chiclayo o cualquier ciudad del Perú. Las clases virtuales son en vivo por Google Meet y quedan grabadas para repasar.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -4752,7 +4752,7 @@
   {
     "query": "¿Dónde están y cómo pago?",
     "reply": {
-      "answer": "Se aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.\n\nLa sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+      "answer": "Se aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.\n\nLa sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
       "intent": "faq",
       "match_level": "media",
       "needs_clarification": false,
@@ -4806,7 +4806,7 @@
   {
     "query": "¿Cuál es su teléfono y dónde están?",
     "reply": {
-      "answer": "Puedes comunicarte con Horus Group por teléfono o WhatsApp al +51 972 021 374, por correo a horusgroupcajamarca@gmail.com o con el formulario de contacto de la web (asuntos: educación, asesoramiento, capacitaciones, cursos u otro).\n\nLa sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+      "answer": "Puedes comunicarte con Horus Group por teléfono o WhatsApp al +51 972 021 374, por correo a horusgroupcajamarca@gmail.com o con el formulario de contacto de la web (asuntos: educación, asesoramiento, capacitaciones, cursos u otro).\n\nLa sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
       "intent": "contact_info",
       "match_level": "media",
       "needs_clarification": false,
@@ -5026,7 +5026,7 @@
   {
     "query": "¿Dónde están ubicados? ¿Entregan certificado?",
     "reply": {
-      "answer": "La sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
       "intent": "contact_info",
       "match_level": "media",
       "needs_clarification": false,
@@ -5072,7 +5072,7 @@
   {
     "query": "¿Dónde están, cómo pago y entregan certificado?",
     "reply": {
-      "answer": "La sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nSe aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nSe aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
       "intent": "contact_info",
       "match_level": "media",
       "needs_clarification": false,

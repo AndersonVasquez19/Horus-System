@@ -3616,7 +3616,7 @@
   "query": "donde estan ubicados",
   "state": null,
   "reply": {
-   "answer": "La sede está en Jr. José Gálvez N.° 322, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+   "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
    "intent": "contact_info",
    "match_level": "alta",
    "needs_clarification": false,

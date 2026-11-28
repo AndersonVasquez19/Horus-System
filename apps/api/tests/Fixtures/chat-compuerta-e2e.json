@@ -789,7 +789,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "José Gálvez N.° 322, Cajamarca, Perú (cerca de la Plazuela Bolognesi).",
+        "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
         "intent": "contact_info",
         "match_level": "alta",
         "needs_clarification": false,
