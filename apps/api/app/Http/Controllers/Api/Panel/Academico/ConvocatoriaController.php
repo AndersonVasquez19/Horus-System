@@ -52,7 +52,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:convocatorias.ver', only: ['index', 'show', 'exportar', 'encuestas']),
-            new Middleware('permission:matriculas.ver', only: ['listaAulaPdf', 'contactosCsv']),
+            new Middleware('permission:matriculas.ver', only: ['listaAulaPdf']),
             new Middleware('permission:convocatorias.crear', only: ['store', 'siguiente']),
             // `estado` exige además `convocatorias.cerrar` para cerrar o cancelar: lo comprueba el servicio.
             new Middleware('permission:convocatorias.editar|convocatorias.cerrar', only: ['estado']),
@@ -248,55 +248,6 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         return response($pdf->output(), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"lista-aula-{$convocatoria->codigo}.pdf\"",
-            'Cache-Control' => 'no-store, private',
-        ]);
-    }
-
-    /** Exportación CSV de contactos lista para importar a Google Contacts / WhatsApp. */
-    public function contactosCsv(Request $request, string $identificador): StreamedResponse
-    {
-        $convocatoria = $this->buscar($identificador);
-        $matriculas = Matricula::query()
-            ->where('convocatoria_id', $convocatoria->id)
-            ->where('estado', '!=', 'anulada')
-            ->with('estudiante:id,nombres,apellidos,telefono')
-            ->get();
-
-        \App\Models\AuditLog::record(
-            'convocatoria_contactos_exportados',
-            Convocatoria::class,
-            $convocatoria->id,
-            ['codigo' => $convocatoria->codigo, 'total' => $matriculas->count()],
-            $request->user()?->id,
-        );
-
-        $prefijo = $convocatoria->codigo;
-
-        return response()->streamDownload(function () use ($matriculas, $prefijo): void {
-            $out = fopen('php://output', 'w');
-            if ($out === false) {
-                return;
-            }
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Name', 'Phone 1 - Value']);
-            foreach ($matriculas as $m) {
-                $est = $m->estudiante;
-                if ($est === null || ! $est->telefono) {
-                    continue;
-                }
-                $digitos = preg_replace('/\D+/', '', (string) $est->telefono) ?? '';
-                if (strlen($digitos) === 9 && str_starts_with($digitos, '9')) {
-                    $digitos = '+51'.$digitos;
-                }
-                $nombre = $prefijo.' '.trim($est->nombres.' '.$est->apellidos);
-                if (preg_match('/^[=+\-@]/', $nombre) === 1) {
-                    $nombre = "'".$nombre;
-                }
-                fputcsv($out, [$nombre, $digitos]);
-            }
-            fclose($out);
-        }, "contactos-{$convocatoria->codigo}.csv", [
-            'Content-Type' => 'text/csv; charset=utf-8',
             'Cache-Control' => 'no-store, private',
         ]);
     }

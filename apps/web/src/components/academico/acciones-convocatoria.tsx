@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarClock, CircleX, Contact, Copy, CopyPlus, FileText, Pencil, Play, Plus, Trash2, DoorOpen, CheckCheck } from 'lucide-react';
+import { CalendarClock, CircleX, Copy, CopyPlus, FileText, Pencil, Play, Plus, Trash2, DoorOpen, CheckCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
@@ -200,7 +200,6 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
   const [sigAbrir, setSigAbrir] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const [descargandoPdf, setDescargandoPdf] = useState(false);
-  const [descargandoCsv, setDescargandoCsv] = useState(false);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [confirmar, setConfirmar] = useState<'cerrada' | 'cancelada' | null>(null);
 
@@ -268,36 +267,20 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
         Copiar cronograma
       </Boton>
       {puedeMatriculas ? (
-        <>
-          <Boton
-            variante="fantasma"
-            icono={<FileText className="h-4 w-4" aria-hidden="true" />}
-            cargando={descargandoPdf}
-            onClick={async () => {
-              if (descargandoPdf) return;
-              setDescargandoPdf(true);
-              const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/lista-aula/pdf`);
-              setDescargandoPdf(false);
-              mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Lista imprimible de aula descargada.' : r.error.message);
-            }}
-          >
-            Lista aula PDF
-          </Boton>
-          <Boton
-            variante="fantasma"
-            icono={<Contact className="h-4 w-4" aria-hidden="true" />}
-            cargando={descargandoCsv}
-            onClick={async () => {
-              if (descargandoCsv) return;
-              setDescargandoCsv(true);
-              const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/contactos/csv`);
-              setDescargandoCsv(false);
-              mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Contactos CSV descargados para WhatsApp.' : r.error.message);
-            }}
-          >
-            Contactos WhatsApp
-          </Boton>
-        </>
+        <Boton
+          variante="fantasma"
+          icono={<FileText className="h-4 w-4" aria-hidden="true" />}
+          cargando={descargandoPdf}
+          onClick={async () => {
+            if (descargandoPdf) return;
+            setDescargandoPdf(true);
+            const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/lista-aula/pdf`);
+            setDescargandoPdf(false);
+            mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Lista imprimible de aula descargada.' : r.error.message);
+          }}
+        >
+          Lista aula PDF
+        </Boton>
       ) : null}
       {error && !editando && !duplicando && confirmar === null ? <p role="alert" className="basis-full text-sm text-estado-error">{error.message}</p> : null}
 

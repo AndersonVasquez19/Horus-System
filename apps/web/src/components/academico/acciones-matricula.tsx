@@ -96,7 +96,7 @@ export function AccionesListadoMatriculas({
     <>
       {puedeExportar ? (
         <Boton variante="secundario" icono={<Download className="h-4 w-4" aria-hidden="true" />} cargando={exportando} onClick={exportar}>
-          Exportar CSV
+          Exportar Excel
         </Boton>
       ) : null}
       {mostrarNueva && puedeCrear ? (

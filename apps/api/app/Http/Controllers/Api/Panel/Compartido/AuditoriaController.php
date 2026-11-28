@@ -94,7 +94,7 @@ final class AuditoriaController extends Controller implements HasMiddleware
             'hasta' => $filtros['hasta'] !== '' ? $filtros['hasta'] : null,
         ];
 
-        if (in_array($formato, ['csv', 'xlsx'], true)) {
+        if ($formato === 'xlsx') {
             $consulta = AuditLog::query()->with('user')->where('id', '<=', $maxId);
             ConsultaAuditoria::aplicar($consulta, $filtros);
 

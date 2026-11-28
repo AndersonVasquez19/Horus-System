@@ -119,11 +119,6 @@ it('genera constancia PDF con QR, caja diaria, lista aula, contactos CSV e histo
         ->assertOk()
         ->assertHeader('Content-Type', 'application/pdf');
 
-    $csv = $this->actingAs($admin)->withHeaders($headers)
-        ->post("/api/panel/v1/academico/convocatorias/{$conv->identificador}/contactos/csv")
-        ->assertOk();
-    expect($csv->streamedContent())->toContain('+51999888777');
-
     $this->actingAs($admin)->withHeaders($headers)
         ->post("/api/panel/v1/academico/estudiantes/{$est->id}/historial/pdf")
         ->assertOk()

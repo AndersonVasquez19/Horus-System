@@ -187,8 +187,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             ->middleware('throttle:admin-write')->whereUuid('entrada')->name('convocatorias.lista-espera.destroy');
         Route::post('convocatorias/{identificador}/lista-aula/pdf', [Academico\ConvocatoriaController::class, 'listaAulaPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.lista-aula.pdf');
-        Route::post('convocatorias/{identificador}/contactos/csv', [Academico\ConvocatoriaController::class, 'contactosCsv'])
-            ->middleware('throttle:admin-export')->name('convocatorias.contactos.csv');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('convocatorias', [Academico\ConvocatoriaController::class, 'store'])->name('convocatorias.store');
             Route::post('convocatorias/{identificador}/siguiente', [Academico\ConvocatoriaController::class, 'siguiente'])->name('convocatorias.siguiente');

@@ -99,25 +99,25 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: /^compartido\/perfil\/2fa\/iniciar$/, campos: ['current_password'] },
   { metodo: 'POST', patron: /^compartido\/perfil\/2fa\/confirmar$/, campos: ['codigo'] },
   { metodo: 'POST', patron: /^compartido\/perfil\/2fa\/desactivar$/, campos: ['current_password', 'codigo'] },
-  { metodo: 'POST', patron: /^compartido\/auditoria\/exportar$/, consulta: ['accion', 'modelo', 'usuario', 'desde', 'hasta', 'formato'], archivo: ['application/json', 'text/csv', XLSX] },
+  { metodo: 'POST', patron: /^compartido\/auditoria\/exportar$/, consulta: ['accion', 'modelo', 'usuario', 'desde', 'hasta', 'formato'], archivo: ['application/json', XLSX] },
   { metodo: 'POST', patron: /^compartido\/respaldo\/exportar$/, consulta: ['tablas', 'desde', 'hasta'], archivo: ['application/zip'] },
   // Copia local de la base de datos (`horus:respaldo`): nombre con patrón cerrado; Laravel exige `respaldo.exportar` y verifica la suma
   { metodo: 'GET', patron: /^compartido\/respaldo\/copias\/horus-[0-9]{8}-[0-9]{6}\.dump$/, archivo: ['application/octet-stream'] },
   { metodo: 'POST', patron: /^compartido\/asistente\/mensaje$/, campos: ['mensaje', 'session_id'] },
-  { metodo: 'POST', patron: /^compartido\/reclamaciones\/exportar$/, consulta: ['formato', 'busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: ['text/csv', XLSX] },
+  { metodo: 'POST', patron: /^compartido\/reclamaciones\/exportar$/, consulta: ['formato', 'busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/asignar-lote$/, campos: ['responsable_id'], listas: ['identificadores'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/reclamaciones/${UUID}/gestion$`), campos: CAMPOS_GESTION_RECLAMACION },
   // Mensajes de «Contáctanos»: marcar como atendido (el listado lo pide el servidor de Next)
   { metodo: 'POST', patron: /^compartido\/reclamaciones-mensajes\/atender-lote$/, listas: ['identificadores'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/reclamaciones-mensajes/${UUID}/atender$`) },
   // Aprobaciones internas: el servidor decide quién puede qué; aquí solo viajan los campos de cada operación
-  { metodo: 'POST', patron: /^compartido\/aprobaciones\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'tipo', 'alcance'], archivo: ['text/csv', XLSX] },
+  { metodo: 'POST', patron: /^compartido\/aprobaciones\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'tipo', 'alcance'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/aprobaciones$/, campos: ['titulo', 'tipo', 'descripcion', 'referencia', 'comentario'] },
   { metodo: 'PUT', patron: new RegExp(`^compartido/aprobaciones/${ID}$`), campos: ['titulo', 'tipo', 'descripcion', 'referencia', 'comentario'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/aprobaciones/${ID}/aprobar$`), campos: ['comentario'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/aprobaciones/${ID}/(rechazar|reabrir)$`), campos: ['motivo'] },
   { metodo: 'DELETE', patron: new RegExp(`^compartido/aprobaciones/${ID}$`) },
-  { metodo: 'POST', patron: /^compartido\/usuarios\/exportar$/, consulta: ['formato', 'busqueda', 'rol', 'estado', 'eliminados', 'sort'], archivo: ['text/csv', XLSX] },
+  { metodo: 'POST', patron: /^compartido\/usuarios\/exportar$/, consulta: ['formato', 'busqueda', 'rol', 'estado', 'eliminados', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/usuarios$/, campos: CAMPOS_USUARIO, listas: ['roles'] },
   { metodo: 'PUT', patron: new RegExp(`^compartido/usuarios/${ID}$`), campos: CAMPOS_USUARIO, listas: ['roles'] },
   { metodo: 'DELETE', patron: new RegExp(`^compartido/usuarios/${ID}$`) },
@@ -170,7 +170,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}$`) },
   { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}/360$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/notas$`), campos: ['texto'] },
-  { metodo: 'POST', patron: /^academico\/estudiantes\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'eliminados', 'sort'], archivo: ['text/csv', XLSX] },
+  { metodo: 'POST', patron: /^academico\/estudiantes\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'eliminados', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/historial/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^academico\/estudiantes$/, campos: CAMPOS_ESTUDIANTE },
   { metodo: 'PUT', patron: new RegExp(`^academico/estudiantes/${ID}$`), campos: CAMPOS_ESTUDIANTE },
@@ -179,7 +179,7 @@ export const OPERACIONES: readonly Operacion[] = [
 
   // Cursos y ficha pública (la revisión viaja en el cuerpo: `_revision`)
   { metodo: 'GET', patron: new RegExp(`^academico/cursos/${ID}$`) },
-  { metodo: 'POST', patron: /^academico\/cursos\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'], archivo: ['text/csv', XLSX] },
+  { metodo: 'POST', patron: /^academico\/cursos\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^academico\/cursos$/, campos: CAMPOS_CURSO },
   { metodo: 'PUT', patron: new RegExp(`^academico/cursos/${ID}$`), campos: CAMPOS_CURSO },
   { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/duplicar$`) },
@@ -200,7 +200,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: /^academico\/cursos$/, consulta: ['busqueda', 'estado'] },
   // Selector de convocatoria del formulario de matrícula (las vigentes de un curso)
   { metodo: 'GET', patron: /^academico\/convocatorias$/, consulta: ['curso_id', 'vigentes'] },
-  { metodo: 'POST', patron: /^academico\/convocatorias\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'sort'], archivo: ['text/csv', XLSX] },
+  { metodo: 'POST', patron: /^academico\/convocatorias\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'sort'], archivo: [XLSX] },
   { metodo: 'GET', patron: /^academico\/matriculas\/masiva\/plantilla$/, archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matricula-masiva/vista-previa$`), multipart: [], planilla: true },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matricula-masiva$`), multipart: ['crear_obligacion'], planilla: true },
@@ -208,7 +208,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera$`), campos: ['estudiante_id', 'nota'] },
   { metodo: 'DELETE', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera/${UUID}$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-aula/pdf$`), archivo: ['application/pdf'] },
-  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/contactos/csv$`), archivo: ['text/csv'] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/siguiente$`), campos: ['fecha_inicio', 'fecha_fin', 'cupos_maximos', 'nombre', 'abrir'] },
   { metodo: 'POST', patron: /^academico\/convocatorias$/, campos: CAMPOS_CONVOCATORIA },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}$`), campos: CAMPOS_CONVOCATORIA },
@@ -235,7 +234,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/anular$`), campos: ['motivo'] },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/restaurar$`) },
   { metodo: 'DELETE', patron: new RegExp(`^academico/matriculas/${ID}$`), campos: ['motivo'] },
-  { metodo: 'POST', patron: /^academico\/matriculas\/exportar$/, consulta: FILTROS_MATRICULAS, archivo: ['text/csv'] },
+  { metodo: 'POST', patron: /^academico\/matriculas\/exportar$/, consulta: FILTROS_MATRICULAS, archivo: [XLSX] },
 ];
 
 export function buscarOperacion(metodo: string, ruta: string): Operacion | null {

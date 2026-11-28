@@ -1074,20 +1074,6 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-  /academico/convocatorias/{identificador}/contactos/csv:
-    post:
-      tags: [academico]
-      summary: "Exporta contactos CSV para importar a WhatsApp"
-      description: "Permiso: `matriculas.ver`."
-      x-estado: vigente
-      parameters:
-        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { description: Archivo CSV }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
   /academico/convocatorias/{identificador}/horarios:
     put:
       tags: [academico]

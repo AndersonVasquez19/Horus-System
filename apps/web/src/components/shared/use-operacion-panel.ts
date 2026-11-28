@@ -83,8 +83,8 @@ export function useOperacionPanel() {
         fetch(`/api/bff/panel/${destino}`, {
           method: metodo,
           headers: metodo === 'POST'
-            ? { Accept: 'text/csv, application/pdf, application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf.current }
-            : { Accept: 'application/pdf, text/csv, application/json' },
+            ? { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/pdf, application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf.current }
+            : { Accept: 'application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json' },
           body: metodo === 'POST' ? '{}' : undefined,
           credentials: 'same-origin',
           cache: 'no-store',
@@ -110,7 +110,7 @@ export function useOperacionPanel() {
         return { ok: false, error: error && typeof error.message === 'string' ? error : { message: 'No se pudo generar el archivo.', code: 'error' } };
       }
 
-      const nombre = /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ?? 'exportacion.csv';
+      const nombre = /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ?? 'exportacion.xlsx';
       try {
         const enlace = document.createElement('a');
         enlace.href = URL.createObjectURL(await respuesta.blob());
