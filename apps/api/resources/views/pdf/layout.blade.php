@@ -191,6 +191,49 @@
             background-color: #FFFFFF;
         }
 
+        .data-table tfoot tr td {
+            background-color: #E2E8F0;
+            color: #0A2540;
+            font-weight: bold;
+            font-size: 8pt;
+            padding: 7px 8px;
+            border-top: 2px solid #0A2540;
+            border-bottom: 1px solid #94A3B8;
+        }
+
+        .kpi-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 6px 0;
+            margin: 0 -6px 10px -6px;
+        }
+
+        .kpi-card {
+            background-color: #F8FAFC;
+            border: 1px solid #CBD5E1;
+            border-top: 2.5px solid #176B9A;
+            border-radius: 5px;
+            padding: 6px 10px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .kpi-label {
+            display: block;
+            font-size: 7pt;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            color: #64748B;
+            margin-bottom: 2px;
+        }
+
+        .kpi-value {
+            display: block;
+            font-size: 10.5pt;
+            font-weight: bold;
+            color: #0A2540;
+        }
+
         .data-table-empty {
             text-align: center;
             padding: 18px 12px;
