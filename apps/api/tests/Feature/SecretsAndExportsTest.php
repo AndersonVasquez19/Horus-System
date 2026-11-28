@@ -330,11 +330,18 @@ class SecretsAndExportsTest extends TestCase
         ]);
         $admin = $this->staff('admin');
 
-        $csv = $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['estado' => 'pagada'])->assertOk()->streamedContent();
-
-        $this->assertStringContainsString("'=cmd|calc", $csv);
-        $this->assertStringContainsString("'@Maria Perez", $csv);
-        $this->assertStringContainsString('150.00', $csv);
+        $resp = $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['estado' => 'pagada'])->assertOk()->assertDownload();
+        $ruta = $resp->baseResponse->getFile()->getPathname();
+        try {
+            $hoja = \PhpOffice\PhpSpreadsheet\IOFactory::load($ruta)->getActiveSheet();
+            $this->assertSame('@Maria Perez', (string) $hoja->getCell('C7')->getValue());
+            $this->assertTrue($hoja->getStyle('C7')->getQuotePrefix());
+            $this->assertSame('=cmd|calc', (string) $hoja->getCell('D7')->getValue());
+            $this->assertTrue($hoja->getStyle('D7')->getQuotePrefix());
+            $this->assertEqualsWithDelta(150.0, (float) $hoja->getCell('H7')->getValue(), 0.0001);
+        } finally {
+            @unlink($ruta);
+        }
 
         $log = AuditLog::where('action', 'matriculas_csv_exported')->firstOrFail();
         $this->assertSame($admin->id, $log->user_id);

@@ -60,19 +60,29 @@ test('reportes soporta el de pagos (cobranza), permisos de origen y pdf completo
         $this->panelComo($admin, 'GET', 'academico/reportes?tipo='.$retirado)->assertUnprocessable()->assertJsonValidationErrors('tipo');
     }
 
-    // Exportación Excel por tipo secundario
+    // Exportación Excel por tipo secundario (Pagos)
     $xlsx = $this->panelComo($admin, 'POST', 'academico/reportes/exportar/excel?tipo=cobranza')
         ->assertOk()
         ->assertDownload();
+    expect((string) $xlsx->headers->get('content-disposition'))->toContain('reporte-pagos-');
     $rutaXlsx = $xlsx->baseResponse->getFile()->getPathname();
     try {
         $hoja = IOFactory::load($rutaXlsx)->getActiveSheet();
-        expect($hoja->getHighestDataRow())->toBe(2);
+        expect($hoja->getHighestDataRow())->toBe(8)
+            ->and($hoja->rangeToArray('A6:I6')[0])->toBe(['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Total', 'Cobrado', 'Saldo', 'Estado'])
+            ->and($hoja->getCell('A7')->getValue())->toBe($m->id)
+            ->and($hoja->getCell('B7')->getValue())->toBe('73000001')
+            ->and($hoja->getCell('E7')->getValue())->toBe('CNV-REP-01')
+            ->and($hoja->getCell('F7')->getDataType())->toBe(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC)
+            ->and((float) $hoja->getCell('F7')->getValue())->toBe(250.0)
+            ->and($hoja->getStyle('F7')->getNumberFormat()->getFormatCode())->toBe('"S/" #,##0.00')
+            ->and($hoja->getCell('A8')->getValue())->toBe('TOTAL GENERAL')
+            ->and($hoja->getCell('F8')->getValue())->toBe('=SUBTOTAL(9,F7:F7)');
     } finally {
         @unlink($rutaXlsx);
     }
 
-    // Exportación PDF completo para matrículas y tipos secundarios
+    // Exportación PDF completo para matrículas y pagos
     $pdfCompleto = $this->panelComo($admin, 'POST', 'academico/reportes/exportar/pdf?completo=1')
         ->assertOk()
         ->assertDownload();
@@ -81,5 +91,16 @@ test('reportes soporta el de pagos (cobranza), permisos de origen y pdf completo
         expect((string) file_get_contents($rutaPdf))->toStartWith('%PDF-');
     } finally {
         @unlink($rutaPdf);
+    }
+
+    $pdfPagos = $this->panelComo($admin, 'POST', 'academico/reportes/exportar/pdf?tipo=cobranza')
+        ->assertOk()
+        ->assertDownload();
+    expect((string) $pdfPagos->headers->get('content-disposition'))->toContain('reporte-pagos-');
+    $rutaPdfPagos = $pdfPagos->baseResponse->getFile()->getPathname();
+    try {
+        expect((string) file_get_contents($rutaPdfPagos))->toStartWith('%PDF-');
+    } finally {
+        @unlink($rutaPdfPagos);
     }
 });

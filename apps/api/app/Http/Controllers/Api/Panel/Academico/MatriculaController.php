@@ -18,16 +18,25 @@ use App\Support\HoraLocal;
 use App\Support\ListFilter;
 use App\Support\OpcionesMatricula;
 use App\Support\Panel\Listado;
-use App\Support\SensitiveData;
+use App\Support\ConfiguracionSistema;
+use App\Support\EstiloExcelHorus;
+use App\Support\SafeSpreadsheet;
+use App\Support\SpreadsheetCellCache;
+use App\Support\TemporaryExportFile;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use PhpOffice\PhpSpreadsheet\Settings;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
+use ZipArchive;
 
 /**
  * Matrículas del panel académico.
@@ -284,15 +293,14 @@ final class MatriculaController extends Controller implements HasMiddleware
     }
 
     /**
-     * Exportación CSV con los mismos filtros del listado, columnas, protección contra fórmulas (`csvSafe`) y
-     * auditoría (`matriculas_csv_exported`, sin el texto buscado) que la exportación del Blade.
+     * Exportación Excel (XLSX) con los mismos filtros del listado, columnas, protección contra fórmulas y auditoría.
      */
-    public function exportar(Request $request): StreamedResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         $actor = AuditoriaAcademica::actorDe($request);
         [$query, $filtros] = $this->consultaFiltrada($request);
         $matriculas = $query->orderBy('id');
-        $nombreArchivo = 'matriculas_'.now()->format('Ymd_His').'.csv';
+        $nombreArchivo = 'matriculas_'.now()->format('Ymd_His').'.xlsx';
 
         AuditoriaAcademica::registrarExportacionMatriculas(
             $nombreArchivo,
@@ -303,42 +311,117 @@ final class MatriculaController extends Controller implements HasMiddleware
             $actor,
         );
 
-        return response()->streamDownload(function () use ($matriculas): void {
-            $salida = fopen('php://output', 'wb');
-            if (! is_resource($salida)) {
-                throw new RuntimeException('No se pudo crear el archivo CSV de matrículas.');
-            }
+        $archivo = tempnam(sys_get_temp_dir(), 'horus_mat_xlsx_');
+        if ($archivo === false) {
+            throw new RuntimeException('No se pudo crear el archivo temporal XLSX de matrículas.');
+        }
 
-            fwrite($salida, "\xEF\xBB\xBF");
-            fputcsv($salida, ['ID', 'DNI', 'Estudiante', 'Curso', 'Código Curso', 'Fecha', 'Estado', 'Monto']);
+        $previousCache = Settings::getCache();
+        $cache = new SpreadsheetCellCache;
+        $spreadsheet = null;
+        try {
+            Settings::setCache($cache);
+            $spreadsheet = new Spreadsheet;
+            Settings::setCache($previousCache);
+            $sheet = $spreadsheet->getActiveSheet();
+            $cabeceras = ['ID', 'DNI', 'Estudiante', 'Curso', 'Código Curso', 'Fecha', 'Estado', 'Monto'];
+            $anchos = EstiloExcelHorus::prepararHoja(
+                $spreadsheet,
+                $sheet,
+                'Matrículas',
+                'Listado de Matrículas',
+                $cabeceras,
+                'Listado exportado desde el panel administrativo',
+            );
 
-            $matriculas->chunk(500, function ($lote) use ($salida): void {
+            $rowNumber = EstiloExcelHorus::FILA_DATOS_INICIO;
+            $totalRegistros = 0;
+            $totalMonto = 0.0;
+            $estadosPorFila = [];
+
+            $matriculas->chunk(500, function ($lote) use ($sheet, &$rowNumber, &$anchos, &$totalRegistros, &$totalMonto, &$estadosPorFila): void {
                 foreach ($lote as $matricula) {
-                    fputcsv($salida, [
+                    $estadoLabel = match ($matricula->estado) {
+                        'pendiente' => 'Pendiente',
+                        'pagada' => 'Pagada',
+                        'anulada' => 'Anulada',
+                        default => $matricula->estado,
+                    };
+                    $monto = $matricula->monto_pagado === null ? null : (float) $matricula->monto_pagado;
+                    $fila = [
                         $matricula->id,
-                        SensitiveData::csvSafe($matricula->estudiante?->dni),
-                        SensitiveData::csvSafe(trim(($matricula->estudiante->nombres ?? '').' '.($matricula->estudiante->apellidos ?? ''))),
-                        SensitiveData::csvSafe($matricula->curso?->nombre),
-                        SensitiveData::csvSafe($matricula->curso?->codigo),
-                        $matricula->fecha_matricula->format('Y-m-d'),
-                        match ($matricula->estado) {
-                            'pendiente' => 'Pendiente',
-                            'pagada' => 'Pagada',
-                            'anulada' => 'Anulada',
-                            default => $matricula->estado,
-                        },
-                        $matricula->monto_pagado === null
-                            ? ''
-                            : number_format((float) $matricula->monto_pagado, 2, '.', ''),
-                    ]);
+                        $matricula->estudiante?->dni,
+                        trim(($matricula->estudiante->nombres ?? '').' '.($matricula->estudiante->apellidos ?? '')),
+                        $matricula->curso?->nombre,
+                        $matricula->curso?->codigo,
+                        $matricula->fecha_matricula->format('d/m/Y'),
+                        $estadoLabel,
+                        $monto,
+                    ];
+                    SafeSpreadsheet::writeRow($sheet, $rowNumber, $fila);
+                    EstiloExcelHorus::registrarAnchosFila($anchos, $fila);
+                    $totalRegistros++;
+                    if ($monto !== null) {
+                        $totalMonto += $monto;
+                    }
+                    if ($totalRegistros <= 2500) {
+                        $estadosPorFila[$rowNumber] = $estadoLabel;
+                    }
+                    $rowNumber++;
                 }
             });
 
-            fclose($salida);
-        }, $nombreArchivo, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Cache-Control' => 'no-store, private',
-        ]);
+            EstiloExcelHorus::escribirKpis($sheet, count($cabeceras), [
+                'Matrículas' => (string) $totalRegistros,
+                'Total pagado' => ConfiguracionSistema::monto($totalMonto),
+            ]);
+
+            EstiloExcelHorus::finalizarHoja(
+                $sheet,
+                count($cabeceras),
+                $rowNumber - 1,
+                $anchos,
+                columnasCentradas: [1, 4, 5, 6],
+                columnasMoneda: [7],
+                columnasEntero: [0],
+                indiceColumnaEstado: 6,
+                estadosPorFila: $estadosPorFila,
+                incluirFilaTotales: true,
+            );
+
+            $writer = new Xlsx($spreadsheet);
+            $writer->setPreCalculateFormulas(false);
+            $writer->save($archivo);
+
+            $zip = new ZipArchive;
+            if ($zip->open($archivo, ZipArchive::CHECKCONS) !== true) {
+                throw new RuntimeException('No se pudo completar el archivo XLSX de matrículas.');
+            }
+            try {
+                if ($zip->locateName('xl/worksheets/sheet1.xml') === false || $zip->locateName('xl/workbook.xml') === false) {
+                    throw new RuntimeException('El archivo XLSX de matrículas está incompleto.');
+                }
+            } finally {
+                $zip->close();
+            }
+
+            $temporal = new TemporaryExportFile($archivo, false);
+
+            return response()->download($temporal, $nombreArchivo, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Cache-Control' => 'no-store, private',
+            ])->deleteFileAfterSend(true);
+        } catch (Throwable $e) {
+            @unlink($archivo);
+            throw $e;
+        } finally {
+            Settings::setCache($previousCache);
+            try {
+                $spreadsheet?->disconnectWorksheets();
+            } finally {
+                $cache->close();
+            }
+        }
     }
 
     /**

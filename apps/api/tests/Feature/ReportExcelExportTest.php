@@ -152,16 +152,16 @@ class ReportExcelExportTest extends TestCase
         $this->makeEnrollment($this->makeStudent('10000001', $nombres, $apellidos), $this->makeCourse('=1+1'));
 
         $sheet = $this->exportedSheet();
-        $estudiante = $sheet->getCell('B2');
-        $curso = $sheet->getCell('C2');
+        $estudiante = $sheet->getCell('B7');
+        $curso = $sheet->getCell('C7');
 
         $this->assertSame(DataType::TYPE_STRING, $estudiante->getDataType());
         $this->assertSame($nombres.' '.$apellidos, $estudiante->getValue());
-        $this->assertTrue($sheet->getStyle('B2')->getQuotePrefix());
+        $this->assertTrue($sheet->getStyle('B7')->getQuotePrefix());
 
         $this->assertSame(DataType::TYPE_STRING, $curso->getDataType());
         $this->assertSame('=1+1', $curso->getValue());
-        $this->assertTrue($sheet->getStyle('C2')->getQuotePrefix());
+        $this->assertTrue($sheet->getStyle('C7')->getQuotePrefix());
     }
 
     public function test_ordinary_values_are_preserved_with_their_types(): void
@@ -174,17 +174,22 @@ class ReportExcelExportTest extends TestCase
 
         $sheet = $this->exportedSheet();
 
-        $this->assertSame(['ID', 'Estudiante', 'Curso', 'Fecha', 'Estado', 'Monto'], $sheet->rangeToArray('A1:F1')[0]);
+        $this->assertSame(['DNI', 'Estudiante', 'Curso', 'Edición', 'Fecha', 'Estado', 'Monto pagado'], $sheet->rangeToArray('A6:G6')[0]);
 
-        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('A2')->getDataType());
-        $this->assertSame("María José O'Neil-Ramírez", $sheet->getCell('B2')->getValue());
-        $this->assertFalse($sheet->getStyle('B2')->getQuotePrefix());
-        $this->assertSame('Ofimática 2026', $sheet->getCell('C2')->getValue());
-        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('D2')->getDataType());
-        $this->assertSame('15/03/2026', $sheet->getCell('D2')->getValue());
-        $this->assertSame('pagada', $sheet->getCell('E2')->getValue());
-        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('F2')->getDataType());
-        $this->assertEqualsWithDelta(150.5, $sheet->getCell('F2')->getValue(), 0.0001);
+        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('A7')->getDataType());
+        $this->assertSame('01234567', $sheet->getCell('A7')->getValue());
+        $this->assertSame("María José O'Neil-Ramírez", $sheet->getCell('B7')->getValue());
+        $this->assertFalse($sheet->getStyle('B7')->getQuotePrefix());
+        $this->assertSame('Ofimática 2026', $sheet->getCell('C7')->getValue());
+        $this->assertSame('—', $sheet->getCell('D7')->getValue());
+        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('E7')->getDataType());
+        $this->assertSame('15/03/2026', $sheet->getCell('E7')->getValue());
+        $this->assertSame('Pagada', $sheet->getCell('F7')->getValue());
+        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('G7')->getDataType());
+        $this->assertEqualsWithDelta(150.5, $sheet->getCell('G7')->getValue(), 0.0001);
+        $this->assertSame('"S/" #,##0.00', $sheet->getStyle('G7')->getNumberFormat()->getFormatCode());
+        $this->assertSame('TOTAL GENERAL', $sheet->getCell('A8')->getValue());
+        $this->assertSame('=SUBTOTAL(9,G7:G7)', $sheet->getCell('G8')->getValue());
 
         $this->assertSame(1, AuditLog::where('action', 'report_excel_exported')->count());
     }

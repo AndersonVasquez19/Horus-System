@@ -85,22 +85,37 @@ final class ReporteController extends Controller implements HasMiddleware
         $tipo = $request->tipo();
         $this->autorizarTipo($request, $tipo);
 
+        $cursoFiltro = $request->filled('curso_id')
+            ? Curso::withTrashed()->find(Entrada::entero($request->validated('curso_id')), ['id', 'codigo', 'nombre'])
+            : null;
+        $textoFiltros = $this->resumenFiltros($request, $cursoFiltro);
+
         if ($tipo === 'matriculas') {
             return $this->reportes->descargaTemporal(
                 'xlsx',
                 'report_excel_exported',
-                fn (string $archivo) => app(MatriculasExcelExport::class)->write($this->reportes->consulta($request), $archivo),
+                fn (string $archivo) => app(MatriculasExcelExport::class)->write($this->reportes->consulta($request), $archivo, $textoFiltros),
                 $this->reportes->filtrosAuditados($request),
             );
         }
 
-        [$cabeceras, $filas, $tituloHoja] = $this->tablaParaTipo($request, $tipo);
+        [$cabeceras, $filasExcel, $tituloHoja, $subtitulo, $metaResumen] = $this->tablaPagos($request, paraExcel: true);
 
         return $this->reportes->descargaTemporal(
             'xlsx',
             'report_excel_exported',
-            fn (string $archivo) => $this->reportes->escribirXlsxTabla($cabeceras, $filas, $tituloHoja, $archivo),
+            fn (string $archivo) => $this->reportes->escribirXlsxTabla($cabeceras, $filasExcel, $tituloHoja, $archivo, [
+                'titulo_reporte' => $tituloHoja,
+                'subtitulo' => $subtitulo.' · '.$textoFiltros,
+                'kpis' => $metaResumen,
+                'columnas_entero' => [0],
+                'columnas_centradas' => [1, 4, 8],
+                'columnas_moneda' => [5, 6, 7],
+                'indice_estado' => 8,
+                'incluir_totales' => true,
+            ]),
             [...$this->reportes->filtrosAuditados($request), 'tipo' => $tipo],
+            'reporte-pagos',
         );
     }
 
@@ -110,19 +125,21 @@ final class ReporteController extends Controller implements HasMiddleware
         $this->autorizarTipo($request, $tipo);
 
         $cursoFiltro = $request->filled('curso_id')
-            ? Curso::withTrashed()->find($request->validated('curso_id'), ['id', 'codigo', 'nombre'])
+            ? Curso::withTrashed()->find(Entrada::entero($request->validated('curso_id')), ['id', 'codigo', 'nombre'])
             : null;
 
         if ($tipo === 'matriculas' && ! $request->boolean('completo')) {
             $matriculas = $this->reportes->lote($this->reportes->consulta($request), $request);
+            $subtotalLote = $matriculas->getCollection()->sum(fn (Matricula $m): float => Entrada::decimal($m->monto_pagado));
 
             // La vista solo es la plantilla del PDF; la interfaz del panel es la de apps/web.
             $pdf = Pdf::loadView('pdf.reporte-matriculas', [
                 'matriculas' => $matriculas,
-                'fecha' => HoraLocal::ahora()->format('d/m/Y'),
+                'fecha' => HoraLocal::ahora()->format('d/m/Y H:i'),
                 'filtros' => $request->filters(),
                 'limitePdf' => ReportesMatriculas::TAMANO_LOTE,
                 'cursoFiltro' => $cursoFiltro,
+                'subtotalLote' => $subtotalLote,
             ]);
 
             return $this->reportes->descargaTemporal(
@@ -135,31 +152,50 @@ final class ReporteController extends Controller implements HasMiddleware
 
         if ($tipo === 'matriculas') {
             $consulta = $this->reportes->consulta($request);
-            $totalReal = (clone $consulta)->count();
+            $resumen = $this->reportes->resumen($consulta);
+            $totalReal = $resumen['total'];
             $registros = (clone $consulta)
                 ->orderByDesc('fecha_matricula')
                 ->orderByDesc('id')
                 ->limit(ReportesMatriculas::MAX_PDF_COMPLETO)
                 ->get();
 
-            $filas = $registros->map(fn (Matricula $m): array => [
-                (string) $m->id,
-                $m->estudiante ? trim($m->estudiante->nombres.' '.$m->estudiante->apellidos) : '—',
-                $m->curso->nombre ?? '—',
-                $m->fecha_matricula->format('d/m/Y'),
-                ucfirst((string) $m->estado),
-                $m->monto_pagado !== null ? ConfiguracionSistema::monto($m->monto_pagado) : '—',
-            ])->all();
+            $sumaPagada = 0.0;
+            $filas = $registros->map(function (Matricula $m) use (&$sumaPagada): array {
+                $monto = Entrada::decimal($m->monto_pagado);
+                $sumaPagada += $monto;
+
+                return [
+                    $m->estudiante !== null ? $m->estudiante->dni : '—',
+                    $m->estudiante !== null ? trim($m->estudiante->nombres.' '.$m->estudiante->apellidos) : '—',
+                    $m->curso->nombre ?? '—',
+                    $m->convocatoria !== null ? $m->convocatoria->codigo : '—',
+                    $m->fecha_matricula->format('d/m/Y'),
+                    ucfirst((string) $m->estado),
+                    $m->monto_pagado !== null ? ConfiguracionSistema::monto($m->monto_pagado) : '—',
+                ];
+            })->all();
 
             $titulo = 'Reporte Completo de Matrículas';
-            $subtitulo = 'Consolidado completo filtrado hasta '.ReportesMatriculas::MAX_PDF_COMPLETO.' registros';
-            $cabeceras = ['ID', 'Estudiante', 'Curso', 'Fecha', 'Estado', 'Monto'];
-            $metaResumen = [];
+            $subtitulo = 'Consolidado filtrado · '.$this->resumenFiltros($request, $cursoFiltro);
+            $cabeceras = MatriculasExcelExport::CABECERAS;
+            $alineaciones = ['center', 'left', 'left', 'center', 'center', 'center', 'right'];
+            $indiceEstado = 5;
+            $metaResumen = [
+                'Matrículas' => (string) $resumen['total'],
+                'Estudiantes' => (string) $resumen['estudiantes'],
+                'Cursos' => (string) $resumen['cursos'],
+                'Total pagado' => ConfiguracionSistema::monto($sumaPagada),
+            ];
+            $filaTotales = ['TOTAL GENERAL', '', '', '', '', '', ConfiguracionSistema::monto($sumaPagada)];
             $notaTruncado = $totalReal > ReportesMatriculas::MAX_PDF_COMPLETO
                 ? 'Mostrando los primeros '.ReportesMatriculas::MAX_PDF_COMPLETO." de {$totalReal} registros; usa Excel para descargar el listado íntegro."
                 : null;
         } else {
-            [$cabeceras, $todasFilas, $titulo, $subtitulo, $metaResumen] = $this->tablaParaTipo($request, $tipo);
+            [$cabeceras, $todasFilas, $titulo, $subtitulo, $metaResumen, $filaTotales] = $this->tablaPagos($request, paraExcel: false);
+            $subtitulo = $subtitulo.' · '.$this->resumenFiltros($request, $cursoFiltro);
+            $alineaciones = ['center', 'center', 'left', 'left', 'center', 'right', 'right', 'right', 'center'];
+            $indiceEstado = 8;
             $totalReal = count($todasFilas);
             $filas = array_slice($todasFilas, 0, ReportesMatriculas::MAX_PDF_COMPLETO);
             $notaTruncado = $totalReal > ReportesMatriculas::MAX_PDF_COMPLETO
@@ -174,7 +210,10 @@ final class ReporteController extends Controller implements HasMiddleware
             'total' => $totalReal,
             'cursoFiltro' => $cursoFiltro,
             'cabeceras' => $cabeceras,
+            'alineaciones' => $alineaciones,
+            'indiceEstado' => $indiceEstado,
             'filas' => $filas,
+            'filaTotales' => $filaTotales,
             'metaResumen' => $metaResumen,
             'notaTruncado' => $notaTruncado,
         ]);
@@ -217,36 +256,80 @@ final class ReporteController extends Controller implements HasMiddleware
         ]);
     }
 
-    /** @return array{0: list<string>, 1: list<list<string|int|float|null>>, 2: string, 3: string, 4: array<string, string>} */
-    private function tablaParaTipo(ReportMatriculasRequest $request, string $tipo): array
+    /**
+     * @return array{
+     *     0: list<string>,
+     *     1: list<list<string|int|float|null>>,
+     *     2: string,
+     *     3: string,
+     *     4: array<string, string>,
+     *     5: list<string>
+     * }
+     */
+    private function tablaPagos(ReportMatriculasRequest $request, bool $paraExcel): array
     {
-        if ($tipo !== 'cobranza') {
-            throw new \InvalidArgumentException('Tipo de reporte no reconocido.');
-        }
-
         $d = $this->reportes->cobranza($request);
 
-        return [
-            ['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Concepto', 'Total (PEN)', 'Cobrado (PEN)', 'Saldo (PEN)', 'Estado'],
-            array_map(fn (array $r): array => [
-                '#'.$r['id'],
-                $r['dni'],
-                $r['estudiante'],
-                $r['curso'] ? $r['curso']['codigo'].' · '.$r['curso']['nombre'] : null,
-                $r['concepto'],
-                $r['total'],
-                $r['pagado'],
-                $r['saldo'],
-                ucfirst(Entrada::texto($r['estado'])),
-            ], $d['rows']),
-            'Reporte de Pagos',
-            'Estado de obligaciones y saldos derivados del libro de pagos',
-            [
-                'Facturado' => ConfiguracionSistema::monto($d['resumen']['total_facturado']),
-                'Cobrado' => ConfiguracionSistema::monto($d['resumen']['cobrado']),
-                'Saldo pendiente' => ConfiguracionSistema::monto($d['resumen']['saldo_pendiente']),
-            ],
+        $cabeceras = ['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Total', 'Cobrado', 'Saldo', 'Estado'];
+        $filas = array_map(fn (array $r): array => [
+            $paraExcel ? $r['id'] : (string) $r['id'],
+            $r['dni'] ?? '—',
+            $r['estudiante'] ?? '—',
+            $r['curso'] ? $r['curso']['codigo'].' · '.$r['curso']['nombre'] : '—',
+            $r['edicion'] ?? '—',
+            $paraExcel ? Entrada::decimal($r['total']) : ConfiguracionSistema::monto($r['total']),
+            $paraExcel ? Entrada::decimal($r['pagado']) : ConfiguracionSistema::monto($r['pagado']),
+            $paraExcel ? Entrada::decimal($r['saldo']) : ConfiguracionSistema::monto($r['saldo']),
+            ucfirst(Entrada::texto($r['estado'])),
+        ], $d['rows']);
+
+        $metaResumen = [
+            'Obligaciones' => (string) $d['resumen']['obligaciones'],
+            'Facturado' => ConfiguracionSistema::monto($d['resumen']['total_facturado']),
+            'Cobrado' => ConfiguracionSistema::monto($d['resumen']['cobrado']),
+            'Saldo pendiente' => ConfiguracionSistema::monto($d['resumen']['saldo_pendiente']),
         ];
+
+        $filaTotales = [
+            'TOTAL GENERAL',
+            '',
+            '',
+            '',
+            '',
+            ConfiguracionSistema::monto($d['resumen']['total_facturado']),
+            ConfiguracionSistema::monto($d['resumen']['cobrado']),
+            ConfiguracionSistema::monto($d['resumen']['saldo_pendiente']),
+            '',
+        ];
+
+        return [
+            $cabeceras,
+            $filas,
+            'Reporte de Pagos',
+            'Estado de obligaciones y saldos del libro de pagos',
+            $metaResumen,
+            $filaTotales,
+        ];
+    }
+
+    private function resumenFiltros(ReportMatriculasRequest $request, ?Curso $cursoFiltro): string
+    {
+        $filtros = $request->filters();
+        $partes = [];
+        if (isset($filtros['estado'])) {
+            $partes[] = 'Estado: '.ucfirst(Entrada::texto($filtros['estado']));
+        }
+        if ($cursoFiltro !== null) {
+            $partes[] = 'Curso: '.$cursoFiltro->codigo.' · '.$cursoFiltro->nombre;
+        }
+        if (isset($filtros['busqueda']) && Entrada::texto($filtros['busqueda']) !== '') {
+            $partes[] = 'Búsqueda: '.Entrada::texto($filtros['busqueda']);
+        }
+        if ($request->boolean('eliminados')) {
+            $partes[] = 'Solo eliminadas';
+        }
+
+        return $partes === [] ? 'Sin filtros adicionales' : implode(' · ', $partes);
     }
 
     private function autorizarTipo(ReportMatriculasRequest $request, string $tipo): void

@@ -57,10 +57,11 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $admin = $this->adminUser();
         $curso = $this->matriculaConDatos()[1];
 
-        $this->actingAs($admin)
+        $resp = $this->actingAs($admin)
             ->panelMatriculas('POST', 'exportar', ['estado' => 'pagada', 'curso_id' => (string) $curso->id, 'eliminados' => '0', 'busqueda' => self::BUSQUEDA])
             ->assertOk()
-            ->streamedContent();
+            ->assertDownload();
+        @unlink($resp->baseResponse->getFile()->getPathname());
 
         $registro = AuditLog::where('action', 'matriculas_csv_exported')->sole();
         $this->assertSame($admin->id, $registro->user_id);
@@ -69,7 +70,7 @@ class AuditoriaExportacionMatriculasTest extends TestCase
 
         $cambios = $registro->changes;
         $this->assertSame(['busqueda_aplicada', 'curso_id', 'eliminados', 'estado', 'filename'], $this->clavesOrdenadas($cambios));
-        $this->assertMatchesRegularExpression('/^matriculas_\d{8}_\d{6}\.csv$/', $cambios['filename']);
+        $this->assertMatchesRegularExpression('/^matriculas_\d{8}_\d{6}\.xlsx$/', $cambios['filename']);
         $this->assertSame('pagada', $cambios['estado']);
         $this->assertSame($curso->id, $cambios['curso_id']);
         $this->assertFalse($cambios['eliminados']);
@@ -83,10 +84,11 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $admin = $this->adminUser();
         $this->matriculaConDatos();
 
-        $this->actingAs($admin)
+        $resp = $this->actingAs($admin)
             ->panelMatriculas('POST', 'exportar', ['busqueda' => self::BUSQUEDA])
             ->assertOk()
-            ->streamedContent();
+            ->assertDownload();
+        @unlink($resp->baseResponse->getFile()->getPathname());
 
         $texto = (string) json_encode(DB::table('audit_logs')->get()->all(), JSON_UNESCAPED_UNICODE);
         foreach (['71000001', 'Ana', 'Prueba', 'ana.prueba@example.test', self::BUSQUEDA] as $prohibido) {
@@ -99,7 +101,8 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $admin = $this->adminUser();
         $this->matriculaConDatos();
 
-        $this->actingAs($admin)->panelMatriculas('POST', 'exportar', [])->assertOk()->streamedContent();
+        $resp = $this->actingAs($admin)->panelMatriculas('POST', 'exportar', [])->assertOk()->assertDownload();
+        @unlink($resp->baseResponse->getFile()->getPathname());
 
         $cambios = AuditLog::where('action', 'matriculas_csv_exported')->sole()->changes;
         $this->assertNull($cambios['estado']);
@@ -113,7 +116,8 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $admin = $this->adminUser();
         $this->matriculaConDatos();
 
-        $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['eliminados' => '1'])->assertOk()->streamedContent();
+        $resp = $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['eliminados' => '1'])->assertOk()->assertDownload();
+        @unlink($resp->baseResponse->getFile()->getPathname());
 
         $this->assertTrue(AuditLog::where('action', 'matriculas_csv_exported')->sole()->changes['eliminados']);
     }
@@ -124,9 +128,11 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $this->matriculaConDatos();
 
         foreach (['', '   '] as $busqueda) {
-            $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['busqueda' => $busqueda])->assertOk()->streamedContent();
+            $resp = $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['busqueda' => $busqueda])->assertOk()->assertDownload();
+            @unlink($resp->baseResponse->getFile()->getPathname());
         }
-        $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['busqueda' => ['Ana']])->assertOk()->streamedContent();
+        $respArr = $this->actingAs($admin)->panelMatriculas('POST', 'exportar', ['busqueda' => ['Ana']])->assertOk()->assertDownload();
+        @unlink($respArr->baseResponse->getFile()->getPathname());
 
         $registros = AuditLog::where('action', 'matriculas_csv_exported')->get();
         $this->assertCount(3, $registros);
@@ -140,10 +146,11 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $admin = $this->adminUser();
         $this->matriculaConDatos();
 
-        $this->actingAs($admin)
+        $resp = $this->actingAs($admin)
             ->panelMatriculas('POST', 'exportar', ['estado' => '71000001', 'curso_id' => 'Ana Prueba'])
             ->assertOk()
-            ->streamedContent();
+            ->assertDownload();
+        @unlink($resp->baseResponse->getFile()->getPathname());
 
         $registro = AuditLog::where('action', 'matriculas_csv_exported')->sole();
         $this->assertNull($registro->changes['estado']);
@@ -152,21 +159,28 @@ class AuditoriaExportacionMatriculasTest extends TestCase
         $this->assertStringNotContainsString('Ana', (string) json_encode($registro->changes));
     }
 
-    public function test_el_contenido_del_csv_no_cambia(): void
+    public function test_el_contenido_del_excel_es_coherente(): void
     {
         $admin = $this->adminUser();
-        [$matricula, $curso] = $this->matriculaConDatos();
+        [$matricula] = $this->matriculaConDatos();
 
-        $csv = $this->actingAs($admin)
+        $resp = $this->actingAs($admin)
             ->panelMatriculas('POST', 'exportar', ['busqueda' => 'Ana'])
             ->assertOk()
-            ->streamedContent();
-
-        $esperado = "\xEF\xBB\xBF"
-            ."ID,DNI,Estudiante,Curso,\"Código Curso\",Fecha,Estado,Monto\n"
-            .$matricula->id.',71000001,"Ana Prueba","Curso ficticio",SOURCE,2026-10-28,Pagada,150.50'."\n";
-        $this->assertSame($esperado, $csv);
-        $this->assertStringContainsString('text/csv', (string) $this->actingAs($admin)->panelMatriculas('POST', 'exportar', [])->headers->get('Content-Type'));
+            ->assertDownload();
+        $this->assertStringContainsString('spreadsheetml', (string) $resp->headers->get('Content-Type'));
+        $ruta = $resp->baseResponse->getFile()->getPathname();
+        try {
+            $hoja = \PhpOffice\PhpSpreadsheet\IOFactory::load($ruta)->getActiveSheet();
+            $this->assertSame(['ID', 'DNI', 'Estudiante', 'Curso', 'Código Curso', 'Fecha', 'Estado', 'Monto'], $hoja->rangeToArray('A6:H6')[0]);
+            $this->assertSame($matricula->id, (int) $hoja->getCell('A7')->getValue());
+            $this->assertSame('71000001', (string) $hoja->getCell('B7')->getValue());
+            $this->assertSame('Ana Prueba', (string) $hoja->getCell('C7')->getValue());
+            $this->assertSame('SOURCE', (string) $hoja->getCell('E7')->getValue());
+            $this->assertSame('Pagada', (string) $hoja->getCell('G7')->getValue());
+        } finally {
+            @unlink($ruta);
+        }
     }
 
     public function test_si_la_auditoria_falla_no_se_entrega_el_archivo(): void

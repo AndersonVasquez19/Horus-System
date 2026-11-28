@@ -6,6 +6,7 @@ namespace App\Support\Panel;
 
 use App\Models\AuditLog;
 use App\Support\Entrada;
+use App\Support\EstiloExcelHorus;
 use App\Support\SafeSpreadsheet;
 use App\Support\SensitiveData;
 use App\Support\SpreadsheetCellCache;
@@ -16,24 +17,21 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 use ZipArchive;
 
 /**
- * Exportación segura de listados del panel en CSV (UTF-8 con BOM) o XLSX.
- * Reutiliza `SafeSpreadsheet`, neutraliza fórmulas (`csvSafe`), acota a `MAX_FILAS` informando truncamiento
+ * Exportación segura de listados del panel en formato Excel (XLSX).
+ * Reutiliza `SafeSpreadsheet`, neutraliza fórmulas, acota a `MAX_FILAS` informando truncamiento
  * mediante cabeceras y audita la descarga sin guardar texto libre de búsqueda.
  */
 final class ExportacionListado
 {
     public const MAX_FILAS = 5000;
 
-    public static function formato(Request $request, string $predeterminado = 'csv'): string
+    public static function formato(Request $request, string $predeterminado = 'xlsx'): string
     {
-        $valor = strtolower(trim(Entrada::texto($request->query('formato', $request->input('formato', $predeterminado)))));
-
-        return in_array($valor, ['csv', 'xlsx'], true) ? $valor : $predeterminado;
+        return 'xlsx';
     }
 
     /**
@@ -52,7 +50,7 @@ final class ExportacionListado
         ?string $modeloAuditoria,
         int $actor,
         array $contextoAuditoria = [],
-    ): StreamedResponse|BinaryFileResponse {
+    ): BinaryFileResponse {
         $colectadas = [];
         $truncado = false;
         foreach ($filas as $fila) {
@@ -63,7 +61,7 @@ final class ExportacionListado
             $colectadas[] = $fila;
         }
 
-        $extension = $formato === 'xlsx' ? 'xlsx' : 'csv';
+        $extension = 'xlsx';
         $nombre = $prefijo.'_'.now()->format('Ymd_His').'.'.$extension;
 
         AuditLog::record($accionAuditoria, $modeloAuditoria, null, [
@@ -80,24 +78,6 @@ final class ExportacionListado
             $cabecerasRespuesta['X-Export-Message'] = 'Exportación limitada a los primeros '.self::MAX_FILAS.' registros; afina los filtros para exportar todo.';
         }
 
-        if ($extension === 'csv') {
-            return response()->streamDownload(function () use ($cabeceras, $colectadas): void {
-                $salida = fopen('php://output', 'wb');
-                if (! is_resource($salida)) {
-                    throw new RuntimeException('No se pudo crear el archivo CSV.');
-                }
-                fwrite($salida, "\xEF\xBB\xBF");
-                fputcsv($salida, $cabeceras);
-                foreach ($colectadas as $fila) {
-                    fputcsv($salida, array_map(static fn ($celda): string => SensitiveData::csvSafe($celda), $fila));
-                }
-                fclose($salida);
-            }, $nombre, [
-                ...$cabecerasRespuesta,
-                'Content-Type' => 'text/csv; charset=UTF-8',
-            ]);
-        }
-
         $archivo = tempnam(sys_get_temp_dir(), 'horus_xlsx_');
         if ($archivo === false) {
             throw new RuntimeException('No se pudo crear el archivo temporal XLSX.');
@@ -111,12 +91,49 @@ final class ExportacionListado
             $spreadsheet = new Spreadsheet;
             Settings::setCache($previousCache);
             $sheet = $spreadsheet->getActiveSheet();
-            $sheet->setTitle(mb_substr($tituloHoja, 0, 31));
-            SafeSpreadsheet::writeRow($sheet, 1, $cabeceras);
-            $rowNumber = 2;
-            foreach ($colectadas as $fila) {
-                SafeSpreadsheet::writeRow($sheet, $rowNumber++, $fila);
+            $subtitulo = $truncado
+                ? 'Listado exportado (limitado a los primeros '.self::MAX_FILAS.' registros)'
+                : 'Listado exportado desde el panel administrativo';
+
+            $anchos = EstiloExcelHorus::prepararHoja(
+                $spreadsheet,
+                $sheet,
+                $tituloHoja,
+                'Listado de '.$tituloHoja,
+                $cabeceras,
+                $subtitulo,
+                ['Total de registros' => (string) count($colectadas)],
+            );
+
+            $indiceEstado = null;
+            foreach ($cabeceras as $idx => $cab) {
+                if (mb_strtolower(trim($cab)) === 'estado') {
+                    $indiceEstado = $idx;
+                    break;
+                }
             }
+
+            $estadosPorFila = [];
+            $rowNumber = EstiloExcelHorus::FILA_DATOS_INICIO;
+            foreach ($colectadas as $fila) {
+                SafeSpreadsheet::writeRow($sheet, $rowNumber, $fila);
+                EstiloExcelHorus::registrarAnchosFila($anchos, $fila);
+                if ($indiceEstado !== null && isset($fila[$indiceEstado]) && count($estadosPorFila) < 2500) {
+                    $estadosPorFila[$rowNumber] = (string) $fila[$indiceEstado];
+                }
+                $rowNumber++;
+            }
+
+            EstiloExcelHorus::finalizarHoja(
+                $sheet,
+                count($cabeceras),
+                $rowNumber - 1,
+                $anchos,
+                columnasCentradas: $indiceEstado !== null ? [$indiceEstado] : [],
+                indiceColumnaEstado: $indiceEstado,
+                estadosPorFila: $estadosPorFila,
+            );
+
             $writer = new Xlsx($spreadsheet);
             $writer->setPreCalculateFormulas(false);
             $writer->save($archivo);

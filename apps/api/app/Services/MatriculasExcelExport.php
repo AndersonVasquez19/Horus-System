@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
+use App\Support\ConfiguracionSistema;
 use App\Support\Entrada;
+use App\Support\EstiloExcelHorus;
 use App\Support\SafeSpreadsheet;
 use App\Support\SpreadsheetCellCache;
 use Generator;
@@ -21,10 +24,13 @@ use ZipArchive;
 
 final class MatriculasExcelExport
 {
+    /** @var list<string> */
+    public const CABECERAS = ['DNI', 'Estudiante', 'Curso', 'Edición', 'Fecha', 'Estado', 'Monto pagado'];
+
     /** @param Builder<Matricula> $query */
-    public function write(Builder $query, string $file): void
+    public function write(Builder $query, string $file, string $subtitulo = ''): void
     {
-        $this->writeRows($this->rows($query), $file);
+        $this->writeRows($this->rows($query), $file, $subtitulo);
     }
 
     /**
@@ -83,21 +89,23 @@ final class MatriculasExcelExport
     private function row(Matricula $matricula): array
     {
         // Relaciones ya precargadas; no iniciar consultas implícitas desde el escritor.
-        $estudiante = $matricula->getRelation('estudiante');
-        $curso = $matricula->getRelation('curso');
+        $estudiante = $matricula->relationLoaded('estudiante') ? $matricula->getRelation('estudiante') : null;
+        $curso = $matricula->relationLoaded('curso') ? $matricula->getRelation('curso') : null;
+        $convocatoria = $matricula->relationLoaded('convocatoria') ? $matricula->getRelation('convocatoria') : null;
 
         return [
-            $matricula->id,
+            $estudiante instanceof Estudiante ? $estudiante->dni : '',
             $estudiante instanceof Estudiante ? trim($estudiante->nombres.' '.$estudiante->apellidos) : '',
             $curso instanceof Curso ? $curso->nombre : null,
+            $convocatoria instanceof Convocatoria ? $convocatoria->codigo : '—',
             $matricula->fecha_matricula->format('d/m/Y'),
-            $matricula->estado,
+            ucfirst((string) $matricula->estado),
             Entrada::decimal($matricula->monto_pagado),
         ];
     }
 
     /** @param iterable<list<string|int|float|null>> $rows */
-    public function writeRows(iterable $rows, string $file): void
+    public function writeRows(iterable $rows, string $file, string $subtitulo = ''): void
     {
         $previousCache = Settings::getCache();
         $cache = new SpreadsheetCellCache;
@@ -108,15 +116,53 @@ final class MatriculasExcelExport
             // La hoja ya capturó su caché; restaura la configuración global inmediatamente.
             Settings::setCache($previousCache);
             $sheet = $spreadsheet->getActiveSheet();
-            $sheet->setTitle('Matrículas');
-            SafeSpreadsheet::writeRow($sheet, 1, ['ID', 'Estudiante', 'Curso', 'Fecha', 'Estado', 'Monto']);
-            $rowNumber = 2;
+
+            $anchos = EstiloExcelHorus::prepararHoja(
+                $spreadsheet,
+                $sheet,
+                'Matrículas',
+                'Reporte de Matrículas',
+                self::CABECERAS,
+                $subtitulo,
+            );
+
+            $rowNumber = EstiloExcelHorus::FILA_DATOS_INICIO;
+            $totalRegistros = 0;
+            $totalMonto = 0.0;
+            $estadosPorFila = [];
+
             foreach ($rows as $row) {
-                if ($rowNumber > 1048576) {
+                if ($rowNumber > 1048575) {
                     throw new RuntimeException('El reporte supera el límite de filas XLSX. Reduce los filtros.');
                 }
-                SafeSpreadsheet::writeRow($sheet, $rowNumber++, $row);
+                SafeSpreadsheet::writeRow($sheet, $rowNumber, $row);
+                EstiloExcelHorus::registrarAnchosFila($anchos, $row);
+                $totalRegistros++;
+                if (isset($row[6]) && is_numeric($row[6])) {
+                    $totalMonto += (float) $row[6];
+                }
+                if (isset($row[5]) && $totalRegistros <= 2500) {
+                    $estadosPorFila[$rowNumber] = (string) $row[5];
+                }
+                $rowNumber++;
             }
+
+            EstiloExcelHorus::escribirKpis($sheet, count(self::CABECERAS), [
+                'Matrículas' => (string) $totalRegistros,
+                'Total pagado' => ConfiguracionSistema::monto($totalMonto),
+            ]);
+
+            EstiloExcelHorus::finalizarHoja(
+                $sheet,
+                count(self::CABECERAS),
+                $rowNumber - 1,
+                $anchos,
+                columnasCentradas: [0, 3, 4, 5],
+                columnasMoneda: [6],
+                indiceColumnaEstado: 5,
+                estadosPorFila: $estadosPorFila,
+                incluirFilaTotales: true,
+            );
 
             // El escritor aún retiene índices, cadenas únicas y XML: no es memoria constante.
             $writer = new Xlsx($spreadsheet);

@@ -141,8 +141,8 @@ class ReportesConsistenciaPanelTest extends TestCase
         $path = $excel->baseResponse->getFile()->getPathname();
         try {
             $sheet = IOFactory::load($path)->getActiveSheet();
-            $this->assertSame(2, $sheet->getHighestDataRow());
-            $this->assertSame($match->id, $sheet->getCell('A2')->getValue());
+            $this->assertSame(8, $sheet->getHighestDataRow());
+            $this->assertSame($match->estudiante->dni, (string) $sheet->getCell('A7')->getValue());
         } finally {
             unlink($path);
         }

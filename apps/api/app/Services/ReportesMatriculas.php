@@ -10,6 +10,7 @@ use App\Models\Matricula;
 use App\Models\ObligacionPago;
 use App\Support\BusquedaLike;
 use App\Support\Entrada;
+use App\Support\EstiloExcelHorus;
 use App\Support\SafeSpreadsheet;
 use App\Support\SpreadsheetCellCache;
 use App\Support\TemporaryExportFile;
@@ -31,7 +32,7 @@ use ZipArchive;
  * Admin\ReportController sin cambiar su comportamiento). La usan el panel Blade y la API de los paneles de apps/web.
  *
  * @phpstan-type CursoResumen array{codigo: string, nombre: string}
- * @phpstan-type FilaCobranza array{id: int, obligacion: string, estudiante: string|null, dni: string|null, curso: CursoResumen|null, concepto: string, total: string, pagado: string, saldo: string, estado: string}
+ * @phpstan-type FilaCobranza array{id: int, obligacion: string, estudiante: string|null, dni: string|null, curso: CursoResumen|null, edicion: string|null, concepto: string, total: string, pagado: string, saldo: string, estado: string}
  * @phpstan-type ResumenCobranza array{obligaciones: int, total_facturado: string, cobrado: string, saldo_pendiente: string}
  */
 final class ReportesMatriculas
@@ -45,8 +46,8 @@ final class ReportesMatriculas
     {
         // No hidratar observaciones ni datos personales que el reporte no utiliza.
         $query = Matricula::query()
-            ->select(['id', 'estudiante_id', 'curso_id', 'fecha_matricula', 'estado', 'monto_pagado'])
-            ->with(['estudiante:id,nombres,apellidos', 'curso:id,codigo,nombre']);
+            ->select(['id', 'estudiante_id', 'curso_id', 'convocatoria_id', 'fecha_matricula', 'estado', 'monto_pagado'])
+            ->with(['estudiante:id,dni,nombres,apellidos', 'curso:id,codigo,nombre', 'convocatoria:id,codigo,nombre']);
         $filtros = $request->filters();
 
         if ($request->boolean('eliminados')) {
@@ -192,7 +193,12 @@ final class ReportesMatriculas
     {
         $filtros = $request->filters();
         $query = ObligacionPago::query()
-            ->with(['matricula.estudiante:id,dni,nombres,apellidos', 'matricula.curso:id,codigo,nombre', 'transacciones'])
+            ->with([
+                'matricula.estudiante:id,dni,nombres,apellidos',
+                'matricula.curso:id,codigo,nombre',
+                'matricula.convocatoria:id,codigo,nombre',
+                'transacciones',
+            ])
             ->whereHas('matricula', function (Builder $m) use ($filtros): void {
                 if (isset($filtros['curso_id'])) {
                     $m->where('curso_id', Entrada::entero($filtros['curso_id']));
@@ -242,6 +248,7 @@ final class ReportesMatriculas
                 $mat = $ob->matricula;
                 $est = $mat?->estudiante;
                 $curso = $mat?->curso;
+                $conv = $mat?->convocatoria;
 
                 $totalFacturado += $saldos['total'];
                 $totalCobrado += $saldos['confirmado'];
@@ -253,6 +260,7 @@ final class ReportesMatriculas
                     'estudiante' => $est ? trim($est->nombres.' '.$est->apellidos) : null,
                     'dni' => $est?->dni,
                     'curso' => $curso ? ['codigo' => $curso->codigo, 'nombre' => $curso->nombre] : null,
+                    'edicion' => $conv?->codigo,
                     'concepto' => $ob->concepto,
                     'total' => GestionPagos::formato($saldos['total']),
                     'pagado' => GestionPagos::formato($saldos['confirmado']),
@@ -274,12 +282,22 @@ final class ReportesMatriculas
     }
 
     /**
-     * Genera un archivo XLSX seguro desde cabeceras y filas tabulares.
+     * Genera un archivo XLSX seguro y estilizado desde cabeceras y filas tabulares.
      *
      * @param  list<string>  $cabeceras
      * @param  iterable<list<string|int|float|null>>  $filas
+     * @param  array{
+     *     titulo_reporte?: string,
+     *     subtitulo?: string,
+     *     kpis?: array<string, string>,
+     *     columnas_centradas?: list<int>,
+     *     columnas_moneda?: list<int>,
+     *     columnas_entero?: list<int>,
+     *     indice_estado?: int|null,
+     *     incluir_totales?: bool,
+     * }  $opciones
      */
-    public function escribirXlsxTabla(array $cabeceras, iterable $filas, string $tituloHoja, string $archivo): void
+    public function escribirXlsxTabla(array $cabeceras, iterable $filas, string $tituloHoja, string $archivo, array $opciones = []): void
     {
         $previousCache = Settings::getCache();
         $cache = new SpreadsheetCellCache;
@@ -289,12 +307,42 @@ final class ReportesMatriculas
             $spreadsheet = new Spreadsheet;
             Settings::setCache($previousCache);
             $sheet = $spreadsheet->getActiveSheet();
-            $sheet->setTitle(mb_substr($tituloHoja, 0, 31));
-            SafeSpreadsheet::writeRow($sheet, 1, $cabeceras);
-            $rowNumber = 2;
+
+            $anchos = EstiloExcelHorus::prepararHoja(
+                $spreadsheet,
+                $sheet,
+                $tituloHoja,
+                $opciones['titulo_reporte'] ?? $tituloHoja,
+                $cabeceras,
+                $opciones['subtitulo'] ?? '',
+                $opciones['kpis'] ?? [],
+            );
+
+            $indiceEstado = $opciones['indice_estado'] ?? null;
+            $estadosPorFila = [];
+            $rowNumber = EstiloExcelHorus::FILA_DATOS_INICIO;
             foreach ($filas as $row) {
-                SafeSpreadsheet::writeRow($sheet, $rowNumber++, $row);
+                SafeSpreadsheet::writeRow($sheet, $rowNumber, $row);
+                EstiloExcelHorus::registrarAnchosFila($anchos, $row);
+                if ($indiceEstado !== null && isset($row[$indiceEstado])) {
+                    $estadosPorFila[$rowNumber] = (string) $row[$indiceEstado];
+                }
+                $rowNumber++;
             }
+
+            EstiloExcelHorus::finalizarHoja(
+                $sheet,
+                count($cabeceras),
+                $rowNumber - 1,
+                $anchos,
+                $opciones['columnas_centradas'] ?? [],
+                $opciones['columnas_moneda'] ?? [],
+                $opciones['columnas_entero'] ?? [],
+                $indiceEstado,
+                $estadosPorFila,
+                $opciones['incluir_totales'] ?? false,
+            );
+
             $writer = new Xlsx($spreadsheet);
             $writer->setPreCalculateFormulas(false);
             $writer->save($archivo);

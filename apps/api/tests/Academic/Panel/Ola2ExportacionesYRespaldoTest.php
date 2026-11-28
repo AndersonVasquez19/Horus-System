@@ -32,38 +32,46 @@ test('los listados académicos y compartidos exportan CSV y XLSX respetando perm
     $this->panelComo($secretaria, 'POST', 'compartido/usuarios/exportar')->assertForbidden();
     $this->panelComo($secretaria, 'POST', 'compartido/reclamaciones/exportar')->assertForbidden();
 
-    // CSV de estudiantes neutraliza fórmulas
-    $csvEst = $this->panelComo($admin, 'POST', 'academico/estudiantes/exportar?formato=csv')->assertOk();
-    $contenidoCsv = $csvEst->streamedContent();
-    expect($contenidoCsv)->toStartWith("\xEF\xBB\xBF")
-        ->and($contenidoCsv)->toContain("'=HYPERLINK");
+    // XLSX de estudiantes neutraliza fórmulas
+    $xlsxEst = $this->panelComo($admin, 'POST', 'academico/estudiantes/exportar?formato=xlsx')->assertOk()->assertDownload();
+    $rutaEst = $xlsxEst->baseResponse->getFile()->getPathname();
+    try {
+        $hojaEst = IOFactory::load($rutaEst)->getActiveSheet();
+        expect($hojaEst->getHighestDataRow())->toBe(7)
+            ->and((string) $hojaEst->getCell('D7')->getValue())->toContain('=HYPERLINK')
+            ->and($hojaEst->getStyle('D7')->getQuotePrefix())->toBeTrue();
+    } finally {
+        @unlink($rutaEst);
+    }
 
     // XLSX de cursos omite enlace_grupo_whatsapp y genera hoja válida
     $xlsxCurso = $this->panelComo($admin, 'POST', 'academico/cursos/exportar?formato=xlsx')->assertOk()->assertDownload();
     $ruta = $xlsxCurso->baseResponse->getFile()->getPathname();
     try {
         $hoja = IOFactory::load($ruta)->getActiveSheet();
-        expect($hoja->getHighestDataRow())->toBe(2);
+        expect($hoja->getHighestDataRow())->toBe(7);
     } finally {
         @unlink($ruta);
     }
     expect(json_encode(AuditLog::where('action', 'cursos_exportados')->latest('id')->first()?->changes))->not->toContain('PrivadoNoExportar');
 
-    // CSV ediciones, usuarios, aprobaciones y reclamaciones
-    $this->panelComo($admin, 'POST', 'academico/convocatorias/exportar?formato=csv')->assertOk()->streamedContent();
-    $this->panelComo($admin, 'POST', 'compartido/usuarios/exportar?formato=csv')->assertOk()->streamedContent();
-    $this->panelComo($admin, 'POST', 'compartido/aprobaciones/exportar?formato=csv')->assertOk()->streamedContent();
-    $this->panelComo($admin, 'POST', 'compartido/reclamaciones/exportar?formato=csv')->assertOk()->streamedContent();
+    // XLSX ediciones, usuarios, aprobaciones y reclamaciones
+    foreach ([
+        'academico/convocatorias/exportar?formato=xlsx',
+        'compartido/usuarios/exportar?formato=xlsx',
+        'compartido/aprobaciones/exportar?formato=xlsx',
+        'compartido/reclamaciones/exportar?formato=xlsx',
+    ] as $rutaExp) {
+        $resp = $this->panelComo($admin, 'POST', $rutaExp)->assertOk()->assertDownload();
+        @unlink($resp->baseResponse->getFile()->getPathname());
+    }
 
-    // Auditoría soporta CSV y XLSX además de JSON (usuario distinto para no agotar throttle admin-export en el mismo test)
+    // Auditoría soporta XLSX además de JSON (usuario distinto para no agotar throttle admin-export en el mismo test)
     $otroAdmin = $this->usuarioConRol('admin');
-    $csvAud = $this->panelComo($otroAdmin, 'POST', 'compartido/auditoria/exportar?formato=csv')->assertOk()->streamedContent();
-    expect($csvAud)->toStartWith("\xEF\xBB\xBF");
-
     $xlsxAud = $this->panelComo($otroAdmin, 'POST', 'compartido/auditoria/exportar?formato=xlsx')->assertOk()->assertDownload();
     $rutaAud = $xlsxAud->baseResponse->getFile()->getPathname();
     try {
-        expect(IOFactory::load($rutaAud)->getActiveSheet()->getHighestDataRow())->toBeGreaterThanOrEqual(2);
+        expect(IOFactory::load($rutaAud)->getActiveSheet()->getHighestDataRow())->toBeGreaterThanOrEqual(7);
     } finally {
         @unlink($rutaAud);
     }

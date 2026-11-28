@@ -164,19 +164,23 @@ class AdminMatriculaTest extends TestCase
             ->panelMatriculas('POST', 'exportar', ['estado' => 'pagada', 'curso_id' => $curso->id]);
 
         $response->assertOk()
-            ->assertHeader('content-type', 'text/csv; charset=UTF-8');
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 
         $this->assertMatchesRegularExpression(
-            '/filename=matriculas_\d{8}_\d{6}\.csv/',
+            '/filename=matriculas_\d{8}_\d{6}\.xlsx/',
             $response->headers->get('content-disposition'),
         );
 
-        $contenido = $response->streamedContent();
-        $this->assertStringStartsWith("\xEF\xBB\xBF", $contenido);
-        $this->assertStringContainsString('ID,DNI,Estudiante,Curso,"Código Curso",Fecha,Estado,Monto', $contenido);
-        $this->assertStringContainsString((string) $pagada->id, $contenido);
-        $this->assertStringContainsString('CUR-001', $contenido);
-        $this->assertStringNotContainsString('CUR-002', $contenido);
+        $ruta = $response->baseResponse->getFile()->getPathname();
+        try {
+            $hoja = \PhpOffice\PhpSpreadsheet\IOFactory::load($ruta)->getActiveSheet();
+            $this->assertSame(['ID', 'DNI', 'Estudiante', 'Curso', 'Código Curso', 'Fecha', 'Estado', 'Monto'], $hoja->rangeToArray('A6:H6')[0]);
+            $this->assertSame($pagada->id, (int) $hoja->getCell('A7')->getValue());
+            $this->assertSame('CUR-001', (string) $hoja->getCell('E7')->getValue());
+            $this->assertSame(8, $hoja->getHighestDataRow());
+        } finally {
+            @unlink($ruta);
+        }
     }
 
     public function test_matricula_list_filters_by_state_and_course(): void

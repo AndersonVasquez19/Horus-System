@@ -40,7 +40,13 @@ class ReportExcelScalabilityTest extends TestCase
         Storage::fake('local');
         $this->actingAs($this->adminUser());
         $this->seedRows(1203);
-        $expected = Matricula::orderByDesc('fecha_matricula')->orderByDesc('id')->pluck('id')->all();
+        $expected = Matricula::query()
+            ->with('estudiante:id,dni')
+            ->orderByDesc('fecha_matricula')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Matricula $m): string => (string) $m->estudiante?->dni)
+            ->all();
         $queries = 0;
         DB::listen(function (QueryExecuted $event) use (&$queries): void {
             if (str_starts_with($event->sql, 'select') && preg_match('/from "(matriculas|estudiantes|cursos)"/', $event->sql)) {
@@ -56,10 +62,12 @@ class ReportExcelScalabilityTest extends TestCase
             $book = IOFactory::load($path);
             $sheet = $book->getActiveSheet();
             $this->assertSame('Matrículas', $sheet->getTitle());
-            $this->assertSame(1204, $sheet->getHighestDataRow());
-            $actual = array_column($sheet->rangeToArray('A2:A1204', null, false, false), 0);
+            // Filas 1-6 encabezado/KPIs/cabecera, filas 7-1209 datos (1203), fila 1210 TOTAL GENERAL.
+            $this->assertSame(1210, $sheet->getHighestDataRow());
+            $actual = array_column($sheet->rangeToArray('A7:A1209', null, false, false), 0);
             $this->assertSame($expected, $actual);
             $this->assertCount(1203, array_unique($actual));
+            $this->assertSame('TOTAL GENERAL', $sheet->getCell('A1210')->getValue());
             $this->assertSame(1, AuditLog::where('action', 'report_excel_exported')->count());
             $book->disconnectWorksheets();
         } finally {

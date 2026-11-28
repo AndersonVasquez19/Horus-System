@@ -347,11 +347,16 @@ final class MatriculasPanelTest extends PanelApiTestCase
         $this->como($secretaria, 'POST', 'matriculas/exportar')->assertForbidden();
 
         $respuesta = $this->como($admin, 'POST', 'matriculas/exportar?estado=pendiente&busqueda=5555')->assertOk();
-        $this->assertStringContainsString('text/csv', (string) $respuesta->headers->get('Content-Type'));
-        $csv = $respuesta->streamedContent();
-        $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
-        $this->assertStringContainsString("'=HYPERLINK", $csv);
-        $this->assertStringNotContainsString('11111111', $csv);
+        $this->assertStringContainsString('spreadsheetml', (string) $respuesta->headers->get('Content-Type'));
+        $ruta = $respuesta->baseResponse->getFile()->getPathname();
+        try {
+            $hoja = \PhpOffice\PhpSpreadsheet\IOFactory::load($ruta)->getActiveSheet();
+            $this->assertSame(8, $hoja->getHighestDataRow());
+            $this->assertSame('55555555', (string) $hoja->getCell('B7')->getValue());
+            $this->assertStringContainsString('=HYPERLINK', (string) $hoja->getCell('C7')->getValue());
+        } finally {
+            @unlink($ruta);
+        }
 
         $auditoria = AuditLog::query()->where('action', 'matriculas_csv_exported')->sole();
         $this->assertSame('pendiente', $auditoria->changes['estado']);

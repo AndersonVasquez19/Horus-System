@@ -95,7 +95,8 @@ final class ReportesPanelTest extends PanelApiTestCase
         $excel = $this->como($exportador, 'POST', 'reportes/exportar/excel', ['busqueda' => 'Nombre', 'estado' => 'pagada'])->assertOk()->assertDownload();
         $this->verificarArchivo($excel, function (string $ruta): void {
             $hoja = IOFactory::load($ruta)->getActiveSheet();
-            $this->assertSame(2, $hoja->getHighestDataRow());
+            // Filas 1-6 encabezado institucional y cabeceras, fila 7 dato, fila 8 TOTAL GENERAL.
+            $this->assertSame(8, $hoja->getHighestDataRow());
         });
 
         $pdf = $this->como($exportador, 'POST', 'reportes/exportar/pdf')->assertOk()->assertDownload();
