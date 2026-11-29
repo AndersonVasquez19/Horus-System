@@ -6,6 +6,7 @@ import { BotonNuevaConvocatoria } from '@/components/academico/acciones-convocat
 import { HistorialAcademico } from '@/components/academico/historial-academico';
 import { PanelPublicacion } from '@/components/academico/panel-publicacion';
 import { Alerta } from '@/components/shared/ui/alerta';
+import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { BotonesGrupoWhatsApp } from '@/components/shared/ui/acciones-contacto';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/shared/ui/estados';
@@ -126,20 +127,27 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
                 </section>
 
                 <section aria-labelledby="titulo-estudiantes" className="overflow-hidden rounded-xl border border-panel-border bg-panel-surface shadow-sm xl:col-span-2">
-                  <div className="px-5 pt-5">
-                    <h2 id="titulo-estudiantes" className="font-heading text-base font-semibold text-panel-text">Estudiantes matriculados</h2>
-                    <p className="text-xs text-panel-muted">{numero(curso.matriculas_activas)} matrículas vigentes (sin anuladas ni eliminadas)</p>
-                    <Link href={`/admin/academico/matriculas?curso_id=${curso.id}`} className="mt-1 inline-block text-xs font-semibold text-academico-700 hover:underline">
-                      Ver todas las matrículas del curso
-                    </Link>
-                    <Link href={`/admin/academico/convocatorias?curso_id=${curso.id}`} className="ml-4 mt-1 inline-block text-xs font-semibold text-academico-700 hover:underline">
-                      Ver ediciones del curso
-                    </Link>
-                    {!curso.eliminado && curso.estado === 'activo' && curso.cupos_disponibles > 0 ? (
-                      <Link href={`/admin/academico/matriculas/nueva?curso_id=${curso.id}`} className="ml-4 mt-1 inline-flex items-center gap-1 text-xs font-semibold text-academico-700 hover:underline">
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Matricular en este curso
+                  <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
+                    <div>
+                      <h2 id="titulo-estudiantes" className="font-heading text-base font-semibold text-panel-text">Estudiantes matriculados</h2>
+                      <p className="text-xs text-panel-muted">{numero(curso.matriculas_activas)} matrículas vigentes (sin anuladas ni eliminadas)</p>
+                      <Link href={`/admin/academico/matriculas?curso_id=${curso.id}`} className="mt-1 inline-block text-xs font-semibold text-academico-700 hover:underline">
+                        Ver todas las matrículas del curso
                       </Link>
-                    ) : null}
+                      <Link href={`/admin/academico/convocatorias?curso_id=${curso.id}`} className="ml-4 mt-1 inline-block text-xs font-semibold text-academico-700 hover:underline">
+                        Ver ediciones del curso
+                      </Link>
+                      {!curso.eliminado && curso.estado === 'activo' && curso.cupos_disponibles > 0 ? (
+                        <Link href={`/admin/academico/matriculas/nueva?curso_id=${curso.id}`} className="ml-4 mt-1 inline-flex items-center gap-1 text-xs font-semibold text-academico-700 hover:underline">
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Matricular en este curso
+                        </Link>
+                      ) : null}
+                    </div>
+                    <BotonExportarListado
+                      ruta={`academico/cursos/${curso.id}/estudiantes/excel`}
+                      rutaPdf={`academico/cursos/${curso.id}/estudiantes/pdf`}
+                      permiso="matriculas.ver"
+                    />
                   </div>
                   {curso.estudiantes.length === 0 ? (
                     <p className="px-5 py-12 text-center text-sm text-panel-muted">Este curso todavía no tiene estudiantes matriculados.</p>

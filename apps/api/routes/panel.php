@@ -75,6 +75,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.implode('|',
             ->middleware('throttle:admin-heavy-read')->name('reclamaciones.index');
         Route::post('reclamaciones/exportar', [Compartido\ReclamacionController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('reclamaciones.exportar');
+        Route::post('reclamaciones/pdf', [Compartido\ReclamacionController::class, 'exportarPdf'])
+            ->middleware('throttle:admin-export')->name('reclamaciones.pdf');
         Route::post('reclamaciones/asignar-lote', [Compartido\ReclamacionController::class, 'asignarLote'])
             ->middleware('throttle:admin-write')->name('reclamaciones.asignar-lote');
         // Mensajes de «Contáctanos»: misma bandeja y mismos permisos del libro (ver: reclamaciones.ver; atender: reclamaciones.gestionar).
@@ -155,7 +157,13 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::get('cursos', [Academico\CursoController::class, 'index'])->name('cursos.index');
         Route::post('cursos/exportar', [Academico\CursoController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('cursos.exportar');
+        Route::post('cursos/pdf', [Academico\CursoController::class, 'exportarPdf'])
+            ->middleware('throttle:admin-export')->name('cursos.pdf');
         Route::get('cursos/{curso}', [Academico\CursoController::class, 'show'])->whereNumber('curso')->name('cursos.show');
+        Route::post('cursos/{curso}/estudiantes/excel', [Academico\CursoController::class, 'estudiantesExcel'])
+            ->whereNumber('curso')->middleware('throttle:admin-export')->name('cursos.estudiantes.excel');
+        Route::post('cursos/{curso}/estudiantes/pdf', [Academico\CursoController::class, 'estudiantesPdf'])
+            ->whereNumber('curso')->middleware('throttle:admin-export')->name('cursos.estudiantes.pdf');
         Route::get('cursos/{curso}/publicacion', [Academico\CursoPublicacionController::class, 'show'])->whereNumber('curso')->name('cursos.publicacion.show');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('cursos', [Academico\CursoController::class, 'store'])->name('cursos.store');
@@ -173,6 +181,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::get('convocatorias', [Academico\ConvocatoriaController::class, 'index'])->name('convocatorias.index');
         Route::post('convocatorias/exportar', [Academico\ConvocatoriaController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('convocatorias.exportar');
+        Route::post('convocatorias/pdf', [Academico\ConvocatoriaController::class, 'exportarPdf'])
+            ->middleware('throttle:admin-export')->name('convocatorias.pdf');
         Route::get('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'show'])->name('convocatorias.show');
         Route::get('convocatorias/{identificador}/encuestas', [Academico\ConvocatoriaController::class, 'encuestas'])->name('convocatorias.encuestas');
         Route::get('matriculas/masiva/plantilla', [Academico\MatriculaMasivaController::class, 'plantilla'])->middleware('throttle:admin-export')->name('matriculas.masiva.plantilla');
@@ -187,6 +197,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             ->middleware('throttle:admin-write')->whereUuid('entrada')->name('convocatorias.lista-espera.destroy');
         Route::post('convocatorias/{identificador}/lista-aula/pdf', [Academico\ConvocatoriaController::class, 'listaAulaPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.lista-aula.pdf');
+        Route::post('convocatorias/{identificador}/matriculados/excel', [Academico\ConvocatoriaController::class, 'matriculadosExcel'])
+            ->middleware('throttle:admin-export')->name('convocatorias.matriculados.excel');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('convocatorias', [Academico\ConvocatoriaController::class, 'store'])->name('convocatorias.store');
             Route::post('convocatorias/{identificador}/siguiente', [Academico\ConvocatoriaController::class, 'siguiente'])->name('convocatorias.siguiente');
@@ -198,6 +210,10 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
 
         // Certificados institucionales (`certificados.ver|emitir|anular`).
         Route::get('certificados', [Academico\CertificadoController::class, 'index'])->name('certificados.index');
+        Route::post('certificados/exportar', [Academico\CertificadoController::class, 'exportar'])
+            ->middleware('throttle:admin-export')->name('certificados.exportar');
+        Route::post('certificados/pdf', [Academico\CertificadoController::class, 'exportarPdf'])
+            ->middleware('throttle:admin-export')->name('certificados.pdf');
         Route::get('certificados/{certificado}', [Academico\CertificadoController::class, 'show'])->whereUuid('certificado')->name('certificados.show');
         Route::get('certificados/{certificado}/pdf', [Academico\CertificadoController::class, 'pdf'])
             ->middleware('throttle:admin-export')->whereUuid('certificado')->name('certificados.pdf');
@@ -253,6 +269,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::get('estudiantes', [Academico\EstudianteController::class, 'index'])->name('estudiantes.index');
         Route::post('estudiantes/exportar', [Academico\EstudianteController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('estudiantes.exportar');
+        Route::post('estudiantes/pdf', [Academico\EstudianteController::class, 'exportarPdf'])
+            ->middleware('throttle:admin-export')->name('estudiantes.pdf');
         Route::get('estudiantes/{estudiante}', [Academico\EstudianteController::class, 'show'])->whereNumber('estudiante')->name('estudiantes.show');
         // Estudiante 360° (Fase 3.3): línea de tiempo y notas internas de seguimiento.
         Route::get('estudiantes/{estudiante}/360', [Academico\Estudiante360Controller::class, 'linea'])->whereNumber('estudiante')

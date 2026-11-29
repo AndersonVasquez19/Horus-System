@@ -80,6 +80,7 @@ async function Listado({ searchParams }: { searchParams: Promise<Parametros> }) 
       <div className="flex justify-end">
         <BotonExportarListado
           ruta="academico/convocatorias/exportar"
+          rutaPdf="academico/convocatorias/pdf"
           filtros={consulta(parametros, ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'sort'])}
           permiso="convocatorias.ver"
         />

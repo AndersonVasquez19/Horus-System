@@ -17,6 +17,7 @@ use App\Support\BusquedaLike;
 use App\Support\HoraLocal;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
+use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\HistorialAuditoria;
 use App\Support\Panel\Listado;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -54,7 +55,7 @@ final class EstudianteController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:estudiantes.ver', only: ['index', 'show', 'exportar', 'historialPdf']),
+            new Middleware('permission:estudiantes.ver', only: ['index', 'show', 'exportar', 'exportarPdf', 'historialPdf']),
             new Middleware('permission:matriculas.ver', only: ['historialPdf']),
             new Middleware('permission:estudiantes.crear', only: ['store']),
             new Middleware('permission:estudiantes.editar', only: ['update']),
@@ -99,6 +100,44 @@ final class EstudianteController extends Controller implements HasMiddleware
             Estudiante::class,
             AuditoriaAcademica::actorDe($request),
             ['estado' => $filtros['estado'] ?: null, 'eliminados' => $filtros['eliminados'], 'con_busqueda' => $filtros['busqueda'] !== ''],
+        );
+    }
+
+    public function exportarPdf(Request $request): Response
+    {
+        [$query, $filtros] = $this->consultaFiltrada($request);
+        $totalReal = (clone $query)->count();
+        $estudiantes = $query->limit(ExportacionPdfListado::MAX_FILAS)->get();
+
+        $filas = $estudiantes->map(fn (Estudiante $e): array => [
+            $e->dni,
+            trim($e->apellidos.', '.$e->nombres),
+            $e->email ?? '—',
+            $e->telefono ?? '—',
+            ucfirst((string) $e->estado),
+            $e->created_at?->format('d/m/Y') ?? '—',
+        ])->all();
+
+        $activos = $estudiantes->where('estado', 'activo')->count();
+
+        return ExportacionPdfListado::responder(
+            'estudiantes',
+            'Padrón de Estudiantes',
+            'Estudiantes registrados según los filtros aplicados',
+            ['DNI', 'Apellidos y nombres', 'Correo', 'Teléfono', 'Estado', 'Registrado'],
+            $filas,
+            ['center', 'left', 'left', 'center', 'center', 'center'],
+            'estudiantes_pdf_exportados',
+            Estudiante::class,
+            null,
+            AuditoriaAcademica::actorDe($request),
+            ['estado' => $filtros['estado'] ?: null, 'eliminados' => $filtros['eliminados'], 'con_busqueda' => $filtros['busqueda'] !== ''],
+            kpis: [
+                'Total estudiantes' => (string) $totalReal,
+                'Activos (en vista)' => (string) $activos,
+            ],
+            indiceEstado: 4,
+            totalReal: $totalReal,
         );
     }
 

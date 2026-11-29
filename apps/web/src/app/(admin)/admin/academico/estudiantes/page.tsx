@@ -73,6 +73,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
       <div className="flex justify-end">
         <BotonExportarListado
           ruta="academico/estudiantes/exportar"
+          rutaPdf="academico/estudiantes/pdf"
           filtros={consulta(parametros, ['busqueda', 'estado', 'eliminados', 'sort'])}
           permiso="estudiantes.ver"
         />

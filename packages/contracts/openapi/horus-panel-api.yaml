@@ -2489,6 +2489,120 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /academico/cursos/pdf:
+    post:
+      tags: [academico]
+      summary: "Exporta catálogo administrativo de cursos en PDF"
+      description: "Permiso: `cursos.ver`."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /academico/cursos/{curso}/estudiantes/excel:
+    post:
+      tags: [academico]
+      summary: "Exporta estudiantes matriculados en un curso en Excel (XLSX)"
+      description: "Permiso: `cursos.ver`, `matriculas.ver`."
+      x-estado: vigente
+      parameters:
+        - { name: curso, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo XLSX }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /academico/cursos/{curso}/estudiantes/pdf:
+    post:
+      tags: [academico]
+      summary: "Exporta estudiantes matriculados en un curso en PDF"
+      description: "Permiso: `cursos.ver`, `matriculas.ver`."
+      x-estado: vigente
+      parameters:
+        - { name: curso, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /academico/convocatorias/pdf:
+    post:
+      tags: [academico]
+      summary: "Exporta listado de ediciones en PDF"
+      description: "Permiso: `convocatorias.ver`."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /academico/convocatorias/{identificador}/matriculados/excel:
+    post:
+      tags: [academico]
+      summary: "Exporta estudiantes matriculados de una edición en Excel (XLSX)"
+      description: "Permiso: `matriculas.ver`."
+      x-estado: vigente
+      parameters:
+        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo XLSX }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /academico/certificados/exportar:
+    post:
+      tags: [academico]
+      summary: "Exporta registro de certificados en Excel (XLSX)"
+      description: "Permiso: `certificados.ver`."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo XLSX }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /academico/certificados/pdf:
+    post:
+      tags: [academico]
+      summary: "Exporta registro oficial de certificados en PDF"
+      description: "Permiso: `certificados.ver`."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /academico/estudiantes/pdf:
+    post:
+      tags: [academico]
+      summary: "Exporta padrón de estudiantes en PDF"
+      description: "Permiso: `estudiantes.ver`."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+  /compartido/reclamaciones/pdf:
+    post:
+      tags: [compartido]
+      summary: "Exporta consolidado del Libro de Reclamaciones en PDF"
+      description: "Permiso: `reclamaciones.ver`."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
 components:
   securitySchemes:
     tokenServicio: { type: apiKey, in: header, name: X-Horus-Web-Token }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Panel\Academico;
 
+use App\Enums\EstadoCertificado;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Certificado;
@@ -17,6 +18,8 @@ use App\Support\BusquedaLike;
 use App\Support\ConfiguracionSistema;
 use App\Support\HoraLocal;
 use App\Support\ListFilter;
+use App\Support\Panel\ExportacionListado;
+use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
 use App\Support\UrlWeb;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -26,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Certificados académicos (`certificados.ver|emitir|anular`).
@@ -45,13 +49,99 @@ final class CertificadoController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:certificados.ver', only: ['index', 'show', 'pdf', 'elegibilidad']),
+            new Middleware('permission:certificados.ver', only: ['index', 'show', 'pdf', 'elegibilidad', 'exportar', 'exportarPdf']),
             new Middleware('permission:certificados.emitir', only: ['emitir', 'emitirLote', 'enviarCorreo']),
             new Middleware('permission:certificados.anular', only: ['anular']),
         ];
     }
 
     public function index(Request $request): JsonResponse
+    {
+        [$consulta, $filtros] = $this->consultaFiltrada($request);
+        $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, '-emitido_en');
+
+        return Listado::responder(
+            Listado::paginar($consulta, $request),
+            fn (Certificado $c): array => $this->representar($c),
+            $orden,
+            $filtros,
+        )->header('Cache-Control', 'no-store, private');
+    }
+
+    public function exportar(Request $request): BinaryFileResponse
+    {
+        [$consulta, $filtros] = $this->consultaFiltrada($request);
+        Listado::ordenar($consulta, $request, self::ORDENABLES, '-emitido_en');
+
+        $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (Certificado $c): array => [
+            $c->codigo,
+            $c->estudiante?->dni ?? '—',
+            $c->estudiante !== null ? trim($c->estudiante->apellidos.', '.$c->estudiante->nombres) : '—',
+            $c->curso?->nombre ?? '—',
+            $c->convocatoria?->codigo ?? '—',
+            $c->estado->etiqueta(),
+            $c->emitido_en->timezone('America/Lima')->format('d/m/Y'),
+            $c->enviado_correo_en !== null ? 'Sí' : 'No',
+        ]);
+
+        return ExportacionListado::responder(
+            'certificados',
+            'Certificados',
+            'xlsx',
+            ['Código', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Estado', 'Emitido', 'Enviado correo'],
+            $filas,
+            'certificados_exportados',
+            Certificado::class,
+            AuditoriaAcademica::actorDe($request),
+            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['buscar'] !== ''],
+        );
+    }
+
+    public function exportarPdf(Request $request): Response
+    {
+        [$consulta, $filtros] = $this->consultaFiltrada($request);
+        Listado::ordenar($consulta, $request, self::ORDENABLES, '-emitido_en');
+
+        $totalReal = (clone $consulta)->count();
+        $items = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
+
+        $filas = $items->map(fn (Certificado $c): array => [
+            $c->codigo,
+            $c->estudiante?->dni ?? '—',
+            $c->estudiante !== null ? trim($c->estudiante->apellidos.', '.$c->estudiante->nombres) : '—',
+            $c->curso?->nombre ?? '—',
+            $c->convocatoria?->codigo ?? '—',
+            $c->emitido_en->timezone('America/Lima')->format('d/m/Y'),
+            $c->estado->etiqueta(),
+        ])->all();
+
+        $emitidos = $items->filter(fn (Certificado $c): bool => $c->estado === EstadoCertificado::Emitido)->count();
+        $anulados = $items->filter(fn (Certificado $c): bool => $c->estado === EstadoCertificado::Anulado)->count();
+
+        return ExportacionPdfListado::responder(
+            'certificados',
+            'Registro Oficial de Certificados',
+            'Diplomas institucionales emitidos y anulados',
+            ['Código', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Emitido', 'Estado'],
+            $filas,
+            ['center', 'center', 'left', 'left', 'center', 'center', 'center'],
+            'certificados_pdf_exportados',
+            Certificado::class,
+            null,
+            AuditoriaAcademica::actorDe($request),
+            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['buscar'] !== ''],
+            kpis: [
+                'Total certificados' => (string) $totalReal,
+                'Emitidos (en vista)' => (string) $emitidos,
+                'Anulados (en vista)' => (string) $anulados,
+            ],
+            indiceEstado: 6,
+            totalReal: $totalReal,
+        );
+    }
+
+    /** @return array{0: Builder<Certificado>, 1: array{buscar: string, estado: string, convocatoria: string}} */
+    private function consultaFiltrada(Request $request): array
     {
         $filtros = [
             'buscar' => ListFilter::text($request, 'buscar', 80),
@@ -82,14 +172,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             });
         }
 
-        $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, '-emitido_en');
-
-        return Listado::responder(
-            Listado::paginar($consulta, $request),
-            fn (Certificado $c): array => $this->representar($c),
-            $orden,
-            $filtros,
-        )->header('Cache-Control', 'no-store, private');
+        return [$consulta, $filtros];
     }
 
     public function show(string $certificado): JsonResponse

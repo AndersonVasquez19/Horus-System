@@ -17,6 +17,7 @@ use App\Support\BusquedaLike;
 use App\Support\Entrada;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
+use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
 use App\Support\Panel\PrecondicionesPanel;
 use Illuminate\Database\Eloquent\Builder;
@@ -51,8 +52,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:convocatorias.ver', only: ['index', 'show', 'exportar', 'encuestas']),
-            new Middleware('permission:matriculas.ver', only: ['listaAulaPdf']),
+            new Middleware('permission:convocatorias.ver', only: ['index', 'show', 'exportar', 'exportarPdf', 'encuestas']),
+            new Middleware('permission:matriculas.ver', only: ['listaAulaPdf', 'matriculadosExcel']),
             new Middleware('permission:convocatorias.crear', only: ['store', 'siguiente']),
             // `estado` exige además `convocatorias.cerrar` para cerrar o cancelar: lo comprueba el servicio.
             new Middleware('permission:convocatorias.editar|convocatorias.cerrar', only: ['estado']),
@@ -100,6 +101,80 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             Convocatoria::class,
             AuditoriaAcademica::actorDe($request),
             ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['busqueda'] !== ''],
+        );
+    }
+
+    public function exportarPdf(Request $request): Response
+    {
+        [$consulta, $filtros] = $this->consultaFiltrada($request);
+        $totalReal = (clone $consulta)->count();
+        $ediciones = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
+
+        $filas = $ediciones->map(fn (Convocatoria $c): array => [
+            $c->codigo,
+            $c->curso !== null ? $c->curso->nombre : ($c->nombre ?: $c->codigo),
+            ucfirst((string) $c->modalidad),
+            $c->fecha_inicio->format('d/m/Y'),
+            $c->fecha_fin->format('d/m/Y'),
+            ($c->cupos_maximos - $c->cupos_disponibles).' / '.$c->cupos_maximos,
+            ucfirst(str_replace('_', ' ', (string) $c->estado)),
+        ])->all();
+
+        $abiertas = $ediciones->whereIn('estado', ['abierta', 'en_curso'])->count();
+
+        return ExportacionPdfListado::responder(
+            'ediciones',
+            'Listado de Ediciones',
+            'Programación académica filtrada',
+            ['Código', 'Curso', 'Modalidad', 'Inicio', 'Fin', 'Cupos', 'Estado'],
+            $filas,
+            ['center', 'left', 'center', 'center', 'center', 'center', 'center'],
+            'convocatorias_pdf_exportadas',
+            Convocatoria::class,
+            null,
+            AuditoriaAcademica::actorDe($request),
+            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['busqueda'] !== ''],
+            kpis: [
+                'Total ediciones' => (string) $totalReal,
+                'Abiertas / en curso' => (string) $abiertas,
+            ],
+            indiceEstado: 6,
+            totalReal: $totalReal,
+        );
+    }
+
+    /** Exportación Excel de los estudiantes matriculados en la edición. */
+    public function matriculadosExcel(Request $request, string $identificador): BinaryFileResponse
+    {
+        $convocatoria = $this->buscar($identificador);
+        $matriculas = Matricula::query()
+            ->where('convocatoria_id', $convocatoria->id)
+            ->with('estudiante:id,dni,nombres,apellidos,telefono,email')
+            ->orderByDesc('fecha_matricula')
+            ->orderByDesc('id')
+            ->limit(ExportacionListado::MAX_FILAS + 1)
+            ->get();
+
+        $filas = $matriculas->map(fn (Matricula $m): array => [
+            $m->estudiante?->dni ?? '—',
+            $m->estudiante !== null ? trim($m->estudiante->apellidos.', '.$m->estudiante->nombres) : '—',
+            $m->estudiante?->telefono ?? '—',
+            $m->estudiante?->email ?? '—',
+            $m->fecha_matricula->format('d/m/Y'),
+            ucfirst((string) $m->estado),
+            Entrada::decimal($m->monto_pagado),
+        ]);
+
+        return ExportacionListado::responder(
+            'edicion-'.strtolower($convocatoria->codigo).'-matriculados',
+            'Edición '.$convocatoria->codigo,
+            'xlsx',
+            ['DNI', 'Estudiante', 'Teléfono', 'Correo', 'Fecha', 'Estado', 'Monto pagado'],
+            $filas,
+            'convocatoria_matriculados_exportados',
+            Convocatoria::class,
+            AuditoriaAcademica::actorDe($request),
+            ['convocatoria_id' => $convocatoria->id, 'codigo' => $convocatoria->codigo],
         );
     }
 

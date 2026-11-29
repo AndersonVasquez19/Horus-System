@@ -3,6 +3,7 @@ import { Award } from 'lucide-react';
 import { Suspense } from 'react';
 import { AccionesFilaCertificado } from '@/components/academico/acciones-certificado';
 import { BotonCopiarDato } from '@/components/shared/ui/acciones-celda';
+import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/shared/ui/estados';
 import { CampoBusqueda, FiltrosListado, SelectorFiltro, SelectorPorPagina, parametro } from '@/components/shared/ui/filtros-listado';
@@ -28,13 +29,20 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
         descripcion="Diplomas institucionales emitidos con código verificable. Para emitir por lote, ingresa a la edición correspondiente."
         migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Certificados' }]}
         acciones={
-          <Link
-            href="/admin/academico/convocatorias"
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-4 text-sm font-medium text-panel-ink transition hover:bg-panel-bg"
-          >
-            <Award className="h-4 w-4 text-academico-700" aria-hidden="true" />
-            Ir a ediciones
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <BotonExportarListado
+              ruta="academico/certificados/exportar"
+              rutaPdf="academico/certificados/pdf"
+              permiso="certificados.ver"
+            />
+            <Link
+              href="/admin/academico/convocatorias"
+              className="inline-flex h-10 items-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-4 text-sm font-medium text-panel-ink transition hover:bg-panel-bg"
+            >
+              <Award className="h-4 w-4 text-academico-700" aria-hidden="true" />
+              Ir a ediciones
+            </Link>
+          </div>
         }
       />
       <Suspense fallback={<EsqueletoListado etiqueta="Cargando certificados" />}>

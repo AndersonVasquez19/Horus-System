@@ -18,6 +18,7 @@ use App\Support\ConsultaReclamaciones;
 use App\Support\Entrada;
 use App\Support\HojaReclamacion;
 use App\Support\Panel\ExportacionListado;
+use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
 use App\Support\PresentacionReclamacion;
 use App\Support\Reclamaciones;
@@ -56,7 +57,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:reclamaciones.ver', only: ['index', 'show', 'hoja', 'exportar']),
+            new Middleware('permission:reclamaciones.ver', only: ['index', 'show', 'hoja', 'exportar', 'exportarPdf']),
             new Middleware('permission:reclamaciones.gestionar', only: ['asignarLote']),
             // Permiso fino por operación: GestionarReclamacionRequest::authorize() y el propio servicio.
             new Middleware('permission:reclamaciones.gestionar|reclamaciones.responder', only: ['gestionar']),
@@ -90,6 +91,49 @@ final class ReclamacionController extends Controller implements HasMiddleware
             Reclamacion::class,
             AuditoriaAcademica::actorDe($request),
             ['filtros' => ConsultaReclamaciones::usados($filtros)],
+        );
+    }
+
+    public function exportarPdf(Request $request): \Illuminate\Http\Response
+    {
+        $filtros = ConsultaReclamaciones::validar($request);
+        $consulta = Reclamacion::query();
+        ConsultaReclamaciones::aplicar($consulta, $filtros, (int) $this->usuario($request)->id);
+        Listado::ordenar($consulta, $request, self::ORDENABLES, '-recibida');
+
+        $totalReal = (clone $consulta)->count();
+        $items = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
+
+        $filas = $items->map(fn (Reclamacion $r): array => [
+            $r->numero,
+            ucfirst((string) $r->tipo),
+            trim($r->nombres.' '.$r->apellidos),
+            $this->local($r->recibida_at),
+            $r->fecha_limite->format('d/m/Y'),
+            $r->suspension_desde !== null ? 'Sí' : 'No',
+            ucfirst((string) $r->estado),
+        ])->all();
+
+        $pendientes = $items->whereIn('estado', ['recibida', 'en_revision', 'pendiente'])->count();
+
+        return ExportacionPdfListado::responder(
+            'reclamaciones',
+            'Libro de Reclamaciones — Consolidado',
+            'Registro institucional de reclamos y quejas',
+            ['Código', 'Tipo', 'Consumidor', 'Recibida', 'Fecha límite', 'Suspendido', 'Estado'],
+            $filas,
+            ['center', 'center', 'left', 'center', 'center', 'center', 'center'],
+            'reclamaciones_pdf_exportadas',
+            Reclamacion::class,
+            null,
+            AuditoriaAcademica::actorDe($request),
+            ['filtros' => ConsultaReclamaciones::usados($filtros)],
+            kpis: [
+                'Total registros' => (string) $totalReal,
+                'En atención (en vista)' => (string) $pendientes,
+            ],
+            indiceEstado: 6,
+            totalReal: $totalReal,
         );
     }
 

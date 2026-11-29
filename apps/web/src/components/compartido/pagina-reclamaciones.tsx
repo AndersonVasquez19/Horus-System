@@ -213,6 +213,7 @@ async function Bandeja({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
         </div>
         <BotonExportarListado
           ruta="compartido/reclamaciones/exportar"
+          rutaPdf="compartido/reclamaciones/pdf"
           filtros={consulta(parametros, ['busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'])}
           permiso="reclamaciones.ver"
         />

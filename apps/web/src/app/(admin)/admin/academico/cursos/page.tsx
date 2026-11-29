@@ -91,6 +91,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
       <div className="flex justify-end">
         <BotonExportarListado
           ruta="academico/cursos/exportar"
+          rutaPdf="academico/cursos/pdf"
           filtros={consulta(parametros, ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'])}
           permiso="cursos.ver"
         />

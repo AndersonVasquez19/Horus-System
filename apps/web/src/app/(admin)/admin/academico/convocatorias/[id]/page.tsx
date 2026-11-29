@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { Suspense } from 'react';
 import { AccionesConvocatoria, EditorHorarios } from '@/components/academico/acciones-convocatoria';
-import { AccionesListadoMatriculas } from '@/components/academico/acciones-matricula';
 import { PanelListaEspera } from '@/components/academico/lista-espera';
 import { BotonMatriculaMasiva } from '@/components/academico/matricula-masiva';
 import { BotonMatricularConPago } from '@/components/academico/matricular-con-pago';
+import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { BotonesContacto, BotonesGrupoWhatsApp } from '@/components/shared/ui/acciones-contacto';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/shared/ui/estados';
@@ -121,7 +121,16 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                       id="titulo-matriculados"
                       titulo={`Matriculados (${c.matriculados.length})`}
                       descripcion="Estudiantes inscritos en esta edición, estado de cobro y contacto rápido."
-                      acciones={<AccionesListadoMatriculas filtros={`?convocatoria=${encodeURIComponent(c.identificador)}`} mostrarNueva={false} />}
+                      acciones={
+                        <div className="flex flex-wrap items-center gap-2">
+                          <BotonExportarListado
+                            ruta={`academico/convocatorias/${c.identificador}/matriculados/excel`}
+                            rutaPdf={`academico/convocatorias/${c.identificador}/lista-aula/pdf`}
+                            permiso="matriculas.ver"
+                            etiquetaPdf="Lista PDF"
+                          />
+                        </div>
+                      }
                     >
                       {c.matriculados.length === 0 ? (
                         <p className="text-sm text-panel-muted">Todavía no hay estudiantes matriculados en esta edición.</p>

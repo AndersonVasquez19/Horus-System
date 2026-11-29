@@ -9,18 +9,22 @@ use App\Http\Requests\StoreCursoRequest;
 use App\Http\Requests\UpdateCursoRequest;
 use App\Models\Curso;
 use App\Models\Estudiante;
+use App\Models\Matricula;
 use App\Services\GestionCursos;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
+use App\Support\ConfiguracionSistema;
 use App\Support\Entrada;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
+use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\HistorialAuditoria;
 use App\Support\Panel\Listado;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -64,7 +68,8 @@ final class CursoController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:cursos.ver', only: ['index', 'show', 'exportar']),
+            new Middleware('permission:cursos.ver', only: ['index', 'show', 'exportar', 'exportarPdf', 'estudiantesExcel', 'estudiantesPdf']),
+            new Middleware('permission:matriculas.ver', only: ['estudiantesExcel', 'estudiantesPdf']),
             new Middleware('permission:cursos.crear', only: ['store', 'duplicar']),
             new Middleware('permission:cursos.editar', only: ['update']),
             new Middleware('permission:cursos.eliminar', only: ['destroy']),
@@ -86,10 +91,10 @@ final class CursoController extends Controller implements HasMiddleware
             $c->id,
             $c->codigo,
             $c->nombre,
-            $c->categoria,
-            $c->modalidad,
+            ucfirst((string) $c->categoria),
+            ucfirst((string) $c->modalidad),
             $c->duracion_horas,
-            number_format((float) $c->precio, 2, '.', ''),
+            (float) $c->precio,
             $c->cupos_disponibles,
             $c->cupos_maximos,
             $c->publicacion?->publicada === true ? 'Sí' : 'No',
@@ -106,6 +111,139 @@ final class CursoController extends Controller implements HasMiddleware
             Curso::class,
             AuditoriaAcademica::actorDe($request),
             ['estado' => $filtros['estado'] ?: null, 'eliminados' => $filtros['eliminados'], 'con_busqueda' => $filtros['busqueda'] !== ''],
+        );
+    }
+
+    public function exportarPdf(Request $request): Response
+    {
+        [$query, $filtros] = $this->consultaFiltrada($request);
+        $totalReal = (clone $query)->count();
+        $cursos = $query->limit(ExportacionPdfListado::MAX_FILAS)->get();
+
+        $filas = $cursos->map(fn (Curso $c): array => [
+            $c->codigo,
+            $c->nombre,
+            ucfirst((string) $c->categoria),
+            ucfirst((string) $c->modalidad),
+            $c->duracion_horas.' h',
+            ConfiguracionSistema::monto($c->precio),
+            ($c->cupos_maximos - $c->cupos_disponibles).' / '.$c->cupos_maximos,
+            ucfirst((string) $c->estado),
+        ])->all();
+
+        $activos = $cursos->where('estado', 'activo')->count();
+        $publicados = $cursos->filter(fn (Curso $c): bool => $c->publicacion?->publicada === true)->count();
+
+        return ExportacionPdfListado::responder(
+            'cursos',
+            'Catálogo Administrativo de Cursos',
+            'Cursos registrados en el panel académico',
+            ['Código', 'Nombre', 'Categoría', 'Modalidad', 'Duración', 'Precio', 'Cupos', 'Estado'],
+            $filas,
+            ['center', 'left', 'center', 'center', 'center', 'right', 'center', 'center'],
+            'cursos_pdf_exportados',
+            Curso::class,
+            null,
+            AuditoriaAcademica::actorDe($request),
+            ['estado' => $filtros['estado'] ?: null, 'eliminados' => $filtros['eliminados'], 'con_busqueda' => $filtros['busqueda'] !== ''],
+            kpis: [
+                'Total cursos' => (string) $totalReal,
+                'Activos (en vista)' => (string) $activos,
+                'Publicados web' => (string) $publicados,
+            ],
+            indiceEstado: 7,
+            totalReal: $totalReal,
+        );
+    }
+
+    public function estudiantesExcel(Request $request, int $curso): BinaryFileResponse
+    {
+        $modelo = Curso::withTrashed()->findOrFail($curso);
+        $matriculas = Matricula::query()
+            ->where('curso_id', $modelo->id)
+            ->with(['estudiante:id,dni,nombres,apellidos,telefono,email', 'convocatoria:id,codigo'])
+            ->orderByDesc('fecha_matricula')
+            ->orderByDesc('id')
+            ->limit(ExportacionListado::MAX_FILAS + 1)
+            ->get();
+
+        $filas = $matriculas->map(fn (Matricula $m): array => [
+            $m->estudiante?->dni ?? '—',
+            $m->estudiante !== null ? trim($m->estudiante->apellidos.', '.$m->estudiante->nombres) : '—',
+            $m->convocatoria?->codigo ?? '—',
+            $m->estudiante?->telefono ?? '—',
+            $m->estudiante?->email ?? '—',
+            $m->fecha_matricula->format('d/m/Y'),
+            ucfirst((string) $m->estado),
+            Entrada::decimal($m->monto_pagado),
+        ]);
+
+        return ExportacionListado::responder(
+            'curso-'.strtolower($modelo->codigo).'-estudiantes',
+            'Estudiantes '.$modelo->codigo,
+            'xlsx',
+            ['DNI', 'Estudiante', 'Edición', 'Teléfono', 'Correo', 'Fecha', 'Estado', 'Monto pagado'],
+            $filas,
+            'curso_estudiantes_exportados',
+            Curso::class,
+            AuditoriaAcademica::actorDe($request),
+            ['curso_id' => $modelo->id, 'codigo' => $modelo->codigo],
+        );
+    }
+
+    public function estudiantesPdf(Request $request, int $curso): Response
+    {
+        $modelo = Curso::withTrashed()->findOrFail($curso);
+        $consulta = Matricula::query()
+            ->where('curso_id', $modelo->id)
+            ->with(['estudiante:id,dni,nombres,apellidos,telefono', 'convocatoria:id,codigo'])
+            ->orderByDesc('fecha_matricula')
+            ->orderByDesc('id');
+
+        $totalReal = (clone $consulta)->count();
+        $matriculas = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
+        $totalMonto = 0.0;
+
+        $filas = $matriculas->map(function (Matricula $m) use (&$totalMonto): array {
+            $monto = Entrada::decimal($m->monto_pagado);
+            $totalMonto += $monto;
+
+            return [
+                $m->estudiante?->dni ?? '—',
+                $m->estudiante !== null ? trim($m->estudiante->apellidos.', '.$m->estudiante->nombres) : '—',
+                $m->convocatoria?->codigo ?? '—',
+                $m->estudiante?->telefono ?? '—',
+                $m->fecha_matricula->format('d/m/Y'),
+                ucfirst((string) $m->estado),
+                $m->monto_pagado !== null ? ConfiguracionSistema::monto($m->monto_pagado) : '—',
+            ];
+        })->all();
+
+        $ocupados = max(0, $modelo->cupos_maximos - $modelo->cupos_disponibles);
+
+        return ExportacionPdfListado::responder(
+            'curso-'.strtolower($modelo->codigo).'-estudiantes',
+            'Estudiantes del Curso: '.$modelo->nombre,
+            $modelo->codigo.' · '.ucfirst((string) $modelo->modalidad).' · '.$modelo->duracion_horas.' horas',
+            ['DNI', 'Estudiante', 'Edición', 'Teléfono', 'Fecha', 'Estado', 'Monto pagado'],
+            $filas,
+            ['center', 'left', 'center', 'center', 'center', 'center', 'right'],
+            'curso_estudiantes_pdf_exportados',
+            Curso::class,
+            $modelo->id,
+            AuditoriaAcademica::actorDe($request),
+            ['curso_id' => $modelo->id, 'codigo' => $modelo->codigo],
+            kpis: [
+                'Código' => $modelo->codigo,
+                'Precio lista' => ConfiguracionSistema::monto($modelo->precio),
+                'Cupos ocupados' => $ocupados.' / '.$modelo->cupos_maximos,
+                'Total recaudado' => ConfiguracionSistema::monto($totalMonto),
+            ],
+            metadatos: ['Estado curso' => ucfirst((string) $modelo->estado)],
+            indiceEstado: 5,
+            filaTotales: ['TOTAL GENERAL ('.count($filas).' registros)', '', '', '', '', '', ConfiguracionSistema::monto($totalMonto)],
+            totalReal: $totalReal,
+            textoVacio: 'Este curso todavía no tiene estudiantes matriculados.',
         );
     }
 
