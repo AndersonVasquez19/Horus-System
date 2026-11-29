@@ -6,11 +6,14 @@ publicacion_9 es presencial, de 2 a 5 pm, sin días publicados.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from app.services import conversation_glue as glue
 from app.services.chat_engine import AdvisorEngine
-from scripts.medir_oraciones import motor
+from scripts.medir_oraciones import CATALOGO, motor
+from tests.test_phase_c import make_engine
 
 OFIMATICA = "cat_curso_publicacion_7"
 REDES = "cat_curso_publicacion_8"
@@ -87,3 +90,29 @@ def test_una_opcion_de_pago_no_se_toma_como_curso(engine: AdvisorEngine) -> None
 def test_se_separan_los_dias_disponibles_de_los_ocupados(texto: str, disponibles: set, ocupados: set) -> None:
     assert glue.extract_schedule_preferences(texto)[0] == disponibles
     assert glue.extract_unavailable_days(texto) == ocupados
+
+
+SIN_DIAS = "Los horarios de los cursos vigentes no detallan qué días de la semana se dictan"
+
+
+@pytest.fixture(scope="module")
+def engine_sin_dias() -> AdvisorEngine:
+    """Como en producción (29/11): las fichas publican las horas, pero no los días."""
+    items = json.loads(CATALOGO.read_text(encoding="utf-8"))["items"]
+    horas = iter(["2:00 p. m. a 5:00 p. m.", "2:00 p. m. a 6:00 p. m.", "1:00 p. m. a 6:00 p. m."])
+    return make_engine([{**item, "schedule_text": next(horas)} for item in items])
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "No puedo los lunes, ¿qué curso me recomiendas?",
+        "Trabajo de lunes a viernes, ¿qué curso me recomiendas?",
+        "Solo puedo los lunes, ¿qué curso me recomiendas?",
+    ],
+)
+def test_sin_dias_publicados_no_se_afirma_que_ninguno_coincide(engine_sin_dias: AdvisorEngine, texto: str) -> None:
+    reply = engine_sin_dias.chat(texto)
+    assert reply.answer.startswith(SIN_DIAS)
+    assert "Ninguno de los cursos" not in reply.answer
+    assert reply.recommendations == []

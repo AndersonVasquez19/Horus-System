@@ -793,7 +793,7 @@ class AdvisorEngine:
                 return self._followup(sched_matches[:5], replace(u, attributes=("fechas",), asked_modalities=()))
             # Cero coincidencias: responder con honestidad usando los horarios vigentes en lugar de pedir aclaración.
             published_lines = [self._attribute_line(r, "fechas", u)[0] for r in courses[:5]]
-            if days_pref and not any(glue.schedule_has_days(r.schedule) for r in courses):
+            if (days_pref or busy_days) and not any(glue.schedule_has_days(r.schedule) for r in courses):
                 intro = (
                     "Los horarios de los cursos vigentes no detallan qué días de la semana se dictan, "
                     "así que un asesor puede confirmarte si hay opción para esos días. Horarios actuales:"
