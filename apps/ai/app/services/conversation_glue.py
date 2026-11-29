@@ -953,11 +953,49 @@ _DAYS_MAP = {
     "lunes": "lunes", "martes": "martes", "miercoles": "miercoles", "jueves": "jueves",
     "viernes": "viernes", "sabado": "sabado", "sabados": "sabado", "domingo": "domingo", "domingos": "domingo",
 }
+_WEEK = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo")
+_DAY = r"(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)"
+_DAY_LIST = rf"{_DAY}(?:(?:\s*,\s*|\s+(?:y|ni|o|a|hasta)\s+|\s+)(?:(?:los|el)\s+)?{_DAY})*"
+_NOT_FREE = r"no (?:puedo|podre|voy a poder|estoy libre|estoy disponible|tengo (?:libre|tiempo|disponibilidad))"
+# Días que el visitante descarta: «no puedo los lunes», «los lunes no puedo», «trabajo de lunes a viernes».
+_UNAVAILABLE_DAYS_RES = (
+    re.compile(rf"\b{_NOT_FREE}(?: (?:asistir|estudiar|ir|llevar clases))?(?: (?:los|el|ningun))? ({_DAY_LIST})\b"),
+    re.compile(rf"\b({_DAY_LIST}) (?:yo )?{_NOT_FREE}\b"),
+    re.compile(
+        rf"\b(?:trabajo|trabajando|laboro|estoy ocupad[oa])(?: (?:de|desde|los|el|todos los))?(?: (?:los|el))? ({_DAY_LIST})\b"
+    ),
+    re.compile(rf"\b(?:excepto|salvo|que no sean?)(?: (?:los|el))? ({_DAY_LIST})\b"),
+)
 _HOUR_RANGE_RE = re.compile(r"\b(\d{1,2})(?::\d{2})?\s*(?:(am|pm)\b)?(?:\s*(?:a|-)\s*\d{1,2}(?::\d{2})?\s*(?:(am|pm)\b)?)?")
 
 
+def _days_in(text: str) -> set[str]:
+    """Días nombrados en un texto ya normalizado; «lunes a viernes» incluye los intermedios."""
+    days = {canon for word, canon in _DAYS_MAP.items() if re.search(rf"\b{word}\b", text)}
+    for start, end in re.findall(rf"\b({_DAY}) (?:a|hasta) (?:el )?({_DAY})\b", text):
+        first, last = _WEEK.index(_DAYS_MAP[start]), _WEEK.index(_DAYS_MAP[end])
+        if first < last:
+            days |= set(_WEEK[first : last + 1])
+    return days
+
+
+def extract_unavailable_days(message: str) -> set[str]:
+    """Días en que el visitante dice que no puede o que ya tiene ocupados."""
+    normalized = normalize(message)
+    days: set[str] = set()
+    for pattern in _UNAVAILABLE_DAYS_RES:
+        for match in pattern.finditer(normalized):
+            days |= _days_in(match.group(1))
+    return days
+
+
+def schedule_days(schedule: str | None) -> set[str]:
+    """Días que publica el horario de un curso (vacío si no los detalla)."""
+    return _days_in(normalize(schedule)) if schedule else set()
+
+
 def extract_schedule_preferences(message: str) -> tuple[set[str], set[str]]:
-    """Extrae días y franja horaria ('manana'|'tarde'|'noche') mencionados explícitamente (sin saludos)."""
+    """Extrae los días disponibles y la franja horaria ('manana'|'tarde'|'noche') mencionados (sin saludos)."""
     normalized = re.sub(r"\b(?:buenos\s+dias|buenas\s+tardes|buenas\s+noches|buen\s+dia)\b", " ", normalize(message))
     days = {canon for word, canon in _DAYS_MAP.items() if re.search(rf"\b{word}\b", normalized)}
     if re.search(r"\bfin(?:es)? de semana\b", normalized):
@@ -969,7 +1007,7 @@ def extract_schedule_preferences(message: str) -> tuple[set[str], set[str]]:
         slots.add("tarde")
     if re.search(r"\b(?:en la noche|en las noches|por la noche|por las noches|noches|19:00|20:00|21:00)\b", normalized):
         slots.add("noche")
-    return days, slots
+    return days - extract_unavailable_days(message), slots
 
 
 _AFTER_HOUR_RE = re.compile(
@@ -1163,12 +1201,20 @@ OFF_TOPIC_REPLY = (
     "Prefiero no responder algo que no figure en la información oficial de Horus Group. Sí puedo ayudarte con {topics}. "
     "¿Por dónde empezamos?",
 )
-IDENTITY_REPLY = (
+# Presentación según lo que el motor usa de verdad (chat_engine._about elige una de las dos).
+_IDENTITY_INTRO = (
     "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, "
-    "no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de "
-    "Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre "
-    "fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: "
-    "si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp."
+    "no una persona ni un chat genérico como ChatGPT. Respondo a partir de la información verificada de Horus Group "
+    "(cursos, capacitaciones, asesoramiento, convenios, pagos y contacto)."
+)
+IDENTITY_REPLY = (
+    _IDENTITY_INTRO + " Uso reglas y búsqueda sobre esa información. Si no tengo un dato, un asesor puede ayudarte "
+    "por WhatsApp. No compartas datos personales en este chat."
+)
+IDENTITY_REPLY_GENERATIVE = (
+    _IDENTITY_INTRO + " En algunas consultas, Gemini, un modelo de inteligencia artificial de Google, redacta la "
+    "respuesta. Hay controles automáticos, pero puede haber errores: confirma lo importante con un asesor. "
+    "No compartas datos personales en este chat."
 )
 UNPUBLISHED_FACT_REPLY = (
     "No tengo ese dato en la información oficial de Horus Group, así que prefiero no darte una respuesta inexacta. "

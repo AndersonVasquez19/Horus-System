@@ -5,7 +5,7 @@
 
 Motor conversacional principal de **Horus Group SRL**, escrito en Python con FastAPI. Laravel conserva la fachada y sus controles de privacidad, validación y contingencia institucional. Python no se conecta a PostgreSQL ni llama a OpenAI. El servicio permanece desactivado por defecto en Laravel; el endpoint es `POST /api/v1/chat` y el modelo local es `paraphrase-multilingual-MiniLM-L12-v2`.
 
-Gemini es una integración opcional para seleccionar fuentes públicas verificadas con `GEMINI_API_KEY`; no genera texto libre para visitantes ni recibe el mensaje original. Configuración, límites y validación: [integración Gemini](../docs/chatbot-gemini.md).
+Gemini es una integración opcional que se activa con `GEMINI_API_KEY`. En su modo predeterminado **redacta algunas respuestas** a partir de fuentes públicas verificadas y **recibe la consulta tal como se escribió**; si falla o su redacción no pasa los controles, responde el motor local. Sin clave no se llama a Google. Modos, datos enviados, límites y validación: [integración Gemini](../../docs/chatbot-gemini.md).
 
 Qué hace:
 
@@ -16,7 +16,7 @@ Qué hace:
 - Pide aclaración cuando la consulta es ambigua y se **abstiene** cuando la información no está confirmada (precios, fechas, cupos, requisitos, promociones, catálogo de cursos).
 - Está preparado para recibir en el futuro un **catálogo público firmado** exportado por Laravel (§13). Hoy no hay ninguno conectado.
 
-Qué **no** es: no es un modelo generativo ni un modelo entrenado para Horus. Usa reglas, búsqueda léxica y, de forma opcional, embeddings **preentrenados** (solo inferencia).
+Qué **no** es: no es un modelo entrenado para Horus. Su motor local usa reglas, búsqueda léxica y, de forma opcional, embeddings **preentrenados** (solo inferencia); la única parte generativa es la integración opcional con Gemini.
 
 ### Novedades del sprint 2
 

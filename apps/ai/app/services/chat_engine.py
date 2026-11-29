@@ -443,7 +443,9 @@ class AdvisorEngine:
         es una consulta de precios y «¿en qué año se fundó?» no tiene registro publicado (se dice con honestidad).
         """
         if glue.is_identity_question(text) and not glue.asks_whom_to_contact(text) and not glue.is_rude(text):  # «¿con quién hablo para coordinar?»
-            return self._reply(answer=glue.IDENTITY_REPLY, intent="capabilities", match_level="alta")
+            drafts = self.gemini is not None and self.gemini.grounded
+            presentation = glue.IDENTITY_REPLY_GENERATIVE if drafts else glue.IDENTITY_REPLY
+            return self._reply(answer=presentation, intent="capabilities", match_level="alta")
         if glue.is_math(text) or glue.is_creative_request(text):
             return self._off_topic(text)
         if glue.asks_equipment_warranty(text) and (reply := self._verified_answer("politica_garantia_equipos")) is not None:
@@ -740,7 +742,8 @@ class AdvisorEngine:
         raw_norm = normalize(message)
         days_pref, slots_pref = glue.extract_schedule_preferences(message)
         after_hour = glue.extract_after_hour(message)
-        has_sched_query = bool(days_pref or slots_pref or after_hour is not None)
+        busy_days = glue.extract_unavailable_days(message)
+        has_sched_query = bool(days_pref or busy_days or slots_pref or after_hour is not None)
         shortcut_profile = extract_profile(corrected, self.kb)
         has_multi_criteria_rec = (
             (shortcut_profile.duration_preference != "cualquiera" or shortcut_profile.urgency or bool(self._course_by_content(corrected)))
@@ -749,15 +752,34 @@ class AdvisorEngine:
         if (has_sched_query
                 and not has_multi_criteria_rec
                 and (has_recommendation_cue(corrected, self.kb) or glue.is_open_recommendation_in_sentence(message)
-                     or re.search(r"\b(?:encaja|me sirve|puedo asistir|puedo estudiar|puedo llevar|tengo libre|cual curso|que curso|cursos?)\b", raw_norm))
+                     or re.search(r"\b(?:encaja|me sirve|puedo asistir|puedo estudiar|puedo llevar|tengo libre|cual curso|que curso|cursos?)\b", raw_norm)
+                     or (re.search(r"\b(?:otra|alguna|que) opcion\b|\botras opciones\b", raw_norm)
+                         and not re.search(r"\bpag\w*\b", raw_norm)))
                 and not self._courses_in_message(corrected)):
             sched_matches: list[KnowledgeRecord] = []
             for r in courses:
                 ok_days_slots = (not days_pref and not slots_pref) or glue.schedule_matches_preferences(r.schedule, days_pref, slots_pref)
                 start_h = glue.schedule_start_hour(r.schedule)
                 ok_after = after_hour is None or (start_h is not None and start_h >= after_hour)
-                if ok_days_slots and ok_after:
+                published_days = glue.schedule_days(r.schedule)
+                # Con días ocupados, un curso sin días publicados no puede darse por compatible.
+                ok_busy = not busy_days or (bool(published_days) and not published_days & busy_days)
+                if ok_days_slots and ok_after and ok_busy:
                     sched_matches.append(r)
+            # El horario no basta: tampoco se ofrece una modalidad distinta de la pedida.
+            wanted = {"virtual" if m == "online" else m for m in u.asked_modalities}
+            if not wanted and shortcut_profile.modality != "cualquiera":
+                wanted = {shortcut_profile.modality}
+            discarded = glue.rejected_modality(corrected)
+            wanted.discard(discarded or "")
+            if sched_matches and (wanted or discarded):
+                offered = [
+                    (r, {"virtual" if m == "online" else m for m in r.modalities}) for r in sched_matches
+                ]
+                by_modality = [r for r, mods in offered if (not wanted or mods & wanted) and discarded not in mods]
+                if not by_modality:
+                    return self._browse_courses_reply(next(iter(wanted)), False) if len(wanted) == 1 else None
+                sched_matches = by_modality
             if len(sched_matches) == 1 and sched_matches[0].kind == "course":
                 rec = sched_matches[0]
                 return self._reply(
@@ -1701,7 +1723,9 @@ class AdvisorEngine:
         self, message: str, history: list[HistoryItem] | None = None, state: ConversationState | None = None
     ) -> AdvisorReply:
         reply = self._chat_reply(message, history, state)
-        reply.suggestions = self._without_asked(message, self._suggest(reply))
+        for item in (reply, reply.fallback):
+            if item is not None:
+                item.suggestions = self._without_asked(message, self._suggest(item))
         return reply
 
     @staticmethod
@@ -1866,6 +1890,7 @@ class AdvisorEngine:
                 profile_summary=self._profile_summary(profile) or None,
                 suggested_recommendations=pre_recs or None,
                 catalog_version=catalog_version,
+                contact=self.contact,
             )
             if grounded is None:
                 return self._requested_detail(message, reply)
@@ -1893,6 +1918,8 @@ class AdvisorEngine:
                 out.state = reply.state.model_copy(
                     update={"focus_ids": new_focus or reply.state.focus_ids, "focus_age": 0 if new_focus else reply.state.focus_age}
                 )
+            out.generator = "gemini_cache" if grounded.from_cache else "gemini"
+            out.fallback = self._requested_detail(message, reply)
             return out
 
         institutional = len(reply.sources) == 1 and (record := self.kb.get(reply.sources[0].id)) is not None and record.general_information and record.kind == "info"

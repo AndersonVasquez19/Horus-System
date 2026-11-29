@@ -113,8 +113,28 @@ class HorusCierreFuncionalTest extends TestCase
         $case = collect($this->fixture['cases'])->firstWhere('query', '¿Tienen curso de cocina?');
         $this->fakePython($case['reply']);
         $reply = app(HorusAdvisorClient::class)->orientar($case['query']);
-        $this->assertStringNotContainsStringIgnoringCase('cocina', $reply['respuesta']);
-        $this->assertArrayNotHasKey('recomendaciones', $reply);
+        $this->assertStringNotContainsStringIgnoringCase('cocina', (string) json_encode($reply, JSON_UNESCAPED_UNICODE));
+        // Desde el 28/11 se proponen alternativas: solo cursos publicados (nunca servicios) y rotuladas como tales.
+        $this->assertSame(['cat_curso_datos', 'cat_curso_excel', 'cat_curso_prog'], array_column($reply['recomendaciones'], 'id'));
+        $this->assertSame(['Alternativa vigente disponible en Horus Group.'],
+            array_values(array_unique(array_column($reply['recomendaciones'], 'reason'))));
+    }
+
+    public function test_la_ruta_publica_muestra_las_alternativas_como_otras_opciones(): void
+    {
+        $case = collect($this->fixture['cases'])->firstWhere('query', '¿Tienen curso de cocina?');
+        $this->fakePython($case['reply']);
+
+        $respuesta = $this->postChatPublico(['mensaje' => $case['query'], 'session_id' => 'cierre-alternativas'])
+            ->assertOk()->json();
+
+        $this->assertSame(['Analisis de datos con Python', 'Excel empresarial', 'Programacion con Python'],
+            array_column($respuesta['tarjetas'], 'titulo'));
+        $this->assertSame(['curso'], array_values(array_unique(array_column($respuesta['tarjetas'], 'tipo'))));
+        // El widget rotula «Otra opción:» cuando el motivo empieza por «alternativa».
+        foreach ($respuesta['tarjetas'] as $tarjeta) {
+            $this->assertStringStartsWith('Alternativa', $tarjeta['motivo'] ?? '');
+        }
     }
 
     /** @return iterable<array{string}> */

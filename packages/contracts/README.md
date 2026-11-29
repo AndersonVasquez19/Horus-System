@@ -10,6 +10,19 @@ describe **lo que ya existe** (verificado en el código el 11/11/2026), no un di
   solo constan `respuesta` y `fuente`.
 - Horus AI: `GET /health`, `GET /ready` y `POST /api/v1/chat` con `X-Horus-Service-Token`.
 
+## Compuerta de salida del asistente (corpus compartido)
+
+[`horus-ai/validacion-salida.json`](horus-ai/validacion-salida.json) reúne redacciones sintéticas que deben aceptarse o
+rechazarse y las intenciones válidas en una abstención. Lo ejecutan pytest (`apps/ai/tests/test_corpus_validacion.py`)
+contra el validador de Python y PHPUnit (`apps/api/tests/Feature/HorusCorpusValidacionTest.php`) contra la compuerta
+completa de Laravel. Regla: lo que Python acepta, Laravel también. Un rechazo nuevo en cualquiera de los dos lados se
+añade primero aquí. El corpus no demuestra paridad total: el filtro de nombres personales solo existe en Laravel.
+
+Por eso `POST /api/v1/chat` añade, **solo cuando la redacción es generativa**, `generator` (`gemini` o `gemini_cache`) y
+`fallback` (la respuesta local equivalente). Si Laravel rechaza la redacción, valida `fallback` con la misma compuerta y
+la usa si la supera. Laravel envía además `X-Horus-Request-Id` (32 caracteres hexadecimales al azar) para cruzar ambos
+registros sin texto del visitante.
+
 ## Qué deja fuera, a propósito
 
 - `/api/v1/catalog/*`, `/api/v1/info` y `/api/v1/recommend`: sincronización firmada y diagnóstico entre servicios.

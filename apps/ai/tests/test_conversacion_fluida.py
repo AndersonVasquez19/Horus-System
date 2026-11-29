@@ -204,7 +204,7 @@ def test_no_se_vuelve_a_proponer_lo_que_se_acaba_de_preguntar(engine):
     ("mensaje", "intent", "fragmento"),
     [
         ("¿Eres una IA?", "capabilities", "programa automático"),
-        ("¿Eres ChatGPT?", "capabilities", "No uso un modelo que invente"),
+        ("¿Eres ChatGPT?", "capabilities", "ni un chat genérico como ChatGPT"),
         ("¿Qué modelo usas?", "capabilities", "programa automático"),
         ("¿Quién te creó?", "capabilities", "asistente virtual de Horus Group"),
         ("idiota", "acknowledgement", ""),

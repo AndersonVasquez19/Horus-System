@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -31,6 +32,7 @@ from app.services.chat_engine import AdvisorEngine
 from app.services.prompts import PROMPT_VERSION
 
 logger = logging.getLogger("horus_ai.api")
+REQUEST_ID = re.compile(r"[a-f0-9]{32}")
 
 
 def _catalog_expired(engine: AdvisorEngine | None) -> bool:
@@ -138,6 +140,7 @@ def info(
         ],
         search_mode=engine.mode,
         selection_model=engine.gemini.model if engine.gemini is not None else None,
+        generative_model=engine.gemini.model if engine.gemini is not None and engine.gemini.grounded else "none",
         catalog_version=engine.kb.catalog.catalog.catalog_version if engine.kb.catalog else None,
         limits={
             "max_message_chars": settings.max_message_chars,
@@ -173,9 +176,12 @@ async def chat(
     reply = await _run_limited(request, settings, engine.chat, payload.message, payload.history, payload.state)
     if request.app.state.catalog_pending or request.app.state.catalog_generation != generation:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "El conocimiento se está actualizando.")
-    # Solo metadatos: nunca se registra el texto del visitante.
+    # Solo metadatos: nunca se registra el texto del visitante. El identificador lo genera Laravel al azar.
+    provided = request.headers.get("X-Horus-Request-Id", "")
     logger.info(
-        "chat intent=%s match=%s clarify=%s abstained=%s mode=%s ms=%.1f",
+        "chat rid=%s motor=%s intent=%s match=%s clarify=%s abstained=%s mode=%s ms=%.1f",
+        provided if REQUEST_ID.fullmatch(provided) else "-",
+        reply.generator or "local",
         reply.intent,
         reply.match_level,
         reply.needs_clarification,

@@ -4,16 +4,20 @@ Guion de demostración, preguntas probables del jurado y lista de comprobación.
 
 ## 1. En una frase
 
-«Horus es un asistente informativo que responde solo con información publicada y verificada por la empresa; si no tiene un dato, lo dice y deriva a un asesor».
+«Horus es un asistente informativo que se apoya en información publicada y verificada por la empresa. En algunas consultas, un modelo de Google (Gemini) redacta la respuesta a partir de esa información; antes de mostrarla pasa por dos controles. Si no tiene un dato, el asistente está diseñado para decirlo y derivar a un asesor».
 
 ## 2. Cómo viaja una consulta
 
 1. El visitante escribe en el chat de la web (Next.js).
 2. El servidor de la web la envía a Laravel con una credencial que nunca llega al navegador.
-3. Laravel aplica primero el **filtro de privacidad**. Si detecta datos personales, responde ahí mismo y la consulta no llega al motor.
-4. **Horus AI** (Python, FastAPI) clasifica la consulta con reglas y busca en el contenido publicado.
-5. Laravel **valida la respuesta**: los datos deben coincidir con textos oficiales o con fichas autorizadas. Si no, la descarta y muestra un mensaje de contingencia con los canales de contacto.
-6. La web la presenta con tarjetas, botones y WhatsApp.
+3. Laravel aplica primero el **filtro de privacidad**. Si detecta datos personales, responde ahí mismo y la consulta no llega ni al motor ni a Google.
+4. **Horus AI** (Python, FastAPI) clasifica la consulta con reglas, busca en el contenido publicado y prepara una **respuesta local**.
+5. Solo en algunos casos (recomendaciones, consultas ambiguas, varias preguntas o temas que no reconoce) envía a **Gemini** lo escrito, las fichas verificadas y datos de contexto (tema en curso y preferencias deducidas). Gemini devuelve una redacción y las fuentes que usó.
+6. Horus AI **revisa esa redacción**. Si no la aprueba, si Google falla o si se agota el plazo de 2 segundos, usa la respuesta local.
+7. Laravel **vuelve a validar**. Si rechaza la redacción de Gemini, prueba la respuesta local con los mismos controles. Si ninguna pasa, muestra un mensaje de contingencia con los canales de contacto.
+8. La web la presenta con tarjetas, botones y WhatsApp.
+
+> **Estado al 29/11/2026:** el plazo de 2 segundos, la respuesta local de respaldo cuando Laravel rechaza y el registro del motor usado (pasos 6 y 7) están en el código local, **sin publicar**. Confirma que estén desplegados antes de explicarlos como parte del sistema que muestras.
 
 Los cursos llegan al motor como un catálogo **firmado** que Laravel genera con las fichas autorizadas y vigentes. Se renueva cada 2 minutos.
 
@@ -29,18 +33,30 @@ Sustituye `[curso A]` y `[curso B]` por dos cursos publicados. Empieza con una c
 | 4 | «¿Cuál es el horario del curso [curso A]?» y luego «¿y cuánto dura?» | Recuerda de qué curso se habla sin guardar lo escrito |
 | 5 | «¿Cuánto cuesta?» | No inventa precios: deriva a un asesor |
 | 6 | «¿Cómo puedo matricularme?» y el botón de WhatsApp | Pasos verificados y mensaje ya escrito, que la persona puede cambiar |
-| 7 | «¿Tienen el curso de cocina?» (o un tema que no ofrezcan) | Reconoce que no lo tiene y ofrece ver los disponibles |
+| 6b ★ | Reinicia el chat y escribe «Me cuesta hablar en público, ¿qué curso me recomiendas?» (necesita un curso de comunicación publicado) | Es el paso con **Gemini**: la redacción parte de la ficha publicada. Si Google falla, responde el motor local |
+| 7 | «¿Tienen el curso de cocina?» (o un tema que no ofrezcan) | Reconoce que no lo tiene y puede mostrar hasta 3 tarjetas «Otra opción». Son **otros cursos publicados**, no cursos parecidos |
 | 8 | Una consulta con un dato personal **inventado**, por ejemplo «Mi DNI es 00000000» | El filtro la detiene antes de llegar al motor |
-| 9 | «¿Eres una IA?» | Dice que es un programa automático, no una persona |
+| 9 | «¿Eres una IA?» | Dice que es un programa automático, no una persona. Con la redacción activa nombra a Gemini, de Google, y avisa de que puede haber errores (con Gemini apagado no lo menciona). Requiere publicar los cambios del 29/11 |
 | 10 | Vota 👍, escribe «Gracias, hasta luego» | La opinión llegará al panel |
 | 11 | Panel → Asistente virtual → **Resumen** | Conversaciones, etapas, votos y temas |
 | 12 | Panel → **Conversaciones**, filtra por una etapa | Se ve el tema y la respuesta, **no** la pregunta |
 
 No uses datos personales reales en ningún paso. Comprueba el paso 8 en el ensayo.
 
+**Qué usa Gemini (simulación del 29/11 con el catálogo de prueba):** de los pasos escritos en el chat, solo el 6b. Los demás se responden localmente. Con tus cursos definitivos puede cambiar: confírmalo en los registros (`motor=gemini`). El paso 6b va en una conversación nueva porque así se simuló.
+
 ### Lista de ensayo (27/11/2026)
 
 Las preguntas están en `apps/ai/data/oraciones_demostracion.json` (40 sueltas y 3 conversaciones, 52 turnos). En local, con el catálogo de prueba y pasando por el filtro y la validación de Laravel, dieron **52 de 52** (`scripts/medir_oraciones.py --archivo data/oraciones_demostracion.json --validar-laravel --filtro`). **Falta probarlas en producción** con los cursos definitivos y anotar las que fallen.
+
+Repetido el 29/11 con los cambios locales, otra vez **52 de 52**. Esa medición es **sin Gemini**: hay que repetir las preguntas con Gemini activo, de a pocas para cuidar la cuota gratuita. En la simulación con el catálogo de prueba, y después del filtro de Laravel, llegan a Gemini estas 6; las otras sueltas que no bloquea el filtro y los turnos de las 3 conversaciones se responden localmente:
+
+- «Me cuesta hablar en público, ¿qué curso me recomiendas?»
+- «No sé qué curso elegir, ¿me ayudas?»
+- «Quiero presentar un reclamo, ¿cómo lo hago?»
+- La oración larga («Hola, soy de Bambamarca…»)
+- «¿Quién ganará el partido de hoy?»
+- «Hazme la tarea de matemáticas»
 
 | Tema | Preguntas |
 |---|---|
@@ -66,25 +82,28 @@ Después, pide a 3 o 4 personas que escriban entre 40 y 60 preguntas con sus pro
 ## 4. Preguntas probables
 
 **¿Es inteligencia artificial? ¿Usa ChatGPT?**
-No usa ChatGPT ni redacta las respuestas con un modelo generativo. Combina reglas de clasificación y búsqueda sobre el contenido publicado, con un modelo local opcional de similitud para buscar. Antes de decir si ese modelo está activo, compruébalo (sección 6).
+No usa ChatGPT. La mayor parte se resuelve con reglas de clasificación y búsqueda sobre el contenido publicado. En algunas consultas usa **Gemini, un modelo generativo de Google**, para redactar a partir de las fichas verificadas. Puede haber además un modelo local de similitud para buscar; antes de decir que está activo, compruébalo (sección 6).
 
-**¿Por qué no un modelo generativo?**
-Porque aquí un dato falso (precio, fecha, vacante) perjudica a una persona y a la empresa. Se priorizó que la respuesta sea repetible y verificable. El coste es que entiende menos formas de preguntar y suena menos natural.
+**¿Por qué usar un modelo generativo solo en parte?**
+Porque un dato falso (precio, fecha, vacante) perjudica a una persona y a la empresa. Las preguntas con respuesta directa se contestan localmente, de forma repetible. Gemini se usa donde las reglas entienden menos: recomendaciones, preguntas vagas o con varias partes. El coste es que depende de un servicio externo y sus respuestas pueden variar.
 
 **¿Cómo evitan que invente?**
-Hay dos controles: el motor solo compone respuestas con contenido publicado y frases fijas, y Laravel comprueba la respuesta antes de mostrarla.
+Con varias barreras: Gemini recibe instrucciones de usar solo las fuentes entregadas, debe indicar cuáles usó, y dos validadores (Python y Laravel) rechazan, entre otras cosas, cifras, fechas, días y meses que no estén en esas fuentes, precios, afirmaciones sobre cupos, enlaces ajenos y peticiones de datos personales. **Esto reduce el riesgo, pero no lo elimina:** los controles no comprueban que cada frase sea verdadera. No digas que «no puede inventar».
 
-**¿Qué pasa si el motor falla?**
-El chat muestra un mensaje de contingencia con teléfono y correo. No hay un segundo motor que adivine.
+**¿Qué pasa si Gemini o el motor fallan?**
+Si falla Gemini, se usa la respuesta local. Si falla Horus AI completo, el chat muestra un mensaje de contingencia con teléfono y correo.
+
+**¿Qué datos se envían a Google?**
+Cuando se usa Gemini: lo escrito en esa consulta, las fichas públicas relacionadas y datos de contexto (tema en curso, preferencias deducidas y estado de atención de la oficina). El filtro de privacidad actúa antes, pero funciona con reglas y no es infalible. El proyecto usa el **nivel gratuito**, cuyas [condiciones](https://ai.google.dev/gemini-api/terms) permiten a Google usar el contenido y revisarlo con personas, y piden no enviar datos personales. Por eso solo se prueba con datos ficticios. Para atender a personas reales habría que pasar a un nivel de pago o apagar Gemini, y actualizar la política de privacidad, que hoy no menciona este envío.
 
 **¿Qué datos guardan?**
-No se guarda lo que escribe el visitante. Por cada respuesta se registra: un identificador de sesión transformado, el texto de la respuesta, el tema, el origen (web o probador), si fue contingencia, el voto y si se pulsó WhatsApp. El contexto de la conversación son claves sin texto del visitante, firmadas, que se conservan 10 minutos.
+La aplicación no guarda lo que escribe el visitante. Por cada respuesta se registra: un identificador de sesión transformado, el texto de la respuesta, el tema, el origen (web o probador), si fue contingencia, el voto y si se pulsó WhatsApp. El contexto de la conversación son claves sin texto del visitante, firmadas, que se conservan 10 minutos. Esto no describe lo que conserva Google (pregunta anterior).
 
 **¿El filtro de privacidad es infalible?**
 No. Funciona con reglas: puede dejar pasar un dato escrito de forma inesperada o detener una consulta legítima (por ejemplo, una que mencione contraseñas). Está probado con casos sintéticos y falta una evaluación independiente.
 
 **¿Cómo midieron la calidad?**
-Con una evaluación automática en modo de búsqueda por palabras. Al 25/11/2026:
+Con una evaluación automática en modo de búsqueda por palabras, **sin Gemini**: estas cifras no miden las respuestas generadas. Al 25/11/2026:
 
 | Medida | Resultado | Qué significa |
 |---|---|---|
@@ -97,6 +116,9 @@ Con una evaluación automática en modo de búsqueda por palabras. Al 25/11/2026
 | Conversaciones de varios turnos | 12 de 12 | 28 turnos, todos correctos |
 
 Di siempre el límite: el conjunto lo preparó el propio proyecto junto con las reglas, así que es una **estimación optimista** y no equivale a una prueba con usuarios reales. «Cero» vale para esos casos, no para cualquier consulta.
+
+**¿Y la calidad con Gemini?**
+Todavía no hay una medición de su contenido. En una revisión de los registros de producción del 28/11 (unos 32 minutos), las 4 redacciones de Gemini registradas se entregaron sin rechazos y tardaron entre 0,98 y 1,50 segundos. Fue antes de los cambios de plazo, controles e instrucciones del 29/11. Es una muestra muy pequeña y no mide si eran correctas. Existe un conjunto de 32 consultas sintéticas y un evaluador (`apps/ai/scripts/evaluar_gemini.py`); si lo ejecutas con Gemini real, lee cada respuesta antes de citar resultados.
 
 **¿Cómo lo probaron además?**
 Con pruebas automáticas de Laravel, del motor en Python y de la web, incluidas pruebas de navegador en computadora y celular, y con pruebas manuales en producción. La concurrencia no se mide con la base de pruebas habitual.
@@ -111,7 +133,7 @@ No matricula ni cobra, no da precios ni confirma vacantes, no consulta datos de 
 Al publicar o retirar una ficha en el panel, el catálogo se actualiza solo en el asistente, sin tocar código. Un curso nuevo se recomienda cuando el visitante usa palabras de su título, resumen o temario, así que conviene redactar la ficha con las palabras que usaría un visitante (guía en `docs/horus-ai-operacion.md`). Entender metas dichas con palabras totalmente distintas requiere búsqueda por significado (embeddings), que está programada pero apagada: es trabajo futuro.
 
 **¿Qué mejorarían?**
-Una evaluación con preguntas de usuarios reales y una revisión independiente del filtro de privacidad. También ampliar las formas de preguntar que entiende: por ejemplo, «¿tienen contabilidad?», sin la palabra «curso», hoy pide una aclaración.
+Una evaluación de las respuestas de Gemini revisada por personas, una evaluación con preguntas de usuarios reales y una revisión independiente del filtro de privacidad. También ampliar las formas de preguntar que entiende: por ejemplo, «¿tienen contabilidad?», sin la palabra «curso», hoy pide una aclaración.
 
 ## 5. Días antes: cursos definitivos
 
@@ -130,7 +152,10 @@ Una evaluación con preguntas de usuarios reales y una revisión independiente d
 ## 6. El mismo día
 
 - [ ] En Railway, `horus-ai` sin **Serverless** (Settings → Deploy), para que no se duerma.
-- [ ] Gemini apagado: en las variables de `horus-ai` no debe existir `GEMINI_API_KEY`. No muestres esa pantalla.
+- [ ] Gemini activo: en los registros de `horus-ai`, la línea de arranque debe decir `gemini_enabled=True` y `grounded=True`. Compruébalo en los registros, sin abrir ni proyectar la pantalla de variables.
+- [ ] En esos registros no aparece `outcome=model_not_found` (requiere los cambios del 29/11 publicados). Si aparece, o si hay respuestas `404` de Google, el modelo indicado no está disponible para la clave: revisa `GEMINI_MODEL` y `GEMINI_FALLBACK_MODEL` antes de ese día.
+- [ ] Cuota gratuita disponible en Google AI Studio, incluida la diaria. Ese día no ejecutes el evaluador ni hagas pruebas masivas.
+- [ ] Haz una pregunta que use Gemini y confirma en los registros `motor=gemini` (requiere los cambios del 29/11 publicados; si no, busca `gemini.grounded outcome=answered`). Una buena respuesta, por sí sola, no prueba que la haya redactado Gemini.
 - [ ] Estado del motor: `railway ssh --service horus-api "php artisan horus:advisor-operacion status --probe"`. Revisa `catalog`, `version_matches` y `semantic` (este último indica si el modelo de similitud está cargado).
 - [ ] Abre la web y pregunta «¿Qué cursos tienen?» una media hora antes y otra vez justo antes.
 - [ ] Inicia sesión en el panel y deja abierta la pestaña del asistente.
@@ -138,3 +163,10 @@ Una evaluación con preguntas de usuarios reales y una revisión independiente d
 - [ ] No despliegues cambios ese día.
 - [ ] Ten capturas de la demostración por si falla internet.
 - [ ] No proyectes variables, credenciales ni datos de personas.
+
+## 7. Si Gemini falla durante la exposición
+
+1. **No cambies nada en ese momento.** Está previsto que, si Google falla o tarda, responda el motor local. Explícalo: es parte del diseño.
+2. Las consultas pueden sonar distinto o ser menos flexibles. En seguimientos vagos («¿y eso quién lo enseña?»), el motor local puede decir que no atiende el tema: formula la pregunta nombrando el curso.
+3. Si todo el chat falla, usa las capturas.
+4. Ensaya también **sin Gemini** unos días antes. Para apagarlo del todo hay que quitar `GEMINI_API_KEY` de `horus-ai` y reiniciar (`GEMINI_GROUNDED_ENABLED=false` no basta: deja activo un selector de fuentes que también llama a Google). Guarda la clave antes de quitarla y no hagas este cambio el día de la exposición.

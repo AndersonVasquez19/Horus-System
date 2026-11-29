@@ -174,6 +174,15 @@ class AdvisorReply(BaseModel):
         default_factory=list, max_length=4,
         description="Siguientes pasos útiles (claves cerradas) según el curso en foco y lo ya respondido.",
     )
+    # Solo viajan cuando la respuesta es generativa: la respuesta local no cambia de forma.
+    generator: Literal["gemini", "gemini_cache"] | None = Field(
+        default=None, exclude_if=lambda v: v is None, description="Presente si la redacción es generativa."
+    )
+    fallback: AdvisorReply | None = Field(
+        default=None,
+        exclude_if=lambda v: v is None,
+        description="Respuesta local equivalente: Laravel la valida igual y la usa si rechaza la redacción.",
+    )
 
 
 class ChatResponse(AdvisorReply):
@@ -207,7 +216,7 @@ class InfoResponse(BaseModel):
     capabilities: list[str]
     search_mode: Literal["lexical", "hybrid"]
     limits: dict[str, float]
-    generative_model: Literal["none"] = "none"
+    generative_model: str = Field(default="none", description="Modelo que redacta respuestas; «none» si no hay.")
     selection_model: str | None = None
     catalog_version: str | None = None
 

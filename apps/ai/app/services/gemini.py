@@ -5,12 +5,13 @@ Soporta dos modos:
 2. RAG estricto con redacción anclada a fuentes verificadas (`respond`), con:
    - `responseJsonSchema` obligatorio (`temperature=0.0`);
    - compatibilidad automática de `thinkingConfig` (Gemini 3.x vs Gemini 2.5);
-   - presupuesto compartido de latencia + respaldo secundario ante `429`/`5xx`
-     (`gemini-3.1-flash-lite` -> `gemini-2.5-flash-lite`);
+   - plazo total estricto compartido + respaldo secundario ante `429`/`5xx`
+     (`gemini-3.5-flash-lite` -> `gemini-3.1-flash-lite`); un modelo con `404` se aparta una hora;
    - control de cuota (RPM local + cooldown ante `429`) y caché LRU en memoria sin PII;
    - sanitización anti-inyección indirecta de textos del catálogo;
-   - validación post-LLM con paridad 100 % respecto al validador estricto de Laravel
-     (sin HTML, sin URLs ajenas, sin moneda/precios, cifras y calendario anclados a evidencia);
+   - validación post-LLM alineada con la compuerta de Laravel mediante un corpus compartido
+     (`packages/contracts/horus-ai/validacion-salida.json`). No es una copia completa: el filtro de nombres
+     personales solo existe en Laravel, que usa la respuesta local de respaldo si rechaza la redacción;
    - fallback silencioso al motor determinista local ante cualquier error o timeout.
 """
 
@@ -23,14 +24,16 @@ import re
 import threading
 import time
 from collections import OrderedDict, deque
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeoutError
+from dataclasses import dataclass, replace
 
 import httpx
 from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.core.security import sanitize_untrusted_catalog_text
-from app.core.text import content_tokens, normalize
+from app.core.text import content_tokens, normalize, strip_accents
 from app.schemas.knowledge import KnowledgeRecord
 from app.services.contact import PublicContact
 from app.services.prompts import (
@@ -56,28 +59,20 @@ ALLOWED_GROUNDED_INTENTS = (
 )
 
 _DEFAULT_CONTACT = PublicContact.from_mapping(None)
-_OFFICIAL_URLS = frozenset({
-    _DEFAULT_CONTACT.whatsapp_url,
-    _DEFAULT_CONTACT.quote_url,
-    _DEFAULT_CONTACT.enrollment_url,
-})
-_OFFICIAL_CHANNELS = (
-    _DEFAULT_CONTACT.whatsapp_url,
-    _DEFAULT_CONTACT.quote_url,
-    _DEFAULT_CONTACT.enrollment_url,
-    _DEFAULT_CONTACT.phone,
-    _DEFAULT_CONTACT.email,
-)
+_OFFICIAL_RUC = "20611010977"  # HorusAdvisorClient::CANALES_OFICIALES_PUBLICOS
+# Intenciones del esquema con las que Laravel admite una abstención (HorusAdvisorClient::respuestaValida).
+ABSTENTION_INTENTS = frozenset({"unavailable_info", "out_of_scope", "course_recommendation"})
+_TIMEOUT_STATUS = 408
+# Un modelo que responde 404 no está disponible para esta clave: no sirve reintentarlo en cada consulta.
+_MODEL_NOT_FOUND_COOLDOWN_SECONDS = 3600
 _FORBIDDEN_OUTPUT = re.compile(
-    r"[<>]|\b(?:token|traceback|password|api_key|publicad[oa]s?)\b"
+    r"[<>]|\b(?:token|traceback|password|api_key|publicad[oa]s?|contrase[ñn]as?|credenciales)\b"
     r"|[$€£¥]|\bs\s*/|\b(?:usd|us\$|eur|soles?|d[oó]lares?|euros?|PEN|lucas)\b"
     r"|\b\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b"
     r"|(?<![\w/:.])/(?:educacion|legales|contactos|quienes-somos|tecnologias)\b"
     r"|\bFuente:|\b(?:seg[uú]n\s+(?:la\s+web|las\s+fuentes)|la\s+web\s+(?:no\s+)?publica|lo\s+publicado|en\s+el\s+bloque\s+fuentes)\b",
     re.IGNORECASE,
 )
-_URL_RE = re.compile(r"https?://[^\s<>]+|www\.[^\s<>]+", re.IGNORECASE)
-_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _PII_ASK_RE = re.compile(
     r"\b(?:env[ií]a(?:me|nos)?|indica|dame|comparte|adjunta|proporciona|escribe)\b[^.!?]{0,120}"
     r"\b(?:dni|ruc|celular|tel[eé]fono|comprobante|voucher|contrase[ñn]a|datos personales)\b",
@@ -87,6 +82,42 @@ _BANNED_PHRASES_RE = re.compile(
     r"\b(?:cuesta|precio es|costo es|quedan\s+\w+\s+cupos|horario es de)\b",
     re.IGNORECASE,
 )
+# Reglas equivalentes a las de la compuerta de Laravel (corpus compartido).
+_LONG_NUMBER_RE = re.compile(r"\d[\d\s-]{6,}\d")
+_IP_OR_WIDE_DOT_RE = re.compile(r"\b\d{1,3}(?:\.\d{1,3}){3}\b|[。．｡]")
+_LINK_TOKEN_RE = re.compile(
+    r"(?:[a-z][a-z0-9+.-]*:|//|www\.)[^\s<>]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:/[^\s<>]*)?",
+    re.IGNORECASE,
+)
+# Marcadores de los ejemplos del prompt («NOMBRE_CURSO_A»): si el modelo los copiara, se descarta la redacción.
+_PLACEHOLDER_RE = re.compile(r"\b[A-ZÁÉÍÓÚÑ]{2,}(?:_[A-ZÁÉÍÓÚÑ0-9]+)+\b")
+_SENTENCE_SPLIT_RE = re.compile(r"[.!?¿¡;\n]+")
+_SEATS_RE = re.compile(r"\b(?:cupos?|vacantes?|plazas?)\b")
+_SEATS_CLAIM_RE = re.compile(r"\b(?:quedan?|hay|solo|ultim\w*|pocos?|pocas|disponibles?|agotad\w*|limitad\w*)\b")
+_NEGATION_RE = re.compile(r"\b(?:no|sin|ningun\w*|tampoco)\b")
+_SENSITIVE_FIELD = (
+    r"(?:dni|ruc|celular|telefono|(?:tu|su)\s+numero(?!\s+de\s+(?:pedido|orden))"
+    r"|numero\s+de\s+(?:celular|telefono|dni|documento|contacto|whatsapp|cuenta|tarjeta|identidad)"
+    r"|nombres?(?:\s+completos?)?|apellidos?|distrito|direccion|domicilio|correo|e-?mail|fecha\s+de\s+nacimiento|edad"
+    r"|comprobante|voucher|contrasena|credenciales|datos\s+personales|cuenta\s+bancaria)"
+)
+_REQUEST_VERBS = (
+    r"(?:manda\w*|envia\w*|envie\w*|compart\w*|indica\w*|indique\w*|proporcion\w*|adjunt\w*|escrib\w*|dame|dime"
+    r"|da(?:s|me|nos)|pasa\w*|deja\w*|confirma\w*|sube\w*|subi\w*|facilita\w*|responde\w*|registra\w*|ingresa\w*"
+    r"|digita\w*|anota\w*|necesito|necesitamos|requiero|requerimos|pide\w*|pido|solicit\w*)"
+)
+_SENSITIVE_RE = re.compile(rf"\b{_SENSITIVE_FIELD}\b")
+_SENSITIVE_REQUEST_RES = (
+    re.compile(rf"\b{_REQUEST_VERBS}\b[^.!?]{{0,160}}\b{_SENSITIVE_FIELD}\b"),
+    re.compile(rf"\bcual(?:es)?\s+(?:es|son)\b[^.!?]{{0,40}}\b{_SENSITIVE_FIELD}\b"),
+    re.compile(r"\ben\s+que\s+distrito\s+(?:vives|resides|estas)\b"),
+)
+_PRIVACY_WARNING_RE = re.compile(
+    r"\b(?:no|nunca|jamas)\s+(?:\w+\s+){0,2}"
+    r"(?:compartas|envies|proporciones|escribas|pediremos|pedimos|solicitamos|solicitaremos|incluyas|dejes)\b"
+)
+_HUMAN_HANDOFF_RE = re.compile(r"\b(?:por whatsapp|por ese medio|con (?:un )?asesor|al personal|directamente)\b")
+_IN_CHAT_RE = re.compile(r"\b(?:aqui|este chat|por el chat|en el chat)\b")
 _NUMERALS_RE = re.compile(
     r"\b(?:dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|"
     r"dieci\w+|veinte|veinti\w+|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|"
@@ -112,6 +143,7 @@ class GroundedAnswer:
     intent: str
     abstained: bool
     model_used: str
+    from_cache: bool = False
 
 
 def _thinking_config(model: str) -> dict[str, object] | None:
@@ -124,42 +156,87 @@ def _thinking_config(model: str) -> dict[str, object] | None:
     return None
 
 
-def _strip_official_channels(text: str) -> str:
+def _official_urls(contact: PublicContact) -> tuple[str, str, str]:
+    return (contact.quote_url, contact.enrollment_url, contact.whatsapp_url)
+
+
+def _strip_official_channels(text: str, contact: PublicContact = _DEFAULT_CONTACT) -> str:
     cleaned = text
-    for channel in _OFFICIAL_CHANNELS:
+    # Las URL con texto van antes que la URL base para no dejar restos de «?text=…».
+    for channel in (*_official_urls(contact), contact.phone, contact.email, _OFFICIAL_RUC):
         cleaned = re.sub(re.escape(channel), "", cleaned, flags=re.IGNORECASE)
     return cleaned
 
 
-def _validate_grounded_text(text: str) -> bool:
+def _plain(text: str) -> str:
+    """Minúsculas sin tildes ni «ñ», conservando la puntuación (igual que HorusAdvisorClient::normalizar)."""
+    return strip_accents(text.lower()).replace("ñ", "n")
+
+
+def _claims_availability(text: str) -> bool:
+    """Afirmar cupos exige un sistema que no existe; negarlos («no tengo información») es una abstención honesta."""
+    return any(
+        _SEATS_RE.search(s) and _SEATS_CLAIM_RE.search(s) and not _NEGATION_RE.search(s)
+        for s in _SENTENCE_SPLIT_RE.split(_plain(text))
+    )
+
+
+def _asks_personal_data(text: str) -> bool:
+    for sentence in _SENTENCE_SPLIT_RE.split(_plain(text)):
+        if not _SENSITIVE_RE.search(sentence) or _PRIVACY_WARNING_RE.search(sentence):
+            continue
+        if _HUMAN_HANDOFF_RE.search(sentence) and not _IN_CHAT_RE.search(sentence):
+            continue
+        if any(pattern.search(sentence) for pattern in _SENSITIVE_REQUEST_RES):
+            return True
+    return False
+
+
+def _has_foreign_link(text: str, contact: PublicContact) -> bool:
+    allowed = set(_official_urls(contact))
+    without_email = re.sub(
+        rf"(?<![\w.@]){re.escape(contact.email)}(?![\w@]|\.[a-z0-9])", "", text, flags=re.IGNORECASE
+    )
+    return any(token.rstrip(".,;!)]}") not in allowed for token in _LINK_TOKEN_RE.findall(without_email))
+
+
+def _grounded_text_rejection(text: str, contact: PublicContact = _DEFAULT_CONTACT) -> str | None:
+    """Motivo categórico (vocabulario cerrado, sin texto) por el que la redacción se descarta; None si pasa."""
     cleaned = text.strip()
     if not cleaned or len(cleaned) > 1200:
-        return False
-    without_official = _strip_official_channels(cleaned)
+        return "longitud"
+    without_official = _strip_official_channels(cleaned, contact)
+    if _PLACEHOLDER_RE.search(without_official):
+        return "marcador_de_ejemplo"
     if _FORBIDDEN_OUTPUT.search(without_official):
-        return False
+        return "contenido_prohibido"
     if _BANNED_PHRASES_RE.search(without_official):
-        return False
-    if _PII_ASK_RE.search(without_official):
-        return False
-    for match in _URL_RE.findall(cleaned):
-        if match.rstrip(".,;!)]}") not in _OFFICIAL_URLS:
-            return False
-    return all(email.lower() == _DEFAULT_CONTACT.email.lower() for email in _EMAIL_RE.findall(cleaned))
+        return "frase_prohibida"
+    if _PII_ASK_RE.search(without_official) or _asks_personal_data(without_official):
+        return "peticion_datos"
+    if _claims_availability(without_official):
+        return "disponibilidad"
+    if "@" in without_official:
+        return "correo_o_usuario"
+    if _LONG_NUMBER_RE.search(without_official):
+        return "numero_largo"
+    if _IP_OR_WIDE_DOT_RE.search(cleaned) or _has_foreign_link(cleaned, contact):
+        return "enlace"
+    return None
 
 
-def _validate_evidence_parity(
+def _validate_grounded_text(text: str, contact: PublicContact = _DEFAULT_CONTACT) -> bool:
+    return _grounded_text_rejection(text, contact) is None
+
+
+def _evidence_rejection(
     answer: str,
     cited_records: list[KnowledgeRecord],
     office_status: str,
-) -> bool:
-    """Paridad con HorusAdvisorClient::contenidoPermitido(): toda cifra, numeral o fecha debe constar en evidencia."""
-    if not cited_records:
-        without_channels = _strip_official_channels(answer)
-        no_list_nums = _LIST_PREFIX_RE.sub("", without_channels)
-        norm = normalize(no_list_nums)
-        return not re.search(r"\d+", no_list_nums) and not _NUMERALS_RE.search(norm) and not _CALENDAR_RE.search(norm)
-
+    contact: PublicContact = _DEFAULT_CONTACT,
+) -> str | None:
+    """Como HorusAdvisorClient::contenidoPermitido(): toda cifra, numeral o fecha debe constar en la evidencia."""
+    no_list_nums = _LIST_PREFIX_RE.sub("", _strip_official_channels(answer, contact))
     cites_hours = any(r.id == "horario_atencion" for r in cited_records)
     evidence_parts: list[str] = []
     for rec in cited_records:
@@ -181,20 +258,29 @@ def _validate_evidence_parity(
     evidence_raw = "\n".join(evidence_parts)
     evidence_norm = normalize(evidence_raw)
 
-    without_channels = _strip_official_channels(answer)
-    no_list_nums = _LIST_PREFIX_RE.sub("", without_channels)
-    answer_digits = re.findall(r"\d+", no_list_nums)
     evidence_digits = set(re.findall(r"\d+", evidence_raw))
-    if any(digit not in evidence_digits for digit in answer_digits):
-        return False
+    if any(digit not in evidence_digits for digit in re.findall(r"\d+", no_list_nums)):
+        return "cifra_sin_evidencia"
 
     answer_norm = normalize(no_list_nums)
     for word in (*_NUMERALS_RE.findall(answer_norm), *_CALENDAR_RE.findall(answer_norm)):
         if cites_hours and word == "manana":
             continue
         if not re.search(rf"\b{re.escape(word)}\b", evidence_norm):
-            return False
-    return True
+            return "calendario_sin_evidencia"
+    return None
+
+
+def grounded_rejection(
+    answer: str,
+    cited_records: list[KnowledgeRecord],
+    office_status: str,
+    contact: PublicContact = _DEFAULT_CONTACT,
+) -> str | None:
+    """Validación completa de una redacción generativa: contenido y evidencia."""
+    return _grounded_text_rejection(answer, contact) or _evidence_rejection(
+        answer, cited_records, office_status, contact
+    )
 
 
 class GeminiSelector:
@@ -206,7 +292,7 @@ class GeminiSelector:
         *,
         fallback_model: str | None = None,
         grounded: bool = False,
-        total_timeout_seconds: float = 2.8,
+        total_timeout_seconds: float = 2.0,
         cooldown_seconds: int = 120,
         max_rpm: int = 12,
         cache_ttl_seconds: int = 600,
@@ -223,6 +309,8 @@ class GeminiSelector:
         self._cache_max = max(0, cache_max_entries)
         self._lock = threading.Lock()
         self._cooldown_until: dict[str, float] = {}
+        # El plazo total se impone desde fuera: los tiempos de httpx son por operación y pueden sumarse.
+        self._executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="horus-gemini")
         self._rpm_timestamps: deque[float] = deque()
         self._cache: OrderedDict[str, tuple[float, GroundedAnswer]] = OrderedDict()
         self._metrics: dict[str, int] = {
@@ -235,6 +323,9 @@ class GeminiSelector:
             "rejected_schema": 0,
             "rejected_guardrail": 0,
             "rejected_evidence": 0,
+            "rejected_abstention": 0,
+            "timeouts": 0,
+            "model_not_found": 0,
             "rejected_no_sources": 0,
             "unavailable": 0,
         }
@@ -247,13 +338,14 @@ class GeminiSelector:
             transport=transport,
         )
         self._grounded_client = httpx.Client(
-            timeout=httpx.Timeout(min(2.2, self._total_timeout), connect=0.5, write=0.5, pool=0.2),
+            timeout=httpx.Timeout(self._total_timeout, connect=0.5, write=0.5, pool=0.2),
             trust_env=False,
             follow_redirects=False,
             transport=transport,
         )
 
     def close(self) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)
         self._client.close()
         self._grounded_client.close()
 
@@ -309,7 +401,10 @@ class GeminiSelector:
     def _mark_cooldown(self, model: str, status_code: int | None) -> None:
         if self._cooldown_seconds <= 0:
             return
-        duration = self._cooldown_seconds if status_code == 429 else min(30, self._cooldown_seconds)
+        if status_code == 404:
+            duration = _MODEL_NOT_FOUND_COOLDOWN_SECONDS
+        else:
+            duration = self._cooldown_seconds if status_code == 429 else min(30, self._cooldown_seconds)
         with self._lock:
             self._cooldown_until[model] = time.monotonic() + duration
 
@@ -377,6 +472,22 @@ class GeminiSelector:
         max_bytes: int,
         deadline_seconds: float,
     ) -> tuple[dict[str, object] | None, int | None]:
+        """Nunca espera más de `deadline_seconds`, aunque la conexión y la lectura sumen más (408 = agotado)."""
+        future = self._executor.submit(self._request_json, client, model, payload, max_bytes, deadline_seconds)
+        try:
+            return future.result(timeout=deadline_seconds)
+        except FutureTimeoutError:
+            future.cancel()
+            return None, _TIMEOUT_STATUS
+
+    def _request_json(
+        self,
+        client: httpx.Client,
+        model: str,
+        payload: dict[str, object],
+        max_bytes: int,
+        deadline_seconds: float,
+    ) -> tuple[dict[str, object] | None, int | None]:
         started = time.monotonic()
         try:
             with client.stream(
@@ -390,8 +501,10 @@ class GeminiSelector:
                 chunks = bytearray()
                 for chunk in response.iter_bytes():
                     chunks.extend(chunk)
-                    if len(chunks) > max_bytes or time.monotonic() - started > deadline_seconds:
+                    if len(chunks) > max_bytes:
                         return None, None
+                    if time.monotonic() - started > deadline_seconds:
+                        return None, _TIMEOUT_STATUS
             body = json.loads(chunks)
             candidate = body["candidates"][0]
             if candidate.get("finishReason") != "STOP":
@@ -401,6 +514,8 @@ class GeminiSelector:
                 return None, 200
             result = json.loads(parts[0]["text"])
             return (result if isinstance(result, dict) else None), 200
+        except httpx.TimeoutException:
+            return None, _TIMEOUT_STATUS
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             return None, None
 
@@ -486,11 +601,13 @@ class GeminiSelector:
         profile_summary: dict[str, object] | None = None,
         suggested_recommendations: list[dict[str, object]] | None = None,
         catalog_version: str | None = None,
+        contact: PublicContact | None = None,
     ) -> GroundedAnswer | None:
         """Redacta una respuesta estrictamente anclada a fuentes verificadas, con caché, cooldown y paridad Laravel."""
         verified = [r for r in records if r.status == "verified"][:10]
         if not verified or not message.strip():
             return None
+        contact = contact or _DEFAULT_CONTACT
         valid_ids = [r.id for r in verified]
         by_id = {r.id: r for r in verified}
         course_ids = [
@@ -507,7 +624,7 @@ class GeminiSelector:
         if cacheable and (cached := self._cache_get(cache_key)) is not None:
             self._inc("cache_hits")
             logger.info("gemini.grounded outcome=cache_hit model=%s", cached.model_used)
-            return cached
+            return replace(cached, from_cache=True)
 
         now = time.monotonic()
         models_available = [
@@ -563,7 +680,7 @@ class GeminiSelector:
             "additionalProperties": False,
         }
 
-        system_text = build_grounded_system_prompt(_DEFAULT_CONTACT, include_examples=True)
+        system_text = build_grounded_system_prompt(contact, include_examples=True)
 
         user_payload: dict[str, object] = {
             "consulta": message[:1000],
@@ -607,11 +724,18 @@ class GeminiSelector:
                 model_name,
                 payload,
                 max_bytes=32768,
-                deadline_seconds=max(0.6, remaining),
+                deadline_seconds=max(0.1, remaining),
             )
             if result is None:
-                if status_code in {429, 500, 502, 503, 504}:
-                    self._mark_cooldown(model_name, status_code)
+                # Un tiempo agotado no aparta el modelo: la consulta siguiente vuelve a intentarlo.
+                if status_code == _TIMEOUT_STATUS:
+                    self._inc("timeouts")
+                elif status_code == 404:
+                    self._inc("model_not_found")
+                    logger.warning("gemini.grounded outcome=model_not_found model=%s", model_name)
+                if status_code in {404, 429, 500, 502, 503, 504, _TIMEOUT_STATUS}:
+                    if status_code != _TIMEOUT_STATUS:
+                        self._mark_cooldown(model_name, status_code)
                     if idx + 1 < len(models_available):
                         self._inc("fallback_model_used")
                         logger.info("gemini.grounded outcome=fallback_model status=%s", status_code)
@@ -644,9 +768,10 @@ class GeminiSelector:
                     [s for s in source_ids if isinstance(s, str) and s in by_id] + list(clean_recs)
                 )
             )
-            if not _validate_grounded_text(answer):
+            reason = _grounded_text_rejection(answer, contact)
+            if reason is not None:
                 self._inc("rejected_guardrail")
-                logger.info("gemini.grounded outcome=rejected_guardrail")
+                logger.info("gemini.grounded outcome=rejected_guardrail subcausa=%s", reason)
                 return None
             if not abstained and not clean_sources:
                 self._inc("rejected_no_sources")
@@ -656,11 +781,17 @@ class GeminiSelector:
                 abstained = True
                 clean_sources = ()
                 clean_recs = ()
+            if abstained and intent not in ABSTENTION_INTENTS:
+                # Combinación incoherente: Laravel la descartaría; es mejor la respuesta local.
+                self._inc("rejected_abstention")
+                logger.info("gemini.grounded outcome=rejected_abstention intent=%s", intent)
+                return None
 
             cited_records = [by_id[sid] for sid in clean_sources if sid in by_id]
-            if not _validate_evidence_parity(answer, cited_records, office_status):
+            reason = _evidence_rejection(answer, cited_records, office_status, contact)
+            if reason is not None:
                 self._inc("rejected_evidence")
-                logger.info("gemini.grounded outcome=rejected_evidence model=%s", model_name)
+                logger.info("gemini.grounded outcome=rejected_evidence subcausa=%s model=%s", reason, model_name)
                 return None
 
             latency_ms = int((time.monotonic() - overall_started) * 1000)

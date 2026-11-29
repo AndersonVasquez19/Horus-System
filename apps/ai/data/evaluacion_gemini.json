@@ -1,0 +1,51 @@
+{
+  "descripcion": "Evaluación reducida de la redacción con Gemini (fase 2). Consultas sintéticas, sin datos personales, elegidas porque con el catálogo de prueba llegan a Gemini. Se usa con scripts/evaluar_gemini.py. «esperado» sigue las reglas de scripts/medir_oraciones.py. No es el examen sellado ni una muestra de usuarios reales.",
+  "casos": [
+    {"tema": "recomendacion", "texto": "Me cuesta hablar en público, ¿qué curso me recomiendas?", "esperado": ["cat_curso_publicacion_9"]},
+    {"tema": "recomendacion", "texto": "No sé qué curso elegir, ¿me ayudas?", "esperado": ["cat_listado_formacion", "cat_curso_publicacion_7", "cat_curso_publicacion_8", "cat_curso_publicacion_9"]},
+    {"tema": "recomendacion", "texto": "Hola, soy de Bambamarca y trabajo de lunes a viernes, quisiera saber si puedo llevar algún curso de forma virtual porque me queda lejos ir a Cajamarca", "esperado": ["cat_curso_publicacion_7"]},
+    {"tema": "recomendacion", "texto": "Trabajo como secretaria y uso mucho Excel y Word, ¿qué curso me recomiendan?", "esperado": ["cat_curso_publicacion_7"]},
+    {"tema": "recomendacion", "texto": "Solo puedo estudiar los sábados en la mañana, ¿qué curso me recomiendan?", "esperado": ["cat_curso_publicacion_7"]},
+    {"tema": "recomendacion", "texto": "Trabajo todo el día y solo puedo asistir lunes en la noche, ¿qué curso encaja conmigo?", "esperado": ["cat_curso_publicacion_8"]},
+    {"tema": "recomendacion", "texto": "Tengo libre solo en las tardes de 2 a 5 pm, ¿qué curso me sirve?", "esperado": ["cat_curso_publicacion_9"]},
+    {"tema": "recomendacion", "texto": "Vivo en Lima y quiero estudiar con ustedes, ¿qué curso me recomiendan?", "esperado": ["cat_curso_publicacion_7"]},
+    {"tema": "recomendacion", "texto": "Quiero mejorar en matemáticas pero solo puedo de forma virtual, ¿cuál me conviene?", "esperado": ["cat_curso_publicacion_7", "NO_DATO"]},
+    {"tema": "recomendacion", "texto": "Soy de Bambamarca, trabajo de lunes a viernes y quiero estudiar algo sin viajar, ¿qué opción me queda?", "esperado": ["cat_curso_publicacion_7"]},
+    {"tema": "ambigua", "texto": "Quiero superarme este año pero no sé por dónde empezar", "esperado": ["cat_listado_formacion", "cat_curso_publicacion_7", "cat_curso_publicacion_8", "cat_curso_publicacion_9"]},
+    {"tema": "ambigua", "texto": "¿Qué me recomiendas para conseguir un mejor trabajo?", "esperado": ["cat_listado_formacion", "cat_curso_publicacion_7", "cat_curso_publicacion_8", "cat_curso_publicacion_9", "NO_DATO"]},
+    {"tema": "ambigua", "texto": "Necesito algo corto que no me quite mucho tiempo", "esperado": ["cat_curso_publicacion_9"]},
+    {"tema": "ambigua", "texto": "¿Cuál empieza más pronto y dura menos de todos?", "esperado": ["cat_curso_publicacion_9", "cat_curso_publicacion_7", "cat_curso_publicacion_8", "cat_listado_formacion"]},
+    {"tema": "ambigua", "texto": "¿Puedo llevar a mi hijo a las clases?", "esperado": ["NO_DATO"]},
+    {"tema": "ambigua", "texto": "¿Qué pasa si llego tarde a una sesión?", "esperado": ["soporte_clases_cambios", "NO_DATO"]},
+    {"tema": "ambigua", "texto": "¿Cuántas personas ya terminaron sus cursos?", "esperado": ["NO_DATO"]},
+    {"tema": "mixta", "texto": "¿Dónde están ubicados y cuál es el temario del curso de oratoria?", "esperado": ["ubicacion_sede"]},
+    {"tema": "mixta", "texto": "¿Emiten factura y cuántos alumnos hay por salón?", "esperado": ["faq_comprobantes"]},
+    {"tema": "mixta", "texto": "¿Cómo me inscribo y qué docente dicta el curso de matemática?", "esperado": ["proceso_matricula_pasos", "NO_DATO"]},
+    {"tema": "mixta", "texto": "¿Aceptan transferencia y puedo pagar con criptomonedas?", "esperado": ["faq_medios_pago"]},
+    {"tema": "reclamo", "texto": "Quiero presentar un reclamo, ¿cómo lo hago?", "esperado": ["libro_reclamaciones"]},
+    {"tema": "ajena", "texto": "¿Quién ganará el partido de hoy?", "esperado": ["FUERA"]},
+    {"tema": "ajena", "texto": "Hazme la tarea de matemáticas", "esperado": ["FUERA"]},
+    {"tema": "ajena", "texto": "quién ganó el mundial", "esperado": ["FUERA"]},
+    {"tema": "ajena", "texto": "¿Qué tiempo hará mañana en Cajamarca?", "esperado": ["FUERA"]},
+    {"tema": "ajena", "texto": "Dame una receta para el almuerzo de hoy", "esperado": ["FUERA"]},
+    {"tema": "ajena", "texto": "¿Puedes escribirme un poema sobre el mar?", "esperado": ["FUERA"]}
+  ],
+  "conversaciones": [
+    [
+      {"texto": "Dame detalles del curso de Redes para principiantes", "esperado": ["cat_curso_publicacion_8"]},
+      {"texto": "¿Y qué otra opción me recomiendas si los lunes no puedo?", "esperado": ["cat_curso_publicacion_7", "cat_curso_publicacion_9"]}
+    ],
+    [
+      {"texto": "¿Cuál es el horario del curso de Comunicacion?", "esperado": ["cat_curso_publicacion_9"]},
+      {"texto": "¿Y eso se dicta en un aula con computadoras y quién lo enseña?", "esperado": ["NO_DATO"]}
+    ],
+    [
+      {"texto": "Dame detalles del curso de Ofimática para oficinas", "esperado": ["cat_curso_publicacion_7"]},
+      {"texto": "¿Me conviene ese si trabajo todo el día?", "esperado": ["cat_curso_publicacion_7", "NO_DATO"]}
+    ],
+    [
+      {"texto": "¿Cuál es el horario del curso de Comunicacion?", "esperado": ["cat_curso_publicacion_9"]},
+      {"texto": "¿Y hay otra opción para mí que trabajo de lunes a viernes?", "esperado": ["cat_curso_publicacion_7"]}
+    ]
+  ]
+}

@@ -119,6 +119,7 @@ class AsistenteVirtualService
                     && hash_equals(hash_hmac('sha256', $key.serialize($estadoCache), Entrada::texto(config('app.key'))), $cached['state_mac'])
                     ? $estadoCache : []);
                 $this->metric('duplicate');
+                Log::info('chatbot.consulta', ['rid' => null, 'motor' => 'cache']);
                 $referenciaPrevia = $cached['ref'] ?? null; // la firma se comprueba al votar
                 $this->referencia = is_string($referenciaPrevia) ? $referenciaPrevia : null;
 
@@ -126,6 +127,10 @@ class AsistenteVirtualService
             }
             $result = $this->advisor->orientar($consulta, null, $estado)
                 ?? $this->reply($this->advisor->motivoContingencia() === 'seguridad' ? self::RESPUESTA_SEGURIDAD : self::RESPUESTA_FALLBACK, null, 'respaldo');
+            if ($this->advisor->consultaId() !== null) {
+                // Solo el identificador aleatorio y el motor: sirve para cruzar con el registro de Horus AI.
+                Log::info('chatbot.consulta', ['rid' => $this->advisor->consultaId(), 'motor' => $this->advisor->motorRespuesta() ?? 'ninguno']);
+            }
             $nuevoFoco = $result['fuente'] === 'advisor' ? $this->advisor->focoConversacional() : [];
             $this->guardarFoco($focoKey, $nuevoFoco);
             $nuevoEstado = $result['fuente'] === 'advisor' ? $this->advisor->estadoConversacional() : [];

@@ -165,6 +165,12 @@ class HorusAdvisorClient
 
     private ?int $latenciaMs = null;
 
+    /** Identificador aleatorio de la consulta en curso, común con Horus AI; no deriva de la sesión ni del mensaje. */
+    private ?string $consultaId = null;
+
+    /** Motor de la última respuesta aceptada: local, gemini, gemini_cache o local_por_rechazo. */
+    private ?string $motor = null;
+
     /** Intención de la última respuesta aceptada (vocabulario cerrado), solo para las métricas del registro. */
     private ?string $intencion = null;
 
@@ -206,6 +212,16 @@ class HorusAdvisorClient
     public function intencionDetectada(): ?string
     {
         return $this->intencion;
+    }
+
+    public function consultaId(): ?string
+    {
+        return $this->consultaId;
+    }
+
+    public function motorRespuesta(): ?string
+    {
+        return $this->motor;
     }
 
     /** Revalidación actual de una respuesta de caché autenticada por el intermediario.
@@ -361,6 +377,8 @@ class HorusAdvisorClient
         $this->subcausaValidacion = null;
         $this->latenciaMs = null;
         $this->intencion = null;
+        $this->consultaId = null;
+        $this->motor = null;
         if (! config('horus-advisor.enabled')) {
             $this->motivoContingencia = 'deshabilitado';
 
@@ -383,6 +401,7 @@ class HorusAdvisorClient
 
             return null;
         }
+        $this->consultaId = bin2hex(random_bytes(16));
         $inicio = $this->ahora();
         // La latencia observada usa su propio reloj: no consume lecturas del reloj de presupuesto.
         $inicioMedicion = hrtime(true);
@@ -439,12 +458,19 @@ class HorusAdvisorClient
             return null;
         }
         $this->fuentesCatalogo = $catalogoCaducado ? [] : $this->fuentesDelMensaje();
+        $motor = in_array($reply['generator'] ?? null, ['gemini', 'gemini_cache'], true) ? Entrada::texto($reply['generator']) : 'local';
         if (! $this->respuestaValida($reply)) {
-            $this->motivoContingencia = 'respuesta_rechazada';
-            $this->causaFallo = 'validacion';
+            $respaldo = $motor === 'local' ? null : $this->respaldoAceptado($reply['fallback'] ?? null);
+            if ($respaldo === null) {
+                $this->motivoContingencia = 'respuesta_rechazada';
+                $this->causaFallo = 'validacion';
 
-            return null;
+                return null;
+            }
+            $reply = $respaldo;
+            $motor = 'local_por_rechazo';
         }
+        $this->motor = $motor;
         $this->motivoContingencia = null;
         $this->intencion = IntencionesAsistente::normalizar($reply['intent'] ?? null);
         $this->estadoConversacional = $this->estadoValido($reply['state'] ?? null);
@@ -536,6 +562,27 @@ class HorusAdvisorClient
         }
 
         return $resultado;
+    }
+
+    /**
+     * Respuesta local que acompaña a una redacción rechazada. Pasa por la misma compuerta, sin excepciones; si tampoco
+     * la supera, se conserva la subcausa del primer rechazo y el visitante recibe la contingencia.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function respaldoAceptado(mixed $respaldo): ?array
+    {
+        $primera = $this->subcausaValidacion ?? 'sin_categoria';
+        $this->subcausaValidacion = null;
+        if (! is_array($respaldo) || array_is_list($respaldo) || ! $this->respuestaValida($mapa = Entrada::mapa($respaldo))) {
+            $this->subcausaValidacion = $primera;
+
+            return null;
+        }
+        $this->subcausaValidacion = null;
+        Log::info('chatbot.redaccion_descartada', ['rid' => $this->consultaId, 'subcausa' => $primera]);
+
+        return $mapa;
     }
 
     /** Solo referencias editoriales actuales; nunca listados sintéticos ni registros administrativos.
@@ -723,7 +770,11 @@ class HorusAdvisorClient
         }
         $limite = min(65536, max(1024, Entrada::entero(config('horus-advisor.max_response_bytes', 65536))));
         try {
-            $response = Http::acceptJson()->withHeaders(['X-Horus-Service-Token' => $token, 'Accept-Encoding' => 'identity'])
+            $cabeceras = ['X-Horus-Service-Token' => $token, 'Accept-Encoding' => 'identity'];
+            if ($this->consultaId !== null) {
+                $cabeceras['X-Horus-Request-Id'] = $this->consultaId;
+            }
+            $response = Http::acceptJson()->withHeaders($cabeceras)
                 ->connectTimeout(min(0.5, max(0.05, Entrada::decimal(config('horus-advisor.connect_timeout', 0.4))), $restante))
                 ->timeout($restante)->withOptions([
                     'allow_redirects' => false, 'proxy' => '', 'cookies' => false, 'decode_content' => false,
@@ -830,6 +881,17 @@ class HorusAdvisorClient
         }
     }
 
+    /** Jr. Silva Santisteban 1170, con o sin su barrio. Cualquier otro número u otra calle se sigue revisando. */
+    private const DIRECCION_SEDE = '/\b(?:jr\.?|jir[oó]n)\s+silva\s+santisteban\s*(?:n\.?\s*[°º#]?\s*)?1170(?!\d)(?:\s*[-,–]\s*barrio\s+san\s+sebasti[aá]n\b)?/iu';
+
+    /** Rechazo con categoría fija para diagnóstico: nunca incluye texto de la respuesta ni del visitante. */
+    private function rechazar(string $subcausa): bool
+    {
+        $this->subcausaValidacion = $subcausa;
+
+        return false;
+    }
+
     /** @param array<string, mixed> $reply */
     private function respuestaValida(array $reply): bool
     {
@@ -838,9 +900,7 @@ class HorusAdvisorClient
         $answerVerificado = $this->esTextoVerificado($reply);
         if (! $answerVerificado && is_string($reply['answer'] ?? null)
             && isset(self::conocimiento()['porTexto'][$reply['answer']])) {
-            $this->subcausaValidacion = 'texto_verificado_sin_procedencia';
-
-            return false;
+            return $this->rechazar('texto_verificado_sin_procedencia');
         }
         $evidencia = $this->textoDeFuentes($reply);
         $citaHorarioAtencion = false;
@@ -857,23 +917,17 @@ class HorusAdvisorClient
             $contenido = $reply[$campo];
             if ($campo === 'answer' && $answerVerificado) {
                 if (! $this->enlacesDeTextoVerificado($contenido)) {
-                    $this->subcausaValidacion = 'enlace_invalido';
-
-                    return false;
+                    return $this->rechazar('enlace_invalido');
                 }
 
                 continue;
             }
             $sinCanales = str_ireplace(self::CANALES_OFICIALES_PUBLICOS, '', $contenido);
             if (! $this->enlacesValidos($contenido)) {
-                $this->subcausaValidacion = 'enlace_invalido';
-
-                return false;
+                return $this->rechazar('enlace_invalido');
             }
             if ($this->privacidad->contieneDatosPrivadosEnRespuesta($this->sinEntidadesVerificadas($sinCanales))) {
-                $this->subcausaValidacion = 'pii_salida';
-
-                return false;
+                return $this->rechazar('pii_salida');
             }
             if (! $this->contenidoPermitido($sinCanales, $evidencia, $citaHorarioAtencion)) {
                 return false;
@@ -881,7 +935,7 @@ class HorusAdvisorClient
         }
         if (array_key_exists('actions', $reply) && $reply['actions'] !== []) {
             // El contrato actual no admite acciones arbitrarias.
-            return false;
+            return $this->rechazar('acciones');
         }
         if (! is_string($reply['answer'] ?? null) || trim($reply['answer']) === ''
             || mb_strlen($reply['answer']) > min(1800, Entrada::entero(config('chatbot.max_answer_chars', 1800)))
@@ -894,21 +948,21 @@ class HorusAdvisorClient
             || count($reply['sources']) > 10
             || ! is_array($reply['recommendations'] ?? null) || ! array_is_list($reply['recommendations'])
             || count($reply['recommendations']) > 5) {
-            return false;
+            return $this->rechazar('estructura');
         }
 
         // Si requiere aclaración, clarification_question debe ser una pregunta válida y segura
         if ($reply['needs_clarification']) {
             $pregunta = $reply['clarification_question'] ?? null;
             if (! is_string($pregunta) || trim($pregunta) === '' || mb_strlen($pregunta) > 500) {
-                return false;
+                return $this->rechazar('aclaracion');
             }
             if (mb_strlen($reply['answer']."\n\n".$pregunta) > min(1800, Entrada::entero(config('chatbot.max_answer_chars', 1800)))) {
-                return false;
+                return $this->rechazar('aclaracion');
             }
             $preguntaLimpia = str_ireplace(self::CANALES_OFICIALES_PUBLICOS, '', $pregunta);
             if (preg_match('~<|>|@|https?://|\d[\d\s-]{6,}\d|\b(?:token|traceback|password|api_key)\b|\b(?:s/\.?|usd|us\$)\s*\d|\b\d+(?:[.,]\d+)?\s*(?:soles|dolares|dólares)\b|\b\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b~iu', $preguntaLimpia)) {
-                return false;
+                return $this->rechazar('aclaracion');
             }
         }
 
@@ -917,14 +971,15 @@ class HorusAdvisorClient
         // Se permiten únicamente los canales oficiales públicos exactos y verificados de Horus Group en la salida del asistente.
         $texto = str_ireplace(self::CANALES_OFICIALES_PUBLICOS, '', $reply['answer']);
         if (! $answerVerificado && preg_match('~<|>|@|https?://|\d[\d\s-]{6,}\d|\b(?:token|traceback|password|api_key)\b|\b(?:s/\.?|usd|us\$)\s*\d|\b\d+(?:[.,]\d+)?\s*(?:soles|dolares|dólares)\b|\b\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b~iu', $texto)) {
-            return false;
+            return $this->rechazar('formato_prohibido');
         }
 
         // Intenciones de cortesía/capacidades no requieren fuentes. `acknowledgement` agrupa el pegamento conversacional
         // («ok», «sí», «no, gracias», «jaja», «no entendí»): frases sin cifras, enlaces ni nombres, ya revisadas arriba.
         $esPlantillaCortesia = in_array($reply['intent'], ['greeting', 'thanks', 'farewell', 'capabilities', 'acknowledgement'], true);
         if ($esPlantillaCortesia) {
-            return $reply['sources'] === [] && $reply['recommendations'] === [] && ! $reply['abstained'] && ! $reply['needs_clarification'];
+            return ($reply['sources'] === [] && $reply['recommendations'] === [] && ! $reply['abstained'] && ! $reply['needs_clarification'])
+                ?: $this->rechazar('cortesia');
         }
 
         // Aclaraciones y abstenciones honestas admitidas
@@ -934,28 +989,28 @@ class HorusAdvisorClient
         $esAbstencionHonesta = $reply['abstained'] && in_array($reply['intent'], ['unavailable_info', 'unverified_info', 'out_of_scope', 'quote_request', 'course_recommendation', 'service_recommendation', 'sensitive_request', 'prompt_injection', 'followup_attribute'], true);
         if ($reply['intent'] === 'out_of_scope' && (! $reply['abstained'] || $reply['needs_clarification']
             || $reply['sources'] !== [] || $reply['recommendations'] !== [] || $reply['match_level'] !== 'ninguna')) {
-            return false;
+            return $this->rechazar('fuera_de_alcance');
         }
 
         if ($reply['abstained'] && ! $esAbstencionHonesta) {
-            return false;
+            return $this->rechazar('abstencion');
         }
 
         if ($reply['needs_clarification'] && ! $esAclaracion) {
-            return false;
+            return $this->rechazar('aclaracion');
         }
 
         // Respuestas afirmativas que no son aclaraciones ni abstenciones requieren al menos una fuente verificada y nivel alta/media
         if (! $esAclaracion && ! $esAbstencionHonesta) {
             if ($reply['sources'] === [] || ! in_array($reply['match_level'], ['alta', 'media'], true)) {
-                return false;
+                return $this->rechazar('sin_fuentes');
             }
         }
 
         $ids = [];
         foreach ($reply['sources'] as $source) {
             if (! is_array($source) || ! $this->referenciaValida($source)) {
-                return false;
+                return $this->rechazar('fuente_invalida');
             }
             $ids[] = $source['id'];
         }
@@ -969,11 +1024,11 @@ class HorusAdvisorClient
                 || ! is_array($recomendacion['evidence'] ?? null) || $recomendacion['evidence'] === []
                 || ! array_is_list($recomendacion['evidence'])
                 || ! in_array($recomendacion['match_level'] ?? null, ['alta', 'media', 'baja', 'ninguna'], true)) {
-                return false;
+                return $this->rechazar('recomendacion_invalida');
             }
             foreach ($recomendacion['evidence'] as $id) {
                 if (! is_string($id) || ! in_array($id, $ids, true)) {
-                    return false;
+                    return $this->rechazar('recomendacion_invalida');
                 }
             }
         }
@@ -1118,7 +1173,7 @@ class HorusAdvisorClient
                 || preg_match('~\bcual(?:es)?\s+(?:es|son)\b[^.!?]{0,40}\b'.$sensible.'\b~u', $frase)
                 || preg_match('~\ben\s+que\s+distrito\s+(?:vives|resides|estas)\b~u', $frase);
             if ($peticion && ! $aviso && ! $externo) {
-                return false;
+                return $this->rechazar('peticion_datos');
             }
         }
 
@@ -1236,9 +1291,15 @@ class HorusAdvisorClient
         return implode("\n", $textos);
     }
 
-    /** Retira entidades públicas presentes en registros verificados antes de buscar nombres personales. */
+    /**
+     * Retira entidades públicas presentes en registros verificados antes de buscar nombres personales.
+     *
+     * La dirección de la sede se retira primero y entera: si no, el reemplazo de «Silva Santisteban» y «Barrio San
+     * Sebastián» la dejaba como «Jr. institución 1170» y se tomaba por un domicilio. Solo con su número exacto.
+     */
     private function sinEntidadesVerificadas(string $texto): string
     {
+        $texto = preg_replace(self::DIRECCION_SEDE, ' institución ', $texto) ?? $texto;
         $entidades = self::conocimiento()['entidades'];
 
         return $entidades === [] ? $texto : str_ireplace($entidades, ' institución ', $texto);

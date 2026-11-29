@@ -965,7 +965,7 @@
       "query": "cómo te llamas",
       "state": null,
       "reply": {
-        "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
+        "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT. Respondo a partir de la información verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto). Uso reglas y búsqueda sobre esa información. Si no tengo un dato, un asesor puede ayudarte por WhatsApp. No compartas datos personales en este chat.",
         "intent": "capabilities",
         "match_level": "alta",
         "needs_clarification": false,

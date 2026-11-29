@@ -184,7 +184,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         description=(
             "Motor informativo y de recomendaciones de Horus Group SRL. Responde solo con conocimiento "
-            "público verificado; se abstiene cuando no hay información confirmada. Sin modelos generativos."
+            "público verificado; se abstiene cuando no hay información confirmada. Con una clave de Gemini, un modelo "
+            "de Google puede redactar algunas respuestas a partir de fuentes verificadas; sin ella no usa modelos generativos."
         ),
         lifespan=lifespan,
     )

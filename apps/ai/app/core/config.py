@@ -55,12 +55,12 @@ class Settings(BaseSettings):
         default=None, validation_alias=AliasChoices("GEMINI_API_KEY", "gemini_api_key"), repr=False
     )
     gemini_model: str = Field(
-        default="gemini-3.1-flash-lite",
+        default="gemini-3.5-flash-lite",
         validation_alias=AliasChoices("GEMINI_MODEL", "gemini_model"),
         pattern=r"^gemini-[a-z0-9][a-z0-9._-]{0,62}$",
     )
     gemini_fallback_model: str | None = Field(
-        default="gemini-2.5-flash-lite",
+        default="gemini-3.1-flash-lite",
         validation_alias=AliasChoices("GEMINI_FALLBACK_MODEL", "gemini_fallback_model"),
         pattern=r"^gemini-[a-z0-9][a-z0-9._-]{0,62}$",
     )
@@ -68,8 +68,9 @@ class Settings(BaseSettings):
         default=True,
         validation_alias=AliasChoices("GEMINI_GROUNDED_ENABLED", "gemini_grounded_enabled"),
     )
+    # Debe caber en el presupuesto de Laravel (HORUS_ADVISOR_TIMEOUT, 2,5 s), que incluye /ready y el motor local.
     gemini_total_timeout_seconds: float = Field(
-        default=2.8,
+        default=2.0,
         gt=0.5,
         le=10.0,
         validation_alias=AliasChoices("GEMINI_TOTAL_TIMEOUT_SECONDS", "gemini_total_timeout_seconds"),
