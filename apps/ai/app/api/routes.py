@@ -28,6 +28,7 @@ from app.schemas.chat import (
 from app.services.catalog import validate_payload
 from app.services.catalog_sync import CatalogSyncRejected, build_catalog_candidate, persist_catalog_atomically
 from app.services.chat_engine import AdvisorEngine
+from app.services.prompts import PROMPT_VERSION
 
 logger = logging.getLogger("horus_ai.api")
 
@@ -152,6 +153,7 @@ def metrics(request: Request, engine: AdvisorEngine = Depends(get_engine)) -> di
     """Contadores operativos sin PII ni secretos para monitoreo interno (protegido con token de servicio)."""
     return {
         "search_mode": engine.mode,
+        "prompt_version": PROMPT_VERSION,
         "catalog_status": getattr(request.app.state, "catalog_status", "none"),
         "catalog_version": getattr(request.app.state, "catalog_version", None),
         "classifier_enabled": engine.classifier is not None,
