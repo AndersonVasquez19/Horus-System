@@ -22,6 +22,7 @@ export interface TarjetaChat {
   url: string;
   imagen: string | null;
   accion: string;
+  motivo?: string;
 }
 
 export interface RedMiembroChat {
@@ -116,7 +117,8 @@ export function sanearRespuesta(bruto: unknown): RespuestaChat | null {
       const url = rutaNext(c.url);
       if (id === null || titulo === null || descripcion === null || accion === null || url === null) continue;
       if (c.tipo !== 'curso' && c.tipo !== 'servicio') continue;
-      tarjetas.push({
+      const motivo = texto(c.motivo, 180);
+      const tarjeta: TarjetaChat = {
         id,
         tipo: c.tipo,
         titulo,
@@ -124,7 +126,9 @@ export function sanearRespuesta(bruto: unknown): RespuestaChat | null {
         url,
         imagen: urlPublicaImagen(typeof c.imagen === 'string' ? c.imagen : null),
         accion,
-      });
+      };
+      if (motivo !== null) tarjeta.motivo = motivo;
+      tarjetas.push(tarjeta);
     }
     if (tarjetas.length > 0) salida.tarjetas = tarjetas;
   }

@@ -43,6 +43,7 @@ interface ChatCard {
   url: string;
   imagen: string | null;
   accion: string;
+  motivo?: string;
 }
 
 interface MemberSocialLink {
@@ -235,7 +236,8 @@ function restaurarMensajes(valor: unknown): Message[] {
           if (url === null || typeof x.id !== 'string' || typeof x.titulo !== 'string' || typeof x.descripcion !== 'string' || typeof x.accion !== 'string') continue;
           if (x.tipo !== 'curso' && x.tipo !== 'servicio') continue;
           // De lo guardado solo se recupera una portada de curso bien formada; cualquier otra imagen se descarta.
-          tarjetas.push({ id: x.id, tipo: x.tipo, titulo: x.titulo.slice(0, 120), descripcion: x.descripcion.slice(0, 500), url, imagen: imagenRestaurable(x.imagen), accion: x.accion.slice(0, 60) });
+          const motivo = typeof x.motivo === 'string' && x.motivo.trim() !== '' ? x.motivo.trim().slice(0, 180) : undefined;
+          tarjetas.push({ id: x.id, tipo: x.tipo, titulo: x.titulo.slice(0, 120), descripcion: x.descripcion.slice(0, 500), url, imagen: imagenRestaurable(x.imagen), accion: x.accion.slice(0, 60), ...(motivo !== undefined ? { motivo } : {}) });
         }
         if (tarjetas.length > 0) mensaje.cards = tarjetas;
       }
@@ -1166,7 +1168,14 @@ export function ChatWidget() {
                               </span>
                               <h3>{card.titulo}</h3>
                               {diferencias === undefined ? (
-                                <p>{card.descripcion}</p>
+                                <>
+                                  {card.motivo && (
+                                    <p className="text-[11px] opacity-85 mb-1">
+                                      <strong>Recomendado:</strong> {card.motivo}
+                                    </p>
+                                  )}
+                                  <p>{card.descripcion}</p>
+                                </>
                               ) : (
                                 diferencias.length > 0 && (
                                   <dl className="hc-compare-data hc-compare-card-data">

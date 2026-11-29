@@ -4,7 +4,17 @@
  * foco lo conserva el estado firmado del servidor. Sin imports de servidor, para probarlo con `node --test`.
  */
 
-export const CLAVES_SUGERENCIA = ['schedule', 'modality', 'enrollment', 'details', 'compare', 'price'] as const;
+export const CLAVES_SUGERENCIA = [
+  'schedule',
+  'modality',
+  'enrollment',
+  'details',
+  'compare',
+  'price',
+  'syllabus',
+  'certificate',
+  'recommend',
+] as const;
 export type ClaveSugerencia = (typeof CLAVES_SUGERENCIA)[number];
 
 export interface BotonSugerido {
@@ -19,6 +29,9 @@ const BOTONES: Record<ClaveSugerencia, BotonSugerido> = {
   details: { label: 'Más detalles', query: 'Dame más detalles' },
   compare: { label: 'Comparar cursos', query: 'Compárame los cursos disponibles' },
   price: { label: 'Consultar precio', query: '¿Cuánto cuesta?' },
+  syllabus: { label: 'Ver temario', query: '¿Cuál es el temario?' },
+  certificate: { label: 'Certificado', query: '¿Qué certificado incluye?' },
+  recommend: { label: 'Recomiéndame un curso', query: '¿Qué curso me recomiendas?' },
 };
 
 const MAX_SUGERENCIAS = 4;
