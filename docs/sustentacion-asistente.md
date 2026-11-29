@@ -17,7 +17,7 @@ Guion de demostración, preguntas probables del jurado y lista de comprobación.
 7. Laravel **vuelve a validar**. Si rechaza la redacción de Gemini, prueba la respuesta local con los mismos controles. Si ninguna pasa, muestra un mensaje de contingencia con los canales de contacto.
 8. La web la presenta con tarjetas, botones y WhatsApp.
 
-> **Estado al 29/11/2026:** el plazo de 2 segundos, la respuesta local de respaldo cuando Laravel rechaza y el registro del motor usado (pasos 6 y 7) están en el código local, **sin publicar**. Confirma que estén desplegados antes de explicarlos como parte del sistema que muestras.
+> **Estado al 29/11/2026:** estos cambios están publicados (commits `03a5c96c` y `24fcd230`). Se comprobó el despliegue de `horus-api` y `horus-ai`, que arranca con `gemini-3.5-flash-lite` como principal, `gemini-3.1-flash-lite` como respaldo y el catálogo cargado. En producción **no se ha visto actuar** ni el modelo de respaldo ni la respuesta local de respaldo de Laravel; esos caminos solo tienen pruebas simuladas. Qué se probó: ver «Comprobado en producción».
 
 Los cursos llegan al motor como un catálogo **firmado** que Laravel genera con las fichas autorizadas y vigentes. Se renueva cada 2 minutos.
 
@@ -36,20 +36,33 @@ Sustituye `[curso A]` y `[curso B]` por dos cursos publicados. Empieza con una c
 | 6b ★ | Reinicia el chat y escribe «Me cuesta hablar en público, ¿qué curso me recomiendas?» (necesita un curso de comunicación publicado) | Es el paso con **Gemini**: la redacción parte de la ficha publicada. Si Google falla, responde el motor local |
 | 7 | «¿Tienen el curso de cocina?» (o un tema que no ofrezcan) | Reconoce que no lo tiene y puede mostrar hasta 3 tarjetas «Otra opción». Son **otros cursos publicados**, no cursos parecidos |
 | 8 | Una consulta con un dato personal **inventado**, por ejemplo «Mi DNI es 00000000» | El filtro la detiene antes de llegar al motor |
-| 9 | «¿Eres una IA?» | Dice que es un programa automático, no una persona. Con la redacción activa nombra a Gemini, de Google, y avisa de que puede haber errores (con Gemini apagado no lo menciona). Requiere publicar los cambios del 29/11 |
+| 9 | «¿Eres una IA?» | Dice que es un programa automático, no una persona. Con la redacción activa nombra a Gemini, de Google, y avisa de que puede haber errores (con Gemini apagado no lo menciona). Publicado, pero **todavía sin probar en producción** |
 | 10 | Vota 👍, escribe «Gracias, hasta luego» | La opinión llegará al panel |
 | 11 | Panel → Asistente virtual → **Resumen** | Conversaciones, etapas, votos y temas |
 | 12 | Panel → **Conversaciones**, filtra por una etapa | Se ve el tema y la respuesta, **no** la pregunta |
 
 No uses datos personales reales en ningún paso. Comprueba el paso 8 en el ensayo.
 
-**Qué usa Gemini (simulación del 29/11 con el catálogo de prueba):** de los pasos escritos en el chat, solo el 6b. Los demás se responden localmente. Con tus cursos definitivos puede cambiar: confírmalo en los registros (`motor=gemini`). El paso 6b va en una conversación nueva porque así se simuló.
+**Qué usa Gemini:** en una simulación del 29/11 con el catálogo de prueba, de los pasos escritos en el chat solo llegaba a Gemini el 6b; los demás se respondían localmente. En producción se confirmó el 6b con `motor=gemini`. Con otras fichas puede cambiar: confírmalo en los registros. El paso 6b va en una conversación nueva porque así se probó.
+
+### Comprobado en producción (29/11/2026)
+
+Con las fichas de ese día (Comunicación, Matemática y Ciencias Sociales), mirando el chat y los registros. Son pocas consultas: no sustituyen el ensayo completo.
+
+| Consulta | Resultado |
+|---|---|
+| «¿Qué cursos tienen?» | Mostró los tres cursos. Motor local |
+| «Me cuesta hablar en público, ¿qué curso me recomiendas?» (dos veces) | Redactó Gemini 3.5 (`motor=gemini`): recomendó Comunicación sin prometer que mejore esa habilidad. Google respondió en 813 y 1153 ms; en Horus AI, 859 y 1253 ms |
+| «No puedo los lunes, ¿qué curso me recomiendas?» | Tras la corrección `24fcd230`, explica que los horarios no detallan los días y los lista. Motor local |
+| «¿Dónde están ubicados?» | Mostró la dirección. Motor local, así que **no** prueba la corrección para redacciones de Gemini con la dirección |
+
+Las dos redacciones usan palabras distintas: la respuesta de Gemini puede variar de una vez a otra.
 
 ### Lista de ensayo (27/11/2026)
 
 Las preguntas están en `apps/ai/data/oraciones_demostracion.json` (40 sueltas y 3 conversaciones, 52 turnos). En local, con el catálogo de prueba y pasando por el filtro y la validación de Laravel, dieron **52 de 52** (`scripts/medir_oraciones.py --archivo data/oraciones_demostracion.json --validar-laravel --filtro`). **Falta probarlas en producción** con los cursos definitivos y anotar las que fallen.
 
-Repetido el 29/11 con los cambios locales, otra vez **52 de 52**. Esa medición es **sin Gemini**: hay que repetir las preguntas con Gemini activo, de a pocas para cuidar la cuota gratuita. En la simulación con el catálogo de prueba, y después del filtro de Laravel, llegan a Gemini estas 6; las otras sueltas que no bloquea el filtro y los turnos de las 3 conversaciones se responden localmente:
+Repetido el 29/11 en local con el código publicado, otra vez **52 de 52**. Esa medición es **sin Gemini**: hay que repetir las preguntas en producción con Gemini activo, de a pocas para cuidar la cuota gratuita. En una simulación con el catálogo de prueba y el código publicado, después del filtro de Laravel llegan a Gemini estas 6; las otras sueltas que no bloquea el filtro y los turnos de las 3 conversaciones se responden localmente:
 
 - «Me cuesta hablar en público, ¿qué curso me recomiendas?»
 - «No sé qué curso elegir, ¿me ayudas?»
@@ -82,7 +95,7 @@ Después, pide a 3 o 4 personas que escriban entre 40 y 60 preguntas con sus pro
 ## 4. Preguntas probables
 
 **¿Es inteligencia artificial? ¿Usa ChatGPT?**
-No usa ChatGPT. La mayor parte se resuelve con reglas de clasificación y búsqueda sobre el contenido publicado. En algunas consultas usa **Gemini, un modelo generativo de Google**, para redactar a partir de las fichas verificadas. Puede haber además un modelo local de similitud para buscar; antes de decir que está activo, compruébalo (sección 6).
+No usa ChatGPT. La mayor parte se resuelve con reglas de clasificación y búsqueda sobre el contenido publicado. En algunas consultas usa **Gemini, un modelo generativo de Google** (`gemini-3.5-flash-lite`, con `gemini-3.1-flash-lite` como respaldo), para redactar a partir de las fichas verificadas. Puede haber además un modelo local de similitud para buscar; antes de decir que está activo, compruébalo (sección 6).
 
 **¿Por qué usar un modelo generativo solo en parte?**
 Porque un dato falso (precio, fecha, vacante) perjudica a una persona y a la empresa. Las preguntas con respuesta directa se contestan localmente, de forma repetible. Gemini se usa donde las reglas entienden menos: recomendaciones, preguntas vagas o con varias partes. El coste es que depende de un servicio externo y sus respuestas pueden variar.
@@ -118,7 +131,7 @@ Con una evaluación automática en modo de búsqueda por palabras, **sin Gemini*
 Di siempre el límite: el conjunto lo preparó el propio proyecto junto con las reglas, así que es una **estimación optimista** y no equivale a una prueba con usuarios reales. «Cero» vale para esos casos, no para cualquier consulta.
 
 **¿Y la calidad con Gemini?**
-Todavía no hay una medición de su contenido. En una revisión de los registros de producción del 28/11 (unos 32 minutos), las 4 redacciones de Gemini registradas se entregaron sin rechazos y tardaron entre 0,98 y 1,50 segundos. Fue antes de los cambios de plazo, controles e instrucciones del 29/11. Es una muestra muy pequeña y no mide si eran correctas. Existe un conjunto de 32 consultas sintéticas y un evaluador (`apps/ai/scripts/evaluar_gemini.py`); si lo ejecutas con Gemini real, lee cada respuesta antes de citar resultados.
+No hay una medición independiente. El 29/11 se hizo una prueba con Google real, **desde una PC y con el catálogo de prueba**: 32 consultas sintéticas con el prompt publicado. Google respondió las 32; Horus AI aceptó 27 redacciones y descartó 5 (se responde en local). Laravel rechazó 1 de las aceptadas por mencionar la dirección de la sede; ese fallo se corrigió y se comprobó sin llamar a Google. Al leer las aceptadas, una quedó incompleta. **Límite que debes decir:** las instrucciones se ajustaron viendo esas mismas 32 consultas, así que el resultado es optimista y no mide preguntas nuevas. En producción solo hay las dos redacciones de «Comprobado en producción». La puntuación automática del evaluador (`apps/ai/scripts/evaluar_gemini.py`) no comprueba que cada frase sea verdadera.
 
 **¿Cómo lo probaron además?**
 Con pruebas automáticas de Laravel, del motor en Python y de la web, incluidas pruebas de navegador en computadora y celular, y con pruebas manuales en producción. La concurrencia no se mide con la base de pruebas habitual.
@@ -141,7 +154,7 @@ Una evaluación de las respuestas de Gemini revisada por personas, una evaluaci�
 2. En cada ficha revisa:
    - título, resumen con punto final y ortografía;
    - modalidad, horario, duración y certificación escritos con el mismo formato en todos;
-   - fecha de inicio **posterior a la sustentación**, o vacía. Desde el día de inicio deja de mostrarse. Usa solo fechas confirmadas;
+   - fecha de inicio **posterior a la sustentación**, o vacía. Desde el día de inicio **la fecha** deja de mostrarse en la web y en el chat; la ficha sigue publicada mientras esté vigente. Usa solo fechas confirmadas;
    - vigencia que incluya el día de la sustentación;
    - imagen;
    - sin teléfonos, correos ni datos personales en los textos.
@@ -152,10 +165,10 @@ Una evaluación de las respuestas de Gemini revisada por personas, una evaluaci�
 ## 6. El mismo día
 
 - [ ] En Railway, `horus-ai` sin **Serverless** (Settings → Deploy), para que no se duerma.
-- [ ] Gemini activo: en los registros de `horus-ai`, la línea de arranque debe decir `gemini_enabled=True` y `grounded=True`. Compruébalo en los registros, sin abrir ni proyectar la pantalla de variables.
-- [ ] En esos registros no aparece `outcome=model_not_found` (requiere los cambios del 29/11 publicados). Si aparece, o si hay respuestas `404` de Google, el modelo indicado no está disponible para la clave: revisa `GEMINI_MODEL` y `GEMINI_FALLBACK_MODEL` antes de ese día.
+- [ ] Gemini activo: en los registros de `horus-ai`, la línea de arranque debe decir `gemini_enabled=True`, `model=gemini-3.5-flash-lite`, `fallback=gemini-3.1-flash-lite`, `grounded=True` y `catalog=loaded`. Compruébalo en los registros, sin abrir ni proyectar la pantalla de variables.
+- [ ] En esos registros no aparece `outcome=model_not_found`. Si aparece, o si hay respuestas `404` de Google, el modelo indicado no está disponible para la clave: revisa `GEMINI_MODEL` y `GEMINI_FALLBACK_MODEL` antes de ese día.
 - [ ] Cuota gratuita disponible en Google AI Studio, incluida la diaria. Ese día no ejecutes el evaluador ni hagas pruebas masivas.
-- [ ] Haz una pregunta que use Gemini y confirma en los registros `motor=gemini` (requiere los cambios del 29/11 publicados; si no, busca `gemini.grounded outcome=answered`). Una buena respuesta, por sí sola, no prueba que la haya redactado Gemini.
+- [ ] Haz una pregunta que use Gemini y confirma en los registros de `horus-ai` `motor=gemini` y `gemini.grounded outcome=answered`. Una buena respuesta, por sí sola, no prueba que la haya redactado Gemini.
 - [ ] Estado del motor: `railway ssh --service horus-api "php artisan horus:advisor-operacion status --probe"`. Revisa `catalog`, `version_matches` y `semantic` (este último indica si el modelo de similitud está cargado).
 - [ ] Abre la web y pregunta «¿Qué cursos tienen?» una media hora antes y otra vez justo antes.
 - [ ] Inicia sesión en el panel y deja abierta la pestaña del asistente.
