@@ -449,6 +449,8 @@
       "en linea",
       "a distancia",
       "desde casa",
+      "desde mi casa",
+      "en mi casa",
       "remoto"
     ]
   },
@@ -490,7 +492,9 @@
       "a distancia",
       "remoto",
       "modalidad",
-      "desde casa"
+      "desde casa",
+      "desde mi casa",
+      "en mi casa"
     ],
     "audiencia": [
       "para casas",

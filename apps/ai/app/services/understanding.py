@@ -14,7 +14,7 @@ from app.services.knowledge import KnowledgeBase
 MODALITY_WORDS = {
     "presencial": ("presencial", "en persona"),
     "semipresencial": ("semipresencial", "hibrido", "mixto"),
-    "virtual": ("virtual", "online", "en linea", "a distancia", "remoto", "desde casa"),
+    "virtual": ("virtual", "online", "en linea", "a distancia", "remoto", "desde casa", "desde mi casa", "en mi casa"),
 }
 AUDIENCE_WORDS = {
     "persona": (

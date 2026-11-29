@@ -147,6 +147,18 @@ def info(
     )
 
 
+@api.get("/metrics", tags=["estado"])
+def metrics(request: Request, engine: AdvisorEngine = Depends(get_engine)) -> dict[str, object]:
+    """Contadores operativos sin PII ni secretos para monitoreo interno (protegido con token de servicio)."""
+    return {
+        "search_mode": engine.mode,
+        "catalog_status": getattr(request.app.state, "catalog_status", "none"),
+        "catalog_version": getattr(request.app.state, "catalog_version", None),
+        "classifier_enabled": engine.classifier is not None,
+        "gemini": engine.gemini.metrics_snapshot() if engine.gemini is not None else {"enabled": False},
+    }
+
+
 @api.post("/chat", response_model=ChatResponse, tags=["asesor"])
 async def chat(
     payload: ChatRequest,

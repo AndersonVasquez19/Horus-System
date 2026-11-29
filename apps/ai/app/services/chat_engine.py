@@ -43,6 +43,7 @@ from app.services.intent_classifier import OTHER as CLASSIFIER_OTHER
 from app.services.intent_classifier import IntentClassifier
 from app.services.knowledge import KnowledgeBase
 from app.services.lexical_search import LexicalIndex
+from app.services.office_hours import current_office_status, evaluate_office_hours_query
 from app.services.query_plan import QUERY_WORDS, plan_query
 from app.services.recommendations import (
     AUDIENCE_LABEL,
@@ -52,6 +53,7 @@ from app.services.recommendations import (
     extract_profile,
     has_profile_slot,
     has_recommendation_cue,
+    rank_catalog_courses,
 )
 from app.services.semantic_search import SemanticIndex
 from app.services.understanding import (
@@ -162,8 +164,8 @@ INFO_INTENTS = frozenset(CATEGORY_INTENTS.values()) | {"human_handoff"}
 # no se divide: después de «y» no viene una pregunta.
 SEVERAL_QUESTIONS = re.compile(
     r"\s*[?;]+\s*|\s*¿\s*|,\s*(?=(?:qu[eé]|cu[aá]l(?:es)?|c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?)\b)"
-    r"|\s+(?:y|e|adem[aá]s|tambi[eé]n)\s+(?=(?:qu[eé]|cu[aá]l(?:es)?|c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?|tienen|hacen|"
-    r"dan|entregan|aceptan|puedo|ofrecen|hay|emiten|atienden|trabajan|tambi[eé]n|si)\b)",
+    r"|\s+(?:y\s+adem[aá]s|y\s+tambi[eé]n|y|e|adem[aá]s|tambi[eé]n)\s+(?=(?:qu[eé]|cu[aá]l(?:es)?|c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?|tienen|hacen|"
+    r"dan|entregan|aceptan|puedo|ofrecen|hay|emiten|atienden|trabajan|saber|ver|conocer|consultar|tambi[eé]n|si)\b)",
     re.IGNORECASE,
 )
 
@@ -444,6 +446,65 @@ class AdvisorEngine:
             return self._reply(answer=glue.IDENTITY_REPLY, intent="capabilities", match_level="alta")
         if glue.is_math(text) or glue.is_creative_request(text):
             return self._off_topic(text)
+        if glue.asks_equipment_warranty(text) and (reply := self._verified_answer("politica_garantia_equipos")) is not None:
+            return reply
+        if glue.asks_response_time(text):
+            advisory = self.kb.get("asesoramiento_general")
+            if advisory is not None and advisory.status == "verified" and advisory.detail_answer:
+                sentence = next(
+                    (s.strip() for s in re.split(r"(?<=[.;])\s+", advisory.detail_answer) if "48 horas" in s),
+                    advisory.answer,
+                )
+                return self._reply(
+                    answer=sentence,
+                    intent=CATEGORY_INTENTS[advisory.category],
+                    match_level="alta",
+                    sources=[self._source(advisory)],
+                )
+        if glue.asks_job_guarantee(text):
+            agreements = self.kb.get("convenios_resumen")
+            delivery = self.kb.get("certificados_entrega_validez")
+            sources = [self._source(r) for r in (delivery, agreements) if r is not None and r.status == "verified"]
+            return self._reply(
+                answer=(
+                    "Ningún certificado garantiza ganar una plaza: la selección depende de las bases y evaluación de "
+                    "cada entidad o concurso. Los certificados bajo convenio con colegios profesionales llevan la firma "
+                    "del decano y son válidos para postulaciones a entidades públicas y privadas según sus requisitos."
+                ),
+                intent="training_info",
+                match_level="alta",
+                sources=sources,
+            )
+        if glue.asks_why_choose(text):
+            refs = [r for r in (self.kb.get("empresa_descripcion"), self.kb.get("empresa_valores"),
+                                self.kb.get("convenios_resumen")) if r is not None and r.status == "verified"]
+            if refs:
+                return self._reply(
+                    answer=(
+                        "Horus Group SRL es una empresa formal cajamarquina dedicada a cursos, capacitaciones y "
+                        "asesoramiento, guiada por puntualidad, confianza, calidad, vocación, superación, trabajo en "
+                        "equipo y empatía. Además, mantiene convenios con colegios profesionales cuyos certificados "
+                        "llevan firma del decano y son válidos para postulaciones según los requisitos de cada entidad."
+                    ),
+                    intent="company_info",
+                    match_level="alta",
+                    sources=[self._source(r) for r in refs],
+                )
+        if glue.asks_price_confirmation(text):
+            named = self._course_by_title(self.corrected(text), set())
+            target = f" de «{named.title}»" if named is not None else ""
+            return self._reply(
+                answer=(
+                    f"No puedo confirmar ni descartar ese monto: no manejo precios ni tarifas{target}. "
+                    f"El costo vigente lo confirma directamente un asesor por WhatsApp al {self.contact.phone} "
+                    f"o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+                sources=[self._source(named)] if named is not None else [],
+                missing_data=["precio"],
+            )
         if glue.asks_discarded_service(text):
             return self._out_of_scope()  # solo educación: no se ofrecen ni se nombran los servicios retirados
         if glue.is_unpublished_fact(text):
@@ -463,8 +524,23 @@ class AdvisorEngine:
             return self._reply(answer=glue.LEVEL_REPLY, intent="unavailable_info", match_level="ninguna", abstained=True)
         if glue.is_complaint(text):
             return self._complaint()
-        if glue.asks_refund(text) and (reply := self._verified_answer("politica_devoluciones")) is not None:
-            return reply
+        if glue.asks_refund(text):
+            refund = self.kb.get("politica_devoluciones")
+            if refund is not None and refund.status == "verified":
+                body = (
+                    (refund.detail_answer or refund.answer)
+                    if re.search(
+                        r"\b(?:asisti|asistido|fui a la|tome la|ya empece|ya empezo|despues de la)\b.*\b(?:primera|clase|sesion)\b",
+                        normalize(text),
+                    )
+                    else refund.answer
+                )
+                return self._reply(
+                    answer=body,
+                    intent=CATEGORY_INTENTS[refund.category],
+                    match_level="alta",
+                    sources=[self._source(refund)],
+                )
         if glue.asks_lost_certificate(text) and (reply := self._verified_answer("faq_certificado_perdido")) is not None:
             return reply
         if glue.asks_after_enrolling(text):
@@ -475,11 +551,20 @@ class AdvisorEngine:
         if glue.asks_location(text) and (reply := self._verified_answer("ubicacion_sede")) is not None:
             return reply
         hours = self.kb.get("horario_atencion")
-        if glue.asks_office_hours(text) and hours is not None and hours.status == "verified":
-            # El texto ampliado publicado (horario y WhatsApp): «¿en qué horario responden por WhatsApp?» no se reduce a
-            # la frase del WhatsApp sin el horario.
-            return self._reply(answer=hours.detail_answer or hours.answer, intent=CATEGORY_INTENTS[hours.category],
-                               match_level="alta", sources=[self._source(hours)])
+        if hours is not None and hours.status == "verified":
+            concrete_hours = evaluate_office_hours_query(text)
+            if concrete_hours is not None:
+                return self._reply(
+                    answer=concrete_hours,
+                    intent=CATEGORY_INTENTS[hours.category],
+                    match_level="alta",
+                    sources=[self._source(hours)],
+                )
+            if glue.asks_office_hours(text):
+                # El texto ampliado publicado (horario y WhatsApp): «¿en qué horario responden por WhatsApp?» no se reduce a
+                # la frase del WhatsApp sin el horario.
+                return self._reply(answer=hours.detail_answer or hours.answer, intent=CATEGORY_INTENTS[hours.category],
+                                   match_level="alta", sources=[self._source(hours)])
         if glue.asks_privacy(text) and (reply := self._verified_answer("politica_privacidad")) is not None:
             return reply
         if glue.asks_missed_class(text) and (reply := self._verified_answer("faq_practica_perdida")) is not None:
@@ -553,7 +638,7 @@ class AdvisorEngine:
         corrected = self.corrected(message)
         u = understand(corrected, self.kb)
 
-        kind = glue.comparison_kind(corrected)
+        kind = glue.comparison_kind(message) or glue.comparison_kind(corrected)
         named = self._courses_in_message(corrected) if kind is not None else []
         words = set(tokenize(normalize(corrected)))
         non_course_compare = {
@@ -576,6 +661,52 @@ class AdvisorEngine:
                 return self._reply(answer=listing.detail_answer, intent="training_info", match_level="alta",
                                    sources=[self._source(listing)])
             kind = None
+        # Correferencia calificada («¿y el otro que es presencial?») tras hablar de un curso.
+        if glue.asks_other_with_filter(corrected) and focus_courses:
+            excluded_ids = {r.id for r in focus_courses}
+            others = [r for r in courses if r.id not in excluded_ids]
+            if u.asked_modalities:
+                filtered = [
+                    r for r in others
+                    if any(m in {"virtual" if x == "online" else x for x in r.modalities} for m in u.asked_modalities)
+                ]
+                if filtered:
+                    others = filtered
+            if len(others) == 1:
+                return self._focus_reference([others[0]])
+            if len(others) >= 2:
+                return self._which_course(others)
+
+        # Negación explícita de un curso («no quiero Matemática, ¿qué otros cursos hay?»).
+        rej_phrase = glue.rejected_course_phrase(corrected)
+        if rej_phrase is not None:
+            excluded = self._courses_in_message(self.corrected(rej_phrase))
+            if excluded:
+                excluded_ids = {r.id for r in excluded}
+                remaining = [r for r in courses if r.id not in excluded_ids]
+                if remaining:
+                    labels = ", ".join(
+                        f"{r.title} ({', '.join(MODALITY_LABEL.get(m, m) for m in r.modalities)})" if r.modalities else r.title
+                        for r in remaining[:6]
+                    )
+                    excluded_names = ", ".join(f"«{r.title}»" for r in excluded)
+                    return self._reply(
+                        answer=f"Otros cursos vigentes distintos a {excluded_names}: {labels}. Pregúntame por cualquiera para ver su horario o detalles.",
+                        intent="training_info",
+                        match_level="alta",
+                        sources=[self._source(r) for r in remaining[:5]],
+                    )
+
+        if kind == "start_date":
+            dated = sorted([r for r in courses if r.start_date is not None], key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            undated = [r for r in courses if r.start_date is None]
+            ordered = [*dated, *undated][:5]
+            followup = self._followup(ordered, replace(u, attributes=("fechas",), asked_modalities=()))
+            if dated and dated[0].start_text:
+                header = f"El primero en iniciar es «{dated[0].title}» ({dated[0].start_text})."
+                return followup.model_copy(update={"answer": f"{header}\n{followup.answer}", "match_level": "alta"})
+            return followup
+
         if kind is not None:
             # «¿cuál es el más corto/largo?» pregunta por todo el catálogo: el foco guarda solo 2 cursos y dejaba fuera al
             # tercero (producción, 25/11/2026). «compáralos» sí compara los cursos en foco.
@@ -585,6 +716,7 @@ class AdvisorEngine:
             if len(chosen) < 2:
                 return None
             chosen = chosen[:5]
+            duration_header: str | None = None
             if kind == "duration":
                 days = [glue.duration_days(r.duration) for r in chosen]
                 if all(d is not None for d in days):  # sin datos comparables se conserva el orden del catálogo
@@ -595,17 +727,37 @@ class AdvisorEngine:
                             and re.search(r"\b(?:muestrame|dame|quiero|prefiero|recomiendame)\b", normalize(message))
                             and not re.search(r"\bcual\b", normalize(message))):
                         return self._focus_reference([chosen[0]])
+                    if chosen[0].duration:
+                        label = "más largo" if longest else "más corto"
+                        duration_header = f"El curso {label} es «{chosen[0].title}» ({chosen[0].duration})."
             attrs = ("duracion",) if kind == "duration" else ("modalidad", "duracion", "fechas")
-            return self._followup(chosen, replace(u, attributes=attrs, asked_modalities=()))
+            followup = self._followup(chosen, replace(u, attributes=attrs, asked_modalities=()))
+            if duration_header is not None:
+                return followup.model_copy(update={"answer": f"{duration_header}\n{followup.answer}", "match_level": "alta"})
+            return followup
 
         normalized = normalize(corrected)
         raw_norm = normalize(message)
         days_pref, slots_pref = glue.extract_schedule_preferences(message)
-        if ((days_pref or slots_pref)
+        after_hour = glue.extract_after_hour(message)
+        has_sched_query = bool(days_pref or slots_pref or after_hour is not None)
+        shortcut_profile = extract_profile(corrected, self.kb)
+        has_multi_criteria_rec = (
+            (shortcut_profile.duration_preference != "cualquiera" or shortcut_profile.urgency or bool(self._course_by_content(corrected)))
+            and (has_recommendation_cue(corrected, self.kb) or glue.is_open_recommendation_in_sentence(message))
+        )
+        if (has_sched_query
+                and not has_multi_criteria_rec
                 and (has_recommendation_cue(corrected, self.kb) or glue.is_open_recommendation_in_sentence(message)
-                     or re.search(r"\b(?:encaja|me sirve|puedo asistir|puedo estudiar|tengo libre)\b", raw_norm))
+                     or re.search(r"\b(?:encaja|me sirve|puedo asistir|puedo estudiar|puedo llevar|tengo libre|cual curso|que curso|cursos?)\b", raw_norm))
                 and not self._courses_in_message(corrected)):
-            sched_matches = [r for r in courses if glue.schedule_matches_preferences(r.schedule, days_pref, slots_pref)]
+            sched_matches: list[KnowledgeRecord] = []
+            for r in courses:
+                ok_days_slots = (not days_pref and not slots_pref) or glue.schedule_matches_preferences(r.schedule, days_pref, slots_pref)
+                start_h = glue.schedule_start_hour(r.schedule)
+                ok_after = after_hour is None or (start_h is not None and start_h >= after_hour)
+                if ok_days_slots and ok_after:
+                    sched_matches.append(r)
             if len(sched_matches) == 1 and sched_matches[0].kind == "course":
                 rec = sched_matches[0]
                 return self._reply(
@@ -617,6 +769,24 @@ class AdvisorEngine:
                 )
             if len(sched_matches) > 1:
                 return self._followup(sched_matches[:5], replace(u, attributes=("fechas",), asked_modalities=()))
+            # Cero coincidencias: responder con honestidad usando los horarios vigentes en lugar de pedir aclaración.
+            published_lines = [self._attribute_line(r, "fechas", u)[0] for r in courses[:5]]
+            if days_pref and not any(glue.schedule_has_days(r.schedule) for r in courses):
+                intro = (
+                    "Los horarios de los cursos vigentes no detallan qué días de la semana se dictan, "
+                    "así que un asesor puede confirmarte si hay opción para esos días. Horarios actuales:"
+                )
+            else:
+                intro = (
+                    "Ninguno de los cursos vigentes coincide con ese horario. "
+                    "Estos son los horarios actuales (un asesor puede confirmar otras opciones):"
+                )
+            return self._reply(
+                answer=f"{intro}\n" + "\n".join(published_lines),
+                intent="training_info",
+                match_level="media",
+                sources=[self._source(r) for r in courses[:5]],
+            )
 
         non_format_cert = re.search(
             r"\b(?:envi\w*|provinci\w*|lima|trujillo|recog\w*|cobr\w*|cuest\w*|precio\w*|duplicad\w*|reimpresion\w*|"
@@ -659,7 +829,7 @@ class AdvisorEngine:
             and not prof_check.specific_topics(self.generic)
             and not prof_check.objectives
             and prof_check.audience != "empresa"
-            and prof_check.modality == "cualquiera"
+            and not prof_check.has_catalog_preferences()
             and not self._names_unpublished_course(corrected)
         )
         if ((glue.is_open_recommendation(message) or glue.is_open_recommendation(corrected) or open_in_sentence)
@@ -690,9 +860,24 @@ class AdvisorEngine:
 
         named_course = self._course_by_title(corrected, set())
         if named_course is not None and (u.attributes or u.asked_modalities):
+            offered_mods = {"virtual" if m == "online" else m for m in named_course.modalities}
+            wants_course_alt = has_recommendation_cue(corrected, self.kb) or bool(
+                re.search(
+                    r"\b(?:quiero|busco|necesito|me interesa|deseo|quisiera)\s+(?:llevar|estudiar|tomar|cursar|seguir)\b",
+                    normalize(corrected),
+                )
+            )
+            if (
+                named_course.kind == "course"
+                and wants_course_alt
+                and u.asked_modalities
+                and offered_mods
+                and not all(m in offered_mods for m in u.asked_modalities)
+                and (smart_alt := self._smart_catalog_recommend(message, corrected, prof_check, open_query=False)) is not None
+            ):
+                return smart_alt
             attrs = u.attributes or ("modalidad",)
             reply = self._followup([named_course], replace(u, attributes=attrs))
-            offered_mods = {"virtual" if m == "online" else m for m in named_course.modalities}
             if (named_course.kind == "course"
                     and has_recommendation_cue(corrected, self.kb)
                     and not reply.abstained
@@ -803,15 +988,19 @@ class AdvisorEngine:
             catalog_courses = self._published_courses()[:15]
             if len(focus) == 1 and (
                 focus[0].id == "cat_listado_formacion"
-                or (pick in {"first", "second", "last"} and focus[0] in catalog_courses and len(catalog_courses) >= 2)
+                or (pick in {"first", "second", "third", "fourth", "last"} and focus[0] in catalog_courses and len(catalog_courses) >= 2)
             ):
-                # «Qué cursos tienen» (o un curso elegido de esa lista) permite navegar «el primero / el último».
+                # «Qué cursos tienen» (o un curso elegido de esa lista) permite navegar «el primero / el tercero / el último».
                 options = catalog_courses
             chosen: KnowledgeRecord | None = None
             if pick == "first":
                 chosen = options[0] if options else None
             elif pick == "second" and len(options) >= 2:
                 chosen = options[1]
+            elif pick == "third" and len(options) >= 3:
+                chosen = options[2]
+            elif pick == "fourth" and len(options) >= 4:
+                chosen = options[3]
             elif pick == "other" and len(options) >= 2 and options is focus:
                 chosen = options[1]  # el turno anterior comparó dos opciones concretas
             elif pick == "other" and len(focus) == 1 and focus[0].id != "cat_listado_formacion":
@@ -980,9 +1169,10 @@ class AdvisorEngine:
             and second.record.status == "verified"
             and second.phrase_hit
             and second.score >= ANSWER_THRESHOLD
+            and second.record.category != top.record.category
             and set(second.matched) - set(top.matched)
         ):
-            records.append(second.record)  # p. ej. "dirección y teléfono"
+            records.append(second.record)  # p. ej. "dirección y teléfono" (no mezcla dos asesorías)
         return self._reply(
             answer="\n\n".join(r.answer for r in records),
             intent=CATEGORY_INTENTS[top.record.category],
@@ -1139,6 +1329,8 @@ class AdvisorEngine:
         if attr == "cupos":
             return f"{title}: los cupos los confirma un asesor.", False
         if attr == "contenido":
+            if rec.syllabus:
+                return f"{rec.title}: {rec.syllabus}", True
             # El fragmento literal publicado (el mismo que Laravel reconstruye), no una frase nueva.
             document = self.kb.documents_by_source.get(rec.id)
             for fragment in document.fragments if document is not None else ():
@@ -1450,7 +1642,7 @@ class AdvisorEngine:
             profile_age = _older(prior.profile_age)
             saved = prior.profile if profile_age is not None else None
         cue_age = 0 if cue else (_older(prior.cue_age) if prior is not None else None)
-        ids = [r.id for r in reply.recommendations] or [s.id for s in reply.sources]
+        ids = [] if UNPUBLISHED_COURSE in reply.answer else ([r.id for r in reply.recommendations] or [s.id for s in reply.sources])
         if not ids and reply.needs_clarification and reply.context is not None:
             # «¿Tu consulta es sobre «Ubicación de la sede»?» → «sí»: la opción propuesta queda en foco y el «sí»
             # responde esa ficha (antes el foco quedaba vacío y se repetía la pregunta; prueba del 26/11/2026).
@@ -1521,6 +1713,9 @@ class AdvisorEngine:
             "modality": ("modalidad", "virtual", "presencial", "semipresencial", "hibrido"),
             "compare": ("compar", "diferenci"),
             "price": ("precio", "cuesta", "costo", "cuanto"),
+            "syllabus": ("temario", "contenido", "silabo", "syllabus", "temas"),
+            "certificate": ("certificad", "diploma", "constancia"),
+            "recommend": ("recomiend", "sugier", "cual elegir", "ayudame a elegir"),
         }
         return [x for x in suggestions if not any(word in f"{asked} " for word in topics.get(x, ()))]
 
@@ -1548,6 +1743,7 @@ class AdvisorEngine:
             return ["compare", "schedule", "enrollment"] if len(courses) >= 2 else ["schedule", "enrollment"]
         if len(focus) == 1 and focus[0] in courses:
             text = normalize(reply.answer)
+            course = focus[0]
             out: list[Suggestion] = []
             if "horario" not in text:
                 out.append("schedule")
@@ -1556,17 +1752,151 @@ class AdvisorEngine:
             out.append("enrollment")
             if len(courses) >= 2:
                 out.append("compare")
+            if course.syllabus and "temario" not in text and len(out) < 4:
+                out.append("syllabus")
+            if course.certification and "certificad" not in text and len(out) < 4:
+                out.append("certificate")
             return out[:4]
         if len(focus) >= 2 and all(r in courses for r in focus):
             return ["compare", "schedule", "enrollment"]
         return []
 
+    def _should_use_grounded_gemini(self, message: str, reply: AdvisorReply, profile: Profile) -> bool:
+        """Invoca Gemini grounded solo cuando agrega valor real (ahorra cuota y latencia en consultas exactas)."""
+        if self._safety(message) is not None or self._rules(message) is not None:
+            return False
+        parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
+        parts = [p for p in parts if p and content_tokens(p)]
+        if len(parts) >= 2 and len(reply.sources) < len(parts):
+            return True
+        if self._about(message) is not None:
+            return False
+        if (
+            reply.intent == "course_recommendation"
+            and not reply.abstained
+            and reply.recommendations
+            and (profile.has_catalog_preferences() or len(tokenize(message)) >= 6)
+        ):
+            return True
+        if reply.needs_clarification:
+            return True
+        if reply.intent == "out_of_scope":
+            return True
+        return reply.match_level == "baja" and not reply.abstained
+
+    @staticmethod
+    def _profile_summary(profile: Profile) -> dict[str, object]:
+        summary: dict[str, object] = {}
+        if profile.modality != "cualquiera":
+            summary["modalidad_preferida"] = profile.modality
+        if profile.time_preference != "cualquiera":
+            summary["franja_horaria"] = profile.time_preference
+        if profile.duration_preference != "cualquiera":
+            summary["duracion_preferida"] = profile.duration_preference
+        if profile.urgency:
+            summary["urgencia_inicio"] = True
+        if profile.certificate_preference != "cualquiera":
+            summary["certificado_preferido"] = profile.certificate_preference
+        if profile.audience != "desconocido":
+            summary["publico"] = profile.audience
+        if profile.level != "desconocido":
+            summary["nivel"] = profile.level
+        if profile.objectives:
+            summary["objetivos"] = sorted(profile.objectives)[:4]
+        return summary
+
+    def _grounded_context_records(self, message: str, state: ConversationState | None) -> list[KnowledgeRecord]:
+        """Reúne hasta 10 fichas verificadas relevantes + cursos vigentes para grounding sin alucinaciones."""
+        ordered: list[KnowledgeRecord] = []
+        seen: set[str] = set()
+
+        def add(record: KnowledgeRecord | None) -> None:
+            if record is not None and record.status == "verified" and record.id not in seen and len(ordered) < 10:
+                seen.add(record.id)
+                ordered.append(record)
+
+        if state is not None:
+            for fid in state.focus_ids:
+                add(self.kb.get(fid))
+        for course in self._published_courses()[:4]:
+            add(course)
+        for part in SEVERAL_QUESTIONS.split(message):
+            part = part.strip(" ,.")
+            if part and content_tokens(part):
+                for hit in self.retrieve(part, limit=2):
+                    add(hit.record)
+        for hit in self.retrieve(message, limit=4):
+            add(hit.record)
+        for core_id in ("horario_atencion", "faq_medios_pago", "faq_comprobantes", "contacto_canales", "ubicacion_sede"):
+            add(self.kb.get(core_id))
+        return ordered
+
     def _chat_reply(
         self, message: str, history: list[HistoryItem] | None, state: ConversationState | None
     ) -> AdvisorReply:
         reply = self._respond(message, history or [], depth=0, state=state)
+        if self.gemini is None:
+            return self._requested_detail(message, reply)
+        if self.gemini.grounded:
+            profile = extract_profile(self.corrected(message), self.kb)
+            if state is not None:
+                prior = self._prior(state)
+                if prior is not None and prior.profile is not None:
+                    profile.merge_from(prior.profile, self.generic)
+            if not self._should_use_grounded_gemini(message, reply, profile):
+                return self._requested_detail(message, reply)
+            records = self._grounded_context_records(message, state)
+            focus_titles = [
+                r.title for fid in (state.focus_ids if state is not None else [])
+                if (r := self.kb.get(fid)) is not None and r.status == "verified"
+            ]
+            pre_recs = [
+                {"id": rec.id, "titulo": rec.title, "motivo": rec.reason}
+                for rec in reply.recommendations[:3]
+            ]
+            pre_reasons = {rec.id: rec.reason for rec in reply.recommendations}
+            catalog_version = (
+                self.kb.catalog.catalog.catalog_version if self.kb.catalog is not None else None
+            )
+            grounded = self.gemini.respond(
+                message,
+                records,
+                office_status=current_office_status(),
+                focus_titles=focus_titles,
+                profile_summary=self._profile_summary(profile) or None,
+                suggested_recommendations=pre_recs or None,
+                catalog_version=catalog_version,
+            )
+            if grounded is None:
+                return self._requested_detail(message, reply)
+            by_id = {r.id: r for r in records}
+            cited_records = [by_id[sid] for sid in grounded.source_ids if sid in by_id]
+            rec_records = [by_id[rid] for rid in grounded.recommended_ids if rid in by_id]
+            for r in rec_records:
+                if all(c.id != r.id for c in cited_records):
+                    cited_records.append(r)
+            match_level: MatchLevel = "ninguna" if grounded.intent == "out_of_scope" else "media"
+            out = self._reply(
+                answer=grounded.answer,
+                intent=grounded.intent,
+                match_level=match_level,
+                abstained=grounded.abstained,
+                sources=[self._source(r) for r in cited_records],
+                recommendations=[
+                    self._recommendation(Hit(record=r, score=0.9), reason=pre_reasons.get(r.id))
+                    for r in rec_records
+                ],
+                context=reply.context,
+            )
+            if reply.state is not None:
+                new_focus = [r.id for r in (rec_records or cited_records)][:2]
+                out.state = reply.state.model_copy(
+                    update={"focus_ids": new_focus or reply.state.focus_ids, "focus_age": 0 if new_focus else reply.state.focus_age}
+                )
+            return out
+
         institutional = len(reply.sources) == 1 and (record := self.kb.get(reply.sources[0].id)) is not None and record.general_information and record.kind == "info"
-        if self.gemini is None or reply.abstained or reply.recommendations or institutional or any(s.id == "convenios_resumen" for s in reply.sources):
+        if reply.abstained or reply.recommendations or institutional or any(s.id == "convenios_resumen" for s in reply.sources):
             return self._requested_detail(message, reply)
         if self._safety(message) is not None or self._rules(message) is not None:
             return self._requested_detail(message, reply)
@@ -1604,8 +1934,11 @@ class AdvisorEngine:
             document = self.kb.documents_by_source.get(record.id)
             if record.stable_id is not None and record.detail_answer != record.answer and not glue.asks_syllabus(message):
                 # «Dame los detalles del curso de Matemática»: la ficha completa (resumen, modalidad, duración, inicio,
-                # horario y certificado), no el texto de inscripción sin título (pruebas del compañero, 26/11/2026).
-                return reply.model_copy(update={"answer": record.detail_answer})
+                # horario, certificado y temario), sin repetir la descripción ni pegar el texto suelto de inscripción.
+                full_detail = record.detail_answer
+                if record.syllabus and record.syllabus not in full_detail:
+                    full_detail = f"{full_detail} {record.syllabus}"[:1500]
+                return reply.model_copy(update={"answer": full_detail})
             if document is not None and document.fragments:
                 if reply.answer in {f.answer for f in document.fragments} and document.fragments[0].answer != record.answer:
                     return reply
@@ -1931,6 +2264,16 @@ class AdvisorEngine:
             and hits[0].record.stable_id is not None and hits[0].record.status == "verified"
             and hits[0].score >= ANSWER_THRESHOLD and not (plan and plan.browse)
             and (len(hits) == 1 or hits[1].record.stable_id is None or hits[0].score - hits[1].score >= AMBIGUITY_MARGIN)):
+            if (
+                plan is not None
+                and plan.recommend
+                and plan.goal == "learn"
+                and "modalidad" in u.attributes
+                and current.modality != "cualquiera"
+                and current.modality not in {"virtual" if m == "online" else m for m in hits[0].record.modalities}
+                and (smart_alt := self._smart_catalog_recommend(message, corrected, profile, open_query=False)) is not None
+            ):
+                return smart_alt
             return self._followup([hits[0].record], u)
         general_cert_query = (
             "certificado" in u.attributes
@@ -2034,10 +2377,22 @@ class AdvisorEngine:
             if plan.recommend:
                 if not plan.subject:
                     if plan.goal == "learn" and self.kb.catalog is not None and not self.kb.catalog.catalog.is_expired(datetime.now(UTC)):
+                        smart_open = self._smart_catalog_recommend(message, corrected, profile, open_query=True)
+                        if smart_open is not None:
+                            return smart_open
                         catalog_reply = self._browse_courses_reply(current.modality, recommend=True)
                         if catalog_reply is not None:
                             return catalog_reply
                     return self._clarify_goal()
+                if (
+                    plan.goal == "learn"
+                    and profile.has_catalog_preferences()
+                    and not self._names_unpublished_course(corrected)
+                    and self.kb.catalog is not None
+                    and not self.kb.catalog.catalog.is_expired(datetime.now(UTC))
+                    and (smart_pref := self._smart_catalog_recommend(message, corrected, profile, open_query=True)) is not None
+                ):
+                    return smart_pref
                 if unpublished:
                     return self._unpublished_topic(plan.goal, corrected)
                 current.goal = plan.goal
@@ -2054,9 +2409,24 @@ class AdvisorEngine:
                     and not any(h.record.source.kind == "catalogo_laravel" and h.record.kind == "course"
                         and h.record.status == "verified" and h.score >= ANSWER_THRESHOLD for h in relevant)):
                     return self._unpublished_topic("learn", corrected)
+                course_hits = [
+                    h for h in relevant
+                    if h.record.source.kind == "catalogo_laravel" and h.record.status == "verified"
+                    and h.record.kind == "course" and h.score >= ANSWER_THRESHOLD
+                ]
+                ambiguous_courses = (
+                    len(course_hits) >= 2
+                    and course_hits[0].score - course_hits[1].score < AMBIGUITY_MARGIN
+                    and not profile.has_catalog_preferences()
+                )
                 return (
                     self._multi_recommend(corrected)
                     or self._catalog_recommend(relevant, current, by_title=plan.goal == "learn" and not u.attributes)
+                    or (
+                        self._smart_catalog_recommend(message, corrected, profile, open_query=False)
+                        if plan.goal == "learn" and not ambiguous_courses
+                        else None
+                    )
                     or self._institutional_recommend(profile)
                     or self._clarify(relevant)
                 )
@@ -2216,7 +2586,7 @@ class AdvisorEngine:
         return " ".join(kept)
 
     def _unpublished_topic(self, goal: str, text: str) -> AdvisorReply:
-        """Tema sin ningún contenido publicado: se reconoce sin inventar ni repetir lo escrito."""
+        """Tema sin ningún contenido publicado: se reconoce sin inventar y propone alternativas vigentes."""
         if goal == "service":
             return self._out_of_scope()
         kind = {"learn": "un curso o capacitación"}.get(goal, "información")
@@ -2226,6 +2596,26 @@ class AdvisorEngine:
             f"Por ahora no tengo {kind} sobre ese tema.",
         )
         opening = openings[sum(map(ord, text)) % len(openings)]  # determinista: misma consulta, misma respuesta
+        courses = [r for r in self._published_courses() if r.kind == "course"][:3] if goal == "learn" else []
+        if courses:
+            return self._reply(
+                answer=(
+                    f"{opening} Pregúntame «{listing}» o revisa las alternativas vigentes que tenemos disponibles; "
+                    "también puedes consultar por formación personalizada con un asesor."
+                ),
+                intent="unavailable_info",
+                match_level="ninguna",
+                abstained=True,
+                sources=[self._source(r) for r in courses],
+                recommendations=[
+                    self._recommendation(
+                        Hit(record=r, score=0.7),
+                        reason="Alternativa vigente disponible en Horus Group.",
+                        signals=["alternativa vigente"],
+                    )
+                    for r in courses
+                ],
+            )
         return self._reply(
             answer=(f"{opening} Pregúntame «{listing}» y te cuento qué hay. "
                     "También puedes consultarlo con un asesor."),
@@ -2281,16 +2671,165 @@ class AdvisorEngine:
             clarification_question=f"Para tu otra consulta también tengo {others}. ¿Sobre cuál quieres más detalles?",
         )
 
-    def _recommendation(self, hit: Hit) -> Recommendation:
+    def _recommendation(
+        self,
+        hit: Hit,
+        *,
+        reason: str | None = None,
+        signals: list[str] | None = None,
+    ) -> Recommendation:
         record = hit.record
-        evidence = hit.fragment.text if hit.fragment else self.kb.documents_by_source[record.id].description
+        doc = self.kb.documents_by_source.get(record.id)
+        evidence = hit.fragment.text if hit.fragment else (doc.description if doc is not None else record.description)
         action = "cotización" if record.kind == "service" else "matrícula"
         url = self.contact.quote_url if record.kind == "service" else self.contact.enrollment_url
-        return Recommendation(id=record.id, title=record.title, kind=record.kind,
-            reason=f"Lo que dice el contenido sobre tu consulta: «{evidence}».", evidence=[record.id],
+        return Recommendation(
+            id=record.id,
+            title=record.title,
+            kind=record.kind,
+            reason=reason or f"Lo que dice el contenido sobre tu consulta: «{evidence}».",
+            evidence=[record.id],
             evidence_text=evidence,
+            signals=signals or [],
             next_step=f"Para consultar la {action}, continúa por el WhatsApp oficial: {url}.",
-            match_level=_retrieval_level(hit.score), url_path=record.source.url_path)
+            match_level=_retrieval_level(hit.score),
+            url_path=record.source.url_path,
+        )
+
+    def _smart_catalog_recommend(
+        self,
+        message: str,
+        corrected: str,
+        profile: Profile,
+        *,
+        open_query: bool,
+    ) -> AdvisorReply | None:
+        """Recomendador automático multicriterio sobre cursos vigentes (temario, modalidad, duración, horario, inicio)."""
+        courses = [r for r in self._published_courses() if r.kind == "course"]
+        if not courses:
+            return None
+        effective_modality = profile.modality
+        if effective_modality == "cualquiera" and glue.implies_virtual_city(corrected):
+            effective_modality = "virtual"
+        effective_profile = replace(profile, modality=effective_modality)
+
+        # 1. Curso nombrado explícitamente pero en modalidad incompatible («Comunicación virtual» cuando es presencial)
+        named = self._course_by_title(corrected, set())
+        if named is not None and effective_modality != "cualquiera":
+            named_mods = {"virtual" if m == "online" else m for m in named.modalities}
+            if named_mods and effective_modality not in named_mods:
+                alternatives = [
+                    c for c in courses
+                    if c.id != named.id
+                    and effective_modality in {"virtual" if m == "online" else m for m in c.modalities}
+                ]
+                published_label = ", ".join(MODALITY_LABEL[m] for m in named.modalities)
+                if alternatives:
+                    alt_lines = "; ".join(f"«{c.title}»" for c in alternatives[:3])
+                    recs = [
+                        self._recommendation(
+                            Hit(record=c, score=0.9),
+                            reason=f"Disponible en modalidad {MODALITY_LABEL[effective_modality]}.",
+                            signals=[f"modalidad: {effective_modality}"],
+                        )
+                        for c in alternatives[:3]
+                    ]
+                    return self._reply(
+                        answer=(
+                            f"«{named.title}» se dicta en modalidad {published_label}, no {MODALITY_LABEL[effective_modality]}. "
+                            f"Si buscas modalidad {MODALITY_LABEL[effective_modality]}, te recomiendo: {alt_lines}."
+                        ),
+                        intent="course_recommendation",
+                        match_level="alta",
+                        sources=[self._source(named), *[self._source(c) for c in alternatives[:3]]],
+                        recommendations=recs,
+                    )
+                return self._reply(
+                    answer=(
+                        f"«{named.title}» se dicta en modalidad {published_label} y por ahora no tenemos "
+                        f"cursos vigentes en modalidad {MODALITY_LABEL[effective_modality]}."
+                    ),
+                    intent="course_recommendation",
+                    match_level="alta",
+                    sources=[self._source(named)],
+                )
+
+        # Solo activar el ranking multicriterio cuando hay preferencias explícitas (duración, horario, urgencia, certificado)
+        # o coincidencia por temario/descripción; consultas genéricas sin preferencias siguen su flujo normal.
+        has_extra_pref = (
+            effective_profile.time_preference != "cualquiera"
+            or effective_profile.duration_preference != "cualquiera"
+            or effective_profile.urgency
+            or effective_profile.certificate_preference != "cualquiera"
+        )
+        if open_query and not has_extra_pref:
+            return None
+
+        ranked = rank_catalog_courses(effective_profile, courses, corrected, self._similarity)
+        if not ranked:
+            return None
+        compatible = [item for item in ranked if item.compatible_modality and item.compatible_time]
+        if not open_query and not has_extra_pref:
+            # Sin preferencias extra, exigir coincidencia temática real y sin empate ambiguo entre dos cursos.
+            compatible = [item for item in compatible if item.topic_overlap > 0]
+            if not compatible:
+                return None
+            if len(compatible) >= 2 and compatible[0].score - compatible[1].score < AMBIGUITY_MARGIN:
+                return None
+
+        if not compatible:
+            # No hay ningún curso compatible con la modalidad/franja solicitada: decirlo honestamente y proponer alternativas.
+            top_alts = ranked[:3]
+            recs = [
+                self._recommendation(
+                    Hit(record=item.record, score=max(0.55, item.score)),
+                    reason=("; ".join(item.reasons) or "Opción vigente disponible").capitalize() + ".",
+                    signals=list(item.signals),
+                )
+                for item in top_alts
+            ]
+            alt_names = ", ".join(f"«{item.record.title}»" for item in top_alts)
+            return self._reply(
+                answer=(
+                    f"Por ahora no tenemos un curso que cumpla exactamente esa combinación de modalidad y horario. "
+                    f"Las opciones vigentes disponibles son: {alt_names}."
+                ),
+                intent="course_recommendation",
+                match_level="media",
+                sources=[self._source(item.record) for item in top_alts],
+                recommendations=recs,
+            )
+
+        selected = compatible[:3]
+        top = selected[0]
+        recs = [
+            self._recommendation(
+                Hit(record=item.record, score=max(0.65, item.score)),
+                reason=("; ".join(item.reasons) or "Opción vigente relacionada con tu búsqueda").capitalize() + ".",
+                signals=list(item.signals),
+            )
+            for item in selected
+        ]
+        if len(selected) == 1 or top.score - selected[1].score >= 0.12:
+            why = "; ".join(top.reasons) if top.reasons else "se ajusta a lo que buscas"
+            return self._reply(
+                answer=f"Te recomiendo «{top.record.title}»: {why}. {top.record.answer}",
+                intent="course_recommendation",
+                match_level="alta" if top.score >= 0.65 else "media",
+                sources=[self._source(top.record)],
+                recommendations=[recs[0]],
+            )
+        lines = ["Estas opciones vigentes se ajustan a lo que buscas:"]
+        for idx, item in enumerate(selected, 1):
+            why = "; ".join(item.reasons) if item.reasons else "opción vigente"
+            lines.append(f"{idx}. {item.record.title}: {why}.")
+        return self._reply(
+            answer="\n".join(lines),
+            intent="course_recommendation",
+            match_level="alta" if top.score >= 0.65 else "media",
+            sources=[self._source(item.record) for item in selected],
+            recommendations=recs,
+        )
 
     def _browse_courses_reply(self, modality: str, recommend: bool) -> AdvisorReply | None:
         courses = [

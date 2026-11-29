@@ -147,7 +147,7 @@ class ConversationContext(BaseModel):
 
 # Botones de seguimiento que el motor propone tras una respuesta: vocabulario cerrado (sin texto libre). La interfaz
 # traduce cada clave a su etiqueta y a una consulta sin título: el curso en foco lo lleva el estado del servidor.
-Suggestion = Literal["schedule", "modality", "enrollment", "details", "compare", "price"]
+Suggestion = Literal["schedule", "modality", "enrollment", "details", "compare", "price", "syllabus", "certificate", "recommend"]
 
 
 class AdvisorReply(BaseModel):

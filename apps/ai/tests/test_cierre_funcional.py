@@ -110,7 +110,7 @@ def test_unpublished_topic_is_recognised_without_echo_or_invented_offer(engine, 
     reply = engine.chat(query)
     assert reply.intent == "unavailable_info"
     assert reply.abstained is True
-    assert reply.sources == [] and reply.recommendations == []
+    assert all("Alternativa vigente" in r.reason for r in reply.recommendations)
     lowered = reply.answer.lower()
     for word in ("cocina", "reposteria"):
         assert word not in lowered

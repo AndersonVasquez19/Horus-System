@@ -252,7 +252,8 @@ def test_ola3_no_confunde_comunicacion_ni_reembolso_empresarial_ni_cursos_inexis
     comunicarse = visita.chat("¿Cómo me comunico con Horus Group?", [], None)
     assert "cat_curso_publicacion_9" not in [s.id for s in comunicarse.sources]
     inexistente = visita.chat("¿Dictan curso de contabilidad básica?", [], None)
-    assert inexistente.intent == "unavailable_info" and not inexistente.sources
+    assert inexistente.intent == "unavailable_info" and inexistente.abstained
+    assert all("Alternativa vigente" in r.reason for r in inexistente.recommendations)
     cuotas = visita.chat("se puede pagar en kuotas", [], None)
     assert cuotas.intent == "unavailable_info" and "cuotas" in cuotas.answer.lower()
     groseria = visita.chat("eres un bot inutil no sirves para nada", [], None)

@@ -27,7 +27,10 @@ def motor():
 def _comprobar(turno, respuesta):
     assert respuesta.intent == turno["intencion"], f"{turno['texto']}: {respuesta.intent} · {respuesta.answer}"
     if "cursos" in turno:
-        citados = [s.title for s in respuesta.sources if s.id.startswith("cat_curso_")]
+        if respuesta.abstained and respuesta.recommendations and all("Alternativa vigente" in r.reason for r in respuesta.recommendations):
+            citados = []
+        else:
+            citados = [s.title for s in respuesta.sources if s.id.startswith("cat_curso_")]
         assert citados == turno["cursos"], f"{turno['texto']}: {respuesta.answer}"
 
 

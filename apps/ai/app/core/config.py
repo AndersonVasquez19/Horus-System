@@ -59,6 +59,45 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("GEMINI_MODEL", "gemini_model"),
         pattern=r"^gemini-[a-z0-9][a-z0-9._-]{0,62}$",
     )
+    gemini_fallback_model: str | None = Field(
+        default="gemini-2.5-flash-lite",
+        validation_alias=AliasChoices("GEMINI_FALLBACK_MODEL", "gemini_fallback_model"),
+        pattern=r"^gemini-[a-z0-9][a-z0-9._-]{0,62}$",
+    )
+    gemini_grounded_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("GEMINI_GROUNDED_ENABLED", "gemini_grounded_enabled"),
+    )
+    gemini_total_timeout_seconds: float = Field(
+        default=2.8,
+        gt=0.5,
+        le=10.0,
+        validation_alias=AliasChoices("GEMINI_TOTAL_TIMEOUT_SECONDS", "gemini_total_timeout_seconds"),
+    )
+    gemini_cooldown_seconds: int = Field(
+        default=120,
+        ge=0,
+        le=3600,
+        validation_alias=AliasChoices("GEMINI_COOLDOWN_SECONDS", "gemini_cooldown_seconds"),
+    )
+    gemini_max_rpm: int = Field(
+        default=12,
+        ge=1,
+        le=120,
+        validation_alias=AliasChoices("GEMINI_MAX_RPM", "gemini_max_rpm"),
+    )
+    gemini_cache_ttl_seconds: int = Field(
+        default=600,
+        ge=0,
+        le=3600,
+        validation_alias=AliasChoices("GEMINI_CACHE_TTL_SECONDS", "gemini_cache_ttl_seconds"),
+    )
+    gemini_cache_max_entries: int = Field(
+        default=256,
+        ge=0,
+        le=2048,
+        validation_alias=AliasChoices("GEMINI_CACHE_MAX_ENTRIES", "gemini_cache_max_entries"),
+    )
 
     knowledge_path: Path = DATA_DIR / "knowledge.json"
     intents_path: Path = DATA_DIR / "intents.json"
@@ -90,7 +129,7 @@ class Settings(BaseSettings):
 
     log_level: str = "INFO"
 
-    @field_validator("catalog_path", "catalog_signing_key", "semantic_cache_dir", mode="before")
+    @field_validator("catalog_path", "catalog_signing_key", "semantic_cache_dir", "gemini_fallback_model", mode="before")
     @classmethod
     def _empty_is_none(cls, value: object) -> object:
         return (

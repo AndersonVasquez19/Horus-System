@@ -27,7 +27,7 @@ Kind = Literal[
     "ack", "yes", "no", "repeat", "confused", "laugh", "howareyou", "sorry", "empty", "help", "rude", "time", "english",
     "foreign",
 ]
-Pick = Literal["other", "first", "second", "last"]
+Pick = Literal["other", "first", "second", "third", "fourth", "last"]
 Comparative = Literal["price", "duration", "schedule"]
 
 _MAX_TOKENS = 6
@@ -70,7 +70,7 @@ _HELP = frozenset({
     "ayudenme", "ayuda", "ayuda por favor", "necesito ayuda", "necesito tu ayuda", "tengo una duda", "tengo una pregunta",
     "tengo una consulta", "una pregunta", "una consulta", "una duda", "quisiera hacer una consulta", "quiero hacer una consulta",
     "quiero hacer una pregunta", "puedo hacerte una pregunta", "te puedo hacer una pregunta", "consulta", "pregunta",
-    "info", "informes", "mas info", "quiero info", "una info", "menu", "ver menu", "opciones", "ver opciones",
+    "info", "informes", "mas info", "quiero info", "quiero informes", "una info", "menu", "ver menu", "opciones", "ver opciones",
     # Pedir «información» sin tema respondía con la ficha del primer curso que la mencionaba.
     "quiero informacion", "quisiera informacion", "necesito informacion", "deseo informacion",
     "dame informacion", "informacion porfa", "informacion por favor", "info porfa", "info por favor",
@@ -120,6 +120,10 @@ _PICKS: dict[str, Pick] = {
     "y el primero": "first", "y la primera": "first",
     "el segundo": "second", "la segunda": "second", "el segundo curso": "second", "el de abajo": "second",
     "y el segundo": "second", "y la segunda": "second",
+    "el tercero": "third", "la tercera": "third", "el tercer curso": "third",
+    "y el tercero": "third", "y la tercera": "third",
+    "el cuarto": "fourth", "la cuarta": "fourth", "el cuarto curso": "fourth",
+    "y el cuarto": "fourth", "y la cuarta": "fourth",
     "el ultimo": "last", "la ultima": "last", "el ultimo curso": "last",
     "y el ultimo": "last", "y la ultima": "last",
 }
@@ -269,6 +273,9 @@ _IDENTITY = re.compile(
     r"|\b(que|cual)\b.{0,12}\b(modelo|tecnologia|ia|inteligencia artificial)\b.{0,15}\b(usas|utilizas|eres|tienes|te impulsa)\b"
     r"|\bquien(es)?\b.{0,6}\b(te|lo)\b.{0,4}\b(creo|crearon|hizo|hicieron|programo|programaron|desarrollo|desarrollaron|diseno|disenaron|construyo)\b"
     r"|\b(tu|su)\s+(creador|creadores|programador|desarrollador)\b|\bcomo (estas hecho|te hicieron|fuiste creado|fuiste hecho)\b"
+    r"|\b(?:en que te diferencias|diferencias? (?:con|entre|de)|te diferencias de|eres mejor que|comparado con)\b.{0,25}"
+    r"\b(?:chatgpt|chat gpt|gpt|openai|gemini|copilot|otros? bots?|una ia)\b"
+    r"|\bque pasa si no sabes\b|\bsi no sabes (?:una |la )?respuesta\b|\bque haces (?:cuando|si) no sabes\b"
 )
 # Datos institucionales que la web no publica: se dice con honestidad en vez de una respuesta genérica.
 _UNPUBLISHED_FACT = re.compile(
@@ -412,19 +419,23 @@ def asks_how_to_enroll(message: str) -> bool:
     normalized = normalize(message)
     return _HOW_TO_ENROLL.match(normalized) is not None or _ENROLL_STEPS.search(normalized) is not None
 
-# Comparar cursos: «compáralos», «¿cuál es más corto?», «¿cuál es mejor, redes u ofimática?».
+# Comparar cursos: «compáralos», «¿cuál es más corto?», «¿cuál empieza primero?», «¿cuál es mejor, redes u ofimática?».
 _COMPARE = re.compile(
     r"\b(comparalos|comparalas|compararlos|comparame|comparar|compara|comparacion|diferencias?|en que se diferencian|"
     r"cual es (?:el |la )?mas (?:corto|corta|largo|larga)|el mas (?:corto|largo)|mas cort[oa]s?|mas larg[oa]s?|"
+    r"cual (?:curso )?(?:empieza|inicia|comienza) (?:primero|antes)|"
+    r"(?:empieza|inicia|comienza) primero|mas proximo a (?:iniciar|empezar)|"
     r"cual (?:es|seria) (?:el )?mejor|cual conviene mas|cual me conviene mas)\b"
 )
 
 
 def comparison_kind(message: str) -> str | None:
-    """'duration' para «más corto/largo», 'general' para comparar o «mejor», None si no compara."""
+    """'start_date' para «empieza primero», 'duration' para «más corto/largo», 'general' para comparar, None si no."""
     normalized = normalize(message)
     if not _COMPARE.search(normalized):
         return None
+    if re.search(r"\b(?:empieza|inicia|comienza)\s+(?:primero|antes)\b|\bmas proximo a (?:iniciar|empezar)\b", normalized):
+        return "start_date"
     return "duration" if re.search(r"\b(cort[oa]s?|larg[oa]s?)\b", normalized) else "general"
 
 
@@ -541,7 +552,10 @@ def is_unpublished_fact(message: str) -> bool:
     return bool(_UNPUBLISHED_FACT.search(normalized))
 
 
-_MATH = re.compile(r"^\s*(cuanto es|cuanto da|cuanto son|calcula|resuelve)?\s*\d+(\s*[-+*/x×÷]\s*\d+)+\s*$")
+_MATH = re.compile(
+    r"^\s*(?:(?:dime|sabes|me dices|oye)\s+)?(?:cuanto es|cuanto da|cuanto son|calcula|resuelve)?\s*"
+    r"\d+(?:\s*(?:[-+*/x×÷]|por|mas|menos|entre|dividido(?:\s+entre)?)\s*\d+)+\s*$"
+)
 
 
 _CREATIVE = re.compile(
@@ -749,14 +763,81 @@ def asks_public_job_validity(message: str) -> bool:
 
 # Devoluciones, reembolsos y anulación de matrícula educativa (prevalecen sobre matrícula o clase perdida).
 _REFUND = re.compile(
-    r"\b(?:devolucion(?:es)?|reembols\w*|devuelv\w*|reintegr\w*)\b"
+    r"\b(?:devolucion(?:es)?|reembols\w*|devuelv\w*|devolver|reintegr\w*)\b"
     r"|\b(?:anular|cancelar|desistir|retirar\w*)\b.{0,25}\b(?:matricul\w*|inscripcion\w*|curso)\b"
     r"|\barrepent\w*\b.{0,25}\b(?:inscrib\w*|matricul\w*)\b"
 )
 
+_EQUIPMENT_WARRANTY = re.compile(
+    r"\bgarantia\w*\b.{0,35}\b(?:equipos?|productos?|camaras?|hardware|repuestos?|computo|redes|tecnolog\w*)\b"
+    r"|\b(?:equipos?|productos?|hardware|repuestos?)\b.{0,35}\bgarantia\w*\b"
+    r"|\bcambio directo\b|\bfallas? de fabrica\b|\bdefectos? de fabrica\b"
+)
+
+_PRICE_CONFIRM = re.compile(
+    r"\b(?:me dijeron|es verdad|es cierto|confirmas?|confirman|cuesta|vale|cobran)\b.{0,45}\b\d+(?:[.,]\d+)?\s*(?:soles?|s/|dolares?|usd)\b"
+    r"|\b\d+(?:[.,]\d+)?\s*(?:soles?|s/|dolares?|usd)\b.{0,35}\b(?:confirmas?|confirman|es verdad|es cierto|cuesta|vale)\b"
+)
+
+_JOB_GUARANTEE = re.compile(
+    r"\b(?:gano seguro|asegura(?:n)?|garantiza(?:n)?)\b.{0,30}\b(?:plaza|puesto|trabajo|concurso|vacante|empleo)\b"
+    r"|\b(?:con el certificado|con eso)\b.{0,20}\b(?:gano|aseguro|garantizo)\b"
+)
+
+_WHY_CHOOSE = re.compile(
+    r"\bpor que (?:elegirlos|elegir a horus|estudiar con ustedes|estudiar en horus|escogerlos|los elijo|elegir horus|ustedes y no)\b"
+    r"|\bque los diferencia de otras?\b"
+)
+
+_OTHER_COURSE_FILTER = re.compile(
+    r"\b(?:el otro|la otra|otro curso|otros cursos)\b.{0,35}\b(?:presencial|virtual|online|semipresencial|hibrido|en persona|desde casa|desde mi casa)\b"
+)
+
+_COURSE_NEGATION = re.compile(
+    r"\b(?:no quiero|no me interesa|aparte de|menos|salvo|excepto|que no sea)\s+(?:el curso de |el de |la de )?([a-z0-9ñ]+(?:\s+[a-z0-9ñ]+){0,2})"
+)
+
+
+def asks_equipment_warranty(message: str) -> bool:
+    return _EQUIPMENT_WARRANTY.search(normalize(message)) is not None
+
+
+def asks_response_time(message: str) -> bool:
+    norm = normalize(message)
+    if re.search(r"\b(?:reclamo|reclamaciones|queja|indecopi|devolucion|reembolso|pedido|compra|certificado)\b", norm):
+        return False
+    return bool(re.search(
+        r"\b(?:en cuanto tiempo|cuanto tiempo|cuanto demoran|cuanto tardan)\b.{0,25}\b(?:responden|contestan|atienden|dan respuesta|una consulta)\b"
+        r"|\b(?:tiempo|plazo) de respuesta\b",
+        norm,
+    ))
+
+
+def asks_price_confirmation(message: str) -> bool:
+    return _PRICE_CONFIRM.search(normalize(message)) is not None
+
+
+def asks_job_guarantee(message: str) -> bool:
+    return _JOB_GUARANTEE.search(normalize(message)) is not None
+
+
+def asks_why_choose(message: str) -> bool:
+    return _WHY_CHOOSE.search(normalize(message)) is not None
+
+
+def asks_other_with_filter(message: str) -> bool:
+    return _OTHER_COURSE_FILTER.search(normalize(message)) is not None
+
+
+def rejected_course_phrase(message: str) -> str | None:
+    match = _COURSE_NEGATION.search(normalize(message))
+    return match.group(1).strip() if match else None
+
 
 def asks_refund(message: str) -> bool:
     normalized = normalize(message)
+    if asks_equipment_warranty(message):
+        return False
     # «Necesito factura porque mi empresa me va a reembolsar el curso»: pide comprobante, no devolución a Horus.
     if re.search(r"\b(?:factura|boleta|comprobante)\b", normalized) and re.search(
         r"\b(?:empresa|trabajo|empleador|oficina)\b.{0,35}\breembols\w*", normalized
@@ -800,8 +881,9 @@ def asks_discarded_service(message: str) -> bool:
 
 # Qué se hace con la información que envía el visitante: la política de privacidad publicada.
 _PRIVACY = re.compile(
-    r"\bque (?:van a hacer|hacen|haran|hara) con (?:mi|mis|la|las|los|esa|esos) (?:informacion|datos)\b"
-    r"|\b(?:protegen|comparten|venden|usan|cuidan) (?:mi|mis|la|las|los) (?:informacion|datos)\b"
+    r"\bque (?:van a hacer|hacen|haces|haran|haras|hara) con (?:mi|mis|la|las|los|esa|esos) (?:informacion|datos(?:\s+personales)?)\b"
+    r"|\b(?:guardas|guardan|almacenas|almacenan|protegen|proteges|comparten|compartes|venden|vendes|usan|usas|cuidan|cuidas|tratan|manejan)\b.{0,12}"
+    r"\b(?:mi|mis|la|las|los|sus)?\s*(?:informacion(?:\s+personal)?|datos(?:\s+personales)?)\b"
 )
 
 
@@ -878,21 +960,68 @@ def extract_schedule_preferences(message: str) -> tuple[set[str], set[str]]:
     """Extrae días y franja horaria ('manana'|'tarde'|'noche') mencionados explícitamente (sin saludos)."""
     normalized = re.sub(r"\b(?:buenos\s+dias|buenas\s+tardes|buenas\s+noches|buen\s+dia)\b", " ", normalize(message))
     days = {canon for word, canon in _DAYS_MAP.items() if re.search(rf"\b{word}\b", normalized)}
+    if re.search(r"\bfin(?:es)? de semana\b", normalized):
+        days |= {"sabado", "domingo"}
     slots: set[str] = set()
-    if re.search(r"\b(?:en la manana|por la manana|mananas)\b", normalized):
+    if re.search(r"\b(?:en la ma[nñ]ana|en las ma[nñ]anas|por la ma[nñ]ana|por las ma[nñ]anas|ma[nñ]anas)\b", normalized):
         slots.add("manana")
     if re.search(r"\b(?:en la tarde|en las tardes|por la tarde|por las tardes|tardes|2 a 5|14:00|15:00|16:00)\b", normalized):
         slots.add("tarde")
-    if re.search(r"\b(?:en la noche|por la noche|noches|19:00|20:00|21:00)\b", normalized):
+    if re.search(r"\b(?:en la noche|en las noches|por la noche|por las noches|noches|19:00|20:00|21:00)\b", normalized):
         slots.add("noche")
     return days, slots
+
+
+_AFTER_HOUR_RE = re.compile(
+    r"\b(?:trabajo hasta las?|salgo a las?|libre (?:despues de las?|desde las?|a partir de las?)|despues de las?)\s*(\d{1,2})(?::\d{2})?\s*(am|pm)?\b"
+)
+
+
+def extract_after_hour(message: str) -> int | None:
+    """Si el visitante indica disponibilidad a partir de cierta hora («trabajo hasta las 5»), devuelve hora 24h."""
+    match = _AFTER_HOUR_RE.search(normalize(message))
+    if match is None:
+        return None
+    hour = int(match.group(1))
+    meridiem = match.group(2)
+    if meridiem == "pm" and hour < 12:
+        return hour + 12
+    if meridiem == "am":
+        return 0 if hour == 12 else hour
+    if 1 <= hour <= 9:
+        return hour + 12
+    return hour if hour <= 23 else None
+
+
+def schedule_start_hour(schedule: str | None) -> int | None:
+    """Hora de inicio en formato 24h de un `record.schedule` publicado, o None si no se puede leer."""
+    if not schedule:
+        return None
+    norm = re.sub(r"\b([ap])\.?\s*m\b", r"\1m", normalize(schedule))
+    match = _HOUR_RANGE_RE.search(norm)
+    if match is None:
+        return None
+    start_hour = int(match.group(1))
+    meridiem = match.group(2) or match.group(3)
+    if meridiem == "pm" and start_hour < 12:
+        start_hour += 12
+    elif meridiem == "am" and start_hour == 12:
+        start_hour = 0
+    return start_hour
+
+
+def schedule_has_days(schedule: str | None) -> bool:
+    if not schedule:
+        return False
+    norm = normalize(schedule)
+    return any(re.search(rf"\b{d}s?\b", norm) for d in _DAYS_MAP)
 
 
 def schedule_matches_preferences(schedule: str | None, days: set[str], slots: set[str]) -> bool:
     """Comprueba estrictamente contra el texto literal `record.schedule` (formatos 12h y 24h; cero horarios inventados)."""
     if not schedule or (not days and not slots):
         return False
-    norm = re.sub(r"\b([ap])\.\s*m\.?", r"\1m", normalize(schedule))
+    norm = re.sub(r"\b([ap])\.?\s*m\b", r"\1m", normalize(schedule))
     if days and not any(re.search(rf"\b{d}s?\b", norm) for d in days):
         return False
     if slots:
@@ -1035,10 +1164,11 @@ OFF_TOPIC_REPLY = (
     "¿Por dónde empezamos?",
 )
 IDENTITY_REPLY = (
-    "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la "
-    "información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo "
-    "solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te "
-    "derivo a un asesor."
+    "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, "
+    "no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de "
+    "Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre "
+    "fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: "
+    "si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp."
 )
 UNPUBLISHED_FACT_REPLY = (
     "No tengo ese dato en la información oficial de Horus Group, así que prefiero no darte una respuesta inexacta. "

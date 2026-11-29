@@ -17,6 +17,7 @@ _SPACES = re.compile(r"\s+")
 # Abreviaturas frecuentes en consultas reales en Perú (expansión determinista antes de tokenizar).
 _SLANG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bq\b(?!\s+tal\b)"), "que"),
+    (re.compile(r"\bd\b(?=\s+(?:mate|matematica|comu|comunicacion|ccss|ciencias|atencion|atension|curso|cursos|clase|clases|horario|horarios)\b)"), "de"),
     *tuple(
         (re.compile(rf"\b{re.escape(k)}\b"), v)
         for k, v in (
@@ -29,6 +30,11 @@ _SLANG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
             ("dscto", "descuento"),
             ("certi", "certificado"),
             ("ubi", "ubicacion"),
+            ("dnd", "donde"),
+            ("sta", "esta"),
+            ("mate", "matematica"),
+            ("comu", "comunicacion"),
+            ("ccss", "ciencias sociales"),
             ("xq", "porque"),
             ("pq", "porque"),
             ("tmb", "tambien"),
@@ -66,6 +72,7 @@ _SLANG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
             ("kien", "quien"),
             ("kienes", "quienes"),
             ("keda", "queda"),
+            ("kedan", "quedan"),
             ("kon", "con"),
             ("kurso", "curso"),
             ("kursos", "cursos"),
@@ -274,6 +281,7 @@ NEVER_CORRECT = frozenset({
     "mejor", "peor", "examen", "examenes", "quejarme", "cuotas", "cuota", "financiamiento", "gratuitos",
     "tarea", "tareas",  # «mi tarea de matemáticas» no es «tarjeta»
     "pasado", "pasada",  # «el año pasado» no es «pagado»
+    "primero", "antes",  # «¿cuál empieza primero?» no es «primera»
 })
 
 

@@ -240,7 +240,7 @@ def test_enrollment_uses_official_whatsapp_without_collecting_personal_data(quer
 )
 def test_unrelated_queries_do_not_force_recommendations(query):
     reply = make_engine().chat(query)
-    assert not reply.recommendations
+    assert all("Alternativa vigente" in r.reason for r in reply.recommendations)
     assert reply.abstained or reply.needs_clarification
 
 
@@ -248,7 +248,8 @@ def test_current_query_does_not_inherit_a_previous_recommendation_interest():
     reply = make_engine().chat(
         "Quiero aprender cocina marciana", [HistoryItem(role="user", content="Python")]
     )
-    assert not reply.recommendations
+    assert reply.abstained
+    assert all("Alternativa vigente" in r.reason for r in reply.recommendations)
 
 
 def test_recommend_endpoint_uses_same_current_query_understanding():
@@ -276,7 +277,7 @@ def test_public_php_contract_fixture_is_produced_by_the_current_python_engine():
 )
 def test_requested_kind_and_modality_cannot_be_invented(query):
     reply = make_engine().chat(query)
-    assert not reply.recommendations
+    assert all("Alternativa vigente" in r.reason for r in reply.recommendations)
 
 
 @pytest.mark.parametrize(

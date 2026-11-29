@@ -73,6 +73,17 @@ def certification_line(text: str) -> str:
     return text.strip().rstrip(".")
 
 
+def extract_syllabus(details: str | None) -> str | None:
+    """Extrae únicamente el bloque «Temario: ...» sin arrastrar texto previo de inscripción."""
+    if not details:
+        return None
+    match = re.search(r"(?:^|\s)(Temario:\s*.+)$", details.strip(), re.IGNORECASE | re.DOTALL)
+    if match is None:
+        return None
+    cleaned = " ".join(match.group(1).split()).strip()
+    return cleaned if len(cleaned) >= 12 else None
+
+
 class CatalogError(RuntimeError):
     """El catálogo no existe, no es válido o su firma no coincide."""
 
@@ -202,6 +213,8 @@ def to_records(catalog: PublicCatalog, now: datetime) -> tuple[list[KnowledgeRec
                 duration=item.duration_text if status == "verified" else None,
                 schedule=item.schedule_text if status == "verified" else None,
                 start_text=long_date(item.start_date) if status == "verified" and item.start_date else None,
+                start_date=item.start_date if status == "verified" and item.start_date else None,
+                syllabus=extract_syllabus(item.details) if status == "verified" else None,
                 certification=(
                     certification_line(item.certification_text)
                     if status == "verified" and item.certification_text else None

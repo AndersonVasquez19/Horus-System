@@ -35,7 +35,7 @@ INICIO_Y_HORARIO = "«Ofimática para oficinas»: inicia el 5 de diciembre de 20
 SOLO_INICIO = "«Ofimática para oficinas»: inicia el 5 de diciembre de 2026."
 CERTIFICACION = "«Ofimática para oficinas»: certificación: Certificado digital a nombre de Horus Group."
 DURACION = "«Ofimática para oficinas»: dura 8 semanas."
-TEMARIO = "Ofimática para oficinas: Inscripción por WhatsApp oficial. Temario: Excel básico, tablas dinámicas y Word profesional."
+TEMARIO = "Ofimática para oficinas: Temario: Excel básico, tablas dinámicas y Word profesional."
 RESPUESTA_COMPLETA = (
     "Ofimática para oficinas: Aprende Excel y Word para el trabajo diario. Modalidad: virtual. Duración: 8 semanas. "
     "Inicio: 5 de diciembre de 2026. Horario: sábados de 9 a 12. "

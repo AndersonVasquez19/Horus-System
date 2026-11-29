@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -145,6 +146,8 @@ class KnowledgeRecord(BaseModel):
     duration: str | None = Field(default=None, max_length=200)
     schedule: str | None = Field(default=None, max_length=200)
     start_text: str | None = Field(default=None, max_length=60, description="Fecha de inicio en palabras (catálogo).")
+    start_date: date | None = Field(default=None, description="Fecha de inicio ISO (catálogo) para ordenar.")
+    syllabus: str | None = Field(default=None, max_length=1500, description="Temario limpio publicado (catálogo).")
     certification: str | None = Field(default=None, max_length=200)
     public_price: str | None = Field(
         default=None, max_length=300, description="Solo precio público autorizado."

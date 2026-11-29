@@ -157,7 +157,8 @@ def test_primera_respuesta_de_un_curso_propone_horario_modalidad_matricula_y_com
 def test_tras_los_detalles_ya_no_propone_lo_que_se_acaba_de_decir(engine):
     reply = _por_estado(engine, OFIMATICA, "sí")
     assert "Horario" in reply.answer and "Modalidad" in reply.answer
-    assert reply.suggestions == ["enrollment", "compare"]
+    assert "schedule" not in reply.suggestions and "modality" not in reply.suggestions
+    assert "enrollment" in reply.suggestions and "compare" in reply.suggestions
 
 
 def test_la_lista_de_cursos_propone_comparar(engine):
@@ -175,7 +176,7 @@ def test_sin_foco_o_en_cortesia_cerrada_no_hay_botones(engine, dialogo):
 
 
 def test_las_sugerencias_son_claves_cerradas_y_no_pasan_de_cuatro(engine):
-    permitidas = {"schedule", "modality", "enrollment", "details", "compare", "price"}
+    permitidas = {"schedule", "modality", "enrollment", "details", "compare", "price", "syllabus", "certificate", "recommend"}
     for dialogo in ((OFIMATICA,), (OFIMATICA, "sí"), ("Qué cursos tienen", "el primero"), ("Qué cursos tienen", "la segunda", "¿y el horario?")):
         sugerencias = _por_estado(engine, *dialogo).suggestions
         assert set(sugerencias) <= permitidas and len(sugerencias) <= 4 and len(set(sugerencias)) == len(sugerencias)
@@ -388,11 +389,13 @@ def test_conversaciones_de_la_auditoria(auditoria, conversacion, esperado):
 
 
 def test_mas_corto_y_mas_largo_ordenan_por_duracion(auditoria):
-    """Producción (25/11/2026): «¿cuál es más corto?» listaba las duraciones en el orden del catálogo."""
+    """Producción (25/11/2026) y Ronda 2 (#116): indica explícitamente el ganador y ordena por duración."""
     corto = auditoria.chat("¿cuál es el más corto?").answer.split("\n")
     largo = auditoria.chat("¿cuál es el más largo?").answer.split("\n")
-    assert [linea.split("»")[0] for linea in corto] == ["«Comunicacion", "«Redes para principiantes", "«Ofimática para oficinas"]
-    assert [linea.split("»")[0] for linea in largo] == ["«Ofimática para oficinas", "«Redes para principiantes", "«Comunicacion"]
+    assert corto[0] == "El curso más corto es «Comunicacion» (2 semanas)."
+    assert [linea.split("»")[0] for linea in corto[1:]] == ["«Comunicacion", "«Redes para principiantes", "«Ofimática para oficinas"]
+    assert largo[0] == "El curso más largo es «Ofimática para oficinas» (8 semanas)."
+    assert [linea.split("»")[0] for linea in largo[1:]] == ["«Ofimática para oficinas", "«Redes para principiantes", "«Comunicacion"]
 
 
 @pytest.mark.parametrize("pregunta", ["¿Cómo puedo matricularme?", "¿cómo me inscribo?", "como me matriculo en un curso"])
@@ -413,7 +416,9 @@ def test_querer_matricularse_o_nombrar_un_curso_sigue_yendo_al_whatsapp(auditori
 def test_mas_largo_tras_mas_corto_compara_todo_el_catalogo(auditoria):
     """Producción (25/11/2026): tras «¿cuál es más corto?», «¿cuál es el más largo?» mostraba solo los 2 cursos en foco."""
     reply = _por_estado(auditoria, "¿cuál es más corto?", "¿cuál es el más largo?")
-    assert len(reply.answer.split("\n")) == 3, reply.answer
+    lineas = reply.answer.split("\n")
+    assert lineas[0] == "El curso más largo es «Ofimática para oficinas» (8 semanas)."
+    assert len(lineas[1:]) == 3, reply.answer
 
 
 def test_duracion_en_dias_solo_compara_unidades_de_calendario():

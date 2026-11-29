@@ -241,7 +241,8 @@ def test_recommendations_do_not_import_interests_from_previous_turns():
         "Recomiendame zoologia de cometas",
         history=[HistoryItem(role="user", content="Recomiendame administracion de redes")],
     )
-    assert reply.recommendations == []
+    assert reply.abstained
+    assert all("Alternativa vigente" in r.reason for r in reply.recommendations)
 
 
 def test_signed_catalog_does_not_recommend_legacy_offerings_outside_its_publications():

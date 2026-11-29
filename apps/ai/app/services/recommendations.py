@@ -7,11 +7,13 @@ cubre el tema, se dice explícitamente y la orientación general queda separada 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Literal
 
-from app.core.text import contains_phrase, normalize
+from app.core.text import contains_phrase, content_tokens, normalize
 from app.schemas.chat import AdvisorReply, MatchLevel, Recommendation, SourceRef
 from app.schemas.knowledge import KnowledgeRecord
 from app.services.contact import PublicContact
@@ -47,6 +49,83 @@ TOPIC_LABELS = {
 }
 
 
+TimePref = Literal["manana", "tarde", "noche", "fin_de_semana", "cualquiera"]
+DurationPref = Literal["corto", "largo", "cualquiera"]
+CertPref = Literal["fisico", "digital", "cualquiera"]
+
+_TIME_MORNING_RE = re.compile(r"\b(?:en las? ma[nñ]anas?|por las? ma[nñ]anas?|de ma[nñ]ana|turno ma[nñ]ana)\b")
+_TIME_AFTERNOON_RE = re.compile(r"\b(?:en las? tardes?|por las? tardes?|de tarde|turno tarde|tardes libres)\b")
+_TIME_NIGHT_RE = re.compile(r"\b(?:en las? noches?|por las? noches?|de noche|turno noche|despues de las? [6789]|nocturno)\b")
+_TIME_WEEKEND_RE = re.compile(r"\b(?:fin(?:es)? de semana|s[aá]bados?|domingos?)\b")
+_DURATION_SHORT_RE = re.compile(
+    r"\b(?:cort[oa]s?|r[aá]pid[oa]s?|breve|breves|poco tiempo|pocas semanas|intensiv[oa]s?|de 1 a 3 semanas|2 semanas)\b"
+)
+_DURATION_LONG_RE = re.compile(
+    r"\b(?:larg[oa]s?|complet[oa]s?|extens[oa]s?|profund[oa]s?|varias semanas|m[aá]s duraci[oó]n|m[aá]s largo)\b"
+)
+_URGENCY_RE = re.compile(
+    r"\b(?:empiece pronto|inicie pronto|empiece ya|lo antes posible|cuanto antes|m[aá]s pr[oó]ximo|empiece primero|pronto|urgente)\b"
+)
+_CERT_PHYSICAL_RE = re.compile(r"\b(?:certificado f[ií]sico|f[ií]sico|impreso|en papel)\b")
+_CERT_DIGITAL_RE = re.compile(r"\b(?:certificado digital|digital|en pdf)\b")
+_DURATION_NUM_RE = re.compile(r"\b(\d+(?:[.,]\d+)?)\s*(semanas?|mes(?:es)?|d[ií]as?|horas?)\b", re.IGNORECASE)
+_HOUR_START_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)", re.IGNORECASE)
+
+_CATALOG_GENERIC_TOKENS = frozenset({
+    "curso", "cursos", "capacitacion", "capacitaciones", "taller", "talleres", "programa", "programas",
+    "quiero", "busco", "necesito", "recomienda", "recomiendame", "recomiendan", "estudiar", "aprender",
+    "llevar", "algo", "poco", "tiempo", "mejorar", "virtual", "presencial", "online", "semipresencial",
+    "tarde", "tardes", "manana", "mananas", "noche", "noches", "corto", "corta", "rapido", "rapida",
+    "largo", "larga", "semana", "semanas", "certificado", "fisico", "digital", "pronto", "horario",
+    "modalidad", "horus", "group", "libre", "libres", "disponible", "disponibles", "bueno", "mejor",
+})
+
+
+def duration_weeks(duration_text: str | None) -> float | None:
+    """Convierte una duración publicada («2 semanas», «1 mes», «20 horas») a semanas comparables."""
+    if not duration_text:
+        return None
+    match = _DURATION_NUM_RE.search(normalize(duration_text))
+    if not match:
+        return None
+    value = float(match.group(1).replace(",", "."))
+    unit = match.group(2).lower()
+    if unit.startswith("semana"):
+        return value
+    if unit.startswith("mes"):
+        return value * 4.0
+    if unit.startswith("dia"):
+        return value / 7.0
+    if unit.startswith("hora"):
+        return value / 10.0
+    return None
+
+
+def schedule_periods(schedule_text: str | None) -> set[str]:
+    """Deduce la franja horaria verificada a partir del horario publicado de un curso."""
+    if not schedule_text:
+        return set()
+    norm = normalize(schedule_text)
+    periods: set[str] = set()
+    if re.search(r"\b(?:sabado|sabados|domingo|domingos|fin de semana)\b", norm):
+        periods.add("fin_de_semana")
+    match = _HOUR_START_RE.search(norm)
+    if match:
+        hour = int(match.group(1))
+        meridiem = re.sub(r"[^a-z]", "", match.group(3).lower())
+        if meridiem == "pm" and 1 <= hour < 12:
+            hour += 12
+        elif meridiem == "am" and hour == 12:
+            hour = 0
+        if hour < 12:
+            periods.add("manana")
+        elif hour < 18:
+            periods.add("tarde")
+        else:
+            periods.add("noche")
+    return periods
+
+
 @dataclass
 class Profile:
     topics: set[str] = field(default_factory=set)
@@ -56,6 +135,10 @@ class Profile:
     goal: Goal = "unknown"
     text: str = ""
     objectives: set[str] = field(default_factory=set)
+    time_preference: TimePref = "cualquiera"
+    duration_preference: DurationPref = "cualquiera"
+    urgency: bool = False
+    certificate_preference: CertPref = "cualquiera"
 
     def specific_topics(self, generic: set[str]) -> set[str]:
         return self.topics - generic
@@ -74,7 +157,24 @@ class Profile:
             self.goal = older.goal
         if not self.objectives:
             self.objectives = set(older.objectives)
+        if self.time_preference == "cualquiera":
+            self.time_preference = older.time_preference
+        if self.duration_preference == "cualquiera":
+            self.duration_preference = older.duration_preference
+        if not self.urgency:
+            self.urgency = older.urgency
+        if self.certificate_preference == "cualquiera":
+            self.certificate_preference = older.certificate_preference
         self.text = f"{older.text} {self.text}".strip()
+
+    def has_catalog_preferences(self) -> bool:
+        return (
+            self.modality != "cualquiera"
+            or self.time_preference != "cualquiera"
+            or self.duration_preference != "cualquiera"
+            or self.urgency
+            or self.certificate_preference != "cualquiera"
+        )
 
 
 def _match_lexicon(normalized: str, lexicon: dict[str, list[str]]) -> list[str]:
@@ -106,6 +206,24 @@ def extract_profile(text: str, kb: KnowledgeBase) -> Profile:
         for name, rule in rules.objective_lexicon.items()
         if any(contains_phrase(normalized, p) for p in rule.patterns)
     }
+    if _TIME_WEEKEND_RE.search(normalized):
+        profile.time_preference = "fin_de_semana"
+    elif _TIME_NIGHT_RE.search(normalized):
+        profile.time_preference = "noche"
+    elif _TIME_AFTERNOON_RE.search(normalized):
+        profile.time_preference = "tarde"
+    elif _TIME_MORNING_RE.search(normalized):
+        profile.time_preference = "manana"
+    if _DURATION_SHORT_RE.search(normalized):
+        profile.duration_preference = "corto"
+    elif _DURATION_LONG_RE.search(normalized):
+        profile.duration_preference = "largo"
+    if _URGENCY_RE.search(normalized):
+        profile.urgency = True
+    if _CERT_PHYSICAL_RE.search(normalized):
+        profile.certificate_preference = "fisico"
+    elif _CERT_DIGITAL_RE.search(normalized):
+        profile.certificate_preference = "digital"
     learn = _cue_count(normalized, rules.recommendation_cues.learn)
     service = _cue_count(normalized, rules.recommendation_cues.service)
     if profile.level != "desconocido":
@@ -179,6 +297,158 @@ MODALITY_LABEL = {
     "virtual": "virtual",
     "semipresencial": "semipresencial",
 }
+
+
+@dataclass(frozen=True)
+class CatalogRecommendation:
+    """Resultado explicable del recomendador multicriterio sobre cursos vigentes del catálogo."""
+
+    record: KnowledgeRecord
+    score: float
+    reasons: tuple[str, ...]
+    signals: tuple[str, ...]
+    compatible_modality: bool = True
+    compatible_time: bool = True
+    topic_overlap: int = 0
+
+
+def rank_catalog_courses(
+    profile: Profile,
+    courses: list[KnowledgeRecord],
+    query: str,
+    similarity: SimilarityFn | None = None,
+) -> list[CatalogRecommendation]:
+    """Puntúa cursos vigentes del catálogo usando temario, modalidad, horario, duración, inicio y certificado."""
+    candidates = [c for c in courses if c.status == "verified" and c.kind == "course"]
+    if not candidates:
+        return []
+
+    sims = similarity(query, {c.id for c in candidates}) if similarity is not None else {}
+    asked_tokens = {
+        t for t in content_tokens(query) if t not in _CATALOG_GENERIC_TOKENS and len(t) >= 3
+    }
+    weeks_map = {c.id: duration_weeks(c.duration) for c in candidates}
+    known_weeks = [w for w in weeks_map.values() if w is not None]
+    min_weeks = min(known_weeks) if known_weeks else None
+    max_weeks = max(known_weeks) if known_weeks else None
+    known_starts = [c.start_date for c in candidates if c.start_date is not None]
+    earliest_start = min(known_starts) if known_starts else None
+
+    ranked: list[CatalogRecommendation] = []
+    for rec in candidates:
+        score = 0.25 + 0.35 * sims.get(rec.id, 0.0)
+        reasons: list[str] = []
+        signals: list[str] = []
+        compatible_modality = True
+        compatible_time = True
+
+        title_tokens = {t for t in content_tokens(rec.title) if len(t) >= 3}
+        body_tokens = {
+            t
+            for t in content_tokens(" ".join(filter(None, [rec.description, rec.syllabus, *rec.keywords])))
+            if len(t) >= 3
+        }
+        title_overlap = len(asked_tokens & title_tokens)
+        body_overlap = len(asked_tokens & body_tokens)
+        topic_overlap = title_overlap * 2 + body_overlap
+        if title_overlap:
+            score += min(0.45, 0.28 * title_overlap)
+            reasons.append("coincide directamente con el tema que buscas")
+            signals.append("tema: título")
+        elif body_overlap:
+            score += min(0.35, 0.16 * body_overlap)
+            if rec.syllabus and (asked_tokens & set(content_tokens(rec.syllabus))):
+                reasons.append("su temario cubre lo que buscas")
+                signals.append("tema: temario")
+            else:
+                reasons.append("se relaciona con el tema que buscas")
+                signals.append("tema: descripción")
+
+        offered_mod = {"virtual" if m == "online" else m for m in rec.modalities}
+        if profile.modality != "cualquiera":
+            if profile.modality in offered_mod:
+                score += 0.30
+                reasons.append(f"es en modalidad {MODALITY_LABEL[profile.modality]}")
+                signals.append(f"modalidad: {profile.modality}")
+            else:
+                score -= 0.35
+                compatible_modality = False
+
+        if profile.time_preference != "cualquiera":
+            periods = schedule_periods(rec.schedule)
+            if profile.time_preference in periods:
+                score += 0.20
+                if rec.schedule:
+                    reasons.append(f"tiene horario {rec.schedule}")
+                signals.append(f"franja: {profile.time_preference}")
+            elif periods:
+                score -= 0.25
+                compatible_time = False
+
+        rec_weeks = weeks_map.get(rec.id)
+        if profile.duration_preference == "corto" and rec_weeks is not None and min_weeks is not None:
+            if rec_weeks == min_weeks:
+                score += 0.20
+                reasons.append(f"es el más corto ({rec.duration})")
+                signals.append("duración: corto")
+            elif rec_weeks <= min_weeks * 1.5:
+                score += 0.08
+                reasons.append(f"duración de {rec.duration}")
+        elif (
+            profile.duration_preference == "largo"
+            and rec_weeks is not None
+            and max_weeks is not None
+            and rec_weeks == max_weeks
+        ):
+            score += 0.20
+            reasons.append(f"es el más extenso ({rec.duration})")
+            signals.append("duración: largo")
+
+        if profile.urgency and rec.start_date is not None and earliest_start is not None:
+            if rec.start_date == earliest_start:
+                score += 0.20
+                reasons.append(f"es el próximo en iniciar ({rec.start_text})")
+                signals.append("inicio: próximo")
+            else:
+                score += 0.05
+
+        if profile.certificate_preference != "cualquiera" and rec.certification:
+            cert_norm = normalize(rec.certification)
+            if profile.certificate_preference in cert_norm:
+                score += 0.12
+                reasons.append(f"incluye {rec.certification.lower()}")
+                signals.append(f"certificado: {profile.certificate_preference}")
+
+        if not reasons:
+            if rec.modalities and rec.duration:
+                mods = ", ".join(MODALITY_LABEL[m] for m in rec.modalities)
+                reasons.append(f"modalidad {mods}, duración de {rec.duration}")
+            elif rec.modalities:
+                mods = ", ".join(MODALITY_LABEL[m] for m in rec.modalities)
+                reasons.append(f"modalidad {mods}")
+
+        ranked.append(
+            CatalogRecommendation(
+                record=rec,
+                score=round(max(0.0, min(1.0, score)), 4),
+                reasons=tuple(reasons),
+                signals=tuple(signals),
+                compatible_modality=compatible_modality,
+                compatible_time=compatible_time,
+                topic_overlap=topic_overlap,
+            )
+        )
+
+    ranked.sort(
+        key=lambda item: (
+            not item.compatible_modality,
+            not item.compatible_time,
+            -item.score,
+            item.record.start_date or date.max,
+            item.record.id,
+        )
+    )
+    return ranked
 
 
 class Recommender:
