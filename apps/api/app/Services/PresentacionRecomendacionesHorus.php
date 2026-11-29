@@ -31,7 +31,7 @@ class PresentacionRecomendacionesHorus
     ) {}
 
     /**
-     * @param  array{respuesta: string, intent: string|null, fuente: string, recomendaciones?: list<array{id: string, title: string, url_path: string|null}>, enlaces?: list<string>, sugerencias?: list<string>, miembros?: true}  $resultado
+     * @param  array{respuesta: string, intent: string|null, fuente: string, recomendaciones?: list<array{id: string, title: string, url_path: string|null, reason?: string}>, enlaces?: list<string>, sugerencias?: list<string>, miembros?: true}  $resultado
      * @return array<string, mixed>
      */
     public function paraFrontend(array $resultado): array
@@ -82,13 +82,18 @@ class PresentacionRecomendacionesHorus
                     return $resultado;
                 }
                 $url = $item['url_path'] ?? ($item['type'] === 'curso' ? '/educacion/cursos' : '/contactos');
-                $tarjetas[$referencia['id']] = [
+                $tarjeta = [
                     'id' => $referencia['id'], 'tipo' => $item['type'], 'titulo' => $item['title'], 'descripcion' => $item['summary'],
                     'imagen' => $this->imagenPublicada($item), 'url' => $url,
                     'accion' => isset($item['url_path']) ? 'Ver información' : ($item['type'] === 'curso' ? 'Ver cursos' : 'Consultar servicio'),
                     'procedencia' => ['id' => $referencia['id'], 'sistema' => 'horus-laravel',
                         'version' => $catalogo['catalog_version'], 'url' => $item['url_path'] ?? null, 'actualizado' => $item['updated_at']],
                 ];
+                $motivo = $referencia['reason'] ?? null;
+                if ($this->textoPublico($motivo, 180)) {
+                    $tarjeta['motivo'] = trim($motivo);
+                }
+                $tarjetas[$referencia['id']] = $tarjeta;
             }
             $resultado['tarjetas'] = array_values($tarjetas);
             // Las tarjetas ya llevan el título, el detalle y el botón: el texto no los repite ni duplica el enlace.

@@ -200,7 +200,7 @@
     "reply": {
       "answer": "Ante una consulta el equipo brinda orientación en un plazo máximo de 48 horas hábiles.",
       "intent": "advisory_info",
-      "match_level": "media",
+      "match_level": "alta",
       "needs_clarification": false,
       "clarification_question": null,
       "abstained": false,
@@ -215,15 +215,7 @@
         }
       ],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [],
-        "level": null,
-        "modality": null,
-        "focus_ids": [],
-        "topic_changed": false,
-        "referential": false
-      },
+      "context": null,
       "state": {
         "topics": [],
         "objectives": [],

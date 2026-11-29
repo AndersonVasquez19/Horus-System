@@ -35,7 +35,8 @@ final class SenalesAsistente
         self::INTERESADO => [
             'temas' => ['training_info', 'followup_attribute', 'course_recommendation', 'advisory_info', 'service_info',
                 'service_recommendation', 'quote_request'],
-            'empieza' => ['«', 'Cursos y capacitaciones vigentes', 'Cursos vigentes', 'En modalidad ', 'Los cursos se ofrecen',
+            'empieza' => ['«', 'Cursos y capacitaciones vigentes', 'Cursos vigentes', 'Otros cursos vigentes',
+                'El curso más corto', 'El curso más largo', 'El primero en iniciar', 'En modalidad ', 'Los cursos se ofrecen',
                 'Ofrecemos cursos', 'Ofrecemos capacitaciones', 'Ofrecemos asesoramiento', 'El asesoramiento',
                 'Horus Group ofrece asesoramiento', 'Las capacitaciones empresariales', 'La página de cursos',
                 'Nuestra sede física está en Cajamarca', 'No encontré un curso', 'Por ahora no tengo un curso',

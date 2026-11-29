@@ -332,7 +332,8 @@ final class FiltroPrivacidadChat
             return 'fecha_nacimiento';
         }
 
-        if ($this->detectaDireccion($limpio)) {
+        // Las direcciones públicas exactas de Horus Group (sede actual y anterior) no son domicilios personales.
+        if ($this->detectaDireccion($this->neutralizarEntidadesPublicas($limpio))) {
             return 'direccion';
         }
 
@@ -1011,6 +1012,10 @@ final class FiltroPrivacidadChat
         if (preg_match('/^(?:j[aeiou]){2,}j?$|^(?:ha){2,}h?$/', $palabra) === 1) {
             return self::C_CONOCIDA;
         }
+        // Secuencias de tecleo al azar («asdfghjkl», «qwerty»): texto sin sentido, no un nombre personal.
+        if ($this->esSecuenciaTeclado($palabra)) {
+            return self::C_NEUTRA;
+        }
         $vocabulario = self::conjunto('vocabulario', array_merge(
             self::VOCABULARIO_COMUN, self::TERMINOS_INSTITUCIONALES, self::PALABRAS_NO_PERSONALES, self::TITULOS,
             self::ANCLAS_PRESENTACION, self::ANCLAS_PERSONA, self::ANCLAS_ATENCION, self::VERBOS_SUJETO, self::RELLENO, self::ANCLAS_APODO,
@@ -1410,9 +1415,10 @@ final class FiltroPrivacidadChat
         $mensaje = preg_replace('/\b(?:elimin(?:ar|en|e)|borr(?:ar|en|e)|suprim(?:ir|an)|rectific(?:ar|en)|(?:no\s+)?compart(?:en|ir))\s+(?:mis\s+datos(?:\s+personales)?|mi\s+informaci[oó]n(?:\s+personal)?)\b/iu', ' ', $mensaje) ?? $mensaje;
         $mensaje = preg_replace('/\b(?:analizar|procesar|organizar|ordenar|graficar|visualizar|tabular|limpiar)\s+mis\s+datos\b/iu', ' ', $mensaje) ?? $mensaje;
 
-        // Preguntar cómo se tratan los datos («¿Usan mis datos para publicidad?», «¿Es seguro dar mis datos?») no entrega ninguno.
+        // Preguntar cómo se tratan los datos («¿Usan mis datos para publicidad?», «¿Guardas mis datos?»,
+        // «¿Qué hacen con mis datos personales?») no entrega ningún dato personal.
         if (preg_match('/[¿?]/u', $mensaje) === 1) {
-            $mensaje = preg_replace('/\b(?:usan|usar|utilizan|guardan|guardar|almacenan|almacenar|protegen|comparten|compartir|dar|brindar|ingresar|escribir|venden|tratan|manejan|cuidan|publican|recopilan|piden|necesitan|requieren|ven)\s+(?:mis|mi|los|sus|tus)?\s*(?:datos(?:\s+personales)?|informaci[oó]n(?:\s+personal)?)/iu', ' ', $mensaje) ?? $mensaje;
+            $mensaje = preg_replace('/\b(?:usan|usar|usas|utilizan|utilizas|guardan|guardar|guardas|almacenan|almacenar|almacenas|protegen|proteges|comparten|compartir|compartes|dar|brindar|ingresar|escribir|venden|vendes|tratan|tratas|manejan|manejas|cuidan|cuidas|publican|recopilan|recopilas|piden|pides|necesitan|requieren|ven|ves|hacen|haces|hacer|har[aá]n|har[aá]s)\s+(?:con\s+)?(?:mis|mi|los|sus|tus)?\s*(?:datos(?:\s+personales)?|informaci[oó]n(?:\s+personal)?)/iu', ' ', $mensaje) ?? $mensaje;
         }
 
         // Pregunta o aviso sobre pérdida de certificado sin cifras remite a la FAQ pública de duplicado.
@@ -1457,6 +1463,32 @@ final class FiltroPrivacidadChat
                     if ($clase === self::C_NOMBRE_LISTADO || $clase === self::C_DESCONOCIDA) {
                         return true;
                     }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Detecta pulsaciones aleatorias de teclado («asdfghjkl», «qwerty», «zxcvbn») para no confundirlas con nombres.
+     * Solo acepta cadenas ASCII largas con ≥5 teclas contiguas de fila QWERTY o ≥6 consonantes seguidas.
+     */
+    private function esSecuenciaTeclado(string $palabra): bool
+    {
+        if (strlen($palabra) < 5 || preg_match('/^[a-z]+$/', $palabra) !== 1) {
+            return false;
+        }
+        if (preg_match('/[bcdfghjklmnpqrstvwxyz]{6,}/', $palabra) === 1) {
+            return true;
+        }
+        $filas = ['qwertyuiop', 'poiuytrewq', 'asdfghjkl', 'lkjhgfdsa', 'zxcvbnm', 'mnbvcxz'];
+        $largo = strlen($palabra);
+        for ($i = 0; $i <= $largo - 5; $i++) {
+            $tramo = substr($palabra, $i, 5);
+            foreach ($filas as $fila) {
+                if (str_contains($fila, $tramo)) {
+                    return true;
                 }
             }
         }

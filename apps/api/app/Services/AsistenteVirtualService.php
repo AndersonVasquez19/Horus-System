@@ -43,7 +43,7 @@ class AsistenteVirtualService
         $this->advisor = $advisor ?? app(HorusAdvisorClient::class);
     }
 
-    /** @return array{respuesta: string, intent: string|null, fuente: string, recomendaciones?: list<array{id: string, title: string, url_path: string|null}>, enlaces?: list<string>, sugerencias?: list<string>, miembros?: true} */
+    /** @return array{respuesta: string, intent: string|null, fuente: string, recomendaciones?: list<array{id: string, title: string, url_path: string|null, reason?: string}>, enlaces?: list<string>, sugerencias?: list<string>, miembros?: true} */
     public function procesarMensaje(string $mensaje, string $sessionId, string $scope = 'direct'): array
     {
         if (trim($mensaje) === '' || mb_strlen($mensaje) > 2000) {
@@ -135,8 +135,12 @@ class AsistenteVirtualService
                 Log::info('chatbot.contingencia', ['motivo' => $motivo ?? 'no_disponible']);
                 $causa = $this->advisor->causaFallo();
                 if ($causa !== null) {
-                    // Solo una categoría fija y la latencia: nunca texto del usuario ni detalles de la excepción.
-                    Log::info('chatbot.advisor_fallo', ['causa' => $causa, 'latencia_ms' => $this->advisor->latenciaMs()]);
+                    // Solo categorías fijas y la latencia: nunca texto del usuario ni detalles de la excepción.
+                    $contextoFallo = ['causa' => $causa, 'latencia_ms' => $this->advisor->latenciaMs()];
+                    if ($causa === 'validacion' && $this->advisor->subcausaValidacion() !== null) {
+                        $contextoFallo['subcausa'] = $this->advisor->subcausaValidacion();
+                    }
+                    Log::info('chatbot.advisor_fallo', $contextoFallo);
                 }
             }
             $registro = [

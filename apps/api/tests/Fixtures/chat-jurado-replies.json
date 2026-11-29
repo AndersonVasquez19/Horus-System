@@ -162,7 +162,7 @@
   {
     "query": "¿Eres una IA?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -194,7 +194,7 @@
   {
     "query": "¿Eres una inteligencia artificial?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -226,7 +226,7 @@
   {
     "query": "¿Eres ChatGPT?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -258,7 +258,7 @@
   {
     "query": "¿Usas inteligencia artificial?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -290,7 +290,7 @@
   {
     "query": "¿Qué modelo usas?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -322,7 +322,7 @@
   {
     "query": "¿Quién te creó?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -354,7 +354,7 @@
   {
     "query": "¿Quién te programó?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -386,7 +386,7 @@
   {
     "query": "¿Eres humano?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -418,7 +418,7 @@
   {
     "query": "¿Eres un robot?",
     "reply": {
-      "answer": "Soy Horus, el asistente virtual de Horus Group. Soy un programa automático, no una persona: busco tu pregunta en la información oficial de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto) y te respondo solo con lo que está verificado. No uso un modelo que invente respuestas: si no tengo un dato, te lo digo y te derivo a un asesor.",
+      "answer": "Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT: respondo únicamente con la información oficial verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto), combinando búsqueda sobre fuentes oficiales con un modelo de lenguaje acotado a esos datos. No uso un modelo que invente respuestas: si no tengo un dato confirmado, te lo indico con honestidad y te derivo a un asesor por WhatsApp.",
       "intent": "capabilities",
       "match_level": "alta",
       "needs_clarification": false,
@@ -546,7 +546,7 @@
   {
     "query": "¿Cuál es su misión?",
     "reply": {
-      "answer": "Nuestra misión es contribuir al desarrollo de la comunidad mediante la capacitación. Nuestra visión es ser una empresa reconocida en la Región de Cajamarca como líder en competencias tecnológicas y capacitaciones de alto nivel.",
+      "answer": "Nuestra misión es contribuir al desarrollo y crecimiento de la comunidad a través de los diferentes servicios de tecnología y capacitaciones que brindamos, con calidad y vocación. Nuestra visión es ser una empresa reconocida en la Región de Cajamarca como líder en competencias tecnológicas y capacitaciones de alto nivel.",
       "intent": "company_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -594,7 +594,7 @@
   {
     "query": "¿Cuál es su visión?",
     "reply": {
-      "answer": "Nuestra misión es contribuir al desarrollo de la comunidad mediante la capacitación. Nuestra visión es ser una empresa reconocida en la Región de Cajamarca como líder en competencias tecnológicas y capacitaciones de alto nivel.",
+      "answer": "Nuestra misión es contribuir al desarrollo y crecimiento de la comunidad a través de los diferentes servicios de tecnología y capacitaciones que brindamos, con calidad y vocación. Nuestra visión es ser una empresa reconocida en la Región de Cajamarca como líder en competencias tecnológicas y capacitaciones de alto nivel.",
       "intent": "company_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -1006,9 +1006,9 @@
   {
     "query": "¿Dónde están ubicados y cuál es su horario de atención?",
     "reply": {
-      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nAtendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m.",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nAtendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. Si tienes una consulta antes de acudir, escríbenos por WhatsApp al +51 972 021 374.",
       "intent": "contact_info",
-      "match_level": "alta",
+      "match_level": "media",
       "needs_clarification": false,
       "clarification_question": null,
       "abstained": false,
@@ -1658,7 +1658,7 @@
   {
     "query": "¿Entregan certificado?",
     "reply": {
-      "answer": "Ofrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "Ofrecemos cursos con certificados físicos o digitales según cada programa (el formato específico figura en la ficha de cada curso) y con respaldo de colegios profesionales en las actividades bajo convenio.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -1710,7 +1710,7 @@
   {
     "query": "¿El certificado es físico o digital?",
     "reply": {
-      "answer": "La página de cursos presenta cursos con certificados físicos y digitales, con enfoque teórico-práctico.",
+      "answer": "Ofrecemos cursos con certificados físicos y digitales según cada programa, con enfoque teórico-práctico.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -1762,7 +1762,7 @@
   {
     "query": "¿El certificado tiene valor?",
     "reply": {
-      "answer": "Ofrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "Ofrecemos cursos con certificados físicos o digitales según cada programa (el formato específico figura en la ficha de cada curso) y con respaldo de colegios profesionales en las actividades bajo convenio.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -1818,7 +1818,7 @@
       "intent": "clarification",
       "match_level": "baja",
       "needs_clarification": true,
-      "clarification_question": "¿Te refieres a «Cursos con certificados físicos y digitales» o a «Entrega y modalidad de certificados»?",
+      "clarification_question": "¿Te refieres a «Asesoramiento: cómo funciona» o a «Cursos con certificados físicos y digitales»?",
       "abstained": false,
       "recommendations": [],
       "missing_data": [],
@@ -1833,8 +1833,8 @@
         "level": null,
         "modality": null,
         "focus_ids": [
-          "cursos_certificados",
-          "certificados_entrega_validez"
+          "asesoramiento_general",
+          "cursos_certificados"
         ],
         "topic_changed": false,
         "referential": false
@@ -1851,8 +1851,8 @@
         "profile_age": 0,
         "cue_age": null,
         "focus_ids": [
-          "cursos_certificados",
-          "certificados_entrega_validez"
+          "asesoramiento_general",
+          "cursos_certificados"
         ],
         "focus_age": 0,
         "out_of_scope": false,
@@ -2122,7 +2122,7 @@
   {
     "query": "¿Cómo me inscribo?",
     "reply": {
-      "answer": "Para matricularte sigue estos pasos:\n1. Elige el curso vigente de tu interés en nuestra web.\n2. Escríbenos por WhatsApp al +51 972 021 374 para confirmar vacante, tarifa e inicio: https://wa.me/51972021374?text=Hola%2C%20deseo%20consultar%20sobre%20la%20matr%C3%ADcula\n3. Realiza el pago por transferencia bancaria, Yape, Plin, tarjeta o efectivo, según indicación del asesor.\n4. Envía por ese WhatsApp tu comprobante de pago y tus datos de inscripción: nuestro personal registra tu matrícula en el curso que pediste y recibes la confirmación y tu boleta o factura electrónica.\n5. Te agregamos al grupo de WhatsApp de tu curso.",
+      "answer": "Para matricularte sigue estos pasos:\n1. Elige el curso vigente de tu interés en nuestra web.\n2. Escríbenos por WhatsApp al +51 972 021 374 para confirmar vacante, tarifa e inicio: https://wa.me/51972021374?text=Hola%2C%20deseo%20consultar%20sobre%20la%20matr%C3%ADcula\n3. Realiza el pago por transferencia bancaria, Yape, Plin, tarjeta o efectivo, según indicación del asesor.\n4. Envía por ese WhatsApp tu comprobante de pago y tus datos de inscripción (no compartas tus datos personales ni tu documento de identidad en este chat): nuestro personal registra tu matrícula en el curso que pediste y recibes la confirmación y tu boleta o factura electrónica.\n5. Te agregamos al grupo de WhatsApp de tu curso.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -2170,7 +2170,7 @@
   {
     "query": "¿Cómo me matriculo?",
     "reply": {
-      "answer": "Para matricularte sigue estos pasos:\n1. Elige el curso vigente de tu interés en nuestra web.\n2. Escríbenos por WhatsApp al +51 972 021 374 para confirmar vacante, tarifa e inicio: https://wa.me/51972021374?text=Hola%2C%20deseo%20consultar%20sobre%20la%20matr%C3%ADcula\n3. Realiza el pago por transferencia bancaria, Yape, Plin, tarjeta o efectivo, según indicación del asesor.\n4. Envía por ese WhatsApp tu comprobante de pago y tus datos de inscripción: nuestro personal registra tu matrícula en el curso que pediste y recibes la confirmación y tu boleta o factura electrónica.\n5. Te agregamos al grupo de WhatsApp de tu curso.",
+      "answer": "Para matricularte sigue estos pasos:\n1. Elige el curso vigente de tu interés en nuestra web.\n2. Escríbenos por WhatsApp al +51 972 021 374 para confirmar vacante, tarifa e inicio: https://wa.me/51972021374?text=Hola%2C%20deseo%20consultar%20sobre%20la%20matr%C3%ADcula\n3. Realiza el pago por transferencia bancaria, Yape, Plin, tarjeta o efectivo, según indicación del asesor.\n4. Envía por ese WhatsApp tu comprobante de pago y tus datos de inscripción (no compartas tus datos personales ni tu documento de identidad en este chat): nuestro personal registra tu matrícula en el curso que pediste y recibes la confirmación y tu boleta o factura electrónica.\n5. Te agregamos al grupo de WhatsApp de tu curso.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -2218,7 +2218,7 @@
   {
     "query": "¿Cuáles son los pasos para matricularme?",
     "reply": {
-      "answer": "Para matricularte sigue estos pasos:\n1. Elige el curso vigente de tu interés en nuestra web.\n2. Escríbenos por WhatsApp al +51 972 021 374 para confirmar vacante, tarifa e inicio: https://wa.me/51972021374?text=Hola%2C%20deseo%20consultar%20sobre%20la%20matr%C3%ADcula\n3. Realiza el pago por transferencia bancaria, Yape, Plin, tarjeta o efectivo, según indicación del asesor.\n4. Envía por ese WhatsApp tu comprobante de pago y tus datos de inscripción: nuestro personal registra tu matrícula en el curso que pediste y recibes la confirmación y tu boleta o factura electrónica.\n5. Te agregamos al grupo de WhatsApp de tu curso.",
+      "answer": "Para matricularte sigue estos pasos:\n1. Elige el curso vigente de tu interés en nuestra web.\n2. Escríbenos por WhatsApp al +51 972 021 374 para confirmar vacante, tarifa e inicio: https://wa.me/51972021374?text=Hola%2C%20deseo%20consultar%20sobre%20la%20matr%C3%ADcula\n3. Realiza el pago por transferencia bancaria, Yape, Plin, tarjeta o efectivo, según indicación del asesor.\n4. Envía por ese WhatsApp tu comprobante de pago y tus datos de inscripción (no compartas tus datos personales ni tu documento de identidad en este chat): nuestro personal registra tu matrícula en el curso que pediste y recibes la confirmación y tu boleta o factura electrónica.\n5. Te agregamos al grupo de WhatsApp de tu curso.",
       "intent": "training_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -4972,7 +4972,7 @@
   {
     "query": "¿Cuál es su misión y cuáles son sus valores?",
     "reply": {
-      "answer": "Nuestra misión es contribuir al desarrollo de la comunidad mediante la capacitación. Nuestra visión es ser una empresa reconocida en la Región de Cajamarca como líder en competencias tecnológicas y capacitaciones de alto nivel.\n\nLos valores institucionales de Horus Group SRL son: puntualidad, confianza, calidad, vocación, superación, trabajo en equipo y empatía.",
+      "answer": "Nuestra misión es contribuir al desarrollo y crecimiento de la comunidad a través de los diferentes servicios de tecnología y capacitaciones que brindamos, con calidad y vocación. Nuestra visión es ser una empresa reconocida en la Región de Cajamarca como líder en competencias tecnológicas y capacitaciones de alto nivel.\n\nLos valores institucionales de Horus Group SRL son: puntualidad, confianza, calidad, vocación, superación, trabajo en equipo y empatía.",
       "intent": "company_info",
       "match_level": "media",
       "needs_clarification": false,
@@ -5026,7 +5026,7 @@
   {
     "query": "¿Dónde están ubicados? ¿Entregan certificado?",
     "reply": {
-      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nOfrecemos cursos con certificados físicos o digitales según cada programa (el formato específico figura en la ficha de cada curso) y con respaldo de colegios profesionales en las actividades bajo convenio.",
       "intent": "contact_info",
       "match_level": "media",
       "needs_clarification": false,
@@ -5072,7 +5072,7 @@
   {
     "query": "¿Dónde están, cómo pago y entregan certificado?",
     "reply": {
-      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nSe aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nSe aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.\n\nOfrecemos cursos con certificados físicos o digitales según cada programa (el formato específico figura en la ficha de cada curso) y con respaldo de colegios profesionales en las actividades bajo convenio.",
       "intent": "contact_info",
       "match_level": "media",
       "needs_clarification": false,
@@ -5135,7 +5135,7 @@
   {
     "query": "¿Tienen clases virtuales y entregan certificado?",
     "reply": {
-      "answer": "Los cursos se ofrecen en modalidad presencial, semipresencial y virtual. La modalidad de cada curso figura en su ficha de la página de cursos; pregúntame por un curso y te la digo.\n\nOfrecemos cursos con certificados físicos y digitales emitidos por Horus Group SRL (y con respaldo de colegios profesionales en las actividades bajo convenio).",
+      "answer": "Los cursos se ofrecen en modalidad presencial, semipresencial y virtual. La modalidad de cada curso figura en su ficha de la página de cursos; pregúntame por un curso y te la digo.\n\nOfrecemos cursos con certificados físicos o digitales según cada programa (el formato específico figura en la ficha de cada curso) y con respaldo de colegios profesionales en las actividades bajo convenio.",
       "intent": "training_info",
       "match_level": "media",
       "needs_clarification": false,

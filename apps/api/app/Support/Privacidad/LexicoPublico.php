@@ -70,6 +70,12 @@ final class LexicoPublico
         'arko' => true,
         'aseroia' => true,
         'lejal' => true,
+        'dnd' => true,
+        'keda' => true,
+        'kedan' => true,
+        'sta' => true,
+        'mate' => true,
+        'ccss' => true,
     ];
 
     /**

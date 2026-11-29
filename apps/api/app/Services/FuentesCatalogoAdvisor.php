@@ -114,6 +114,13 @@ class FuentesCatalogoAdvisor
                     'answer' => $respuestaDetallada,
                     'fragments' => [$item['title'].': '.$item['summary'], ...array_map(static fn (string $texto): string => $item['title'].': '.$texto,
                         FragmentosCatalogoAdvisor::textos(($item['details'] ?? '') ?: $item['summary']))]];
+                if (! empty($item['details']) && preg_match('/(?:^|\s)(Temario:\s*.+)$/isu', trim((string) $item['details']), $temarioMatch) === 1) {
+                    $temarioLimpio = trim((string) preg_replace('/\s+/u', ' ', $temarioMatch[1]));
+                    if (mb_strlen($temarioLimpio) >= 12) {
+                        $fuentes[$id]['fragments'][] = $item['title'].': '.$temarioLimpio;
+                        $fuentes[$id]['fragments'][] = mb_substr($respuestaDetallada.' '.$temarioLimpio, 0, 1500);
+                    }
+                }
                 if (! empty($item['duration_text'])) {
                     $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: dura '.$item['duration_text'].'.';
                 } else {

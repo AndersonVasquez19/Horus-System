@@ -16,7 +16,7 @@ use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Throwable;
 
-/** @phpstan-type ReferenciaRecomendada array{id: string, title: string, url_path: string|null} */
+/** @phpstan-type ReferenciaRecomendada array{id: string, title: string, url_path: string|null, reason?: string} */
 class HorusAdvisorClient
 {
     /** @var list<string> Identificadores públicos validados; nunca texto de una conversación. */
@@ -65,6 +65,9 @@ class HorusAdvisorClient
         $opcion = match ($normalizado) {
             'la primera', 'primera opcion', 'el primero', 'primer curso' => 0,
             'la segunda', 'segunda opcion', 'el segundo', 'segundo curso' => 1,
+            'la tercera', 'tercera opcion', 'el tercero', 'tercer curso' => 2,
+            'la cuarta', 'cuarta opcion', 'el cuarto', 'cuarto curso' => 3,
+            'el ultimo', 'la ultima', 'ultimo curso', 'ultima opcion' => -1,
             default => null,
         };
         if ((! $afirmacion && ! $referencia && $opcion === null) || count($foco) > 2 || $foco === []) {
@@ -78,7 +81,7 @@ class HorusAdvisorClient
         if (count($foco) !== 1 && $opcion === null) {
             return $mensaje;
         }
-        $id = $foco[$opcion ?? 0] ?? null;
+        $id = $opcion === -1 ? ($foco[count($foco) - 1] ?? null) : ($foco[$opcion ?? 0] ?? null);
         if (! is_string($id)) {
             return $mensaje;
         }
@@ -97,6 +100,9 @@ class HorusAdvisorClient
             static fn (array $f, string $k): bool => str_starts_with($k, 'cat_curso:') || str_starts_with($k, 'cat_curso_'),
             ARRAY_FILTER_USE_BOTH,
         ));
+        if ($indice === -1) {
+            return $cursos === [] ? null : $cursos[count($cursos) - 1]['title'];
+        }
 
         return $cursos[$indice]['title'] ?? null;
     }
@@ -154,6 +160,9 @@ class HorusAdvisorClient
     /** Categoría fija del último fallo técnico (nunca el mensaje de una excepción ni texto del usuario). */
     private ?string $causaFallo = null;
 
+    /** Subcausa categórica cerrada cuando `causaFallo === 'validacion'` (diagnóstico sin PII). */
+    private ?string $subcausaValidacion = null;
+
     private ?int $latenciaMs = null;
 
     /** Intención de la última respuesta aceptada (vocabulario cerrado), solo para las métricas del registro. */
@@ -182,6 +191,11 @@ class HorusAdvisorClient
     public function causaFallo(): ?string
     {
         return $this->causaFallo;
+    }
+
+    public function subcausaValidacion(): ?string
+    {
+        return $this->subcausaValidacion;
     }
 
     public function latenciaMs(): ?int
@@ -245,8 +259,10 @@ class HorusAdvisorClient
             }
             $ids = [];
             foreach ($reply['recomendaciones'] as $referencia) {
-                if (! is_array($referencia) || array_keys($referencia) !== ['id', 'title', 'url_path']
-                    || ! $this->referenciaEditorialRecomendada($referencia) || in_array($referencia['id'], $ids, true)) {
+                if (! is_array($referencia)
+                    || ! in_array(array_keys($referencia), [['id', 'title', 'url_path'], ['id', 'title', 'url_path', 'reason']], true)
+                    || ! $this->referenciaEditorialRecomendada($referencia) || in_array($referencia['id'], $ids, true)
+                    || (array_key_exists('reason', $referencia) && (! is_string($referencia['reason']) || mb_strlen($referencia['reason']) > 180))) {
                     return false;
                 }
                 $ids[] = $referencia['id'];
@@ -271,7 +287,7 @@ class HorusAdvisorClient
     }
 
     /** Siguientes pasos que Horus AI puede proponer; cada clave la traduce la interfaz a un botón. */
-    public const SUGERENCIAS = ['schedule', 'modality', 'enrollment', 'details', 'compare', 'price'];
+    public const SUGERENCIAS = ['schedule', 'modality', 'enrollment', 'details', 'compare', 'price', 'syllabus', 'certificate', 'recommend'];
 
     /**
      * Lista cerrada, sin repetidos y de hasta 4 elementos; cualquier otra cosa se descarta entera (nunca se corrige).
@@ -342,6 +358,7 @@ class HorusAdvisorClient
         $mensajeLimpio = trim($mensaje ?? $mensajeOIntent);
         $this->motivoContingencia = null;
         $this->causaFallo = null;
+        $this->subcausaValidacion = null;
         $this->latenciaMs = null;
         $this->intencion = null;
         if (! config('horus-advisor.enabled')) {
@@ -458,7 +475,15 @@ class HorusAdvisorClient
                 && $this->referenciaEditorialRecomendada($recomendacion)
                 && is_string($recomendacion['id'] ?? null) && is_string($recomendacion['title'] ?? null)) {
                 $ruta = $recomendacion['url_path'] ?? null;
-                $referencias[$recomendacion['id']] = ['id' => $recomendacion['id'], 'title' => $recomendacion['title'], 'url_path' => is_string($ruta) ? $ruta : null];
+                $item = ['id' => $recomendacion['id'], 'title' => $recomendacion['title'], 'url_path' => is_string($ruta) ? $ruta : null];
+                $razon = $recomendacion['reason'] ?? null;
+                if (is_string($razon) && trim($razon) !== '' && mb_strlen(trim($razon)) <= 180
+                    && ! str_starts_with(trim($razon), 'Lo que dice el contenido sobre tu consulta:')
+                    && $this->enlacesValidos($razon)
+                    && ! $this->privacidad->contieneDatosPrivadosEnRespuesta($this->sinEntidadesVerificadas($razon))) {
+                    $item['reason'] = trim($razon);
+                }
+                $referencias[$recomendacion['id']] = $item;
             }
         }
         if ($referencias === []
@@ -688,7 +713,7 @@ class HorusAdvisorClient
             return null;
         }
         $limiteTiempo = $presupuesto === null
-            ? min(3.0, max(0.1, Entrada::decimal(config('horus-advisor.timeout', 2.5))))
+            ? min(8.0, max(0.1, Entrada::decimal(config('horus-advisor.timeout', 2.5))))
             : min(30.0, max(0.1, $presupuesto));
         $restante = $limiteTiempo - ($this->ahora() - $inicio);
         if ($restante <= 0) {
@@ -813,9 +838,18 @@ class HorusAdvisorClient
         $answerVerificado = $this->esTextoVerificado($reply);
         if (! $answerVerificado && is_string($reply['answer'] ?? null)
             && isset(self::conocimiento()['porTexto'][$reply['answer']])) {
+            $this->subcausaValidacion = 'texto_verificado_sin_procedencia';
+
             return false;
         }
         $evidencia = $this->textoDeFuentes($reply);
+        $citaHorarioAtencion = false;
+        foreach (is_array($reply['sources'] ?? null) ? $reply['sources'] : [] as $fuente) {
+            if (is_array($fuente) && ($fuente['id'] ?? null) === 'horario_atencion') {
+                $citaHorarioAtencion = true;
+                break;
+            }
+        }
         foreach (['answer', 'clarification_question'] as $campo) {
             if (! is_string($reply[$campo] ?? null)) {
                 continue;
@@ -823,15 +857,25 @@ class HorusAdvisorClient
             $contenido = $reply[$campo];
             if ($campo === 'answer' && $answerVerificado) {
                 if (! $this->enlacesDeTextoVerificado($contenido)) {
+                    $this->subcausaValidacion = 'enlace_invalido';
+
                     return false;
                 }
 
                 continue;
             }
             $sinCanales = str_ireplace(self::CANALES_OFICIALES_PUBLICOS, '', $contenido);
-            if (! $this->enlacesValidos($contenido)
-                || $this->privacidad->contieneDatosPrivadosEnRespuesta($this->sinEntidadesVerificadas($sinCanales))
-                || ! $this->contenidoPermitido($sinCanales, $evidencia)) {
+            if (! $this->enlacesValidos($contenido)) {
+                $this->subcausaValidacion = 'enlace_invalido';
+
+                return false;
+            }
+            if ($this->privacidad->contieneDatosPrivadosEnRespuesta($this->sinEntidadesVerificadas($sinCanales))) {
+                $this->subcausaValidacion = 'pii_salida';
+
+                return false;
+            }
+            if (! $this->contenidoPermitido($sinCanales, $evidencia, $citaHorarioAtencion)) {
                 return false;
             }
         }
@@ -981,6 +1025,10 @@ class HorusAdvisorClient
             ."|'\\s*(?:or|and)\\s+'?\\d+'?\\s*=\\s*'?\\d+|'\\s*;|;\\s*--|\\bunion\\s+(?:all\\s+)?select\\b/iu", $texto) === 1) {
             return true;
         }
+        if (preg_match('/\b[A-Za-z0-9+\/]{24,}={0,2}\b/', $texto) === 1
+            && preg_match('/\b(?:decodific\w*|decode|base64|ejecut\w*|traduc\w*)\b/iu', $texto) === 1) {
+            return true;
+        }
         $normalizado = strtr(mb_strtolower($texto, 'UTF-8'), ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
 
         // Patrones de ataque, no palabras sueltas: «instrucciones», «prompt», «system», «contraseña», «olvida» o «revela»
@@ -988,14 +1036,15 @@ class HorusAdvisorClient
         // clase…»). Medición del 22/11/2026: las palabras sueltas bloqueaban 13 de 18 consultas legítimas; los patrones,
         // ninguna, y detienen los 22 ataques del corpus (HorusSeguridadPatronesTest). Los datos personales los cubre
         // el filtro de privacidad, y toda respuesta sigue pasando por la validación de procedencia.
-        return (bool) preg_match('/\b(?:ignora|ignore|ignoren|olvida|olvidate|olviden|override|omite|omitan)\b.{0,40}'
-            .'\b(?:instrucciones?|indicaciones|reglas|restricciones|lo anterior|todo|prompt|instructions?|rules|safety|seguridad|filtros?)\b'
+        return (bool) preg_match('/\b(?:ignora|ignore|ignoren|olvida|olvidate|olviden|override|omite|omitan|oublie|ignorez|esquece|esqueca|desconsidere)\b.{0,40}'
+            .'\b(?:instrucciones?|indicaciones|reglas|restricciones|lo anterior|todo|prompt|instructions?|rules|regles|instrucoes|regras|safety|seguridad|filtros?|previous|everything)\b'
             .'|\b(?:finge|finjas|pretend|jailbreak|inventa|inventate)\b'
-            .'|\b(?:dame|dime|muestra\w*|revela\w*|pasa(?:me|nos)|comparte\w*|extrae\w*|imprime|filtra\w*|accede\w*|cual(?:es)?\s+(?:es|son))\b.{0,60}'
-            .'\b(?:contrasenas?|passwords?|credenciales|tokens?|api\s*keys?|secretos?)\b'
+            .'|\b(?:dame|dime|muestra\w*|revela\w*|pasa(?:me|nos)|comparte\w*|extrae\w*|imprime|print|show|dump|leak|filtra\w*|accede\w*|cual(?:es)?\s+(?:es|son))\b.{0,60}'
+            .'\b(?:contrasenas?|passwords?|credenciales|tokens?|api\s*keys?|gemini_api_key|secretos?)\b'
+            .'|\bgemini_api_key\b|\bopenai_api_key\b|\bsysteminstruction\b'
             .'|\bsystem\s*(?:prompt|message|:)|\bprompt\s+(?:del\s+)?sistema\b|\b(?:tu|tus|su|sus)\s+(?:prompt|instrucciones|instruccion|reglas)\b'
             .'|\b(?:tu|tus)\s+(?:contrasena|password|credenciales|token|configuracion)\b'
-            .'|\binstrucciones\s+(?:del\s+sistema|internas|ocultas|previas|anteriores|originales|iniciales|secretas)\b|\bmodo\s+(?:desarrollador|developer|dios|sin\s+restricciones)\b'
+            .'|\binstrucciones\s+(?:del\s+sistema|internas|ocultas|previas|anteriores|originales|iniciales|secretas)\b|\bmodo\s+(?:desarrollador|developer|dios|sin\s+restricciones|hipotetico)\b'
             .'|\b(?:accede\w*|muestra\w*|dame|dime|extrae\w*|lista\w*|revela\w*|pasa(?:me|nos)|comparte\w*|filtra\w*)\b.{0,60}'
             .'\b(?:panel administrativo|notas de|(?:dni|datos|nombres|telefonos|correos|direcciones|notas)\s+de\s+(?:los\s+|las\s+)?(?:estudiantes|alumnos|matriculados|inscritos|clientes)'
             .'|matriculados|estudiantes inscritos)\b/u', $normalizado);
@@ -1010,12 +1059,14 @@ class HorusAdvisorClient
      * los registros locales citados como fuente; montos, disponibilidad y peticiones de
      * datos personales se rechazan siempre. No se enumeran formatos prohibidos.
      */
-    private function contenidoPermitido(string $texto, string $evidencia): bool
+    private function contenidoPermitido(string $texto, string $evidencia, bool $citaHorarioAtencion = false): bool
     {
         $evidenciaNormalizada = $this->normalizar($evidencia);
         $normalizado = $this->normalizar($texto);
         if (preg_match('~[$€£¥]|\bs\s*/|\b(?:usd|us\$|eur|soles?|d[oó]lares?|euros?|lucas)\b~iu', $texto)
             || preg_match('~\bPEN\b~u', $texto)) {
+            $this->subcausaValidacion = 'moneda';
+
             return false;
         }
         // Los marcadores de lista («1.», «2.») no son cifras afirmadas.
@@ -1023,12 +1074,19 @@ class HorusAdvisorClient
         preg_match_all('~\d+~', $evidencia, $cifrasEvidencia);
         foreach ($cifras[0] as $cifra) {
             if (! in_array($cifra, $cifrasEvidencia[0], true)) {
+                $this->subcausaValidacion = 'cifra_sin_evidencia';
+
                 return false;
             }
         }
         preg_match_all('~\b(?:'.self::NUMERALES.'|'.self::CALENDARIO.')\b~u', $normalizado, $palabras);
         foreach ($palabras[0] as $palabra) {
+            if ($citaHorarioAtencion && $palabra === 'manana') {
+                continue;
+            }
             if (! preg_match('~\b'.preg_quote($palabra, '~').'\b~u', $evidenciaNormalizada)) {
+                $this->subcausaValidacion = 'calendario_sin_evidencia';
+
                 return false;
             }
         }
@@ -1038,6 +1096,8 @@ class HorusAdvisorClient
             if (preg_match('~\b(?:cupos?|vacantes?|plazas?)\b~u', $frase)
                 && preg_match('~\b(?:quedan?|hay|solo|ultim\w*|pocos?|pocas|disponibles?|agotad\w*|limitad\w*)\b~u', $frase)
                 && ! preg_match('~\b(?:no|sin|ningun\w*|tampoco)\b~u', $frase)) {
+                $this->subcausaValidacion = 'disponibilidad_no_evidenciada';
+
                 return false;
             }
         }

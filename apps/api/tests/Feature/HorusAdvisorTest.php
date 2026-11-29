@@ -710,6 +710,7 @@ class HorusAdvisorTest extends TestCase
 
     public function test_transport_limits_redirects_proxy_and_shared_timeout_are_explicit(): void
     {
+        config(['horus-advisor.timeout' => 2.5]);
         $timeouts = [];
         Http::fake(function (Request $request, array $options) use (&$timeouts) {
             $this->assertFalse($options['allow_redirects']);
