@@ -99,7 +99,7 @@ final class ReporteController extends Controller implements HasMiddleware
             );
         }
 
-        [$cabeceras, $filasExcel, $tituloHoja, $subtitulo, $metaResumen] = $this->tablaPagos($request, paraExcel: true);
+        [$cabeceras, $filasExcel, $tituloHoja, $subtitulo, $metaResumen] = $this->tablaPagosExcel($request);
 
         return $this->reportes->descargaTemporal(
             'xlsx',
@@ -161,46 +161,86 @@ final class ReporteController extends Controller implements HasMiddleware
                 ->get();
 
             $sumaPagada = 0.0;
-            $filas = $registros->map(function (Matricula $m) use (&$sumaPagada): array {
+            $filasBooktabs = $registros->map(function (Matricula $m) use (&$sumaPagada): array {
                 $monto = Entrada::decimal($m->monto_pagado);
                 $sumaPagada += $monto;
 
                 return [
-                    $m->estudiante !== null ? $m->estudiante->dni : '—',
-                    $m->estudiante !== null ? trim($m->estudiante->nombres.' '.$m->estudiante->apellidos) : '—',
-                    $m->curso->nombre ?? '—',
-                    $m->convocatoria !== null ? $m->convocatoria->codigo : '—',
-                    $m->fecha_matricula->format('d/m/Y'),
-                    ucfirst((string) $m->estado),
-                    $m->monto_pagado !== null ? ConfiguracionSistema::monto($m->monto_pagado) : '—',
+                    'dni' => $m->estudiante !== null ? $m->estudiante->dni : '—',
+                    'estudiante' => $m->estudiante !== null ? trim($m->estudiante->nombres.' '.$m->estudiante->apellidos) : '—',
+                    'curso' => $m->curso->nombre ?? '—',
+                    'curso_codigo' => $m->curso->codigo ?? null,
+                    'edicion' => $m->convocatoria !== null ? $m->convocatoria->codigo : null,
+                    'fecha' => $m->fecha_matricula->format('d/m/Y'),
+                    'estado' => ucfirst((string) $m->estado),
+                    'monto' => $m->monto_pagado !== null ? ConfiguracionSistema::monto($m->monto_pagado) : '—',
                 ];
             })->all();
 
-            $titulo = 'Reporte Completo de Matrículas';
-            $subtitulo = 'Consolidado filtrado · '.$this->resumenFiltros($request, $cursoFiltro);
-            $cabeceras = MatriculasExcelExport::CABECERAS;
-            $alineaciones = ['center', 'left', 'left', 'center', 'center', 'center', 'right'];
-            $indiceEstado = 5;
+            $titulo = 'Reporte Consolidado de Matrículas';
+            $subtitulo = $this->resumenFiltros($request, $cursoFiltro);
             $metaResumen = [
                 'Matrículas' => (string) $resumen['total'],
                 'Estudiantes' => (string) $resumen['estudiantes'],
                 'Cursos' => (string) $resumen['cursos'],
-                'Total pagado' => ConfiguracionSistema::monto($sumaPagada),
+                'Total recaudado' => ConfiguracionSistema::monto($sumaPagada),
             ];
-            $filaTotales = ['TOTAL GENERAL', '', '', '', '', '', ConfiguracionSistema::monto($sumaPagada)];
+            $totalesBooktabs = [
+                'etiqueta' => 'TOTAL GENERAL ('.count($filasBooktabs).' registros mostrados)',
+                'monto' => ConfiguracionSistema::monto($sumaPagada),
+            ];
             $notaTruncado = $totalReal > ReportesMatriculas::MAX_PDF_COMPLETO
                 ? 'Mostrando los primeros '.ReportesMatriculas::MAX_PDF_COMPLETO." de {$totalReal} registros; usa Excel para descargar el listado íntegro."
                 : null;
+            $modoBooktabs = 'matriculas';
         } else {
-            [$cabeceras, $todasFilas, $titulo, $subtitulo, $metaResumen, $filaTotales] = $this->tablaPagos($request, paraExcel: false);
-            $subtitulo = $subtitulo.' · '.$this->resumenFiltros($request, $cursoFiltro);
-            $alineaciones = ['center', 'center', 'left', 'left', 'center', 'right', 'right', 'right', 'center'];
-            $indiceEstado = 8;
-            $totalReal = count($todasFilas);
-            $filas = array_slice($todasFilas, 0, ReportesMatriculas::MAX_PDF_COMPLETO);
+            $datosCobranza = $this->reportes->cobranza($request);
+            $todas = $datosCobranza['rows'];
+            $totalReal = count($todas);
+            $recortadas = array_slice($todas, 0, ReportesMatriculas::MAX_PDF_COMPLETO);
+
+            $filasBooktabs = array_map(function (array $r): array {
+                $totalNum = Entrada::decimal($r['total']);
+                $pagadoNum = Entrada::decimal($r['pagado']);
+                $porcentaje = $totalNum > 0.0 ? (int) min(100, max(0, round(($pagadoNum / $totalNum) * 100))) : 0;
+
+                return [
+                    'matricula_id' => $r['id'],
+                    'dni' => $r['dni'] ?? '—',
+                    'estudiante' => $r['estudiante'] ?? '—',
+                    'curso' => $r['curso'] !== null ? $r['curso']['nombre'] : '—',
+                    'curso_codigo' => $r['curso'] !== null ? $r['curso']['codigo'] : null,
+                    'edicion' => $r['edicion'],
+                    'total' => ConfiguracionSistema::monto($r['total']),
+                    'pagado' => ConfiguracionSistema::monto($r['pagado']),
+                    'saldo' => ConfiguracionSistema::monto($r['saldo']),
+                    'estado' => ucfirst(Entrada::texto($r['estado'])),
+                    'porcentaje' => $porcentaje,
+                ];
+            }, $recortadas);
+
+            $facturadoNum = Entrada::decimal($datosCobranza['resumen']['total_facturado']);
+            $cobradoNum = Entrada::decimal($datosCobranza['resumen']['cobrado']);
+            $tasaCobro = $facturadoNum > 0.0 ? number_format(($cobradoNum / $facturadoNum) * 100, 1).'%' : '0.0%';
+
+            $titulo = 'Estado de Obligaciones y Recaudación';
+            $subtitulo = $this->resumenFiltros($request, $cursoFiltro);
+            $metaResumen = [
+                'Obligaciones' => (string) $datosCobranza['resumen']['obligaciones'],
+                'Facturado' => ConfiguracionSistema::monto($datosCobranza['resumen']['total_facturado']),
+                'Cobrado ('.$tasaCobro.')' => ConfiguracionSistema::monto($datosCobranza['resumen']['cobrado']),
+                'Saldo pendiente' => ConfiguracionSistema::monto($datosCobranza['resumen']['saldo_pendiente']),
+            ];
+            $totalesBooktabs = [
+                'etiqueta' => 'TOTAL GENERAL ('.count($filasBooktabs).' obligaciones mostradas)',
+                'total' => ConfiguracionSistema::monto($datosCobranza['resumen']['total_facturado']),
+                'pagado' => ConfiguracionSistema::monto($datosCobranza['resumen']['cobrado']),
+                'saldo' => ConfiguracionSistema::monto($datosCobranza['resumen']['saldo_pendiente']),
+            ];
             $notaTruncado = $totalReal > ReportesMatriculas::MAX_PDF_COMPLETO
                 ? 'Mostrando las primeras '.ReportesMatriculas::MAX_PDF_COMPLETO." filas de {$totalReal}; usa Excel para descargar el listado íntegro."
                 : null;
+            $modoBooktabs = 'pagos';
         }
 
         $pdf = Pdf::loadView('pdf.reporte-academico', [
@@ -209,11 +249,9 @@ final class ReporteController extends Controller implements HasMiddleware
             'fecha' => HoraLocal::ahora()->format('d/m/Y H:i'),
             'total' => $totalReal,
             'cursoFiltro' => $cursoFiltro,
-            'cabeceras' => $cabeceras,
-            'alineaciones' => $alineaciones,
-            'indiceEstado' => $indiceEstado,
-            'filas' => $filas,
-            'filaTotales' => $filaTotales,
+            'modoBooktabs' => $modoBooktabs,
+            'filasBooktabs' => $filasBooktabs,
+            'totalesBooktabs' => $totalesBooktabs,
             'metaResumen' => $metaResumen,
             'notaTruncado' => $notaTruncado,
         ]);
@@ -262,24 +300,23 @@ final class ReporteController extends Controller implements HasMiddleware
      *     1: list<list<string|int|float|null>>,
      *     2: string,
      *     3: string,
-     *     4: array<string, string>,
-     *     5: list<string>
+     *     4: array<string, string>
      * }
      */
-    private function tablaPagos(ReportMatriculasRequest $request, bool $paraExcel): array
+    private function tablaPagosExcel(ReportMatriculasRequest $request): array
     {
         $d = $this->reportes->cobranza($request);
 
         $cabeceras = ['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Total', 'Cobrado', 'Saldo', 'Estado'];
         $filas = array_map(fn (array $r): array => [
-            $paraExcel ? $r['id'] : (string) $r['id'],
+            $r['id'],
             $r['dni'] ?? '—',
             $r['estudiante'] ?? '—',
-            $r['curso'] ? $r['curso']['codigo'].' · '.$r['curso']['nombre'] : '—',
+            $r['curso'] !== null ? $r['curso']['codigo'].' · '.$r['curso']['nombre'] : '—',
             $r['edicion'] ?? '—',
-            $paraExcel ? Entrada::decimal($r['total']) : ConfiguracionSistema::monto($r['total']),
-            $paraExcel ? Entrada::decimal($r['pagado']) : ConfiguracionSistema::monto($r['pagado']),
-            $paraExcel ? Entrada::decimal($r['saldo']) : ConfiguracionSistema::monto($r['saldo']),
+            Entrada::decimal($r['total']),
+            Entrada::decimal($r['pagado']),
+            Entrada::decimal($r['saldo']),
             ucfirst(Entrada::texto($r['estado'])),
         ], $d['rows']);
 
@@ -290,25 +327,12 @@ final class ReporteController extends Controller implements HasMiddleware
             'Saldo pendiente' => ConfiguracionSistema::monto($d['resumen']['saldo_pendiente']),
         ];
 
-        $filaTotales = [
-            'TOTAL GENERAL',
-            '',
-            '',
-            '',
-            '',
-            ConfiguracionSistema::monto($d['resumen']['total_facturado']),
-            ConfiguracionSistema::monto($d['resumen']['cobrado']),
-            ConfiguracionSistema::monto($d['resumen']['saldo_pendiente']),
-            '',
-        ];
-
         return [
             $cabeceras,
             $filas,
             'Reporte de Pagos',
             'Estado de obligaciones y saldos del libro de pagos',
             $metaResumen,
-            $filaTotales,
         ];
     }
 

@@ -106,10 +106,22 @@ final class ExportacionListado
             );
 
             $indiceEstado = null;
+            $columnasCentradas = [];
+            $columnasMoneda = [];
             foreach ($cabeceras as $idx => $cab) {
-                if (mb_strtolower(trim($cab)) === 'estado') {
+                $norm = mb_strtolower(trim($cab));
+                if ($norm === 'estado') {
                     $indiceEstado = $idx;
-                    break;
+                    $columnasCentradas[] = $idx;
+                } elseif (
+                    in_array($norm, ['id', 'dni', 'código', 'codigo', 'fecha', 'registrado', 'modalidad', 'categoría', 'categoria', 'publicado', 'edición', 'edicion', 'rol', 'tipo'], true)
+                    || str_contains($norm, 'cupos')
+                    || str_contains($norm, 'duración')
+                    || str_contains($norm, 'duracion')
+                ) {
+                    $columnasCentradas[] = $idx;
+                } elseif (str_contains($norm, 'precio') || str_contains($norm, 'monto') || str_contains($norm, 'total') || str_contains($norm, 'saldo')) {
+                    $columnasMoneda[] = $idx;
                 }
             }
 
@@ -129,7 +141,8 @@ final class ExportacionListado
                 count($cabeceras),
                 $rowNumber - 1,
                 $anchos,
-                columnasCentradas: $indiceEstado !== null ? [$indiceEstado] : [],
+                columnasCentradas: $columnasCentradas,
+                columnasMoneda: $columnasMoneda,
                 indiceColumnaEstado: $indiceEstado,
                 estadosPorFila: $estadosPorFila,
             );

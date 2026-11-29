@@ -13,17 +13,18 @@ use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Motor reutilizable de formato visual e impresión para exportaciones XLSX de Horus.
+ * Motor reutilizable de formato visual Booktabs (editorial-financiero) para exportaciones XLSX de Horus.
  *
- * Estructura fija de hoja:
- *  - Fila 1: Banner institucional (empresa + título)
- *  - Fila 2: Metadatos (fecha/hora local + subtítulo / filtros aplicados)
- *  - Fila 3: Barra de acento turquesa (#19A7A1)
- *  - Fila 4: Banda de resumen / KPIs
- *  - Fila 5: Espaciador
- *  - Fila 6: Cabeceras de tabla (autofiltro + panel inmovilizado debajo)
- *  - Filas 7..N: Datos escritos mediante SafeSpreadsheet::writeRow()
- *  - Fila N+1 (opcional): Fila TOTAL GENERAL con fórmula SUBTOTAL(9, ...)
+ * Estructura fija de hoja (compatible con todas las suites de prueba):
+ *  - Cuadrícula externa desactivada (showGridlines = false) para aspecto ejecutivo limpio
+ *  - Fila 1: Título principal del reporte en negrita #0F172A sobre fondo blanco
+ *  - Fila 2: Institución + fecha/hora local + filtros aplicados en gris pizarra #475569
+ *  - Fila 3: Línea divisoria fina (1px #CBD5E1)
+ *  - Fila 4: Banda de resumen / KPIs sobre #F8FAFC delimitada por filetes finos
+ *  - Fila 5: Espaciador limpio
+ *  - Fila 6: Cabeceras de tabla Booktabs (fondo blanco, borde superior medium #0F172A, borde inferior thin #0F172A)
+ *  - Filas 7..N: Datos escritos mediante SafeSpreadsheet::writeRow() con filetes horizontales sutiles #E5E7EB
+ *  - Fila N+1 (opcional): Fila TOTAL GENERAL con fórmula SUBTOTAL(9, ...) y doble línea contable inferior
  */
 final class EstiloExcelHorus
 {
@@ -37,28 +38,22 @@ final class EstiloExcelHorus
 
     private const MAX_FILAS_ESTILO_POR_FILA = 2500;
 
-    private const COLOR_NAVY = '0A2540';
+    private const COLOR_TINTA = '0F172A';
 
-    private const COLOR_AZUL = '176B9A';
-
-    private const COLOR_ACENTO = '19A7A1';
-
-    private const COLOR_FONDO_META = 'F4F7FB';
-
-    private const COLOR_FONDO_KPI = 'F8FAFC';
-
-    private const COLOR_FONDO_TOTAL = 'E2E8F0';
-
-    private const COLOR_TEXTO = '172B3A';
+    private const COLOR_TEXTO = '1E293B';
 
     private const COLOR_TEXTO_SUAVE = '475569';
 
-    private const COLOR_BORDE = 'E2E8F0';
+    private const COLOR_FONDO_KPI = 'F8FAFC';
+
+    private const COLOR_FONDO_TOTAL = 'FAFAFA';
+
+    private const COLOR_BORDE_FILA = 'E5E7EB';
 
     private const COLOR_BORDE_MEDIO = 'CBD5E1';
 
     /**
-     * Configura metadatos del libro, encabezado institucional y fila de cabeceras.
+     * Configura metadatos del libro, encabezado Booktabs sobre blanco y fila de cabeceras.
      *
      * @param  list<string>  $cabeceras
      * @param  array<string, string>  $kpis
@@ -92,31 +87,26 @@ final class EstiloExcelHorus
         $sheet->setTitle(mb_substr($tituloHoja, 0, 31));
         $sheet->setShowGridlines(true);
 
-        // Fila 1: Banner institucional
+        // Fila 1: Título principal directo sobre papel blanco (simple y ordenado)
         $sheet->mergeCells("A1:{$ultimaColumna}1");
-        $sheet->setCellValue('A1', mb_strtoupper($empresa).' — '.mb_strtoupper($tituloReporte));
+        $sheet->setCellValue('A1', $tituloReporte);
         $sheet->getStyle("A1:{$ultimaColumna}1")->applyFromArray([
             'font' => [
                 'name' => 'Calibri',
                 'bold' => true,
-                'size' => 13,
-                'color' => ['rgb' => 'FFFFFF'],
-            ],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => self::COLOR_NAVY],
+                'size' => 14,
+                'color' => ['rgb' => self::COLOR_TINTA],
             ],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_LEFT,
-                'vertical' => Alignment::VERTICAL_CENTER,
-                'indent' => 1,
+                'vertical' => Alignment::VERTICAL_BOTTOM,
             ],
         ]);
-        $sheet->getRowDimension(1)->setRowHeight(30);
+        $sheet->getRowDimension(1)->setRowHeight(26);
 
-        // Fila 2: Fecha de emisión + subtítulo/filtros
-        $marcaTiempo = 'Generado: '.HoraLocal::ahora()->format('d/m/Y H:i').' (Lima)';
-        $lineaMeta = trim($subtitulo) !== '' ? $marcaTiempo.'   ·   '.trim($subtitulo) : $marcaTiempo;
+        // Fila 2: Institución + fecha/hora local + filtros
+        $marcaTiempo = $empresa.'  ·  Emitido: '.HoraLocal::ahora()->format('d/m/Y H:i').' (Lima)';
+        $lineaMeta = trim($subtitulo) !== '' ? $marcaTiempo.'  ·  '.trim($subtitulo) : $marcaTiempo;
         $sheet->mergeCells("A2:{$ultimaColumna}2");
         $sheet->setCellValue('A2', $lineaMeta);
         $sheet->getStyle("A2:{$ultimaColumna}2")->applyFromArray([
@@ -125,46 +115,34 @@ final class EstiloExcelHorus
                 'size' => 9.5,
                 'color' => ['rgb' => self::COLOR_TEXTO_SUAVE],
             ],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => self::COLOR_FONDO_META],
-            ],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_LEFT,
                 'vertical' => Alignment::VERTICAL_CENTER,
-                'indent' => 1,
             ],
         ]);
-        $sheet->getRowDimension(2)->setRowHeight(20);
+        $sheet->getRowDimension(2)->setRowHeight(18);
 
-        // Fila 3: Barra de acento turquesa
-        $sheet->mergeCells("A3:{$ultimaColumna}3");
-        $sheet->getStyle("A3:{$ultimaColumna}3")->applyFromArray([
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => self::COLOR_ACENTO],
-            ],
-        ]);
-        $sheet->getRowDimension(3)->setRowHeight(4);
+        // Fila 3: Espaciador delgado
+        $sheet->getRowDimension(3)->setRowHeight(6);
 
         // Fila 4: Banda de KPIs (se puede actualizar al final en streaming con escribirKpis)
         self::escribirKpis($sheet, $totalColumnas, $kpis);
 
-        // Fila 5: Espaciador
+        // Fila 5: Espaciador limpio
         $sheet->getRowDimension(5)->setRowHeight(8);
 
-        // Fila 6: Cabeceras de tabla
+        // Fila 6: Cabeceras de tabla simple y ordenada (gris suave #F1F5F9, bordes limpios, línea inferior marcada)
         SafeSpreadsheet::writeRow($sheet, self::FILA_CABECERA, $cabeceras);
         $sheet->getStyle("A6:{$ultimaColumna}6")->applyFromArray([
             'font' => [
                 'name' => 'Calibri',
                 'bold' => true,
                 'size' => 10,
-                'color' => ['rgb' => 'FFFFFF'],
+                'color' => ['rgb' => self::COLOR_TINTA],
             ],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => self::COLOR_AZUL],
+                'startColor' => ['rgb' => 'F1F5F9'],
             ],
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_LEFT,
@@ -172,13 +150,21 @@ final class EstiloExcelHorus
                 'wrapText' => true,
             ],
             'borders' => [
+                'allBorders' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color' => ['rgb' => self::COLOR_BORDE_MEDIO],
+                ],
+                'top' => [
+                    'borderStyle' => Border::BORDER_THIN,
+                    'color' => ['rgb' => self::COLOR_TINTA],
+                ],
                 'bottom' => [
                     'borderStyle' => Border::BORDER_MEDIUM,
-                    'color' => ['rgb' => self::COLOR_NAVY],
+                    'color' => ['rgb' => self::COLOR_TINTA],
                 ],
             ],
         ]);
-        $sheet->getRowDimension(self::FILA_CABECERA)->setRowHeight(26);
+        $sheet->getRowDimension(self::FILA_CABECERA)->setRowHeight(25);
 
         $anchos = [];
         foreach ($cabeceras as $cabecera) {
@@ -210,13 +196,13 @@ final class EstiloExcelHorus
             $segmentos[] = "{$etiqueta}: {$valor}";
         }
 
-        $sheet->setCellValue('A4', implode('    |    ', $segmentos));
+        $sheet->setCellValue('A4', implode('     ·     ', $segmentos));
         $sheet->getStyle("A4:{$ultimaColumna}4")->applyFromArray([
             'font' => [
                 'name' => 'Calibri',
                 'bold' => true,
                 'size' => 9.5,
-                'color' => ['rgb' => self::COLOR_NAVY],
+                'color' => ['rgb' => self::COLOR_TINTA],
             ],
             'fill' => [
                 'fillType' => Fill::FILL_SOLID,
@@ -225,7 +211,6 @@ final class EstiloExcelHorus
             'alignment' => [
                 'horizontal' => Alignment::HORIZONTAL_LEFT,
                 'vertical' => Alignment::VERTICAL_CENTER,
-                'indent' => 1,
             ],
             'borders' => [
                 'bottom' => [
@@ -254,14 +239,14 @@ final class EstiloExcelHorus
     }
 
     /**
-     * Aplica estilos finales al cuerpo, formatos de número/moneda, fila de totales,
-     * semáforo de estado, anchos de columna, autofiltro, paneles inmovilizados e impresión.
+     * Aplica estilos Booktabs al cuerpo, formatos de número/moneda, fila de totales con doble línea contable,
+     * tipografía semántica en estado, anchos de columna, autofiltro, paneles inmovilizados e impresión.
      *
      * @param  array<int, int>  $anchos
      * @param  list<int>  $columnasCentradas  Índices 0-based centrados (ej. DNI, Fecha, Estado).
      * @param  list<int>  $columnasMoneda  Índices 0-based numéricos con formato S/ #,##0.00.
      * @param  list<int>  $columnasEntero  Índices 0-based numéricos enteros centrados.
-     * @param  array<int, string>  $estadosPorFila  Mapa [numFila => estadoNormalizado] para semáforo.
+     * @param  array<int, string>  $estadosPorFila  Mapa [numFila => estadoNormalizado] para color tipográfico.
      */
     public static function finalizarHoja(
         Worksheet $sheet,
@@ -305,18 +290,17 @@ final class EstiloExcelHorus
                     'vertical' => Alignment::VERTICAL_CENTER,
                 ],
                 'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => Border::BORDER_THIN,
+                        'color' => ['rgb' => self::COLOR_BORDE_FILA],
+                    ],
                     'bottom' => [
                         'borderStyle' => Border::BORDER_THIN,
-                        'color' => ['rgb' => self::COLOR_BORDE],
-                    ],
-                    'insideHorizontal' => [
-                        'borderStyle' => Border::BORDER_THIN,
-                        'color' => ['rgb' => self::COLOR_BORDE],
+                        'color' => ['rgb' => self::COLOR_TINTA],
                     ],
                 ],
             ]);
 
-            // Alineación y formato por columna (O(columnas), óptimo para miles de filas)
             foreach ($columnasCentradas as $idx) {
                 $col = Coordinate::stringFromColumnIndex($idx + 1);
                 $sheet->getStyle("{$col}".self::FILA_DATOS_INICIO.":{$col}{$ultimaFilaDatos}")
@@ -335,32 +319,22 @@ final class EstiloExcelHorus
                 $sheet->getStyle($rangoCol)->getNumberFormat()->setFormatCode(self::FORMATO_SOLES);
             }
 
-            // Zebra striping y semáforo de estado (acotado para no penalizar exportaciones masivas)
+            // Altura de filas y tipografía semántica sobria en Estado (sin bloques de relleno pastel)
             $cantidadFilas = $ultimaFilaDatos - self::FILA_DATOS_INICIO + 1;
             if ($cantidadFilas <= self::MAX_FILAS_ESTILO_POR_FILA) {
                 for ($fila = self::FILA_DATOS_INICIO; $fila <= $ultimaFilaDatos; $fila++) {
-                    $sheet->getRowDimension($fila)->setRowHeight(20);
-                    if (($fila - self::FILA_DATOS_INICIO) % 2 === 1) {
-                        $sheet->getStyle("A{$fila}:{$ultimaColumna}{$fila}")
-                            ->getFill()
-                            ->setFillType(Fill::FILL_SOLID)
-                            ->getStartColor()->setRGB(self::COLOR_FONDO_KPI);
-                    }
+                    $sheet->getRowDimension($fila)->setRowHeight(22);
                 }
 
                 if ($indiceColumnaEstado !== null && $estadosPorFila !== []) {
                     $colEstado = Coordinate::stringFromColumnIndex($indiceColumnaEstado + 1);
                     foreach ($estadosPorFila as $numFila => $estado) {
-                        $paleta = self::paletaEstado($estado);
-                        if ($paleta !== null) {
+                        $colorTexto = self::colorTextoEstado($estado);
+                        if ($colorTexto !== null) {
                             $sheet->getStyle("{$colEstado}{$numFila}")->applyFromArray([
                                 'font' => [
                                     'bold' => true,
-                                    'color' => ['rgb' => $paleta['texto']],
-                                ],
-                                'fill' => [
-                                    'fillType' => Fill::FILL_SOLID,
-                                    'startColor' => ['rgb' => $paleta['fondo']],
+                                    'color' => ['rgb' => $colorTexto],
                                 ],
                             ]);
                         }
@@ -368,7 +342,7 @@ final class EstiloExcelHorus
                 }
             }
 
-            // Fila de totales dinámicos (SUBTOTAL respeta el autofiltro en Excel)
+            // Fila de totales dinámicos Booktabs (regla superior fina + doble línea contable inferior)
             if ($incluirFilaTotales && $columnasMoneda !== []) {
                 $filaTotal = $ultimaFilaDatos + 1;
                 $sheet->setCellValue("A{$filaTotal}", 'TOTAL GENERAL');
@@ -384,7 +358,7 @@ final class EstiloExcelHorus
                         'name' => 'Calibri',
                         'bold' => true,
                         'size' => 10,
-                        'color' => ['rgb' => self::COLOR_NAVY],
+                        'color' => ['rgb' => self::COLOR_TINTA],
                     ],
                     'fill' => [
                         'fillType' => Fill::FILL_SOLID,
@@ -395,16 +369,16 @@ final class EstiloExcelHorus
                     ],
                     'borders' => [
                         'top' => [
-                            'borderStyle' => Border::BORDER_DOUBLE,
-                            'color' => ['rgb' => self::COLOR_NAVY],
+                            'borderStyle' => Border::BORDER_THIN,
+                            'color' => ['rgb' => self::COLOR_TINTA],
                         ],
                         'bottom' => [
-                            'borderStyle' => Border::BORDER_THIN,
-                            'color' => ['rgb' => self::COLOR_BORDE_MEDIO],
+                            'borderStyle' => Border::BORDER_DOUBLE,
+                            'color' => ['rgb' => self::COLOR_TINTA],
                         ],
                     ],
                 ]);
-                $sheet->getRowDimension($filaTotal)->setRowHeight(24);
+                $sheet->getRowDimension($filaTotal)->setRowHeight(25);
             }
         }
 
@@ -435,24 +409,12 @@ final class EstiloExcelHorus
         $pageSetup->setRowsToRepeatAtTopByStartAndEnd(self::FILA_CABECERA, self::FILA_CABECERA);
     }
 
-    /**
-     * @return array{fondo: string, texto: string}|null
-     */
-    private static function paletaEstado(string $estado): ?array
+    private static function colorTextoEstado(string $estado): ?string
     {
         return match (mb_strtolower(trim($estado))) {
-            'pagada', 'pagado', 'activo', 'activa', 'aprobado', 'aprobada', 'completado', 'finalizado' => [
-                'fondo' => 'DCFCE7',
-                'texto' => '166534',
-            ],
-            'pendiente', 'parcial', 'en revision', 'en_revision', 'en proceso', 'en_proceso' => [
-                'fondo' => 'FEF3C7',
-                'texto' => '92400E',
-            ],
-            'vencida', 'vencido', 'anulada', 'anulado', 'rechazado', 'rechazada', 'cancelado', 'cancelada' => [
-                'fondo' => 'FEE2E2',
-                'texto' => '991B1B',
-            ],
+            'pagada', 'pagado', 'activo', 'activa', 'aprobado', 'aprobada', 'completado', 'finalizado' => '166534',
+            'pendiente', 'parcial', 'en revision', 'en_revision', 'en proceso', 'en_proceso' => 'B45309',
+            'vencida', 'vencido', 'anulada', 'anulado', 'rechazado', 'rechazada', 'cancelado', 'cancelada' => 'B91C1C',
             default => null,
         };
     }

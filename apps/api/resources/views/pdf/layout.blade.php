@@ -234,6 +234,226 @@
             color: #0A2540;
         }
 
+        /* ==========================================================================
+           Sistema Booktabs (Reportes Ejecutivos PDF — Editorial Financiero)
+           ========================================================================== */
+        .bt-scope {
+            font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
+        }
+
+        .bt-masthead-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 14px;
+        }
+
+        .bt-masthead-table td {
+            border: none;
+            padding: 0;
+            vertical-align: middle;
+        }
+
+        .bt-brand-table {
+            border-collapse: collapse;
+        }
+
+        .bt-brand-table td {
+            border: none;
+            padding: 0;
+            vertical-align: middle;
+        }
+
+        .bt-logo {
+            height: 38px;
+            width: auto;
+            display: block;
+            margin-right: 12px;
+        }
+
+        .bt-title {
+            font-size: 15pt;
+            font-weight: bold;
+            color: #0F172A;
+            letter-spacing: -0.2px;
+            margin: 0 0 2px 0;
+            line-height: 1.2;
+        }
+
+        .bt-subtitle {
+            font-size: 8pt;
+            color: #475569;
+            margin: 0;
+            line-height: 1.3;
+        }
+
+        .bt-meta-table {
+            border-collapse: collapse;
+            margin-left: auto;
+        }
+
+        .bt-meta-table td {
+            padding: 2px 0 2px 10px;
+            font-size: 7.5pt;
+            color: #64748B;
+            text-align: right;
+            border: none;
+            white-space: nowrap;
+        }
+
+        .bt-meta-table td.bt-meta-val {
+            color: #0F172A;
+            font-weight: bold;
+        }
+
+        .bt-kpi-table {
+            width: 100%;
+            border-collapse: collapse;
+            border-top: 1px solid #CBD5E1;
+            border-bottom: 1px solid #CBD5E1;
+            margin-bottom: 14px;
+            background-color: #F8FAFC;
+        }
+
+        .bt-kpi-table td {
+            padding: 8px 12px;
+            border: none;
+            border-right: 1px solid #E2E8F0;
+            vertical-align: top;
+        }
+
+        .bt-kpi-table td:last-child {
+            border-right: none;
+            text-align: right;
+        }
+
+        .bt-kpi-lbl {
+            display: block;
+            font-size: 6.8pt;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: #64748B;
+            margin-bottom: 3px;
+        }
+
+        .bt-kpi-val {
+            display: block;
+            font-size: 11.5pt;
+            font-weight: bold;
+            color: #0F172A;
+        }
+
+        .bt-notice {
+            font-size: 7.5pt;
+            color: #92400E;
+            padding: 4px 0 10px 0;
+            margin: 0;
+        }
+
+        .bt-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 8pt;
+        }
+
+        .bt-table thead {
+            display: table-header-group;
+        }
+
+        .bt-table tr {
+            page-break-inside: avoid;
+        }
+
+        .bt-table thead th {
+            background-color: #FFFFFF;
+            color: #0F172A;
+            padding: 7px 10px 8px 10px;
+            border-top: 2px solid #0F172A;
+            border-bottom: 1px solid #0F172A;
+            border-left: none;
+            border-right: none;
+            vertical-align: bottom;
+            font-weight: bold;
+        }
+
+        .bt-th-main {
+            display: block;
+            font-size: 7.8pt;
+            font-weight: bold;
+            color: #0F172A;
+        }
+
+        .bt-th-sub {
+            display: block;
+            font-size: 6.5pt;
+            font-weight: normal;
+            color: #64748B;
+            margin-top: 1.5px;
+        }
+
+        .bt-table tbody td {
+            padding: 8.5px 10px;
+            border-bottom: 1px solid #E5E7EB;
+            border-top: none;
+            border-left: none;
+            border-right: none;
+            color: #1E293B;
+            vertical-align: middle;
+        }
+
+        .bt-table tfoot td {
+            padding: 9px 10px;
+            background-color: #F8FAFC;
+            color: #0F172A;
+            font-weight: bold;
+            font-size: 8.2pt;
+            border-top: 1.5px solid #0F172A;
+            border-bottom: 3px double #0F172A;
+            border-left: none;
+            border-right: none;
+        }
+
+        .bt-prim {
+            display: block;
+            font-weight: bold;
+            color: #0F172A;
+            font-size: 8pt;
+            line-height: 1.25;
+        }
+
+        .bt-sec {
+            display: block;
+            font-size: 6.8pt;
+            letter-spacing: 0.3px;
+            color: #64748B;
+            margin-top: 2px;
+        }
+
+        .bt-bar-track {
+            width: 72px;
+            height: 3.5px;
+            background-color: #E2E8F0;
+            margin-top: 3px;
+            margin-left: auto;
+        }
+
+        .bt-bar-fill {
+            height: 3.5px;
+            background-color: #0A2540;
+        }
+
+        .bt-bar-fill-warn {
+            background-color: #D97706;
+        }
+
+        .bt-bar-fill-err {
+            background-color: #DC2626;
+        }
+
+        .bt-table tbody td.bt-st-ok, .bt-st-ok { color: #166534; font-weight: bold; }
+        .bt-table tbody td.bt-st-warn, .bt-st-warn { color: #B45309; font-weight: bold; }
+        .bt-table tbody td.bt-st-err, .bt-st-err { color: #B91C1C; font-weight: bold; }
+        .bt-table tbody td.bt-st-muted, .bt-st-muted { color: #475569; font-weight: bold; }
+
         .data-table-empty {
             text-align: center;
             padding: 18px 12px;
