@@ -1171,7 +1171,12 @@ export function ChatWidget() {
                                 <>
                                   {card.motivo && (
                                     <p className="text-[11px] opacity-85 mb-1">
-                                      <strong>Recomendado:</strong> {card.motivo}
+                                      <strong>
+                                        {card.motivo.toLowerCase().startsWith('alternativa')
+                                          ? 'Otra opción:'
+                                          : 'Recomendado:'}
+                                      </strong>{' '}
+                                      {card.motivo}
                                     </p>
                                   )}
                                   <p>{card.descripcion}</p>
