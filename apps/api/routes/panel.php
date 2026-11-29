@@ -213,8 +213,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('certificados/exportar', [Academico\CertificadoController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('certificados.exportar');
         Route::post('certificados/pdf', [Academico\CertificadoController::class, 'exportarPdf'])
-            ->middleware('throttle:admin-export')->name('certificados.pdf');
-        Route::get('certificados/{certificado}', [Academico\CertificadoController::class, 'show'])->whereUuid('certificado')->name('certificados.show');
+            ->middleware('throttle:admin-export')->name('certificados.exportar-pdf');
+        Route::get('certificados/{certificado}',[Academico\CertificadoController::class, 'show'])->whereUuid('certificado')->name('certificados.show');
         Route::get('certificados/{certificado}/pdf', [Academico\CertificadoController::class, 'pdf'])
             ->middleware('throttle:admin-export')->whereUuid('certificado')->name('certificados.pdf');
         Route::get('matriculas/{matricula}/certificado/elegibilidad', [Academico\CertificadoController::class, 'elegibilidad'])->whereNumber('matricula')->name('certificados.elegibilidad');
