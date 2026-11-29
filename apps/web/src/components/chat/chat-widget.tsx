@@ -84,6 +84,14 @@ const MENSAJE_NO_DISPONIBLE =
 const MENSAJE_DEMASIADAS =
   'Estás enviando consultas muy seguido. Espera un momento antes de volver a escribir.';
 
+/**
+ * Pantalla táctil como puntero principal: enfocar el campo abre el teclado, que tapa media conversación. En ese caso el
+ * chat nunca activa el campo por su cuenta; el teclado solo aparece cuando la persona lo toca.
+ */
+function esTactil(): boolean {
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
 let contadorId = 0;
 
 /** Identificador local de mensaje (fuera del render para no mezclar efectos con la presentación). */
@@ -454,6 +462,9 @@ export function ChatWidget() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  /** Al cerrar con Escape o con la X, el foco vuelve al botón que abre el chat (no al cerrar por seguir un enlace). */
+  const volverAlLanzadorRef = useRef(false);
   const cursoEnFocoRef = useRef<string | null>(null);
   const lastSendAtRef = useRef<number>(0);
 
@@ -524,31 +535,44 @@ export function ChatWidget() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, sending, isOpen]);
 
-  // Al terminar una respuesta el foco vuelve al campo: se puede seguir escribiendo sin hacer clic.
+  // Al terminar una respuesta el foco vuelve al campo: se puede seguir escribiendo sin hacer clic. En táctil no.
   const estabaEnviandoRef = useRef(false);
   useEffect(() => {
-    if (estabaEnviandoRef.current && !sending && isOpen) {
+    if (estabaEnviandoRef.current && !sending && isOpen && !esTactil()) {
       textareaRef.current?.focus();
     }
     estabaEnviandoRef.current = sending;
   }, [sending, isOpen]);
 
-  // Handle focus when opening
+  // Foco al abrir: el campo; en táctil, el propio panel, que no abre el teclado y mantiene el foco dentro del chat.
   useEffect(() => {
     if (isOpen) {
       const timer = setTimeout(() => {
-        textareaRef.current?.focus();
+        (esTactil() ? panelRef.current : textareaRef.current)?.focus();
       }, 100);
       return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
+  // El botón que abre el chat está oculto mientras está abierto: solo puede recibir el foco después de cerrarlo.
+  useEffect(() => {
+    if (!isOpen && volverAlLanzadorRef.current) {
+      volverAlLanzadorRef.current = false;
+      launcherRef.current?.focus();
+    }
+  }, [isOpen]);
+
+  /** En táctil, enviar cierra el teclado para que se vea la respuesta; el foco queda en el panel. */
+  const soltarTeclado = () => {
+    if (esTactil()) panelRef.current?.focus();
+  };
+
   // Listen to Escape key & custom 'horus-cotizacion' event
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape' && isOpen) {
+        volverAlLanzadorRef.current = true;
         setIsOpen(false);
-        launcherRef.current?.focus();
       }
     }
 
@@ -686,6 +710,7 @@ export function ChatWidget() {
   };
 
   const enviarConsulta = async (text: string) => {
+    soltarTeclado();
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setMessages((prev) => [
         ...prev,
@@ -840,6 +865,7 @@ export function ChatWidget() {
 
   const handleIniciarOrientador = async () => {
     if (sending) return;
+    soltarTeclado();
     // Mientras llega el menú la conversación queda ocupada (indicador «Buscando…» y campo en solo lectura): así una
     // pregunta escrita en ese momento no queda por encima del menú, que llegaría después.
     setSending(true);
@@ -971,7 +997,7 @@ export function ChatWidget() {
     const primero = foco[0];
     const ultimo = foco[foco.length - 1];
     const activo = document.activeElement;
-    if (e.shiftKey && activo === primero) {
+    if (e.shiftKey && (activo === primero || activo === e.currentTarget)) {
       e.preventDefault();
       ultimo.focus();
     } else if (!e.shiftKey && activo === ultimo) {
@@ -1006,6 +1032,8 @@ export function ChatWidget() {
       {isOpen && (
         <section
           id="horus-chat-panel"
+          ref={panelRef}
+          tabIndex={-1}
           className={`hc-dialog animate-in fade-in zoom-in-95 ${isExpanded ? 'hc-dialog-expanded' : ''}`}
           role="dialog"
           aria-modal="true"
@@ -1027,7 +1055,7 @@ export function ChatWidget() {
                 <button
                   type="button"
                   onClick={() => setIsExpanded((v) => !v)}
-                  className="hc-reset-btn hidden sm:grid"
+                  className="hc-reset-btn hc-expand"
                   title={isExpanded ? 'Vista compacta' : 'Ampliar chat'}
                   aria-label={isExpanded ? 'Reducir ancho del chat' : 'Ampliar ancho del chat'}
                 >
@@ -1052,8 +1080,8 @@ export function ChatWidget() {
                 <button
                   type="button"
                   onClick={() => {
+                    volverAlLanzadorRef.current = true; // como con Escape
                     setIsOpen(false);
-                    launcherRef.current?.focus(); // como con Escape: el foco vuelve al botón que abrió el chat
                   }}
                   className="hc-close"
                   aria-label="Cerrar chat"
@@ -1170,7 +1198,7 @@ export function ChatWidget() {
                               {diferencias === undefined ? (
                                 <>
                                   {card.motivo && (
-                                    <p className="text-[11px] opacity-85 mb-1">
+                                    <p className="hc-card-reason">
                                       <strong>
                                         {card.motivo.toLowerCase().startsWith('alternativa')
                                           ? 'Otra opción:'

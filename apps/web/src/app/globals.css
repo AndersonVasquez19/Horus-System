@@ -651,6 +651,17 @@ body {
   border-color: rgba(255, 255, 255, 0.28);
 }
 
+/* Ampliar solo tiene sentido en pantallas anchas. Va aquí: una utilidad `hidden` no gana a `.hc-reset-btn`. */
+.hc-reset-btn.hc-expand {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .hc-reset-btn.hc-expand {
+    display: grid;
+  }
+}
+
 .hc-focus-bar {
   display: flex;
   flex: none;
@@ -982,7 +993,8 @@ body {
   font-weight: 700;
 }
 
-.hc-message-avatar {
+/* Con más especificidad que `.hc-robot-portrait`, cuyo tamaño móvil (cabecera) no debe alcanzar al avatar. */
+.hc-message > strong .hc-message-avatar {
   display: block;
   width: 24px;
   height: 24px;
@@ -1358,6 +1370,11 @@ body {
   white-space: pre-line;
 }
 
+.hc-card .hc-card-body p.hc-card-reason {
+  margin-bottom: 8px;
+  font-size: 12px;
+}
+
 .hc-card-action {
   display: flex;
   align-items: center;
@@ -1536,6 +1553,14 @@ body {
   }
   .hc-compose-help {
     display: none;
+  }
+}
+
+/* Táctil (teléfonos y tabletas): con menos de 16 px, Safari de iOS amplía la página al tocar el campo.
+   Va después de las reglas por ancho para ganarles. */
+@media (pointer: coarse) {
+  .hc-compose textarea {
+    font-size: 16px;
   }
 }
 
