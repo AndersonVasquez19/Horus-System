@@ -71,7 +71,8 @@ test('sin conexión aparece un aviso y desaparece al volver', async ({ page, con
 });
 
 test('el campo es compacto y conserva su nombre, la ayuda y el aviso de datos personales', async ({ page }) => {
-  expect(await alto(page, '.hc-compose')).toBeLessThanOrEqual(104);
+  // El aviso sobre IA y datos personales ocupa dos líneas en el teléfono.
+  expect(await alto(page, '.hc-compose')).toBeLessThanOrEqual(124);
   await expect(panel(page).getByText('No compartas datos personales en el chat.')).toBeVisible();
   const campo = page.getByRole('textbox', { name: 'Escribe tu consulta' });
   await expect(campo).toHaveAttribute('placeholder', 'Escribe tu consulta…');

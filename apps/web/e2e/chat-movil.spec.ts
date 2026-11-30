@@ -82,7 +82,8 @@ test('al tocar un botón sugerido, el foco sigue dentro del chat y Escape lo cie
   await expect(botonAbrir(page)).toBeFocused();
 });
 
-test('Mayús+Tab desde el propio panel no saca el foco del chat', async ({ page }) => {
+test('Mayús+Tab desde el propio panel no saca el foco del chat', async ({ page }, info) => {
+  test.skip(!esMovil(info), 'Solo en el teléfono el panel cubre la página y es modal.');
   await page.locator('#horus-chat-panel').evaluate((el: HTMLElement) => el.focus());
   await expect(panel(page)).toBeFocused();
   await page.keyboard.press('Shift+Tab');

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -22,6 +22,7 @@ import {
   Check,
   ThumbsUp,
   ThumbsDown,
+  ArrowDown,
 } from 'lucide-react';
 import { RobotMascot } from './robot-mascot';
 import { enlacesDeRespuesta, rutaNext, type EnlaceChat } from '@/lib/chat-rutas';
@@ -36,6 +37,7 @@ import {
   type Comparacion,
 } from '@/lib/chat-comparacion';
 import { CuerpoFicha, FichaCurso, FilasHorario, ListaCursos } from './respuestas';
+import { AvisoChat, BotonReintentar, IndicadorBusqueda, type TipoAviso } from './estados';
 import { resolverFoco } from '@/lib/chat-foco';
 import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas } from '@/lib/chat-formato';
 import { urlWhatsappChat, whatsappGuardado } from '@/lib/chat-whatsapp';
@@ -73,6 +75,8 @@ interface MemberCard {
 /** Respuestas del BFF (`/api/chat`): el navegador solo ve estos campos; nunca tokens ni errores internos. */
 interface RespuestaApi {
   respuesta: string;
+  /** `respaldo`: contingencia institucional; `advisor`: respuesta del asistente. */
+  fuente?: string;
   tarjetas?: ChatCard[];
   tarjetas_miembros?: MemberCard[];
   enlaces?: string[];
@@ -90,8 +94,22 @@ const CONTACTO_WHATSAPP: ChatLink = { url: urlWhatsappChat('', null), label: 'Co
 
 const MENSAJE_NO_DISPONIBLE =
   'El asistente no está disponible en este momento. Puedes intentarlo de nuevo en unos minutos o escribirnos por WhatsApp.';
-const MENSAJE_DEMASIADAS =
-  'Estás enviando consultas muy seguido. Espera un momento antes de volver a escribir.';
+const mensajeDemasiadas = (segundos: number) => `Estás enviando consultas muy seguido. Podrás reintentar en ${segundos} s.`;
+/** Si el servidor no dice cuánto esperar. */
+const ESPERA_POR_DEFECTO_S = 30;
+/** El panel solo cubre la página (y por eso es modal) con el ancho de teléfono de sus estilos. */
+const CONSULTA_PANTALLA_COMPLETA = '(max-width: 480px)';
+
+function suscribirPantallaCompleta(avisar: () => void): () => void {
+  const consulta = window.matchMedia(CONSULTA_PANTALLA_COMPLETA);
+  consulta.addEventListener('change', avisar);
+  return () => consulta.removeEventListener('change', avisar);
+}
+
+/** Desplazamiento suave solo si la persona no pidió reducir el movimiento. */
+function comportamientoDesplazamiento(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
 
 /**
  * Pantalla táctil como puntero principal: enfocar el campo abre el teclado, que tapa media conversación. En ese caso el
@@ -135,7 +153,7 @@ function obtenerSessionId(): string {
 
 type ResultadoEnvio =
   | { ok: true; data: RespuestaApi }
-  | { ok: false; motivo: 'demasiadas' | 'invalido' | 'no_disponible'; reintentable: boolean };
+  | { ok: false; motivo: 'demasiadas' | 'invalido' | 'no_disponible'; reintentable: boolean; esperaSegundos?: number };
 
 async function consultar(mensaje: string, sessionId: string): Promise<ResultadoEnvio> {
   const control = new AbortController();
@@ -147,7 +165,11 @@ async function consultar(mensaje: string, sessionId: string): Promise<ResultadoE
       body: JSON.stringify({ mensaje, session_id: sessionId }),
       signal: control.signal,
     });
-    if (respuesta.status === 429) return { ok: false, motivo: 'demasiadas', reintentable: false };
+    if (respuesta.status === 429) {
+      const espera = Number(respuesta.headers.get('retry-after'));
+      const esperaSegundos = Number.isFinite(espera) && espera > 0 ? Math.min(Math.ceil(espera), 120) : ESPERA_POR_DEFECTO_S;
+      return { ok: false, motivo: 'demasiadas', reintentable: false, esperaSegundos };
+    }
     if (respuesta.status === 422 || respuesta.status === 413) return { ok: false, motivo: 'invalido', reintentable: false };
     if (!respuesta.ok) return { ok: false, motivo: 'no_disponible', reintentable: respuesta.status >= 500 };
     const data: unknown = await respuesta.json();
@@ -267,6 +289,7 @@ function restaurarMensajes(valor: unknown): Message[] {
       if (rapidas.length > 0) mensaje.quickReplies = rapidas;
       const referencia = restaurarReferencia(c.voto);
       if (referencia !== null) mensaje.voto = referencia;
+      if (c.aviso === 'contingencia' || c.aviso === 'error') mensaje.aviso = c.aviso;
     }
     salida.push(mensaje);
   }
@@ -288,6 +311,9 @@ interface Message {
   quickReplies?: QuickReply[];
   /** Consulta que falló y que la persona puede reintentar. */
   retry?: string;
+  /** Segundos que hay que esperar antes de reintentar. */
+  esperaSegundos?: number;
+  aviso?: TipoAviso;
   voto?: ReferenciaVoto;
   /** Curso consultado en esta respuesta: se conserva para el mensaje de WhatsApp al restaurar la pestaña. */
   curso?: string;
@@ -296,8 +322,31 @@ interface Message {
 const INITIAL_MESSAGE: Message = {
   id: 'init-1',
   role: 'bot',
-  text: '¡Hola! Soy Horus, tu asistente virtual. ¿En qué te puedo ayudar hoy?',
+  text: '¡Hola! Soy Horus, el asistente virtual de Horus Group. Puedo ayudarte con cursos, horarios, matrícula, asesoramiento, convenios y contacto.',
 };
+
+/** Lo que se ofrece al centrarse en un curso, venga de su página o de una tarjeta. */
+function mensajeDeCurso(prefijo: string, titulo: string): Message {
+  return {
+    id: idMensaje(prefijo),
+    role: 'bot',
+    text: `Consultas sobre el curso «${titulo}». ¿Qué quieres saber?`,
+    quickReplies: [
+      { label: 'Horario y fecha de inicio', query: `¿Cuál es el horario del curso ${titulo}?` },
+      { label: 'Modalidad del curso', query: `¿Cuál es la modalidad del curso ${titulo}?` },
+      { label: 'Más detalles del curso', query: `Dame detalles del curso ${titulo}` },
+      { label: 'Cómo matricularme', query: `Quiero matricularme en el curso ${titulo}` },
+    ],
+  };
+}
+
+/** Lo necesario para deshacer un reinicio: la conversación y la sesión que el servidor recuerda. */
+interface CopiaConversacion {
+  messages: Message[];
+  foco: string | null;
+  sesion: string;
+  votos: Record<string, 'up' | 'down'>;
+}
 
 function FacebookIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -475,6 +524,10 @@ export function ChatWidget() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedbackByMsg, setFeedbackByMsg] = useState<Record<string, 'up' | 'down'>>({});
   const [isOffline, setIsOffline] = useState(false);
+  const [copiaPrevia, setCopiaPrevia] = useState<CopiaConversacion | null>(null);
+  const [lejosDelFinal, setLejosDelFinal] = useState(false);
+  const esModal = useSyncExternalStore(suscribirPantallaCompleta, () => window.matchMedia(CONSULTA_PANTALLA_COMPLETA).matches, () => false);
+  const logRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
@@ -545,11 +598,21 @@ export function ChatWidget() {
     if (!isOpen) return;
     const ultimo = messages[messages.length - 1];
     if (!sending && ultimo?.role === 'bot' && messages.length > 1) {
-      document.getElementById(`hc-msg-${ultimo.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById(`hc-msg-${ultimo.id}`)?.scrollIntoView({ behavior: comportamientoDesplazamiento(), block: 'start' });
       return;
     }
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: comportamientoDesplazamiento() });
   }, [messages, sending, isOpen]);
+
+  // Con el panel a pantalla completa, la página de detrás no se desplaza.
+  useEffect(() => {
+    if (!isOpen || !esModal) return;
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = antes;
+    };
+  }, [isOpen, esModal]);
 
   // Al terminar una respuesta el foco vuelve al campo: se puede seguir escribiendo sin hacer clic. En táctil no.
   const estabaEnviandoRef = useRef(false);
@@ -626,17 +689,7 @@ export function ChatWidget() {
       actualizarCursoEnFoco(titulo);
       setIsOpen(true);
 
-      const botIntro: Message = {
-        id: idMensaje('curso'),
-        role: 'bot',
-        text: `¡Hola! Veo que te interesa el curso «${titulo}» o quieres más información. ¿Qué es lo que quieres saber según el horario, modalidad, fecha de inicio, duración, certificación o cómo matricularte?`,
-        quickReplies: [
-          { label: 'Horario y fecha de inicio', query: `¿Cuál es el horario del curso ${titulo}?` },
-          { label: 'Modalidad del curso', query: `¿Cuál es la modalidad del curso ${titulo}?` },
-          { label: 'Más detalles del curso', query: `Dame detalles del curso ${titulo}` },
-          { label: 'Cómo matricularme', query: `Quiero matricularme en el curso ${titulo}` },
-        ],
-      };
+      const botIntro = mensajeDeCurso('curso', titulo);
 
       setMessages((prev) => [...prev, botIntro]);
     }
@@ -684,11 +737,14 @@ export function ChatWidget() {
 
   const armarRespuesta = (resultado: ResultadoEnvio, text: string): Message => {
     if (!resultado.ok) {
-      if (resultado.motivo === 'demasiadas') return { id: idMensaje('err'), role: 'bot', text: MENSAJE_DEMASIADAS };
-      if (resultado.motivo === 'invalido') {
-        return { id: idMensaje('err'), role: 'bot', text: 'No pude procesar ese mensaje. Revisa que no esté vacío ni supere los 2000 caracteres.' };
+      if (resultado.motivo === 'demasiadas') {
+        const esperaSegundos = resultado.esperaSegundos ?? ESPERA_POR_DEFECTO_S;
+        return { id: idMensaje('err'), role: 'bot', text: mensajeDemasiadas(esperaSegundos), aviso: 'limite', retry: text, esperaSegundos };
       }
-      return { id: idMensaje('err'), role: 'bot', text: MENSAJE_NO_DISPONIBLE, links: [CONTACTO_WHATSAPP], retry: text };
+      if (resultado.motivo === 'invalido') {
+        return { id: idMensaje('err'), role: 'bot', text: 'No pude procesar ese mensaje. Revisa que no esté vacío ni supere los 2000 caracteres.', aviso: 'error' };
+      }
+      return { id: idMensaje('err'), role: 'bot', text: MENSAJE_NO_DISPONIBLE, links: [CONTACTO_WHATSAPP], retry: text, aviso: 'error' };
     }
     for (const tarjeta of resultado.data.tarjetas ?? []) {
       if (tarjeta.tipo === 'curso') cursosConocidosRef.current.add(tarjeta.titulo);
@@ -713,6 +769,7 @@ export function ChatWidget() {
       id: idMensaje('bot'),
       role: 'bot',
       voto: referencia ?? undefined,
+      aviso: resultado.data.fuente === 'respaldo' ? 'contingencia' : undefined,
       curso: cursoContexto ?? undefined,
       text: resultado.data.respuesta,
       cards: resultado.data.tarjetas,
@@ -735,6 +792,7 @@ export function ChatWidget() {
           role: 'bot',
           text: 'Parece que no tienes conexión a internet en este momento. Verifica tu red y vuelve a intentarlo.',
           retry: text,
+          aviso: 'error',
         },
       ]);
       return;
@@ -755,7 +813,7 @@ export function ChatWidget() {
       if (generacion === generacionRef.current) {
         setMessages((prev) => [
           ...prev,
-          { id: idMensaje('err'), role: 'bot', text: MENSAJE_NO_DISPONIBLE, links: [CONTACTO_WHATSAPP], retry: text },
+          { id: idMensaje('err'), role: 'bot', text: MENSAJE_NO_DISPONIBLE, links: [CONTACTO_WHATSAPP], retry: text, aviso: 'error' },
         ]);
       }
     } finally {
@@ -778,6 +836,9 @@ export function ChatWidget() {
   const handleResetConversation = () => {
     if (sending) return;
     generacionRef.current += 1; // descarta un menú del orientador que aún esté llegando
+    sessionIdRef.current ??= obtenerSessionId();
+    setCopiaPrevia({ messages, foco: cursoEnFocoRef.current, sesion: sessionIdRef.current, votos: feedbackByMsg });
+    setLejosDelFinal(false);
     actualizarCursoEnFoco(null);
     setMessages([INITIAL_MESSAGE]);
     setDraft('');
@@ -791,12 +852,24 @@ export function ChatWidget() {
       // ignore storage errors
     }
     rotarSesion();
+    // El botón de reiniciar desaparece: el foco no puede quedarse en él.
+    (esTactil() ? panelRef.current : textareaRef.current)?.focus();
   };
 
-  /** «Ver todos»: además de la barra, el servidor deja de responder sobre el curso anterior. */
-  const handleVerTodos = () => {
-    actualizarCursoEnFoco(null);
-    rotarSesion();
+  const handleDeshacerReinicio = () => {
+    if (!copiaPrevia || sending) return;
+    generacionRef.current += 1;
+    setMessages(copiaPrevia.messages);
+    actualizarCursoEnFoco(copiaPrevia.foco);
+    setFeedbackByMsg(copiaPrevia.votos);
+    sessionIdRef.current = copiaPrevia.sesion;
+    try {
+      sessionStorage.setItem('horus_chat_session', copiaPrevia.sesion);
+    } catch {
+      // ignore storage errors
+    }
+    setCopiaPrevia(null);
+    panelRef.current?.focus();
   };
 
   const handleCopyMessage = (messageId: string, text: string) => {
@@ -863,20 +936,7 @@ export function ChatWidget() {
 
   const handleConsultarDesdeTarjeta = (titulo: string) => {
     actualizarCursoEnFoco(titulo);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: idMensaje('card-focus'),
-        role: 'bot',
-        text: `Perfecto, nos enfocamos en el curso «${titulo}». ¿Qué deseas consultar ahora?`,
-        quickReplies: [
-          { label: 'Horario y fecha de inicio', query: `¿Cuál es el horario del curso ${titulo}?` },
-          { label: 'Modalidad del curso', query: `¿Cuál es la modalidad del curso ${titulo}?` },
-          { label: 'Más detalles', query: `Dame detalles del curso ${titulo}` },
-          { label: 'Cómo matricularme', query: `Quiero matricularme en el curso ${titulo}` },
-        ],
-      },
-    ]);
+    setMessages((prev) => [...prev, mensajeDeCurso('card-focus', titulo)]);
   };
 
   const handleIniciarOrientador = async () => {
@@ -934,6 +994,14 @@ export function ChatWidget() {
       textareaRef.current.style.height = 'auto';
     }
     void enviarConsulta(text);
+  };
+
+  /** «Ver todos»: sale del curso (el servidor deja de responder sobre él) y muestra la lista de cursos. */
+  const handleVerTodos = () => {
+    if (sending) return;
+    actualizarCursoEnFoco(null);
+    rotarSesion();
+    handleSend('¿Qué cursos ofrecen?');
   };
 
   const handleRetry = (messageId: string, text: string) => {
@@ -1005,7 +1073,7 @@ export function ChatWidget() {
 
   // Mantiene el foco dentro del diálogo mientras está abierto (Tab y Mays+Tab dan la vuelta).
   const mantenerFoco = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key !== 'Tab') return;
+    if (!esModal || e.key !== 'Tab') return;
     const foco = Array.from(
       e.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), [tabindex="0"]')
     ).filter((el) => el.offsetParent !== null);
@@ -1052,7 +1120,7 @@ export function ChatWidget() {
           tabIndex={-1}
           className={`hc-dialog animate-in fade-in zoom-in-95 ${isExpanded ? 'hc-dialog-expanded' : ''}`}
           role="dialog"
-          aria-modal="true"
+          aria-modal={esModal}
           aria-labelledby="hc-title"
           onKeyDown={mantenerFoco}
         >
@@ -1064,7 +1132,7 @@ export function ChatWidget() {
               </span>
               <div className="hc-header-copy">
                 <h2 id="hc-title">Asistente Horus</h2>
-                <p>{TECNOLOGIAS_VISIBLES ? 'Cursos, tecnología y orientación' : 'Cursos y orientación'}</p>
+                <p>Respuestas automáticas</p>
               </div>
               <div className="hc-header-actions">
                 <button
@@ -1123,17 +1191,23 @@ export function ChatWidget() {
                   type="button"
                   className="hc-focus-bar-clear"
                   onClick={handleVerTodos}
-                  aria-label="Salir del curso actual y consultar todos los cursos"
+                  disabled={sending}
+                  aria-label="Ver todos los cursos y salir del curso actual"
                 >
                   <span>Ver todos</span>
-                  <X className="w-3 h-3" aria-hidden="true" />
                 </button>
               </div>
             )}
 
             {/* Conversation Area */}
             <div className="hc-conversation">
+              <div className="hc-log-wrap">
               <div
+                ref={logRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  setLejosDelFinal(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+                }}
                 className="hc-log"
                 role="region"
                 tabIndex={0}
@@ -1167,7 +1241,9 @@ export function ChatWidget() {
                       )}
                       <span>{message.role === 'user' ? 'Tú' : 'Horus'}</span>
                     </strong>
-                    {comparacion ? (
+                    {message.aviso ? (
+                      <AvisoChat tipo={message.aviso}>{renderMessageContent(message.text, message.role, conWhatsapp)}</AvisoChat>
+                    ) : comparacion ? (
                       <ResumenComparacion comparacion={comparacion} />
                     ) : ficha ? (
                       // Con tarjeta, la ficha va dentro de ella y el texto no se repite.
@@ -1356,14 +1432,11 @@ export function ChatWidget() {
 
                     {message.retry && (
                       <div className="mt-2.5 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          className="hc-action"
-                          onClick={() => handleRetry(message.id, message.retry as string)}
-                          disabled={sending}
-                        >
-                          <span>Reintentar</span>
-                        </button>
+                        <BotonReintentar
+                          esperaSegundos={message.esperaSegundos}
+                          ocupado={sending}
+                          alReintentar={() => handleRetry(message.id, message.retry as string)}
+                        />
                       </div>
                     )}
 
@@ -1459,6 +1532,15 @@ export function ChatWidget() {
                 );
                 })}
 
+                {copiaPrevia && messages.length === 1 && (
+                  <div className="hc-undo" role="status">
+                    <span>Conversación reiniciada.</span>
+                    <button type="button" className="hc-action" onClick={handleDeshacerReinicio}>
+                      Deshacer
+                    </button>
+                  </div>
+                )}
+
                 {/* Suggestions pill group (shown when conversation just started) */}
                 {messages.length === 1 && messages[0].role === 'bot' && (
                   <div className="hc-suggestions" aria-label="Preguntas sugeridas">
@@ -1519,18 +1601,24 @@ export function ChatWidget() {
                 )}
 
                 {/* Thinking indicator */}
-                {sending && (
-                  <div className="hc-thinking" role="status">
-                    <span className="hc-thinking-dots" aria-hidden="true">
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                    <span>Buscando…</span>
-                  </div>
-                )}
+                {sending && <IndicadorBusqueda />}
 
                 <div ref={messagesEndRef} />
+              </div>
+              {lejosDelFinal && messages.length > 1 && (
+                <button
+                  type="button"
+                  className="hc-to-end"
+                  aria-label="Ir a lo último"
+                  title="Ir a lo último"
+                  onClick={() => {
+                    logRef.current?.focus({ preventScroll: true }); // el botón desaparece al llegar
+                    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: comportamientoDesplazamiento() });
+                  }}
+                >
+                  <ArrowDown className="w-4 h-4" aria-hidden="true" />
+                </button>
+              )}
               </div>
 
               {/* Anuncio para lectores de pantalla: solo la última respuesta, no todo el bloque de botones y acciones. */}
@@ -1588,7 +1676,7 @@ export function ChatWidget() {
                 <div className="hc-compose-foot">
                   <p className="hc-privacy-hint">
                     <Shield className="w-3 h-3" aria-hidden="true" />
-                    No compartas datos personales en el chat.
+                    <span>Algunas respuestas pueden usar IA de Google. No compartas datos personales en el chat.</span>
                   </p>
                   {draft.length > 150 && <span className="hc-count">{draft.length} / 2000</span>}
                 </div>

@@ -961,6 +961,83 @@ body {
   outline-color: #edcc8a;
 }
 
+/* Avisos: contingencia, error y límite de consultas se distinguen de una respuesta normal. */
+.hc-notice {
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid #fcd34d;
+  border-radius: 11px;
+  background: #fffbeb;
+}
+
+.hc-notice-error {
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+.hc-message .hc-notice p.hc-notice-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hc-message .hc-notice-error p.hc-notice-title {
+  color: #991b1b;
+}
+
+button.hc-action:disabled {
+  color: var(--hc-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
+.hc-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--hc-muted);
+  font-size: 12px;
+}
+
+.hc-undo .hc-action {
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hc-log-wrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hc-to-end {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--hc-chip-line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--hc-accent-ink);
+  box-shadow: 0 4px 14px rgba(10, 37, 64, 0.2);
+  cursor: pointer;
+}
+
 .hc-conversation {
   display: flex;
   flex: 1;
@@ -1277,9 +1354,11 @@ body {
   color: #526479;
   font-size: 12px;
   line-height: 1.4;
+  text-align: center;
 }
 
 .hc-privacy-hint svg {
+  flex: none;
   width: 13px;
   height: 13px;
   color: #235496;
