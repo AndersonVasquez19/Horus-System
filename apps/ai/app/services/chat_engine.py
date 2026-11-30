@@ -1242,6 +1242,16 @@ class AdvisorEngine:
             return None
         focus = list(prior.focus) if prior is not None else self._focus(users) if users else []
         agreements = [r for r in focus if r.category == "convenio" and r.public_card is not None]
+        # «¿El convenio con ISAM sigue vigente?» tras hablar de enfermeros nombra otro convenio: no es un seguimiento.
+        named = self._disambiguate_agreements(message, self.retrieve(message))
+        if (
+            named
+            and named[0].record.category == "convenio"
+            and named[0].phrase_hit
+            and named[0].score >= ANSWER_THRESHOLD
+            and named[0].record.id not in {r.id for r in agreements}
+        ):
+            return None
         if {r.id for r in agreements} == {"convenio_enfermeria", "convenio_enfermeria_libertad"}:
             return self._nursing_agreements()  # los dos colegios de enfermeros en foco: cada uno con su vigencia
         if len(agreements) != 1:

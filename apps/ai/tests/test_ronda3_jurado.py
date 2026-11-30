@@ -307,3 +307,25 @@ def test_la_vigencia_de_un_convenio_nombrado_sigue_igual(motor: AdvisorEngine, p
     vigencia, _ = _vigencia(motor, record_id)
     reply = motor.chat(pregunta)
     assert vigencia in reply.answer and [s.id for s in reply.sources] == [record_id], reply.answer
+
+
+@pytest.mark.parametrize(("pregunta", "record_id"), [
+    ("¿El convenio con ISAM sigue vigente?", "convenio_isam"),
+    ("¿Y el de CORLAD hasta cuándo es?", "convenio_administracion"),
+])
+def test_nombrar_otro_convenio_tras_los_de_enfermeros_no_repite_la_lista(
+    motor: AdvisorEngine, pregunta: str, record_id: str
+) -> None:
+    # Producción, 30/11/2026: tras «¿Sigue vigente?» sobre enfermeros, «¿El convenio con ISAM sigue vigente?»
+    # se tomaba como seguimiento y repetía los dos convenios de enfermeros.
+    vigencia, _ = _vigencia(motor, record_id)
+    primero = motor.chat("¿Tienen convenio con el Colegio de Enfermeros?")
+    segundo = motor.chat("¿Sigue vigente?", state=primero.state)
+    reply = motor.chat(pregunta, state=segundo.state)
+    assert vigencia in reply.answer and [s.id for s in reply.sources] == [record_id], reply.answer
+
+
+def test_sigue_vigente_sin_nombrar_otro_convenio_conserva_el_foco(motor: AdvisorEngine) -> None:
+    primero = motor.chat("¿Tienen convenio con el CORLAD?")
+    reply = motor.chat("¿Y ya venció?", state=primero.state)
+    assert [s.id for s in reply.sources] == ["convenio_administracion"], reply.answer
