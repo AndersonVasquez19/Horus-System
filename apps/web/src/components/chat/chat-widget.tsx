@@ -101,6 +101,9 @@ function esTactil(): boolean {
   return window.matchMedia('(pointer: coarse)').matches;
 }
 
+/** Sugerencias de seguimiento por respuesta. Los menús que escribe el chat no se recortan: son la respuesta. */
+const MAX_SEGUIMIENTO = 3;
+
 let contadorId = 0;
 
 /** Identificador local de mensaje (fuera del render para no mezclar efectos con la presentación). */
@@ -718,7 +721,7 @@ export function ChatWidget() {
       // El servidor decide los botones (claves cerradas); el cálculo por texto queda solo como respaldo.
       quickReplies: sinCurso ?? (botonesSugeridos.length > 0
         ? botonesSugeridos
-        : generarChipsSeguimiento(resultado.data.respuesta, resultado.data.tarjetas, cursoEnFocoRef.current)),
+        : generarChipsSeguimiento(resultado.data.respuesta, resultado.data.tarjetas, cursoEnFocoRef.current))?.slice(0, MAX_SEGUIMIENTO),
     };
   };
 
@@ -1060,7 +1063,6 @@ export function ChatWidget() {
                 <RobotMascot portrait className="hc-robot-portrait" />
               </span>
               <div className="hc-header-copy">
-                <span className="hc-header-brand">HORUS GROUP</span>
                 <h2 id="hc-title">Asistente Horus</h2>
                 <p>{TECNOLOGIAS_VISIBLES ? 'Cursos, tecnología y orientación' : 'Cursos y orientación'}</p>
               </div>
@@ -1104,17 +1106,11 @@ export function ChatWidget() {
               </div>
             </header>
 
-            {/* Subheader Toolbar */}
-            <div className="hc-toolbar">
-              <span>
-                <i
-                  aria-hidden="true"
-                  style={isOffline ? { background: '#ef4444', boxShadow: '0 0 0 3px rgba(239, 68, 68, 0.2)' } : undefined}
-                />
-                {isOffline ? 'Sin conexión a internet' : 'Información del catálogo'}
-              </span>
-              <span className="hc-toolbar-caption">Asistente virtual</span>
-            </div>
+            {isOffline && (
+              <p className="hc-offline" role="status">
+                Sin conexión a internet
+              </p>
+            )}
 
             {/* Active Course Focus Bar */}
             {cursoEnFoco && (
@@ -1402,14 +1398,14 @@ export function ChatWidget() {
                     )}
 
                     {/* Quick Replies / Follow-up Chips */}
-                    {message.quickReplies && message.quickReplies.length > 0 && (
+                    {message.id === idUltimoBot && message.quickReplies && message.quickReplies.length > 0 && (
                       <div className="hc-followup-chips" role="group" aria-label="Consultas rápidas sugeridas">
                         {message.quickReplies.map((qr, idx) => (
                           <button
                             key={idx}
                             type="button"
                             className="hc-followup-chip"
-                            disabled={sending || message.id !== idUltimoBot}
+                            disabled={sending}
                             onClick={() => handleSuggestionClick(qr.query)}
                           >
                             <span>{qr.label}</span>
@@ -1419,58 +1415,42 @@ export function ChatWidget() {
                       </div>
                     )}
 
-                    {/* Copy & Quick Feedback on Bot Replies */}
-                    {message.role === 'bot' && message.id !== 'init-1' && !message.retry && (
-                      <div
-                        className="hc-msg-tools mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2"
-                        aria-label="Acciones sobre la respuesta"
-                      >
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1.5 px-3 min-h-11 rounded-lg border border-slate-200/80 bg-slate-50 text-xs font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition-colors cursor-pointer"
-                          onClick={() => handleCopyMessage(message.id, message.text)}
-                          aria-label="Copiar respuesta"
-                        >
+                    {/* Copiar y votar: solo en respuestas del servidor, que son las que se pueden votar. */}
+                    {message.role === 'bot' && message.voto && (
+                      <div className="hc-msg-tools" aria-label="Acciones sobre la respuesta">
+                        <button type="button" className="hc-tool" onClick={() => handleCopyMessage(message.id, message.text)} aria-label="Copiar respuesta">
                           {copiedId === message.id ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
-                              <span className="text-emerald-700">Copiado</span>
+                              <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>Copiado</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
                               <span>Copiar</span>
                             </>
                           )}
                         </button>
-                        <div className="flex items-center gap-1.5">
+                        <div className="hc-votes">
                           <button
                             type="button"
-                            className={`inline-flex items-center justify-center w-11 h-11 rounded-lg border transition-colors cursor-pointer ${
-                              feedbackByMsg[message.id] === 'up'
-                                ? 'bg-blue-50 border-blue-300 text-blue-700'
-                                : 'border-slate-200/80 bg-slate-50 text-slate-500 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200'
-                            }`}
+                            className="hc-tool"
                             onClick={() => handleFeedback(message.id, 'up')}
                             aria-pressed={feedbackByMsg[message.id] === 'up'}
                             aria-label="Respuesta útil"
                             title="Útil"
                           >
-                            <ThumbsUp className="w-3.5 h-3.5" aria-hidden="true" />
+                            <ThumbsUp className="w-4 h-4" aria-hidden="true" />
                           </button>
                           <button
                             type="button"
-                            className={`inline-flex items-center justify-center w-11 h-11 rounded-lg border transition-colors cursor-pointer ${
-                              feedbackByMsg[message.id] === 'down'
-                                ? 'bg-amber-50 border-amber-300 text-amber-700'
-                                : 'border-slate-200/80 bg-slate-50 text-slate-500 hover:bg-amber-50 hover:text-amber-700 hover:border-amber-200'
-                            }`}
+                            className="hc-tool"
                             onClick={() => handleFeedback(message.id, 'down')}
                             aria-pressed={feedbackByMsg[message.id] === 'down'}
                             aria-label="Necesito más ayuda"
                             title="No resolvió mi duda"
                           >
-                            <ThumbsDown className="w-3.5 h-3.5" aria-hidden="true" />
+                            <ThumbsDown className="w-4 h-4" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
@@ -1560,14 +1540,9 @@ export function ChatWidget() {
 
               {/* Compose Box */}
               <div className="hc-compose">
-                <div className="hc-compose-heading">
-                  <label htmlFor="mensaje-chat">Escribe tu consulta</label>
-                  {draft.length > 150 && (
-                    <span>
-                      <span>{draft.length}</span> / 2000
-                    </span>
-                  )}
-                </div>
+                <label htmlFor="mensaje-chat" className="sr-only">
+                  Escribe tu consulta
+                </label>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -1586,7 +1561,7 @@ export function ChatWidget() {
                     maxLength={2000}
                     rows={1}
                     autoComplete="off"
-                    placeholder="¿Qué te gustaría saber?"
+                    placeholder="Escribe tu consulta…"
                     readOnly={sending}
                     aria-busy={sending}
                     onKeyDown={(e) => {
@@ -1607,13 +1582,16 @@ export function ChatWidget() {
                     <Send className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </form>
-                <p className="hc-compose-help" id="hc-question-help">
-                  Enter para enviar <span>· Shift + Enter para otra línea</span>
+                <p className="sr-only" id="hc-question-help">
+                  Enter para enviar. Shift + Enter para otra línea.
                 </p>
-                <p className="hc-privacy-hint">
-                  <Shield className="w-3 h-3" aria-hidden="true" />
-                  No compartas datos personales en el chat.
-                </p>
+                <div className="hc-compose-foot">
+                  <p className="hc-privacy-hint">
+                    <Shield className="w-3 h-3" aria-hidden="true" />
+                    No compartas datos personales en el chat.
+                  </p>
+                  {draft.length > 150 && <span className="hc-count">{draft.length} / 2000</span>}
+                </div>
               </div>
             </div>
           </div>

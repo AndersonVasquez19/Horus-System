@@ -88,7 +88,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/chat', async (ruta) => {
     const { mensaje } = ruta.request().postDataJSON() as { mensaje: string };
     enviados.push(mensaje);
-    await ruta.fulfill({ json: RESPUESTAS[mensaje] ?? { respuesta: 'Respuesta simulada.' } });
+    // Como en producción, la respuesta registrada trae la referencia que permite votarla.
+    await ruta.fulfill({ json: { respuesta_id: `1.${'a'.repeat(64)}`, ...(RESPUESTAS[mensaje] ?? { respuesta: 'Respuesta simulada.' }) } });
   });
   await page.goto('/');
   await abrirChat(page);

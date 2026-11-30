@@ -102,8 +102,8 @@ test('el botón para ampliar solo aparece en pantallas anchas', async ({ page },
 
 test('el avatar de cada mensaje mide lo mismo en móvil y en escritorio', async ({ page }) => {
   expect(await tamano(page, '.hc-message-avatar')).toEqual({ ancho: 24, alto: 24 });
-  // El retrato grande de la cabecera no cambia con este arreglo.
-  expect((await tamano(page, '.hc-mark .hc-robot-portrait')).ancho).toBeGreaterThanOrEqual(40);
+  // El retrato de la cabecera sigue siendo mayor que el avatar de los mensajes.
+  expect((await tamano(page, '.hc-mark .hc-robot-portrait')).ancho).toBeGreaterThan(24);
 });
 
 test('el motivo de una tarjeta se ve más pequeño que la descripción y separado de ella', async ({ page }) => {
