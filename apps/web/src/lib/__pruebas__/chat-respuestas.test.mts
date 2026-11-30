@@ -22,6 +22,36 @@ test('ficha: separa título, resumen y datos, con o sin tarjeta', () => {
   }
 });
 
+// Texto visto en producción (29/11/2026): Horus AI añade el temario al final de la ficha (chat_engine.py).
+const CON_TEMARIO =
+  'Matemática: Su enfoque y profundidad varían según el nivel educativo y la carrera o propósito del estudiante. Modalidad: virtual. Duración: 8 semanas. Horario: 2:00 p. m. a 6:00 p. m. Certificación: Certificado físico. Temario: Operaciones básicas, fracciones, proporciones, porcentajes y clasificación de números.';
+
+test('ficha: el temario añadido al final se separa y se conserva completo', () => {
+  const ficha = leerFicha(CON_TEMARIO, [curso('Matemática')]);
+  assert.ok(ficha);
+  assert.equal(ficha.temario, 'Operaciones básicas, fracciones, proporciones, porcentajes y clasificación de números.');
+  assert.deepEqual(ficha.datos, [
+    { etiqueta: 'Modalidad', valor: 'virtual' },
+    { etiqueta: 'Duración', valor: '8 semanas' },
+    { etiqueta: 'Horario', valor: '2:00 p. m. a 6:00 p. m.' },
+    { etiqueta: 'Certificación', valor: 'Certificado físico' },
+  ]);
+  // Un temario con varias frases o con dos puntos sigue entero.
+  const largo = leerFicha(`${CON_TEMARIO} Módulo 2: Álgebra. Práctica final.`, undefined);
+  assert.equal(largo?.temario, 'Operaciones básicas, fracciones, proporciones, porcentajes y clasificación de números. Módulo 2: Álgebra. Práctica final.');
+  assert.equal(leerFicha(FICHA, undefined)?.temario, null);
+});
+
+test('ficha: un temario sin los demás datos o una frase añadida antes de él devuelven null', () => {
+  for (const texto of [
+    'Matemática: Temario: operaciones básicas y fracciones.',
+    'Matemática: Resumen. Modalidad: virtual. Temario: operaciones básicas.',
+    CON_TEMARIO.replace('Certificado físico.', 'Certificado físico. Escribe a un asesor.'),
+  ]) {
+    assert.equal(leerFicha(texto, undefined), null, texto.slice(0, 60));
+  }
+});
+
 test('ficha: un título con dos puntos se respeta cuando lo confirma la tarjeta', () => {
   const ficha = leerFicha('Excel: nivel 1: Hojas de cálculo. Modalidad: virtual. Duración: 4 semanas.', [curso('Excel: nivel 1')]);
   assert.equal(ficha?.titulo, 'Excel: nivel 1');

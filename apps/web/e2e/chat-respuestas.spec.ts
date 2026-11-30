@@ -25,7 +25,15 @@ const tarjeta = (id: number, titulo: string, descripcion: string, motivo?: strin
 const comparable = (titulo: string, duracion: string) =>
   `${titulo}: Resumen de ${titulo}. Modalidad: presencial. Duración: ${duracion}. Horario: 2:00 p. m. a 5:00 p. m.. Certificación: Certificado físico.`;
 
-const RESPUESTAS: Record<string, { respuesta: string; tarjetas?: ReturnType<typeof tarjeta>[] }> = {
+const TEMARIO = 'Lenguaje verbal y no verbal, escucha activa y exposición oral.';
+const LARGA =
+  'Se centra en cómo las personas intercambian información, significados y emociones mediante sistemas verbales y no verbales para construir relaciones y lograr objetivos comunes en distintos contextos personales, académicos y laborales.';
+const PORTADA = 'https://api.prueba.test/storage/cursos/037d4074-1111-2222-3333-444455556666.jpg';
+
+const RESPUESTAS: Record<string, { respuesta: string; tarjetas?: (Omit<ReturnType<typeof tarjeta>, 'imagen'> & { imagen: string | null })[] }> = {
+  'ficha con temario': { respuesta: `${FICHA} Temario: ${TEMARIO}`, tarjetas: [tarjeta(3, 'Comunicación', RESUMEN)] },
+  'con portada': { respuesta: FICHA, tarjetas: [{ ...tarjeta(3, 'Comunicación', RESUMEN), imagen: PORTADA }] },
+  'descripción larga': { respuesta: 'No tengo ese curso.', tarjetas: [tarjeta(3, 'Comunicación', LARGA, MOTIVO)] },
   lista: { respuesta: LISTA },
   ficha: { respuesta: FICHA, tarjetas: [tarjeta(3, 'Comunicación', RESUMEN)] },
   'ficha sin tarjeta': { respuesta: FICHA },
@@ -76,6 +84,7 @@ const anchoPortada = (page: Page, titulo: string) =>
 
 test.beforeEach(async ({ page }) => {
   enviados = [];
+  await page.route(PORTADA, (ruta) => ruta.fulfill({ path: 'public/images/capacitaciones/convenios-institucionales.jpg' }));
   await page.route('**/api/chat', async (ruta) => {
     const { mensaje } = ruta.request().postDataJSON() as { mensaje: string };
     enviados.push(mensaje);
@@ -119,6 +128,31 @@ test('la ficha sin tarjeta muestra título, resumen y datos', async ({ page }) =
   await expect(log(page).getByRole('heading', { name: 'Comunicación' })).toBeVisible();
   await expect(log(page).locator('.hc-ficha dt')).toHaveCount(4);
   await expect(log(page)).not.toContainText('Comunicación: Se centra');
+});
+
+test('la ficha con temario, como llega en producción, también se ordena y lo muestra completo', async ({ page }) => {
+  await preguntar(page, 'ficha con temario');
+  const tarjetaCurso = curso(page, 'Comunicación');
+  await expect(tarjetaCurso.locator('dt')).toHaveText(['Modalidad', 'Duración', 'Horario', 'Certificación']);
+  await expect(tarjetaCurso.getByRole('heading', { name: 'Temario' })).toBeVisible();
+  await expect(tarjetaCurso.locator('.hc-syllabus p')).toHaveText(TEMARIO);
+  await expect(log(page).getByText(RESUMEN)).toHaveCount(1);
+  await expect(log(page)).not.toContainText('Comunicación: Se centra');
+  await sinDesbordeNiFaltas(page);
+});
+
+test('la miniatura muestra la portada completa, sin recortarla', async ({ page }) => {
+  await preguntar(page, 'con portada');
+  await expect(curso(page, 'Comunicación').getByRole('img', { name: 'Comunicación' })).toHaveCSS('object-fit', 'contain');
+});
+
+test('en las alternativas la descripción larga se ve entera', async ({ page }) => {
+  await preguntar(page, 'descripción larga');
+  const descripcion = curso(page, 'Comunicación').locator('p', { hasText: 'Se centra' });
+  await expect(descripcion).toHaveText(LARGA);
+  expect(await descripcion.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+  // Más de tres líneas: el límite anterior la habría cortado.
+  expect((await descripcion.boundingBox())?.height ?? 0).toBeGreaterThan(70);
 });
 
 test('los horarios se muestran con una fila por curso y conservan la introducción', async ({ page }) => {

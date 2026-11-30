@@ -1528,7 +1528,14 @@ body {
 .hc-card-compact .hc-card-cover {
   width: 56px;
   height: 56px;
+  border: 1px solid #e3ecf8;
   border-radius: 10px;
+}
+
+/* En la miniatura la portada se ve entera: recortada a un cuadrado perdía el texto de los lados. */
+.hc-card-compact .hc-card-cover img {
+  background: #fff;
+  object-fit: contain;
 }
 
 .hc-card-compact .hc-card-placeholder {
@@ -1554,11 +1561,7 @@ body {
 }
 
 .hc-card-compact .hc-card-body > p {
-  display: -webkit-box;
-  overflow: hidden;
   margin-top: 8px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 
 .hc-card-sheet {
@@ -1567,6 +1570,26 @@ body {
 
 .hc-card-compact .hc-compare-card-data {
   margin: 8px 0 0;
+}
+
+.hc-syllabus {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e3ecf8;
+}
+
+.hc-syllabus h4 {
+  margin: 0 0 2px;
+  color: #1e4a8c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.hc-message .hc-syllabus p,
+.hc-card .hc-card-body .hc-syllabus p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
 }
 
 .hc-card-compact .hc-card-actions {

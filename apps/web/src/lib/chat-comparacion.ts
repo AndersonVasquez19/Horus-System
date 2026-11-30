@@ -86,6 +86,8 @@ export interface Ficha {
   titulo: string;
   resumen: string;
   datos: DatoPublicado[];
+  /** Horus AI lo añade al final de la ficha («… Temario: …»); son frases libres y se muestran aparte, completas. */
+  temario: string | null;
 }
 
 /** Una frase nueva dentro de un valor: probablemente es texto añadido que quedaría escondido en ese dato. */
@@ -104,7 +106,10 @@ export function leerFicha(texto: string, tarjetas: readonly { tipo: string; titu
     if (sinTarjeta === null) return null;
     titulo = sinTarjeta[1];
   }
-  const cuerpo = linea.slice(titulo.length + 2);
+  const completo = linea.slice(titulo.length + 2);
+  const marcaTemario = /\sTemario:\s+(?=\S)/.exec(completo);
+  const cuerpo = marcaTemario === null ? completo : completo.slice(0, marcaTemario.index);
+  const temario = marcaTemario === null ? null : completo.slice(marcaTemario.index + marcaTemario[0].length);
   const primera = [...cuerpo.matchAll(PATRON_ETIQUETA)][0];
   if (primera === undefined) return null;
   const datos = datosDeFicha(cuerpo.slice(primera.index));
@@ -113,6 +118,7 @@ export function leerFicha(texto: string, tarjetas: readonly { tipo: string; titu
     titulo,
     resumen: cuerpo.slice(0, primera.index).trim(),
     datos: [...datos].map(([etiqueta, valor]) => ({ etiqueta, valor })),
+    temario,
   };
 }
 

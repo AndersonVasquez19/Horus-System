@@ -18,13 +18,28 @@ export function DatosPublicados({ datos, className = '' }: { datos: readonly Dat
   );
 }
 
+/** Resumen, datos y temario de una ficha: igual dentro de la tarjeta o sin ella. */
+export function CuerpoFicha({ ficha, resumen }: { ficha: Ficha; resumen: string }) {
+  return (
+    <>
+      {resumen !== '' && <p>{resumen}</p>}
+      <DatosPublicados datos={ficha.datos} className="hc-compare-card-data" />
+      {ficha.temario !== null && (
+        <div className="hc-syllabus">
+          <h4>Temario</h4>
+          <p>{ficha.temario}</p>
+        </div>
+      )}
+    </>
+  );
+}
+
 /** Ficha de un curso cuando la respuesta no trae su tarjeta. */
 export function FichaCurso({ ficha }: { ficha: Ficha }) {
   return (
     <div className="hc-ficha">
       <h3>{ficha.titulo}</h3>
-      {ficha.resumen !== '' && <p>{ficha.resumen}</p>}
-      <DatosPublicados datos={ficha.datos} className="hc-compare-card-data" />
+      <CuerpoFicha ficha={ficha} resumen={ficha.resumen} />
     </div>
   );
 }

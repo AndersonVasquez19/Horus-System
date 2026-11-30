@@ -35,7 +35,7 @@ import {
   sonAlternativas,
   type Comparacion,
 } from '@/lib/chat-comparacion';
-import { DatosPublicados, FichaCurso, FilasHorario, ListaCursos } from './respuestas';
+import { CuerpoFicha, FichaCurso, FilasHorario, ListaCursos } from './respuestas';
 import { resolverFoco } from '@/lib/chat-foco';
 import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas } from '@/lib/chat-formato';
 import { urlWhatsappChat, whatsappGuardado } from '@/lib/chat-whatsapp';
@@ -1234,8 +1234,7 @@ export function ChatWidget() {
                               <h3>{card.titulo}</h3>
                               {ficha ? (
                                 <div className="hc-card-sheet">
-                                  <p>{ficha.resumen !== '' ? ficha.resumen : card.descripcion}</p>
-                                  <DatosPublicados datos={ficha.datos} className="hc-compare-card-data" />
+                                  <CuerpoFicha ficha={ficha} resumen={ficha.resumen !== '' ? ficha.resumen : card.descripcion} />
                                 </div>
                               ) : diferencias === undefined ? (
                                 <>
