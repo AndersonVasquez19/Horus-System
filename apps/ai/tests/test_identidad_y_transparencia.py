@@ -39,8 +39,9 @@ def test_con_redaccion_generativa_lo_dice_con_sus_limites(kb, pregunta: str) -> 
     llamadas: list[int] = []
     respuesta = AdvisorEngine(kb, gemini=_selector(llamadas, grounded=True)).chat(pregunta).answer
     assert respuesta == glue.IDENTITY_REPLY_GENERATIVE
-    for frase in ("programa automático", "ChatGPT", "Gemini", "Google", "puede haber errores", "No compartas datos personales"):
+    for frase in ("programa automático", "ChatGPT", "inteligencia artificial", "puedo cometer errores", "No compartas datos personales"):
         assert frase in respuesta
+    assert "Gemini" not in respuesta and "Google" not in respuesta  # el proveedor no se nombra en el chat (29/11/2026)
     assert llamadas == []  # la propia presentación nunca se redacta con el modelo
 
 

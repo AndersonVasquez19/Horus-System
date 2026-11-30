@@ -1676,7 +1676,7 @@ export function ChatWidget() {
                 <div className="hc-compose-foot">
                   <p className="hc-privacy-hint">
                     <Shield aria-hidden="true" />
-                    Algunas respuestas pueden usar IA de Google. No compartas datos personales en el chat.
+                    Horus usa inteligencia artificial y puede cometer errores. No compartas datos personales en el chat.
                   </p>
                   {draft.length > 150 && <span className="hc-count">{draft.length} / 2000</span>}
                 </div>

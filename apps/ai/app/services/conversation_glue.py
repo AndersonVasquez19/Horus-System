@@ -798,6 +798,20 @@ _COURSE_NEGATION = re.compile(
 )
 
 
+# La cuenta o el número de Yape/Plin DE LA EMPRESA para pagar (ronda 3, 29/11/2026): antes pedía elegir entre medios de
+# pago y contacto. El número de cuenta no está publicado; la ficha de medios de pago remite al asesor para esos datos.
+_PAYMENT_ACCOUNT = re.compile(
+    r"\b(?:(?:numero|nro|n) de cuenta|cuenta (?:bancaria|corriente|de ahorros|interbancaria|bcp|interbank|bbva|scotiabank)|cci"
+    r"|a que cuenta|(?:deposito|depositar|deposite|transfiero|transferir|transfiera)\b.{0,25}\bcuenta"
+    r"|cuenta\b.{0,25}\b(?:deposito|depositar|transferir|transfiero|pagar|pago)"
+    r"|(?:numero|nro)\b.{0,20}\b(?:yape|plin)|(?:yape|plin)\b.{0,15}\bnumero|a que numero (?:hago|yapeo|plineo|mando|envio)\b.{0,15}\b(?:yape|plin|pago))\b"
+)
+
+
+def asks_payment_account(message: str) -> bool:
+    return _PAYMENT_ACCOUNT.search(normalize(message)) is not None
+
+
 def asks_equipment_warranty(message: str) -> bool:
     return _EQUIPMENT_WARRANTY.search(normalize(message)) is not None
 
@@ -1212,18 +1226,19 @@ IDENTITY_REPLY = (
     "por WhatsApp. No compartas datos personales en este chat."
 )
 IDENTITY_REPLY_GENERATIVE = (
-    _IDENTITY_INTRO + " En algunas consultas, Gemini, un modelo de inteligencia artificial de Google, redacta la "
-    "respuesta. Hay controles automáticos, pero puede haber errores: confirma lo importante con un asesor. "
-    "No compartas datos personales en este chat."
+    # Sin nombrar al proveedor (decisión del propietario, 29/11/2026): se dice que usa IA y que puede equivocarse.
+    _IDENTITY_INTRO + " Uso inteligencia artificial para entender tu consulta y redactar algunas respuestas, así que "
+    "puedo cometer errores: confirma lo importante con un asesor. No compartas datos personales en este chat."
 )
 # Qué pasa con lo que se escribe en el chat (ronda 3, 29/11/2026: antes respondía «no se comparte con terceros» aunque
-# Gemini redacte). Refleja el código: gemini.py envía a Google solo el texto de la consulta (sin historial, nombre ni
+# Gemini redacte). Refleja el código: gemini.py envía al proveedor solo el texto de la consulta (sin historial, nombre ni
 # identificador), Laravel bloquea antes los mensajes con datos personales y su registro omite el texto del visitante.
-# No se afirma qué hace Google con los datos: lo revisa la asesoría legal junto con la política de privacidad.
+# El chat no nombra al proveedor (decisión del propietario, 29/11/2026), pero nunca niega que exista: la política de
+# privacidad, que revisa la asesoría legal, es donde se identifica.
 _DATA_SHARING_GENERATIVE = (
     # «se envía … sin tu nombre» lo rechaza la compuerta de Laravel como petición de datos (verbo + dato sensible).
-    "Cuando una respuesta la redacta Gemini, la inteligencia artificial de Google, Google recibe solo el texto de tu "
-    "consulta para redactarla; no recibe tu nombre ni el historial de la conversación. Antes, el sistema bloquea los mensajes con "
+    "Para redactar algunas respuestas uso un servicio externo de inteligencia artificial, que recibe solo el texto de "
+    "tu consulta; no recibe tu nombre ni el historial de la conversación. Antes, el sistema bloquea los mensajes con "
     "datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No compartas datos personales "
     "en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
 )

@@ -451,6 +451,8 @@ class AdvisorEngine:
             return self._reply(answer=presentation, intent="capabilities", match_level="alta")
         if glue.is_math(text) or glue.is_creative_request(text):
             return self._off_topic(text)
+        if glue.asks_payment_account(text) and (reply := self._verified_answer("faq_medios_pago")) is not None:
+            return reply
         if glue.asks_equipment_warranty(text) and (reply := self._verified_answer("politica_garantia_equipos")) is not None:
             return reply
         if glue.asks_response_time(text):
