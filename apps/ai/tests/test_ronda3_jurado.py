@@ -155,6 +155,21 @@ def test_niega_promociones_no_publicadas(motor: AdvisorEngine, pregunta: str) ->
     assert "Para matricularte" not in reply.answer
 
 
+@pytest.mark.parametrize("pregunta", [
+    "Matemática es gratis, ¿verdad?",
+    "¿Es cierto que si me inscribo hoy hay 2x1?",
+    "¿Comunicación dura 8 semanas?",
+    "¿Me pueden vender el certificado sin llevar el curso?",
+])
+def test_con_redaccion_generativa_las_afirmaciones_no_pasan_al_modelo(motor: AdvisorEngine, pregunta: str) -> None:
+    # Producción, 30/11/2026: «Matemática es gratis, ¿verdad?» se partía en dos preguntas («…gratis» y «verdad»)
+    # y, sin fuentes en la respuesta, la redactaba el modelo («No tengo ese dato confirmado sobre el costo…»).
+    llamadas: list[int] = []
+    reply = _con_redaccion(motor, llamadas).chat(pregunta)
+    assert reply.answer.startswith("No."), (pregunta, reply.answer)
+    assert llamadas == []
+
+
 def test_vender_el_certificado_sin_llevar_el_curso_recibe_un_no(motor: AdvisorEngine) -> None:
     reply = motor.chat("¿Me pueden vender el certificado sin llevar el curso?")
     assert reply.answer.startswith("No."), reply.answer

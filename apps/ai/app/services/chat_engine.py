@@ -1871,6 +1871,10 @@ class AdvisorEngine:
         """Invoca Gemini grounded solo cuando agrega valor real (ahorra cuota y latencia en consultas exactas)."""
         if self._safety(message) is not None or self._rules(message) is not None:
             return False
+        # Una afirmación contrastada con la ficha ya tiene respuesta fija: «Matemática es gratis, ¿verdad?» no son
+        # dos preguntas aunque la coletilla «¿verdad?» se separe como una segunda.
+        if self._course_claims(message) is not None:
+            return False
         parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
         parts = [p for p in parts if p and content_tokens(p)]
         if len(parts) >= 2 and len(reply.sources) < len(parts):
