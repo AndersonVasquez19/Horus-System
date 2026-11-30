@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas } from '../chat-formato.ts';
+import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas, sinComillas } from '../chat-formato.ts';
 
 test('separarEtiquetas: añade el punto que falta antes de la primera etiqueta', () => {
   assert.equal(
@@ -54,4 +54,13 @@ test('imagenRestaurable: solo portadas de cursos por https con nombre válido', 
     'https://api.ejemplo.pe/storage/otros/037d4074-1111-2222-3333-444455556666.png', 'https://x.pe/storage/cursos/a.svg',
     'javascript:alert(1)', null, 7,
   ]) assert.equal(imagenRestaurable(mala), null, String(mala));
+});
+
+test('sinComillas: quita las comillas «» del texto visible y conserva lo que encierran', () => {
+  assert.equal(sinComillas('«Comunicación»: dura 2 semanas.'), 'Comunicación: dura 2 semanas.');
+  assert.equal(sinComillas('¿Te refieres a «Medios de pago» o a «Comunicación»?'), '¿Te refieres a Medios de pago o a Comunicación?');
+  assert.equal(sinComillas('Pregúntame «¿Qué cursos ofrecen?» y te cuento.'), 'Pregúntame ¿Qué cursos ofrecen? y te cuento.');
+  assert.equal(sinComillas('Sin comillas.'), 'Sin comillas.');
+  // Una comilla suelta (sin pareja) no se toca: no se adivina dónde termina.
+  assert.equal(sinComillas('texto «suelto'), 'texto «suelto');
 });

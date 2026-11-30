@@ -129,7 +129,8 @@ test('la bienvenida dice en qué puede ayudar', async ({ page }) => {
 });
 
 test('desde una página de curso y desde una tarjeta aparece el mismo mensaje claro', async ({ page }) => {
-  const mensaje = (titulo: string) => `Consultas sobre el curso «${titulo}». ¿Qué quieres saber?`;
+  // Las comillas «» no se muestran (30/11/2026): el título va en negrita.
+  const mensaje = (titulo: string) => `Consultas sobre el curso ${titulo}. ¿Qué quieres saber?`;
   const opciones = ['Horario y fecha de inicio', 'Modalidad del curso', 'Más detalles del curso', 'Cómo matricularme'];
   const grupo = page.getByRole('group', { name: 'Consultas rápidas sugeridas' });
 

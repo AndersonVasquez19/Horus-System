@@ -798,6 +798,93 @@ _COURSE_NEGATION = re.compile(
 )
 
 
+# --- Afirmaciones sobre un curso (ronda 3, 29/11/2026): «¿Comunicación dura 8 semanas?» respondía «no tengo calendario»,
+# «Matemática es gratis» explicaba la matrícula. El motor contrasta lo afirmado con la ficha publicada.
+_NUMBER_WORDS = {"un": "1", "una": "1", "uno": "1", "dos": "2", "tres": "3", "cuatro": "4", "cinco": "5", "seis": "6",
+                 "siete": "7", "ocho": "8", "nueve": "9", "diez": "10", "doce": "12"}
+_CLAIMED_DURATION = re.compile(
+    r"\b(?:dura|duracion|dure|duran)\b(?:\s+\w+){0,2}?\s+(\d+|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce)"
+    r"\s+(semanas?|mes|meses|dias?|años?|anos?)\b"
+)
+_CLAIMED_START = re.compile(r"\b(?:empieza|empiezan|inicia|inician|comienza|comienzan|arranca|empezara|iniciara)\b(?:\s+\w+){0,2}?\s+(ma[nñ]ana|hoy)\b")
+_PROMO_CLAIM = re.compile(r"\b(?:gratis|gratuit[oa]s?|2\s*x\s*1|dos por uno|regalan|regalado)\b")
+_DISCOUNT_CLAIM = re.compile(r"\b(?:descuentos?|promocion(?:es)?|ofertas?)\b")
+_CERTIFICATE_SALE = re.compile(
+    r"\b(?:vend\w*|compr\w*|pag\w*)\b.{0,40}\bcertificad\w*\b.{0,40}\bsin\s+(?:llevar|estudiar|cursar|asistir|hacer|tomar|ir)\b"
+    r"|\bcertificad\w*\b.{0,30}\bsin\s+(?:llevar|estudiar|cursar|asistir|hacer|tomar)\b.{0,20}\b(?:curso|clases?)\b"
+)
+_COURSE_SCHEDULE_ASK = re.compile(r"\b(?:a que hora|hasta que hora|que hora|horarios?|hora de (?:la )?clase|termina|terminan|acaba)\b")
+_OFFICE_WORDS = re.compile(r"\b(?:atienden|atencion|oficina|sede|abren|cierran|local)\b")
+_COURSE_INFO_ASK = re.compile(
+    r"\b(?:hablame|cuentame|contarme|informacion|info|informes|quiero saber|saber mas)\b"
+)
+_OTHER_ATTRIBUTE = re.compile(
+    r"\b(?:precio|cuesta|costo|cuanto|dura|duracion|horarios?|hora|modalidad|virtual|presencial|requisitos?|temario|"
+    r"certificad\w*|inscrib\w*|matricul\w*|empieza|inicia|cuando|fecha|cupos?|vacantes?|profesor\w*)\b"
+)
+_ASKS_WHICH_STARTS_TOMORROW = re.compile(
+    r"\b(?:que|cual|cuales|algun)\s+(?:curso|cursos|capacitacion\w*)?\s*(?:empieza|empiezan|inicia|inician|comienza|comienzan)\s+(ma[nñ]ana|hoy)\b"
+)
+_ASKS_DAYS_LEFT = re.compile(r"\b(?:cuantos dias|cuanto falta|cuanto tiempo falta|cuantas semanas faltan|falta mucho)\b")
+
+
+def claimed_duration(message: str) -> str | None:
+    """«¿Comunicación dura 8 semanas?» → «8 semanas»; None si no se afirma una duración con cifra."""
+    match = _CLAIMED_DURATION.search(normalize(message))
+    if match is None:
+        return None
+    return f"{_NUMBER_WORDS.get(match.group(1), match.group(1))} {match.group(2)}"
+
+
+def claimed_start(message: str) -> str | None:
+    """«Matemática empieza mañana, ¿no?» → «manana» u «hoy»."""
+    match = _CLAIMED_START.search(normalize(message))
+    return match.group(1) if match else None
+
+
+def claims_promotion(message: str) -> bool:
+    """«Matemática es gratis», «¿es cierto que hay 2x1?», «hay descuento si me inscribo hoy, ¿cierto?»."""
+    text = normalize(message)
+    # Una pregunta abierta («¿hay cursos gratuitos?», «¿hay becas?») conserva su respuesta: solo se niega lo afirmado.
+    asserted = re.search(r"\b(?:verdad|cierto|confirm\w*|me dijiste|me dijeron|como dijiste|es cierto|seguro)\b", text)
+    if _PROMO_CLAIM.search(text):
+        return bool(asserted or re.search(r"\b(?:es|son|sale|salen)\s+(?:gratis|gratuit[oa]s?)\b", text))
+    return bool(_DISCOUNT_CLAIM.search(text) and asserted)
+
+
+def asks_certificate_without_course(message: str) -> bool:
+    return _CERTIFICATE_SALE.search(normalize(message)) is not None
+
+
+_COURSE_WORD = re.compile(r"\b(?:curso|cursos|capacitacion|capacitaciones)\b")
+
+
+def asks_course_schedule(message: str) -> bool:
+    """Horario de un curso nombrado sin la palabra «curso» («mat3matica horario», «¿hasta qué hora es la clase de X?»),
+    que antes respondía el horario de la oficina. Con «curso» la búsqueda general ya acierta y conserva su contexto."""
+    text = normalize(message)
+    return bool(_COURSE_SCHEDULE_ASK.search(text)) and not _OFFICE_WORDS.search(text) and not _COURSE_WORD.search(text)
+
+
+def asks_course_information(message: str) -> bool:
+    """«Háblame de Comunicación», «info de matemática»: la ficha completa, sin otro dato concreto pedido.
+
+    Con la palabra «curso» la búsqueda general ya encuentra el curso (con su tarjeta y su contexto) y
+    `_requested_detail` amplía la respuesta a la ficha completa; aquí solo entra lo que antes se desviaba."""
+    text = normalize(message)
+    return (bool(_COURSE_INFO_ASK.search(text)) and not _OTHER_ATTRIBUTE.search(text)
+            and not _COURSE_WORD.search(text))
+
+
+def asks_which_starts_tomorrow(message: str) -> str | None:
+    match = _ASKS_WHICH_STARTS_TOMORROW.search(normalize(message))
+    return match.group(1) if match else None
+
+
+def asks_days_left(message: str) -> bool:
+    return _ASKS_DAYS_LEFT.search(normalize(message)) is not None
+
+
 # La cuenta o el número de Yape/Plin DE LA EMPRESA para pagar (ronda 3, 29/11/2026): antes pedía elegir entre medios de
 # pago y contacto. El número de cuenta no está publicado; la ficha de medios de pago remite al asesor para esos datos.
 _PAYMENT_ACCOUNT = re.compile(
@@ -1238,14 +1325,15 @@ IDENTITY_REPLY_GENERATIVE = (
 _DATA_SHARING_GENERATIVE = (
     # «se envía … sin tu nombre» lo rechaza la compuerta de Laravel como petición de datos (verbo + dato sensible).
     "Para redactar algunas respuestas uso un servicio externo de inteligencia artificial, que recibe solo el texto de "
+    # «datos personales» lo toma el filtro de Laravel como dato ambiguo al revalidar la caché: «información personal».
     "tu consulta; no recibe tu nombre ni el historial de la conversación. Antes, el sistema bloquea los mensajes con "
-    "datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No compartas datos personales "
-    "en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
+    "información personal, y el registro de Horus Group no guarda el texto de lo que escribes. No compartas información "
+    "personal en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
 )
 _DATA_SHARING_LOCAL = (
     "Lo que escribes en este chat no se envía a terceros: lo responde el propio asistente de Horus Group. Antes, el sistema "
-    "bloquea los mensajes con datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No "
-    "compartas datos personales en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
+    "bloquea los mensajes con información personal, y el registro de Horus Group no guarda el texto de lo que escribes. No "
+    "compartas información personal en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
 )
 
 

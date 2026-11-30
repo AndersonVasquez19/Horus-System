@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { DatoPublicado, Ficha, Horarios } from '@/lib/chat-comparacion';
+import { sinComillas } from '@/lib/chat-formato';
 
 /** Presentaciones de las respuestas con formato fijo. Solo muestran lo que los analizadores leyeron del texto. */
 
@@ -22,7 +23,7 @@ export function DatosPublicados({ datos, className = '' }: { datos: readonly Dat
 export function CuerpoFicha({ ficha, resumen }: { ficha: Ficha; resumen: string }) {
   return (
     <>
-      {resumen !== '' && <p>{resumen}</p>}
+      {resumen !== '' && <p>{sinComillas(resumen)}</p>}
       <DatosPublicados datos={ficha.datos} className="hc-compare-card-data" />
       {ficha.temario !== null && (
         <div className="hc-syllabus">
@@ -68,7 +69,7 @@ export function ListaCursos({
           </li>
         ))}
       </ul>
-      <p className="hc-note">{pie}</p>
+      <p className="hc-note">{sinComillas(pie)}</p>
     </div>
   );
 }
@@ -77,19 +78,19 @@ export function FilasHorario({ horarios }: { horarios: Horarios }) {
   return (
     <div className="hc-answer">
       {horarios.antes.map((linea, i) => (
-        <p key={i}>{linea}</p>
+        <p key={i}>{sinComillas(linea)}</p>
       ))}
       <ul className="hc-rows" aria-label="Horarios de los cursos">
         {horarios.filas.map((fila, i) => (
           <li key={i} className="hc-schedule">
             <h3>{fila.titulo}</h3>
             <DatosPublicados datos={fila.datos} />
-            {fila.nota !== null && <p className="hc-note">{fila.nota}</p>}
+            {fila.nota !== null && <p className="hc-note">{sinComillas(fila.nota)}</p>}
           </li>
         ))}
       </ul>
       {horarios.despues.map((linea, i) => (
-        <p key={i}>{linea}</p>
+        <p key={i}>{sinComillas(linea)}</p>
       ))}
     </div>
   );

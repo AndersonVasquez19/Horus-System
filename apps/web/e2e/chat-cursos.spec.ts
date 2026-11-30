@@ -90,11 +90,11 @@ test('el curso en foco sigue a la respuesta, también en WhatsApp', async ({ pag
   await preguntar(page, 'Compárame los cursos disponibles');
   await page.getByRole('region', { name: 'Matemática', exact: true }).getByRole('button', { name: 'Consultar aquí' }).click();
   const barra = page.locator('.hc-focus-bar');
-  await expect(barra).toContainText('Consultando: «Matemática»');
+  await expect(barra).toContainText('Consultando: Matemática');
 
   await preguntar(page, '¿Cuál es el horario?');
-  await expect(barra).toContainText('Consultando: «Comunicación»');
-  const whatsapp = page.getByRole('link', { name: 'Consultar «Comunicación» por WhatsApp' });
+  await expect(barra).toContainText('Consultando: Comunicación');
+  const whatsapp = page.getByRole('link', { name: 'Consultar Comunicación por WhatsApp' });
   const mensaje = new URL((await whatsapp.getAttribute('href')) ?? '').searchParams.get('text') ?? '';
   expect(mensaje).toContain('«Comunicación»');
   expect(mensaje).not.toContain('Matemática');

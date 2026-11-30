@@ -590,6 +590,83 @@ class AdvisorEngine:
             return self._unpublished_topic("learn", text)
         return None
 
+    def _full_course_detail(self, record: KnowledgeRecord) -> str:
+        """Ficha completa publicada (resumen, modalidad, duración, inicio, horario, certificado y temario)."""
+        detail = record.detail_answer or record.answer
+        if record.syllabus and record.syllabus not in detail:
+            detail = f"{detail} {record.syllabus}"[:1500]
+        return detail
+
+    def _course_claims(self, message: str) -> AdvisorReply | None:
+        """Afirmaciones y preguntas sobre un curso publicado que antes tomaba otra ruta (ronda 3, 29/11/2026).
+
+        Contrasta lo afirmado con la ficha («¿Comunicación dura 8 semanas?» → «No. «Comunicación»: dura 2 semanas.»),
+        niega promociones no publicadas, y no deja que el contacto o el horario de la oficina respondan por un curso
+        nombrado. Solo usa las frases que Laravel reconstruye de la ficha (FuentesCatalogoAdvisor), con «Sí.» o «No.»
+        delante; nunca calcula días ni escribe «mañana», que la compuerta no puede verificar.
+        """
+        courses = self._published_courses()
+        if not courses:
+            return None
+        if glue.claims_promotion(message):
+            return self._reply(
+                answer=("No. Horus Group no tiene registrados cursos gratis, promociones ni descuentos. El precio y "
+                        f"cualquier promoción vigente los confirma un asesor por WhatsApp al {self.contact.phone}."),
+                intent="unavailable_info", match_level="ninguna", abstained=True,
+            )
+        if glue.asks_certificate_without_course(message):
+            return self._reply(
+                answer=("No. Los certificados se emiten a los participantes de los cursos y capacitaciones; la venta de "
+                        "certificados sin llevar el curso no figura en la información oficial de Horus Group."),
+                intent="unavailable_info", match_level="ninguna", abstained=True,
+            )
+        lima_today = datetime.now(LIMA).date()
+        which = glue.asks_which_starts_tomorrow(message)
+        if which is not None:
+            target = lima_today + timedelta(days=0 if which == "hoy" else 1)
+            starting = [r for r in courses if r.start_date == target]
+            if starting:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in starting[:5]]
+                return self._reply(answer="\n".join(lines), intent="followup_attribute", match_level="alta",
+                                   sources=[self._source(r) for r in starting[:5]])
+            dated = sorted([r for r in courses if r.start_date is not None and r.start_date > target],
+                           key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if dated and dated[0].start_text:
+                return self._reply(
+                    answer=(f"Ningún curso vigente inicia en esa fecha. El primero en iniciar es «{dated[0].title}» "
+                            f"({dated[0].start_text})."),
+                    intent="followup_attribute", match_level="alta", sources=[self._source(dated[0])],
+                )
+            return None
+        corrected = self.corrected(message)
+        course = self._course_by_title(corrected, set())
+        if course is None or course.kind not in {"course", "training_program"}:
+            return None
+        u = understand(corrected, self.kb)
+        claimed = glue.claimed_duration(corrected)
+        if claimed is not None and course.duration:
+            real, said = glue.duration_days(course.duration), glue.duration_days(claimed)
+            if real is not None and said is not None:
+                line = self._attribute_line(course, "duracion", u)[0]
+                return self._reply(answer=f"{'Sí' if abs(real - said) <= 3 else 'No'}. {line}", intent="followup_attribute",
+                                   match_level="alta", sources=[self._source(course)])
+        start_claim = glue.claimed_start(corrected)
+        if start_claim is not None:
+            line, known = self._attribute_line(course, "fechas", u)
+            if not known or course.start_date is None:
+                return self._reply(answer=line, intent="followup_attribute", match_level="media",
+                                   sources=[self._source(course)])
+            target = lima_today + timedelta(days=0 if start_claim == "hoy" else 1)
+            return self._reply(answer=f"{'Sí' if course.start_date == target else 'No'}. {line}",
+                               intent="followup_attribute", match_level="alta", sources=[self._source(course)])
+        if glue.asks_days_left(corrected) or (glue.asks_course_schedule(corrected) and not set(u.attributes) - {"fechas"}):
+            line, _known = self._attribute_line(course, "fechas", u)
+            return self._reply(answer=line, intent="followup_attribute", match_level="alta", sources=[self._source(course)])
+        if glue.asks_course_information(corrected):
+            return self._reply(answer=self._full_course_detail(course), intent="training_info", match_level="alta",
+                               sources=[self._source(course)])
+        return None
+
     def _names_unpublished_course(self, text: str) -> bool:
         """Nombra «curso de X» y ningún curso publicado menciona X: sin esto se respondía con el curso en foco.
 
@@ -1962,6 +2039,8 @@ class AdvisorEngine:
         if any(contains_phrase(normalize(message), cue) for cue in (
             "detalles", "mas detalles", "explicame", "que incluye", "en que consiste", "informacion detallada", "informacion completa",
             "compara", "comparar", "comparame", "diferencia", "diferencias", "resumen de los cursos",
+            # Ronda 3 (29/11/2026): pedir información de un curso da su ficha completa, no solo el resumen.
+            "informacion", "info", "hablame", "cuentame", "quiero saber",
         )):
             document = self.kb.documents_by_source.get(record.id)
             if record.stable_id is not None and record.detail_answer != record.answer and not glue.asks_syllabus(message):
@@ -1995,7 +2074,7 @@ class AdvisorEngine:
         # El historial, si llega, manda; el estado estructurado lo sustituye cuando el cliente no guarda texto.
         prior = self._prior(state) if depth == 0 and not users else None
         message = glue.strip_filler(message)  # «hola pe», «oe causa qué cursos hay»
-        early = self._safety(message) or self._about(message) or self._rules(message)
+        early = self._safety(message) or self._about(message) or self._course_claims(message) or self._rules(message)
         if early is None:
             # También en los turnos que se reconstruyen desde el historial: así «el primero» deja el mismo foco
             # con el historial que con el estado.

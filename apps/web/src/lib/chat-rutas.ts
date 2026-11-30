@@ -86,7 +86,7 @@ export function enlacesDeRespuesta(texto: string, rutas: readonly unknown[] = []
     const url = urlWhatsappChat(texto, curso);
     // El nombre del curso va en el botón solo si también va en el mensaje (en un reclamo, no).
     const conCurso = curso !== null && url !== urlWhatsappChat(texto, null);
-    enlaces.push({ url, label: conCurso ? `Consultar «${curso}» por WhatsApp` : 'Contactar por WhatsApp', whatsapp: true });
+    enlaces.push({ url, label: conCurso ? `Consultar ${curso} por WhatsApp` : 'Contactar por WhatsApp', whatsapp: true });
   }
   return enlaces;
 }

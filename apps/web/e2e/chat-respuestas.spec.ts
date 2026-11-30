@@ -48,6 +48,7 @@ const RESPUESTAS: Record<string, { respuesta: string; tarjetas?: (Omit<ReturnTyp
     tarjetas: [tarjeta(1, 'Matemática', 'Resumen de Matemática.', MOTIVO), tarjeta(3, 'Comunicación', RESUMEN, MOTIVO)],
   },
   otra: { respuesta: OTRA },
+  comillas: { respuesta: '¿Te refieres a «Medios de pago» o a «Comunicación»?' },
 };
 
 const log = (page: Page) => page.locator('.hc-log');
@@ -213,4 +214,12 @@ test('a 320 px ninguna presentación desborda', async ({ page }) => {
     await preguntar(page, caso);
     expect(await log(page).evaluate((el) => el.scrollWidth - el.clientWidth), caso).toBeLessThanOrEqual(0);
   }
+});
+
+test('las respuestas no muestran las comillas «» y el curso sigue en negrita', async ({ page }) => {
+  await preguntar(page, 'comillas');
+  const respuesta = page.locator('.hc-message').last();
+  await expect(respuesta).toContainText('¿Te refieres a Medios de pago o a Comunicación?');
+  await expect(respuesta).not.toContainText('«');
+  await expect(respuesta.locator('.hc-badge-course')).toHaveText(['Medios de pago', 'Comunicación']);
 });

@@ -39,7 +39,7 @@ import {
 import { CuerpoFicha, FichaCurso, FilasHorario, ListaCursos } from './respuestas';
 import { AvisoChat, BotonReintentar, IndicadorBusqueda, type TipoAviso } from './estados';
 import { resolverFoco } from '@/lib/chat-foco';
-import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas } from '@/lib/chat-formato';
+import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas, sinComillas } from '@/lib/chat-formato';
 import { urlWhatsappChat, whatsappGuardado } from '@/lib/chat-whatsapp';
 import { botonesDeCursoNoPublicado, botonesDeSugerencias, sanearSugerencias } from '@/lib/chat-sugerencias';
 import { TECNOLOGIAS_VISIBLES } from '@/lib/funciones';
@@ -376,7 +376,7 @@ function formatearLineaConBadges(linea: string): React.ReactNode[] {
     if (parte.startsWith('«') && parte.endsWith('»')) {
       return (
         <span key={i} className="hc-badge-course">
-          {parte}
+          {parte.slice(1, -1)}
         </span>
       );
     }
@@ -429,7 +429,7 @@ function renderMessageContent(text: string, role: 'user' | 'bot', tieneBotonWhat
               {numero ? <span className="hc-rich-number">{numero}.</span> : <span className="hc-rich-bullet" aria-hidden="true" />}
               <div>
                 {formatearLineaConBadges(paso.texto)}
-                {paso.nota !== null && <p className="hc-note">{paso.nota}</p>}
+                {paso.nota !== null && <p className="hc-note">{sinComillas(paso.nota)}</p>}
               </div>
             </div>
           );
@@ -873,7 +873,7 @@ export function ChatWidget() {
   };
 
   const handleCopyMessage = (messageId: string, text: string) => {
-    const limpio = colapsarPuntos(limpiarUrlWhatsappVisible(text));
+    const limpio = sinComillas(colapsarPuntos(limpiarUrlWhatsappVisible(text)));
     if (!navigator.clipboard) return;
     navigator.clipboard
       .writeText(limpio)
@@ -1185,7 +1185,7 @@ export function ChatWidget() {
               <div className="hc-focus-bar" role="status" aria-live="polite">
                 <span className="hc-focus-bar-label">
                   <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Consultando: «{cursoEnFoco}»</span>
+                  <span className="truncate">Consultando: {cursoEnFoco}</span>
                 </span>
                 <button
                   type="button"
@@ -1317,7 +1317,7 @@ export function ChatWidget() {
                                           ? 'Otra opción:'
                                           : 'Recomendado:'}
                                       </strong>{' '}
-                                      {card.motivo}
+                                      {sinComillas(card.motivo)}
                                     </p>
                                   )}
                                   <p>{card.descripcion}</p>

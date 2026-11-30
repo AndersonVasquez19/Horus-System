@@ -681,7 +681,7 @@
       "query": "Quiero información del curso de Ofimática para oficinas",
       "state": null,
       "reply": {
-        "answer": "Ofimática para oficinas: Aprende Excel y Word para el trabajo diario.",
+        "answer": "Ofimática para oficinas: Aprende Excel y Word para el trabajo diario. Modalidad: virtual. Duración: 8 semanas. Inicio: 5 de diciembre de 2026. Horario: sábados de 9 a 12. Certificación: Certificado digital a nombre de Horus Group. Temario: Excel básico, tablas dinámicas y Word profesional.",
         "intent": "course_recommendation",
         "match_level": "alta",
         "needs_clarification": false,
@@ -748,8 +748,6 @@
           "quote": false
         },
         "suggestions": [
-          "schedule",
-          "modality",
           "enrollment",
           "compare"
         ]
@@ -835,7 +833,7 @@
       "query": "Quiero información del curso Comunicacion",
       "state": null,
       "reply": {
-        "answer": "Comunicacion: Se centra en cómo las personas intercambian información.",
+        "answer": "Comunicacion: Se centra en cómo las personas intercambian información. Modalidad: presencial. Duración: 2 semanas. Horario: 2 pm a 5pm. Certificación: Certificado digital.",
         "intent": "training_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -882,8 +880,6 @@
           "quote": false
         },
         "suggestions": [
-          "schedule",
-          "modality",
           "enrollment",
           "compare"
         ]
@@ -1363,7 +1359,7 @@
       "query": "Quiero información del curso Comunicacion",
       "state": null,
       "reply": {
-        "answer": "Comunicacion: Se centra en cómo las personas intercambian información.",
+        "answer": "Comunicacion: Se centra en cómo las personas intercambian información. Modalidad: presencial. Duración: 2 semanas. Horario: 2 pm a 5pm. Certificación: Certificado digital.",
         "intent": "training_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -1410,8 +1406,6 @@
           "quote": false
         },
         "suggestions": [
-          "schedule",
-          "modality",
           "enrollment",
           "compare"
         ]
@@ -1622,7 +1616,7 @@
       "query": "Quiero información del curso Comunicacion",
       "state": null,
       "reply": {
-        "answer": "Comunicacion: Se centra en cómo las personas intercambian información.",
+        "answer": "Comunicacion: Se centra en cómo las personas intercambian información. Modalidad: presencial. Duración: 2 semanas. Horario: 2 pm a 5pm. Certificación: Certificado digital.",
         "intent": "training_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -1669,8 +1663,6 @@
           "quote": false
         },
         "suggestions": [
-          "schedule",
-          "modality",
           "enrollment",
           "compare"
         ]

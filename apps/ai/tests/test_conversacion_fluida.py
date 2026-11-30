@@ -149,9 +149,11 @@ def test_repite_con_un_curso_en_foco_vuelve_a_dar_los_detalles(engine):
 
 # --- Botones de seguimiento decididos por el servidor (Fase 2) ---------------------------------------------------------
 
-def test_primera_respuesta_de_un_curso_propone_horario_modalidad_matricula_y_comparar(engine):
+def test_primera_respuesta_de_un_curso_da_la_ficha_y_propone_matricula_y_comparar(engine):
+    # Ronda 3 (29/11/2026): «información de X» da la ficha completa; horario y modalidad ya van en ella.
     reply = _por_estado(engine, OFIMATICA)
-    assert reply.suggestions == ["schedule", "modality", "enrollment", "compare"]
+    assert "Horario" in reply.answer and "Modalidad" in reply.answer
+    assert reply.suggestions == ["enrollment", "compare"]
 
 
 def test_tras_los_detalles_ya_no_propone_lo_que_se_acaba_de_decir(engine):

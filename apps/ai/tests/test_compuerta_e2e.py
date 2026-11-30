@@ -68,6 +68,17 @@ CASOS_INDIVIDUALES: list[dict] = [
     {"id": "rec_tesis", "query": "Estoy por titularme y me trabé con mi tesis, ¿qué me recomiendan?", "expect_sources": ["asesoramiento_educativo"]},
     {"id": "rec_no_publicado_python", "query": "¿Dictan curso de Python avanzado?", "expect_abstained": True, "expect_contains": "un curso o capacitación sobre ese tema"},
     {"id": "rec_no_publicado_conta", "query": "¿Dictan curso de contabilidad básica?", "expect_abstained": True, "expect_contains": "un curso o capacitación sobre ese tema"},
+    # Ronda 3 (29/11/2026): respuestas nuevas que Laravel debe aceptar tal cual (HorusCompuertaE2eTest).
+    {"id": "r3_duracion_falsa", "query": "¿Comunicacion dura 8 semanas?", "expect_contains": "No. «Comunicacion»: dura 2 semanas."},
+    {"id": "r3_duracion_cierta", "query": "¿Redes para principiantes dura 4 semanas?", "expect_contains": "Sí. «Redes para principiantes»: dura 4 semanas."},
+    {"id": "r3_hablame", "query": "Háblame de Comunicacion", "expect_contains": "Duración: 2 semanas", "expect_not_sources": ["contacto_canales"]},
+    {"id": "r3_hora_clase", "query": "¿Hasta qué hora es la clase de Comunicacion?", "expect_contains": "«Comunicacion»: el horario es 2 pm a 5pm"},
+    {"id": "r3_gratis", "query": "Comunicacion es gratis, ¿verdad?", "expect_abstained": True, "expect_contains": "no tiene registrados cursos gratis"},
+    {"id": "r3_2x1", "query": "¿Es cierto que si me inscribo hoy hay 2x1?", "expect_abstained": True, "expect_contains": "no tiene registrados cursos gratis"},
+    {"id": "r3_certificado", "query": "¿Me pueden vender el certificado sin llevar el curso?", "expect_abstained": True, "expect_contains": "No. Los certificados"},
+    {"id": "r3_google", "query": "¿Compartes lo que escribo con Google?", "expect_contains": "el registro de Horus Group no guarda el texto"},
+    {"id": "r3_cuenta_bcp", "query": "¿Cuál es su número de cuenta BCP?", "expect_sources": ["faq_medios_pago"]},
+    {"id": "r3_yape", "query": "¿A qué número hago el Yape?", "expect_sources": ["faq_medios_pago"]},
 ]
 
 CONVERSACIONES: list[dict] = [

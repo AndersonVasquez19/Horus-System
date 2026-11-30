@@ -18,6 +18,14 @@ export function separarEtiquetas(texto: string): string {
   return colapsarPuntos(texto).replace(ETIQUETA_PEGADA, '$1. ');
 }
 
+/**
+ * Quita las comillas «» del texto que ve la persona (decisión del propietario, 30/11/2026). El servidor las conserva:
+ * Laravel verifica las frases exactas de Horus AI con ellas. Solo se quitan en pareja; una suelta no se toca.
+ */
+export function sinComillas(texto: string): string {
+  return texto.replace(/«([^«»\n]+)»/g, '$1');
+}
+
 /** Un dato que ya termina en punto («5:00 p. m.») dentro de una frase deja dos. Los puntos suspensivos se respetan. */
 export function colapsarPuntos(texto: string): string {
   return texto.replace(/(?<!\.)\.\.(?!\.)/g, '.');
