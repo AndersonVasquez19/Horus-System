@@ -1216,6 +1216,49 @@ IDENTITY_REPLY_GENERATIVE = (
     "respuesta. Hay controles automáticos, pero puede haber errores: confirma lo importante con un asesor. "
     "No compartas datos personales en este chat."
 )
+# Qué pasa con lo que se escribe en el chat (ronda 3, 29/11/2026: antes respondía «no se comparte con terceros» aunque
+# Gemini redacte). Refleja el código: gemini.py envía a Google solo el texto de la consulta (sin historial, nombre ni
+# identificador), Laravel bloquea antes los mensajes con datos personales y su registro omite el texto del visitante.
+# No se afirma qué hace Google con los datos: lo revisa la asesoría legal junto con la política de privacidad.
+_DATA_SHARING_GENERATIVE = (
+    # «se envía … sin tu nombre» lo rechaza la compuerta de Laravel como petición de datos (verbo + dato sensible).
+    "Cuando una respuesta la redacta Gemini, la inteligencia artificial de Google, Google recibe solo el texto de tu "
+    "consulta para redactarla; no recibe tu nombre ni el historial de la conversación. Antes, el sistema bloquea los mensajes con "
+    "datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No compartas datos personales "
+    "en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
+)
+_DATA_SHARING_LOCAL = (
+    "Lo que escribes en este chat no se envía a terceros: lo responde el propio asistente de Horus Group. Antes, el sistema "
+    "bloquea los mensajes con datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No "
+    "compartas datos personales en este chat. Para ejercer tus derechos ARCO, escribe a {email}."
+)
+
+
+def data_sharing_reply(email: str, *, generative: bool) -> str:
+    """Respuesta sobre lo que se hace con lo escrito; el correo sale de contact.py (nunca escrito a mano aquí)."""
+    return (_DATA_SHARING_GENERATIVE if generative else _DATA_SHARING_LOCAL).format(email=email)
+
+
+_CHAT_CONTENT = re.compile(
+    r"\b(?:lo que (?:te |le )?(?:escribo|pongo|digo|pregunto|mando|envio)|mis (?:mensajes|preguntas|consultas|chats?)"
+    r"|(?:esta|mi|la) conversacion|este chat|el chat)\b"
+)
+_CHAT_HANDLING = re.compile(
+    r"\b(?:compart\w*|recib\w*|envi\w*|mand\w*|pas\w*|guard\w*|almacen\w*|graba\w*|registr\w*|lee|leen|leer|ve|ven|"
+    r"vend\w*|terceros?|google|gemini|quien)\b"
+)
+_AI_PROVIDER = re.compile(r"\b(?:google|gemini)\b")
+_AI_PROVIDER_CONTENT = re.compile(r"\b(?:mensajes?|escrib\w*|datos|consultas?|preguntas?|conversacion|chat|lee|leen|recib\w*)\b")
+
+
+def is_data_sharing_question(message: str) -> bool:
+    """«¿Lo que escribo lo recibe Google?», «¿compartes mis mensajes con terceros?», «¿guardas lo que escribo?»."""
+    text = normalize(message)
+    if _AI_PROVIDER.search(text) and _AI_PROVIDER_CONTENT.search(text):
+        return True
+    return bool(_CHAT_CONTENT.search(text) and _CHAT_HANDLING.search(_CHAT_CONTENT.sub(" ", text)))
+
+
 UNPUBLISHED_FACT_REPLY = (
     "No tengo ese dato en la información oficial de Horus Group, así que prefiero no darte una respuesta inexacta. "
     "Un asesor puede confirmártelo por WhatsApp o en los canales de contacto."

@@ -128,7 +128,8 @@ final class ConversacionesAsistente
 
     private function esBloqueo(ChatLog $fila): bool
     {
-        return $fila->getAttribute('respuesta_bot') === AsistenteVirtualService::RESPUESTA_PRIVACIDAD;
+        return in_array($fila->getAttribute('respuesta_bot'),
+            [AsistenteVirtualService::RESPUESTA_PRIVACIDAD, AsistenteVirtualService::RESPUESTA_PRIVACIDAD_ANTERIOR], true);
     }
 
     /** Comienzo de una respuesta en una línea; el enlace de WhatsApp, largo e ilegible, se resume antes de recortar. */

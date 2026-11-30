@@ -442,6 +442,9 @@ class AdvisorEngine:
         Van antes de la búsqueda: «¿quién te creó?» no debe responder con los canales de contacto, «¿cuánto es 2+2?» no
         es una consulta de precios y «¿en qué año se fundó?» no tiene registro publicado (se dice con honestidad).
         """
+        if glue.is_data_sharing_question(text):  # «¿lo que escribo lo recibe Google?»: lo que de verdad hace el sistema
+            drafts = self.gemini is not None and self.gemini.grounded
+            return self._reply(answer=glue.data_sharing_reply(self.contact.email, generative=drafts), intent="capabilities", match_level="alta")  # trata del propio asistente, como la presentación
         if glue.is_identity_question(text) and not glue.asks_whom_to_contact(text) and not glue.is_rude(text):  # «¿con quién hablo para coordinar?»
             drafts = self.gemini is not None and self.gemini.grounded
             presentation = glue.IDENTITY_REPLY_GENERATIVE if drafts else glue.IDENTITY_REPLY

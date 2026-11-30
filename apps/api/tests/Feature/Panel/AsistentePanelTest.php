@@ -93,6 +93,14 @@ final class AsistentePanelTest extends PanelApiTestCase
         $this->assertStringNotContainsString('mensaje', $cuerpo);
     }
 
+    /** Los registros guardados con el aviso anterior (antes del 29/11/2026) siguen marcados como bloqueo de privacidad. */
+    public function test_el_aviso_de_privacidad_anterior_sigue_contando_como_bloqueo(): void
+    {
+        $this->fila('sesion-c', ['respuesta_bot' => AsistenteVirtualService::RESPUESTA_PRIVACIDAD_ANTERIOR, 'fuente' => 'respaldo']);
+
+        $this->conversaciones()->assertJsonPath('data.conversaciones.0.intercambios.0.privacidad', true);
+    }
+
     public function test_pagina_por_conversaciones_y_filtra_mostrando_la_conversacion_completa(): void
     {
         foreach (range(1, 12) as $i) {

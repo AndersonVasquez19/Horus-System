@@ -20,8 +20,14 @@ use Throwable;
 
 class AsistenteVirtualService
 {
-    /** Aclaración ante un dato personal: genérica a propósito (nunca repite ni resume lo detectado). */
-    public const RESPUESTA_PRIVACIDAD = 'Parece que incluiste un nombre o dato personal. Por seguridad, evita compartir información personal. Si deseas consultar sobre un curso o servicio, puedes reformular tu pregunta sin esos datos.';
+    /**
+     * Aclaración ante un dato personal: genérica a propósito (nunca repite ni resume lo detectado) y dice qué hacer
+     * (ronda 3, 29/11/2026: «Soy María, ¿atienden mañana?» quedaba sin respuesta ni indicación).
+     */
+    public const RESPUESTA_PRIVACIDAD = 'Parece que escribiste un nombre u otro dato personal y, por seguridad, no puedo procesarlo. No hace falta compartirlo: vuelve a escribir solo tu pregunta, por ejemplo «¿Atienden mañana?», y te respondo.';
+
+    /** Texto anterior del mismo aviso: los registros guardados antes del 29/11/2026 lo conservan. */
+    public const RESPUESTA_PRIVACIDAD_ANTERIOR = 'Parece que incluiste un nombre o dato personal. Por seguridad, evita compartir información personal. Si deseas consultar sobre un curso o servicio, puedes reformular tu pregunta sin esos datos.';
 
     /** Intento de manipulación o pedido de datos internos bloqueado antes de Horus AI: negativa clara, no «no disponible». */
     public const RESPUESTA_SEGURIDAD = 'No puedo cambiar mis reglas ni compartir datos personales o información interna. Sí puedo ayudarte con cursos, capacitaciones, asesoramiento, convenios, pagos y contacto de Horus Group.';

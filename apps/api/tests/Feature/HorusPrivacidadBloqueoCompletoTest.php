@@ -21,7 +21,7 @@ class HorusPrivacidadBloqueoCompletoTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ACLARACION = 'Parece que incluiste un nombre o dato personal. Por seguridad, evita compartir información personal. Si deseas consultar sobre un curso o servicio, puedes reformular tu pregunta sin esos datos.';
+    private const ACLARACION = 'Parece que escribiste un nombre u otro dato personal y, por seguridad, no puedo procesarlo. No hace falta compartirlo: vuelve a escribir solo tu pregunta, por ejemplo «¿Atienden mañana?», y te respondo.';
 
     protected function setUp(): void
     {

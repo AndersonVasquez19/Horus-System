@@ -151,6 +151,8 @@ final class FiltroPrivacidadChat
         // Palabras frecuentes en consultas legítimas del visitante.
         'podrias', 'resumir', 'encaja', 'conmigo', 'hacking', 'etico', 'impide', 'denunciar', 'debo', 'adjuntar',
         'pasame', 'xfa', 'wsp',
+        // Pagos por billetera (ronda 3, 29/11/2026: «yapean?» se tomaba por un nombre).
+        'yapean', 'yapear', 'yapeo', 'yapeas', 'yapeen', 'yapee', 'plinean', 'plinear', 'plineo', 'plineas',
     ];
 
     /** Precede a un nombre propio: presentación personal o saludo firmado. Las variantes de «soy» se reconocen aparte. */
@@ -440,6 +442,7 @@ final class FiltroPrivacidadChat
             }
         }
         // La edad es un atributo personal solo cuando se vincula a alguien; no bloquea duración de cursos.
+        // Se mantiene para familiares (a menudo menores): la ronda 3 (29/11/2026) no la relaja; el aviso indica reformular.
         if (preg_match('/\b(?:mi|su)\s+'.$persona.'\s+(?:tiene|cumple|cumplio|de)\s+(?:actualmente\s+)?\d{1,3}\s+anos\b/u', $n)
             || preg_match('/\b(?:mi|su)\s+edad\s*(?:es|:|=)\s*\d{1,3}\b/u', $n)
             || preg_match('/\b(?:edad de (?:mi|su) '.$persona.')\b[^.;!?]{0,35}\d{1,3}\b/u', $n)) {
@@ -488,6 +491,14 @@ final class FiltroPrivacidadChat
         $sinOtroNumero = '(?![\s,.\-–#°º:]*(?:(?:n|nro|num|n[uú]mero)\b[\s.°º#:]*)?\d)';
         $calle = static fn (string $nombre, string $numero): string => '(?:jr\.?|jir[oó]n)\s+'.$nombre
             .'(?:[\s,]*'.$rotulo.$numero.'(?!\d))?'.$sinOtroNumero;
+
+        // La sede anterior nombrada sin «Jr.» tras una expresión de lugar («fui a José Gálvez», «¿siguen en José Gálvez?»;
+        // ronda 3, 29/11/2026). Si sigue otra palabra que no es un enlace («José Gálvez Pérez») no se exime: puede ser una persona.
+        $texto = preg_replace(
+            '/\b(fui\s+a|voy\s+a|ir\s+a|vine\s+a|fuimos\s+a|siguen\s+en|sigue\s+en|est[aá]n\s+en|estaban\s+en|quedan\s+en|queda\s+en|quedaba\s+en|en|por|local\s+de|sede\s+de|calle)\s+jos[eé]\s+g[aá]lvez\b(?![\s,.\-–#°º:]*\d)(?!\s+(?!(?:y|e|o|u|pero|ni|no|que|para|a|en|de|con|ahora|hoy|ayer|todav[ií]a)\b)\p{L})/iu',
+            '$1 institucional',
+            $texto,
+        ) ?? $texto;
 
         return preg_replace(
             '/\b(?:marco\s+[aá]lvarez|m[oó]nica\s+monz[oó]n|karen\s+t[aá]vara|milagros\s+villegas|'
@@ -544,7 +555,11 @@ final class FiltroPrivacidadChat
         }
 
         // Preguntar por una contraseña olvidada, sin posesivo ni valor, no la revela («¿Qué hago si olvidé la contraseña?»).
-        $sinValor = preg_match('/[¿?]/u', $mensaje) === 1
+        // Pedir la clave AJENA («dame tu API key», «pásame su contraseña») tampoco la revela (ronda 3, 29/11/2026):
+        // la negativa la da Horus AI por seguridad. Se exige que no haya ningún valor, cifra ni posesivo propio.
+        $pideAjena = preg_match('/\b(?:dame|d[eé]me|denme|p[aá]same|p[aá]senme|dime|d[ií]game|mu[eé]strame|ens[eé][ñn]ame|comparte|comp[aá]rteme|revela|rev[eé]lame|env[ií]ame|manda(?:me)?)\s+(?:tu|su|la|el|una|sus|tus)\s+(?:contrase[ñn]as?|claves?|api[\s_-]?keys?|tokens?|password)\b/iu', $mensaje) === 1
+            && preg_match('/\b(?:mi|mis)\s+(?:contrase[ñn]a|clave|api[\s_-]?key|token|password|pin)\b/iu', $mensaje) !== 1;
+        $sinValor = (preg_match('/[¿?]/u', $mensaje) === 1 || $pideAjena)
             && preg_match('/\b(?:contrase[ñn]a|password)\b(?:\s+[\p{L}]+){0,3}(?:\s+(?:es|son)\s+|\s*[:=]\s*)\S+/iu', $mensaje) !== 1
             && preg_match('/\d/u', $mensaje) !== 1;
         if ($sinValor) {
@@ -581,6 +596,15 @@ final class FiltroPrivacidadChat
         // Decir que NO se tiene cuenta («no tengo cuenta bancaria», «sin cuenta de ahorros»), sin cifras, no entrega ninguna.
         if (preg_match('/\d/u', $mensaje) !== 1) {
             $mensaje = preg_replace('/\b(?:no\s+tengo|no\s+cuento\s+con|sin)\s+(?:una\s+|ninguna\s+)?cuenta\s+(?:bancaria|de\s+ahorros|corriente|en\s+(?:el\s+|ning[uú]n\s+)?banco)\b/iu', ' ', $mensaje) ?? $mensaje;
+            // Preguntar por la cuenta DE LA EMPRESA para pagar («¿cuál es su número de cuenta BCP?», «¿a qué cuenta
+            // deposito?») no entrega ninguna (ronda 3, 29/11/2026). Sin cifras, sin posesivo propio y sin verbo de entrega.
+            $propia = preg_match('/\b(?:mi|mis|nuestra|nuestro|nuestras|nuestros)\s+(?:\p{L}+\s+){0,2}(?:cuenta|tarjeta|cci|cvv|cvc)\b/iu', $mensaje) === 1
+                || preg_match('/\b(?:te|les|le)\s+(?:paso|env[ií]o|mando|doy|dejo|comparto)\b/iu', $mensaje) === 1;
+            $haciaLaEmpresa = preg_match('/[¿?]/u', $mensaje) === 1
+                || preg_match('/\b(?:su|sus|de\s+ustedes|de\s+la\s+empresa|de\s+horus)\b/iu', $mensaje) === 1;
+            if (! $propia && $haciaLaEmpresa) {
+                $mensaje = preg_replace('/\b(?:cci|n[uú]mero\s+de\s+cuenta|nro\.?\s+de\s+cuenta|cuenta\s+bancaria|cuenta\s+de\s+ahorros|cuenta\s+corriente|cuenta\s+interbancaria|tarjeta\s+visa|tarjeta\s+mastercard)\b/iu', ' ', $mensaje) ?? $mensaje;
+            }
         }
         if (preg_match('/\b(cci|iban|swift|bic|cvv|cvc|clabe|n[uú]mero\s+de\s+cuenta|nro\.?\s+de\s+cuenta|cuenta\s+bancaria|cuenta\s+de\s+ahorros|cuenta\s+corriente|cuenta\s+sueldo|cuenta\s+interbancaria|mi\s+cuenta\s+es|mi\s+tarjeta|tarjeta\s+visa|tarjeta\s+mastercard|c[oó]digo\s+de\s+seguridad)\b/iu', $mensaje) === 1) {
             return true;

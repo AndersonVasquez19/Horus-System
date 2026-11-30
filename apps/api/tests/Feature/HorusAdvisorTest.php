@@ -222,6 +222,9 @@ class HorusAdvisorTest extends TestCase
         yield 'ingles' => ['Hi! For now I can only answer in Spanish. Puedo ayudarte con '.$temas.' de Horus Group. ¿En qué te ayudo?', 'acknowledgement', false];
         yield 'identidad' => ['Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT. Respondo a partir de la información verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto). Uso reglas y búsqueda sobre esa información. Si no tengo un dato, un asesor puede ayudarte por WhatsApp. No compartas datos personales en este chat.', 'capabilities', false];
         yield 'identidad con Gemini' => ['Soy Horus, el asistente virtual de Horus Group, desarrollado para Horus Group SRL. Soy un programa automático, no una persona ni un chat genérico como ChatGPT. Respondo a partir de la información verificada de Horus Group (cursos, capacitaciones, asesoramiento, convenios, pagos y contacto). En algunas consultas, Gemini, un modelo de inteligencia artificial de Google, redacta la respuesta. Hay controles automáticos, pero puede haber errores: confirma lo importante con un asesor. No compartas datos personales en este chat.', 'capabilities', false];
+        // Ronda 3 (29/11/2026): qué pasa con lo que se escribe en el chat, con Gemini y sin él.
+        yield 'datos del chat con Gemini' => ['Cuando una respuesta la redacta Gemini, la inteligencia artificial de Google, Google recibe solo el texto de tu consulta para redactarla; no recibe tu nombre ni el historial de la conversación. Antes, el sistema bloquea los mensajes con datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No compartas datos personales en este chat. Para ejercer tus derechos ARCO, escribe a horusgroupcajamarca@gmail.com.', 'capabilities', false];
+        yield 'datos del chat sin Gemini' => ['Lo que escribes en este chat no se envía a terceros: lo responde el propio asistente de Horus Group. Antes, el sistema bloquea los mensajes con datos personales, y el registro de Horus Group no guarda el texto de lo que escribes. No compartas datos personales en este chat. Para ejercer tus derechos ARCO, escribe a horusgroupcajamarca@gmail.com.', 'capabilities', false];
         yield 'dato sin registro' => ['No tengo ese dato en la información oficial de Horus Group, así que prefiero no darte una respuesta inexacta. Un asesor puede confirmártelo por WhatsApp o en los canales de contacto.', 'unavailable_info', true];
         yield 'fuera de tema 1' => ['No tengo información confirmada sobre eso. Puedo ayudarte con '.$temas.'. ¿Sobre cuál de estos temas necesitas información?', 'out_of_scope', true];
         yield 'fuera de tema 2' => ['Esa consulta está fuera de lo que puedo responder con información verificada. Te puedo orientar sobre '.$temas.'. ¿Qué te interesa?', 'out_of_scope', true];
@@ -430,7 +433,7 @@ class HorusAdvisorTest extends TestCase
         $this->assertSame(['respuesta', 'intent', 'fuente'], array_keys($answer));
         $this->assertSame('respaldo', $answer['fuente']);
         $this->assertNull($answer['intent']);
-        $this->assertStringContainsString('Parece que incluiste un nombre o dato personal', $answer['respuesta']);
+        $this->assertStringContainsString('escribiste un nombre u otro dato personal', $answer['respuesta']);
         Http::assertNothingSent();
         $this->assertSame('[contenido omitido por privacidad]', ChatLog::firstOrFail()->mensaje_usuario);
         Log::shouldNotHaveReceived('info', fn (string $msg, array $ctx): bool => str_contains(json_encode($ctx), 'María'));
