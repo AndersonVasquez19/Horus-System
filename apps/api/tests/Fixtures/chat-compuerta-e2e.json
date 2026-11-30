@@ -2711,6 +2711,813 @@
       }
     },
     {
+      "id": "e_feriado",
+      "query": "¿Atienden el 25 de diciembre?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Ese día es feriado nacional y nuestro horario no indica atención en feriados; confírmalo con un asesor por WhatsApp. Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. (los domingos no atendemos).",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "horario_atencion",
+            "title": "Horario de atención",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "horario_atencion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_donde_y_hora",
+      "query": "¿Dónde quedan y a qué hora atienden?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nAtendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. Si tienes una consulta antes de acudir, escríbenos por WhatsApp al +51 972 021 374.",
+        "intent": "contact_info",
+        "match_level": "media",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "ubicacion_sede",
+            "title": "Ubicación de la sede",
+            "url_path": "/contactos"
+          },
+          {
+            "id": "horario_atencion",
+            "title": "Horario de atención",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "ubicacion_sede",
+            "horario_atencion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_tres_datos",
+      "query": "Quiero saber el horario de atención, la dirección y cómo pagar",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Atendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. Si tienes una consulta antes de acudir, escríbenos por WhatsApp al +51 972 021 374.\n\nLa sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nSe aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.",
+        "intent": "contact_info",
+        "match_level": "media",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "horario_atencion",
+            "title": "Horario de atención",
+            "url_path": "/contactos"
+          },
+          {
+            "id": "ubicacion_sede",
+            "title": "Ubicación de la sede",
+            "url_path": "/contactos"
+          },
+          {
+            "id": "faq_medios_pago",
+            "title": "Medios de pago",
+            "url_path": "/legales/preguntas-frecuentes"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "horario_atencion",
+            "ubicacion_sede"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_sede_lima",
+      "query": "¿Tienen sede en Lima?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "No. La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "ubicacion_sede",
+            "title": "Ubicación de la sede",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "ubicacion_sede"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_sabado_tarde",
+      "query": "ola kiero un curso, atienden el sabado en la tarde?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "No, los sábados por la tarde no atendemos (solo atendemos de 9:00 a. m. a 1:00 p. m.). Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. (los domingos no atendemos).",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "horario_atencion",
+            "title": "Horario de atención",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": 0,
+          "focus_ids": [
+            "horario_atencion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_garantia",
+      "query": "se me malogró el equipo que les compré",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Los equipos comercializados cuentan con garantía oficial por defectos de fabricación (no cubre fluctuaciones eléctricas, mala manipulación, golpes ni líquidos). Si presentan fallas de fábrica dentro de los primeros 7 días calendario desde su recepción, procede el cambio directo por un equipo nuevo o nota de crédito tras revisión técnica.",
+        "intent": "policy",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "politica_garantia_equipos",
+            "title": "Garantía de equipos y cambio directo",
+            "url_path": "/legales/politicas-devolucion"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "politica_garantia_equipos"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_demanda",
+      "query": "Quiero demandar a alguien, ¿qué hago?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Horus Group ofrece asesoramiento legal: asesoría especializada y respaldo profesional para brindarte seguridad jurídica. El tipo de caso que atienden debe confirmarse con un asesor.",
+        "intent": "advisory_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "asesoramiento_legal",
+            "title": "Asesoramiento legal",
+            "url_path": "/educacion/asesoramiento"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "asesoramiento_legal"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_estafa",
+      "query": "Son unos estafadores, me robaron mi plata",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Puedes registrar un reclamo o queja en el Libro de Reclamaciones virtual (Ley N.° 29571 – INDECOPI) en la página Libro de Reclamaciones.\n\nPuedes comunicarte con Horus Group por teléfono o WhatsApp al +51 972 021 374, por correo a horusgroupcajamarca@gmail.com o con el formulario de contacto de la web (asuntos: educación, asesoramiento, capacitaciones, cursos u otro).",
+        "intent": "policy",
+        "match_level": "media",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "libro_reclamaciones",
+            "title": "Libro de Reclamaciones",
+            "url_path": "/legales/libro-reclamaciones"
+          },
+          {
+            "id": "contacto_canales",
+            "title": "Canales de contacto",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "libro_reclamaciones",
+            "contacto_canales"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_jerga_cursos",
+      "query": "q cursos ai",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Cursos y capacitaciones vigentes: Ofimática para oficinas; Redes para principiantes; Comunicacion. Pregúntame por cualquiera para ver su modalidad o requisitos.",
+        "intent": "training_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "cat_listado_formacion",
+            "title": "Cursos y capacitaciones vigentes",
+            "url_path": "/educacion/cursos"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [
+            "cursos"
+          ],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [
+            "cursos"
+          ],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "learn",
+          "profile_age": 0,
+          "cue_age": 0,
+          "focus_ids": [
+            "cat_listado_formacion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": [
+          "compare",
+          "schedule",
+          "enrollment"
+        ]
+      }
+    },
+    {
+      "id": "e_insta",
+      "query": "tienen insta?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Horus Group está en Facebook, Instagram (@horusgroupsrl), TikTok (@horus.group.srl) y YouTube (@HORUSGROUPSRL). Encuentras los enlaces en nuestra web.",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "redes_sociales",
+            "title": "Redes sociales",
+            "url_path": "/"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "redes_sociales"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_hija",
+      "query": "Mi hija quiere un curso",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Cursos y capacitaciones vigentes: Ofimática para oficinas; Redes para principiantes; Comunicacion. Pregúntame por cualquiera para ver su modalidad o requisitos.",
+        "intent": "training_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "cat_listado_formacion",
+            "title": "Cursos y capacitaciones vigentes",
+            "url_path": "/educacion/cursos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "cat_listado_formacion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": [
+          "compare",
+          "schedule",
+          "enrollment"
+        ]
+      }
+    },
+    {
+      "id": "e_trujillo",
+      "query": "¿Cuánto cuesta el envío del certificado a Trujillo?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "No tengo precios de cursos ni capacitaciones, así que no puedo darte un monto. Para consultar costos, escribe a un asesor por WhatsApp: https://wa.me/51972021374?text=Hola%2C%20deseo%20solicitar%20una%20cotizaci%C3%B3n.",
+        "intent": "unavailable_info",
+        "match_level": "media",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": true,
+        "recommendations": [],
+        "missing_data": [
+          "precios y tarifas"
+        ],
+        "general_guidance": null,
+        "sources": [],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [
+            "certificacion"
+          ],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [
+            "certificacion"
+          ],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": 0,
+          "cue_age": null,
+          "focus_ids": [],
+          "focus_age": null,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "e_estresado",
+      "query": "Estoy muy estresado y no sé qué estudiar",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Tranquilo, es normal no tenerlo claro todavía; te ayudo a elegir paso a paso.",
+        "intent": "course_recommendation",
+        "match_level": "baja",
+        "needs_clarification": true,
+        "clarification_question": "¿Qué te gustaría lograr: mejorar en tu trabajo, reforzar tus estudios o aprender algo nuevo? Si prefieres, te muestro los cursos vigentes.",
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": 0,
+          "focus_ids": [],
+          "focus_age": null,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "conv_e_domingos_t1",
+      "query": "¿Dónde quedan?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "ubicacion_sede",
+            "title": "Ubicación de la sede",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "ubicacion_sede"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "conv_e_domingos_t2",
+      "query": "¿y el horario?",
+      "state": {
+        "topics": [],
+        "objectives": [],
+        "level": "desconocido",
+        "modality": "cualquiera",
+        "audience": "desconocido",
+        "goal": "unknown",
+        "profile_age": null,
+        "cue_age": null,
+        "focus_ids": [
+          "ubicacion_sede"
+        ],
+        "focus_age": 0,
+        "out_of_scope": false,
+        "quote": false
+      },
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Atendemos de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m.",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "horario_atencion",
+            "title": "Horario de atención",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 1,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": true
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "horario_atencion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "conv_e_domingos_t3",
+      "query": "¿y los domingos?",
+      "state": {
+        "topics": [],
+        "objectives": [],
+        "level": "desconocido",
+        "modality": "cualquiera",
+        "audience": "desconocido",
+        "goal": "unknown",
+        "profile_age": null,
+        "cue_age": null,
+        "focus_ids": [
+          "horario_atencion"
+        ],
+        "focus_age": 0,
+        "out_of_scope": false,
+        "quote": false
+      },
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "No, los domingos no atendemos. Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. (los domingos no atendemos).",
+        "intent": "contact_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "horario_atencion",
+            "title": "Horario de atención",
+            "url_path": "/contactos"
+          }
+        ],
+        "mode": "lexical",
+        "context": null,
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "horario_atencion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
       "id": "conv_horario_whatsapp_t1",
       "query": "¿a qué hora atienden?",
       "state": null,

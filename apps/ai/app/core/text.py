@@ -18,6 +18,9 @@ _SPACES = re.compile(r"\s+")
 _SLANG_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bq\b(?!\s+tal\b)"), "que"),
     (re.compile(r"\bd\b(?=\s+(?:mate|matematica|comu|comunicacion|ccss|ciencias|atencion|atension|curso|cursos|clase|clases|horario|horarios)\b)"), "de"),
+    # «q cursos ai»: «ai/ay» es «hay» solo tras «cursos» (en otro lugar «AI» es inteligencia artificial).
+    (re.compile(r"\b(cursos|capacitaciones|talleres)\s+(?:ai|ay)\b"), r"\1 hay"),
+    (re.compile(r"\binsta\b"), "instagram"),
     *tuple(
         (re.compile(rf"\b{re.escape(k)}\b"), v)
         for k, v in (

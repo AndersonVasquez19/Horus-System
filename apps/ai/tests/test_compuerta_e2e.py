@@ -86,9 +86,31 @@ CASOS_INDIVIDUALES: list[dict] = [
      "expect_sources": ["convenio_enfermeria", "convenio_enfermeria_libertad"]},
     {"id": "r3_enfermeros_hasta", "query": "¿Tienen convenio con enfermeros y hasta cuándo?",
      "expect_contains": "20 de noviembre del 2026"},
+    {"id": "e_feriado", "query": "¿Atienden el 25 de diciembre?", "expect_sources": ["horario_atencion"], "expect_contains": "feriado nacional"},
+    {"id": "e_donde_y_hora", "query": "¿Dónde quedan y a qué hora atienden?", "expect_sources": ["ubicacion_sede", "horario_atencion"]},
+    {"id": "e_tres_datos", "query": "Quiero saber el horario de atención, la dirección y cómo pagar",
+     "expect_sources": ["horario_atencion", "ubicacion_sede", "faq_medios_pago"]},
+    {"id": "e_sede_lima", "query": "¿Tienen sede en Lima?", "expect_contains": "No. La sede está en"},
+    {"id": "e_sabado_tarde", "query": "ola kiero un curso, atienden el sabado en la tarde?", "expect_contains": "No, los sábados por la tarde"},
+    {"id": "e_garantia", "query": "se me malogró el equipo que les compré", "expect_sources": ["politica_garantia_equipos"]},
+    {"id": "e_demanda", "query": "Quiero demandar a alguien, ¿qué hago?", "expect_sources": ["asesoramiento_legal"]},
+    {"id": "e_estafa", "query": "Son unos estafadores, me robaron mi plata", "expect_sources": ["libro_reclamaciones", "contacto_canales"]},
+    {"id": "e_jerga_cursos", "query": "q cursos ai", "expect_sources": ["cat_listado_formacion"]},
+    {"id": "e_insta", "query": "tienen insta?", "expect_sources": ["redes_sociales"]},
+    {"id": "e_hija", "query": "Mi hija quiere un curso", "expect_sources": ["cat_listado_formacion"]},
+    {"id": "e_trujillo", "query": "¿Cuánto cuesta el envío del certificado a Trujillo?", "expect_not_sources": ["convenio_enfermeria_libertad"]},
+    {"id": "e_estresado", "query": "Estoy muy estresado y no sé qué estudiar", "expect_contains": "te ayudo a elegir"},
 ]
 
 CONVERSACIONES: list[dict] = [
+    {
+        "id": "conv_e_domingos",
+        "turns": [
+            {"query": "¿Dónde quedan?", "expect_sources": ["ubicacion_sede"]},
+            {"query": "¿y el horario?", "expect_sources": ["horario_atencion"]},
+            {"query": "¿y los domingos?", "expect_contains": "No, los domingos no atendemos"},
+        ],
+    },
     {
         "id": "conv_horario_whatsapp",
         "turns": [

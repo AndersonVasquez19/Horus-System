@@ -172,7 +172,11 @@ INFO_INTENTS = frozenset(CATEGORY_INTENTS.values()) | {"human_handoff"}
 # no se divide: después de «y» no viene una pregunta.
 SEVERAL_QUESTIONS = re.compile(
     r"\s*[?;]+\s*|\s*¿\s*|,\s*(?=(?:qu[eé]|cu[aá]l(?:es)?|c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?)\b)"
-    r"|\s+(?:y\s+adem[aá]s|y\s+tambi[eé]n|y|e|adem[aá]s|tambi[eé]n)\s+(?=(?:qu[eé]|cu[aá]l(?:es)?|c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?|tienen|hacen|"
+    # «el horario de atención, la dirección y cómo pagar»: una lista de datos de contacto también son varias preguntas.
+    r"|,\s*(?=(?:la|el|los|las|su|sus)\s+(?:direcci[oó]n|ubicaci[oó]n|horarios?|tel[eé]fonos?|correo|whatsapp|medios?\s+de\s+pago)\b)"
+    # «¿dónde quedan y a qué hora atienden?»: la preposición antes de la palabra interrogativa no la oculta.
+    r"|\s+(?:y\s+adem[aá]s|y\s+tambi[eé]n|y|e|adem[aá]s|tambi[eé]n)\s+(?:(?:a|en|de|por|con|desde|hasta)\s+(?=(?:qu[eé]|cu[aá]l(?:es)?|"
+    r"c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?)\b))?(?=(?:qu[eé]|cu[aá]l(?:es)?|c[oó]mo|d[oó]nde|cu[aá]ndo|cu[aá]nt[oa]s?|tienen|hacen|"
     r"dan|entregan|aceptan|puedo|ofrecen|hay|emiten|atienden|trabajan|saber|ver|conocer|consultar|tambi[eé]n|si)\b)",
     re.IGNORECASE,
 )
@@ -463,6 +467,17 @@ class AdvisorEngine:
             return reply
         if glue.asks_equipment_warranty(text) and (reply := self._verified_answer("politica_garantia_equipos")) is not None:
             return reply
+        if (glue.asks_legal_action(text) and not glue.is_complaint(text)
+                and (reply := self._verified_answer("asesoramiento_legal")) is not None):
+            return reply  # «quiero demandar a alguien»: Horus Group ofrece asesoramiento legal
+        if glue.asks_other_city_branch(text) and (reply := self._verified_answer("ubicacion_sede")) is not None:
+            reply.answer = "No. " + reply.answer  # «¿Tienen sede en Lima?»: la única sede es la de Cajamarca
+            return reply
+        if glue.is_stressed_undecided(text):
+            return self._reply(answer=glue.UNDECIDED_REPLY, intent="course_recommendation", match_level="baja",
+                               needs_clarification=True, clarification_question=glue.UNDECIDED_QUESTION)
+        if glue.relative_wants_course(text) and self._course_by_title(self.corrected(text), set()) is None:
+            return self._respond("¿Qué cursos tienen?", [], depth=1)  # «mi hija quiere un curso»: los cursos vigentes
         if glue.asks_response_time(text):
             advisory = self.kb.get("asesoramiento_general")
             if advisory is not None and advisory.status == "verified" and advisory.detail_answer:
@@ -1043,6 +1058,9 @@ class AdvisorEngine:
         partners = self._partners(message, users, prior)
         if partners is not None:
             return partners, message
+        hours_day = self._office_day_followup(message, users, prior)
+        if hours_day is not None:
+            return hours_day, message
         validity = self._validity_followup(message, users, prior)
         if validity is not None:
             return validity, message
@@ -1235,6 +1253,20 @@ class AdvisorEngine:
             return self._reply(answer=sentence, intent="agreement_info", match_level="alta", sources=[self._source(record)])
         return self._reply(answer=f"{record.title}: el convenio está vigente hasta el {vigencia}.",
                            intent="agreement_info", match_level="alta", sources=[self._source(record)])
+
+    def _office_day_followup(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
+        """«¿y los domingos?» con el horario de atención en foco: se evalúa ese día (antes repetía el horario sin «no»)."""
+        if not glue.names_only_a_day(message):
+            return None
+        focus = list(prior.focus) if prior is not None else self._focus(users) if users else []
+        hours = self.kb.get("horario_atencion")
+        if hours is None or hours.status != "verified" or all(r.id != hours.id for r in focus):
+            return None
+        answer = evaluate_office_hours_query(f"¿Atienden {message.strip(' ¿?')}?")
+        if answer is None:
+            return None
+        return self._reply(answer=answer, intent=CATEGORY_INTENTS[hours.category], match_level="alta",
+                           sources=[self._source(hours)])
 
     def _validity_followup(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
         """«¿Y hasta cuándo?» con un convenio en contexto: su vigencia (antes se tomaba como el horario de atención)."""
@@ -1632,6 +1664,9 @@ class AdvisorEngine:
         subject = (ranked[0].record if ranked else None) or (self._course_by_title(message, attr_terms) if message else None)
         if subject is None:
             subject = self._confirmed_subject(hits, attr_terms)
+        if subject is not None and subject.category == "convenio" and not glue.mentions_agreement(message):
+            # «¿Cuánto cuesta el envío del certificado a Trujillo?»: la ciudad no es el convenio de La Libertad.
+            subject = None
         if subject is not None:
             lines = [self._attribute_line(subject, a, u) for a in u.attributes]
             if any(ok for _, ok in lines):  # responde lo publicado (p. ej. horario) y aclara lo faltante (p. ej. precio)

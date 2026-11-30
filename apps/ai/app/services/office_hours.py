@@ -7,7 +7,7 @@ mañana o en un día y hora específicos, sin adivinar y usando solo datos verif
 from __future__ import annotations
 
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from app.core.text import normalize
 
@@ -58,6 +58,47 @@ _SPECIFIC_HOUR_RE = re.compile(
 )
 
 
+# Feriados nacionales de fecha fija del Perú (mes, día). Jueves y Viernes Santo cambian cada año y no se incluyen.
+_FIXED_HOLIDAYS: frozenset[tuple[int, int]] = frozenset({
+    (1, 1), (5, 1), (6, 7), (6, 29), (7, 23), (7, 28), (7, 29), (8, 6), (8, 30), (10, 8), (11, 1), (12, 8), (12, 9),
+    (12, 25),
+})
+_MONTHS: dict[str, int] = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+    "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
+}
+_DATE_RE = re.compile(r"\b(\d{1,2})\s+de\s+(" + "|".join(_MONTHS) + r")\b")
+# El horario publicado no dice nada de los feriados: no se afirma que se atienda ni que no. Sin el día ni el mes, que
+# la compuerta de Laravel exige que consten en la fuente citada.
+_HOLIDAY_NOTE = "es feriado nacional y nuestro horario no indica atención en feriados; confírmalo con un asesor por WhatsApp."
+_CLOSED_NOW_RE = re.compile(
+    r"\bya\s+(?:cerraron|cerro|cerraste|cerramos)\b|\b(?:estan|esta)\s+cerrad[oa]s?\b(?!\s+(?:los|el|la)\b)"
+)
+_OFFICE_VERB_RE = re.compile(r"\b(?:atienden|atencion|abren|cierran)\b")
+_CLASS_RE = re.compile(r"\b(?:clase|clases|dictan|dicta|horario del curso)\b")
+
+
+def holiday_on(day: date) -> bool:
+    """¿Es un feriado nacional de fecha fija en el Perú?"""
+    return (day.month, day.day) in _FIXED_HOLIDAYS
+
+
+def _asked_date(norm: str, current: datetime) -> date | None:
+    """«el 25 de diciembre»: la próxima vez que llega esa fecha (este año o el siguiente)."""
+    match = _DATE_RE.search(norm)
+    if match is None:
+        return None
+    month, day = _MONTHS[match.group(2)], int(match.group(1))
+    for year in (current.year, current.year + 1):
+        try:
+            candidate = date(year, month, day)
+        except ValueError:
+            return None
+        if candidate >= current.date():
+            return candidate
+    return None
+
+
 def _is_open_at(weekday: int, minutes: int) -> bool:
     """Devuelve True si la sede atiende ese día (0=lunes..6=domingo) a ese minuto del día."""
     if weekday == 6:
@@ -101,14 +142,27 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
     sobre disponibilidad de la sede.
     """
     norm = normalize(message)
-    if _COURSE_GUARD_RE.search(norm):
+    # «ola kiero un curso, atienden el sábado en la tarde?» pregunta por la oficina aunque nombre un curso; la hora de
+    # una clase («¿a qué hora es la clase?») sigue siendo del curso.
+    if _COURSE_GUARD_RE.search(norm) and (not _OFFICE_VERB_RE.search(norm) or _CLASS_RE.search(norm)):
         return None
 
     current = (now or datetime.now(LIMA)).astimezone(LIMA)
     now_minutes = current.hour * 60 + current.minute
+    names_day = any(d in norm.split() for d in _DAY_INDEX) or _TOMORROW_RE.search(norm) or _DATE_RE.search(norm)
+
+    # 0. «¿Ya cerraron?»: la respuesta va al revés que «¿están abiertos?».
+    if _CLOSED_NOW_RE.search(norm) and not names_day:
+        if holiday_on(current.date()):
+            return f"Hoy {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
+        if _is_open_at(current.weekday(), now_minutes):
+            return f"No, todavía estamos atendiendo. {SCHEDULE_LINE}"
+        return f"Sí, en este momento estamos cerrados. {SCHEDULE_LINE}"
 
     # 1. «¿Están abiertos ahorita?» / «¿Atienden ahora?»
-    if _OPEN_NOW_RE.search(norm) and not any(d in norm.split() for d in _DAY_INDEX) and not _TOMORROW_RE.search(norm):
+    if _OPEN_NOW_RE.search(norm) and not names_day:
+        if holiday_on(current.date()):
+            return f"Hoy {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
         if _is_open_at(current.weekday(), now_minutes):
             return f"Sí, en este momento estamos atendiendo. {SCHEDULE_LINE}"
         return f"No, en este momento estamos cerrados. {SCHEDULE_LINE}"
@@ -124,6 +178,13 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
         if re.search(rf"\b{word}\b", norm):
             mentioned_day = idx
             break
+    # «¿Atienden el 25 de diciembre?»: un feriado se avisa; otra fecha se responde por su día de la semana.
+    asked = _asked_date(norm, current)
+    if asked is not None:
+        if holiday_on(asked):
+            return f"Ese día {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
+        if mentioned_day is None:
+            mentioned_day = asked.weekday()
 
     asks_afternoon = bool(re.search(r"\b(?:en la tarde|por la tarde|de la tarde|tarde)\b", norm))
     asks_night = bool(re.search(r"\b(?:en la noche|por la noche|de la noche|noche)\b", norm))
@@ -163,6 +224,8 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
     # 3. «¿Atienden mañana?»
     if _TOMORROW_RE.search(norm) and not _TODAY_RE.search(norm) and not asks_morning:
         tomorrow_day = (current + timedelta(days=1)).weekday()
+        if holiday_on((current + timedelta(days=1)).date()):
+            return f"Mañana {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
         if tomorrow_day == 6:
             return f"No, mañana (domingo) no atendemos. {SCHEDULE_LINE}"
         if tomorrow_day == 5:
@@ -172,6 +235,8 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
     # 4. «¿Hoy atienden?»
     if _TODAY_RE.search(norm):
         today_day = current.weekday()
+        if holiday_on(current.date()):
+            return f"Hoy {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
         if today_day == 6:
             return f"No, hoy (domingo) no atendemos. {SCHEDULE_LINE}"
         if today_day == 5:

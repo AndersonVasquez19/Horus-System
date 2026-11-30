@@ -313,6 +313,7 @@ def content_words(text: str) -> list[str]:
 # Reclamos: un problema con un pago, un certificado o una clase. Se deriva al Libro de Reclamaciones y a un asesor.
 _COMPLAINT = re.compile(
     r"\b(me cobraron|cobraron de mas|cobraron doble|me cobro de mas|cobro doble|cobro indebido|me estafaron|estafa|"
+    r"estafadores?|estafadoras?|me robaron|me han robado|son unos ladrones|fraude|"
     r"no me llego|no me ha llegado|nunca me llego|todavia no me llega|aun no me llega|no me entregaron|no me dieron mi|"
     r"(el|la) (profesor|profesora|docente|instructor|instructora) no (vino|llego|asistio|se presento)|"
     r"no hubo clase|cancelaron la clase|mala atencion|pesimo servicio|quiero quejarme|quiero poner una queja|"
@@ -804,6 +805,71 @@ _EQUIPMENT_WARRANTY = re.compile(
     r"\bgarantia\w*\b.{0,35}\b(?:equipos?|productos?|camaras?|hardware|repuestos?|computo|redes|tecnolog\w*)\b"
     r"|\b(?:equipos?|productos?|hardware|repuestos?)\b.{0,35}\bgarantia\w*\b"
     r"|\bcambio directo\b|\bfallas? de fabrica\b|\bdefectos? de fabrica\b"
+    # «se me malogró el equipo que les compré»: una falla de algo comprado a Horus Group es un caso de garantía.
+    r"|\b(?:malogr\w*|averi\w*|no funciona|no prende|no enciende|dejo de funcionar|tiene (?:una )?falla|fall[oa]\w*|dan[oa]d[oa])\b"
+    r".{0,60}\b(?:compre|compramos|les compre|me vendieron|compra)\b"
+    r"|\b(?:equipo|laptop|computadora|camara|impresora|producto)\b.{0,40}\b(?:compre|me vendieron)\b.{0,40}"
+    r"\b(?:malogr\w*|averi\w*|no funciona|no prende|no enciende|falla\w*|dan[oa]d[oa])\b"
+)
+
+_LEGAL_ACTION = re.compile(
+    r"\b(?:demandar|demanda|demandas|denunciar|denuncia|juicio|abogad[oa]s?|litigio|proceso judicial|carta notarial)\b"
+)
+_AGREEMENT_WORD = re.compile(r"\b(?:convenios?|alianzas?|colegios?|cep|enfermer\w*|corlad|economistas?|isam|decano)\b")
+_OTHER_CITY_BRANCH = re.compile(
+    r"\b(?:sedes?|local(?:es)?|oficinas?|sucursal\w*|filial\w*)\s+(?:en|de)\s+(?!cajamarca\b)([a-zñ]{3,})\b"
+)
+_NOT_CITY = frozenset({"atencion", "horus", "la", "el", "los", "las", "su", "sus", "ustedes", "aqui", "alli", "otra", "otras",
+                       "provincia", "provincias", "peru", "venta", "ventas", "pago", "pagos"})
+_STRESSED = re.compile(r"\b(?:estresad[oa]s?|agobiad[oa]s?|ansios[oa]s?|frustrad[oa]s?|desorientad[oa]s?|confundid[oa]s?)\b")
+_UNDECIDED = re.compile(r"\bno se (?:que|cual) (?:estudiar|curso|carrera|elegir|aprender|llevar)\b")
+_RELATIVE_WANTS = re.compile(
+    r"\bmi (?:hij[oa]|sobrin[oa]|herman[oa]|espos[oa]|nieto|nieta|primo|prima|pareja|enamorad[oa])\b"
+    r".{0,30}\b(?:quiere|quisiera|desea|busca|necesita)\b.{0,20}\b(?:un curso|cursos|estudiar|aprender|capacitarse|algun curso)\b"
+)
+
+
+_ONLY_A_DAY = re.compile(
+    r"(?:y\s+)?(?:(?:los|el|en|para)\s+)?(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?|feriados?|"
+    r"\d{1,2}\s+de\s+[a-z]+)(?:\s+(?:en la|por la|de la)\s+(?:manana|tarde|noche))?(?:\s+tambien)?"
+)
+
+
+def names_only_a_day(message: str) -> bool:
+    """«¿y los domingos?», «¿el sábado en la tarde?», «¿y el 25 de diciembre?»: solo un día, como seguimiento."""
+    return _ONLY_A_DAY.fullmatch(normalize(message)) is not None
+
+
+def mentions_agreement(message: str) -> bool:
+    return _AGREEMENT_WORD.search(normalize(message)) is not None
+
+
+def asks_legal_action(message: str) -> bool:
+    """«Quiero demandar a alguien», «necesito un abogado»: Horus Group ofrece asesoramiento legal."""
+    return _LEGAL_ACTION.search(normalize(message)) is not None
+
+
+def asks_other_city_branch(message: str) -> bool:
+    """«¿Tienen sede en Lima?»: la única sede es la de Cajamarca."""
+    match = _OTHER_CITY_BRANCH.search(normalize(message))
+    return match is not None and match.group(1) not in _NOT_CITY
+
+
+def is_stressed_undecided(message: str) -> bool:
+    """«Estoy muy estresado y no sé qué estudiar»: primero se orienta con calma, sin pegar una ficha."""
+    normalized = normalize(message)
+    return bool(_STRESSED.search(normalized) and _UNDECIDED.search(normalized))
+
+
+def relative_wants_course(message: str) -> bool:
+    """«Mi hija quiere un curso»: se muestran los cursos vigentes (sin pedir datos del familiar)."""
+    return _RELATIVE_WANTS.search(normalize(message)) is not None
+
+
+UNDECIDED_REPLY = "Tranquilo, es normal no tenerlo claro todavía; te ayudo a elegir paso a paso."
+UNDECIDED_QUESTION = (
+    "¿Qué te gustaría lograr: mejorar en tu trabajo, reforzar tus estudios o aprender algo nuevo? "
+    "Si prefieres, te muestro los cursos vigentes."
 )
 
 _PRICE_CONFIRM = re.compile(
