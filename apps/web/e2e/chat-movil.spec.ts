@@ -6,7 +6,8 @@ import { esMovil } from './ayudas';
  * chat no deben pisar a los que ocultan o reducen elementos. La respuesta del asistente se simula en el navegador.
  * El proyecto «movil» es táctil; el teclado real de un teléfono no se puede comprobar aquí, solo dónde queda el foco.
  */
-const MOTIVO = 'Alternativa vigente disponible en Horus Group.';
+// No es la frase genérica de las alternativas, que se muestra como encabezado y no dentro de la tarjeta.
+const MOTIVO = 'Coincide con lo que buscas.';
 const TARJETA = {
   id: 'cat_curso_publicacion_1', tipo: 'curso', titulo: 'Matemática', descripcion: 'Resumen de Matemática.',
   url: '/educacion/cursos', imagen: null, accion: 'Ver información', motivo: MOTIVO,

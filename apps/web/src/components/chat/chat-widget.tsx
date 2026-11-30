@@ -26,7 +26,16 @@ import {
 import { RobotMascot } from './robot-mascot';
 import { enlacesDeRespuesta, rutaNext, type EnlaceChat } from '@/lib/chat-rutas';
 import { armarMenuOrientador, cursosValidos } from '@/lib/chat-orientador';
-import { compararCursos, type Comparacion } from '@/lib/chat-comparacion';
+import {
+  compararCursos,
+  leerFicha,
+  leerHorarios,
+  leerListaDeCursos,
+  separarAdvertencia,
+  sonAlternativas,
+  type Comparacion,
+} from '@/lib/chat-comparacion';
+import { DatosPublicados, FichaCurso, FilasHorario, ListaCursos } from './respuestas';
 import { resolverFoco } from '@/lib/chat-foco';
 import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas } from '@/lib/chat-formato';
 import { urlWhatsappChat, whatsappGuardado } from '@/lib/chat-whatsapp';
@@ -362,10 +371,14 @@ function renderMessageContent(text: string, role: 'user' | 'bot', tieneBotonWhat
         const numero = /^(\d+)[.)]\s+/.exec(linea)?.[1];
         const limpia = linea.replace(/^(?:\d+[.)]\s+|[-•]\s+)/, '');
         if (esItem) {
+          const paso = numero ? separarAdvertencia(limpia) : { texto: limpia, nota: null };
           return (
-            <div key={idx} className="hc-rich-item">
+            <div key={idx} className={numero ? 'hc-rich-item hc-rich-step' : 'hc-rich-item'}>
               {numero ? <span className="hc-rich-number">{numero}.</span> : <span className="hc-rich-bullet" aria-hidden="true" />}
-              <div>{formatearLineaConBadges(limpia)}</div>
+              <div>
+                {formatearLineaConBadges(paso.texto)}
+                {paso.nota !== null && <p className="hc-note">{paso.nota}</p>}
+              </div>
             </div>
           );
         }
@@ -1131,7 +1144,14 @@ export function ChatWidget() {
                 aria-label="Conversación con Horus"
               >
                 {messages.map((message) => {
-                  const comparacion = message.role === 'bot' ? compararCursos(message.text, message.cards) : null;
+                  const esBot = message.role === 'bot';
+                  const comparacion = esBot ? compararCursos(message.text, message.cards) : null;
+                  const conWhatsapp = Boolean(message.links?.some((l) => l.whatsapp));
+                  const legible = colapsarPuntos(conWhatsapp ? limpiarUrlWhatsappVisible(message.text) : message.text);
+                  const ficha = esBot && !comparacion ? leerFicha(legible, message.cards) : null;
+                  const lista = esBot && !message.cards?.length ? leerListaDeCursos(legible) : null;
+                  const horarios = esBot && !comparacion ? leerHorarios(legible) : null;
+                  const alternativas = esBot && sonAlternativas(message.cards);
                   return (
                   <article
                     key={message.id}
@@ -1153,17 +1173,32 @@ export function ChatWidget() {
                     </strong>
                     {comparacion ? (
                       <ResumenComparacion comparacion={comparacion} />
+                    ) : ficha ? (
+                      // Con tarjeta, la ficha va dentro de ella y el texto no se repite.
+                      !message.cards?.length && <FichaCurso ficha={ficha} />
+                    ) : lista ? (
+                      <ListaCursos
+                        titulos={lista.titulos}
+                        pie={lista.pie}
+                        ocupado={sending}
+                        alElegir={(titulo) => handleSend(`Dame detalles del curso ${titulo}`)}
+                      />
+                    ) : horarios ? (
+                      <FilasHorario horarios={horarios} />
                     ) : (
-                      renderMessageContent(message.text, message.role, Boolean(message.links?.some((l) => l.whatsapp)))
+                      renderMessageContent(message.text, message.role, conWhatsapp)
                     )}
+                    {alternativas && <p className="hc-compare-title">Otras opciones vigentes</p>}
 
                     {/* Rich Cards */}
                     {message.cards && message.cards.length > 0 && (
                       <div className="hc-cards mt-3" aria-label="Contenidos relacionados">
                         {message.cards.map((card) => {
                           const diferencias = comparacion?.cursos.find((c) => c.titulo === card.titulo)?.diferencias;
+                          // Miniatura junto al título: la respuesta se lee sin desplazarse por portadas grandes.
+                          const compacta = diferencias !== undefined || ficha !== null || alternativas;
                           return (
-                          <section key={card.id} className="hc-card" aria-label={card.titulo}>
+                          <section key={card.id} className={compacta ? 'hc-card hc-card-compact' : 'hc-card'} aria-label={card.titulo}>
                             <div
                               className={`hc-card-cover ${
                                 card.tipo === 'servicio' ? 'hc-card-cover-service' : ''
@@ -1189,15 +1224,22 @@ export function ChatWidget() {
                               )}
                             </div>
                             <div className="hc-card-body">
-                              <span className="hc-card-kind">
-                                {card.tipo === 'servicio'
-                                  ? 'Servicio tecnológico'
-                                  : 'Curso y capacitación'}
-                              </span>
+                              {!compacta && (
+                                <span className="hc-card-kind">
+                                  {card.tipo === 'servicio'
+                                    ? 'Servicio tecnológico'
+                                    : 'Curso y capacitación'}
+                                </span>
+                              )}
                               <h3>{card.titulo}</h3>
-                              {diferencias === undefined ? (
+                              {ficha ? (
+                                <div className="hc-card-sheet">
+                                  <p>{ficha.resumen !== '' ? ficha.resumen : card.descripcion}</p>
+                                  <DatosPublicados datos={ficha.datos} className="hc-compare-card-data" />
+                                </div>
+                              ) : diferencias === undefined ? (
                                 <>
-                                  {card.motivo && (
+                                  {card.motivo && !alternativas && (
                                     <p className="hc-card-reason">
                                       <strong>
                                         {card.motivo.toLowerCase().startsWith('alternativa')

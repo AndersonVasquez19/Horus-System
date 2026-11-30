@@ -1418,6 +1418,172 @@ body {
   color: #176745;
 }
 
+/* Presentaciones de respuestas con formato fijo: ficha, lista de cursos, horarios, pasos y tarjetas compactas. */
+.hc-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.hc-message .hc-answer > p {
+  margin: 0;
+}
+
+.hc-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #c5d8f2;
+  border-radius: 12px;
+  background: #f5f9ff;
+  color: #142e52;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s, border-color .15s;
+}
+
+.hc-row:hover:not(:disabled) {
+  border-color: var(--hc-blue);
+  background: #e6f0ff;
+}
+
+.hc-row:disabled {
+  cursor: default;
+}
+
+.hc-schedule {
+  padding: 8px 12px;
+  border: 1px solid #e3ecf8;
+  border-radius: 12px;
+  background: #f8fbff;
+}
+
+/* Aquí las etiquetas son cortas («Inicio», «Horario»): la columna estrecha deja la fecha en una línea. */
+.hc-schedule .hc-compare-data > div {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+
+.hc-schedule h3,
+.hc-ficha h3 {
+  margin: 0 0 4px;
+  color: #142e52;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.hc-ficha {
+  margin-top: 6px;
+}
+
+.hc-ficha h3 {
+  font-size: 16px;
+}
+
+.hc-message .hc-ficha > p {
+  margin: 0;
+}
+
+.hc-message p.hc-note {
+  margin: 4px 0 0;
+  color: var(--hc-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Pasos numerados: una secuencia sin cajas. */
+.hc-rich-item.hc-rich-step {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Tarjeta compacta: miniatura junto al título y el resto a todo el ancho. */
+.hc-card.hc-card-compact {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding: 12px;
+}
+
+.hc-card-compact .hc-card-cover {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+}
+
+.hc-card-compact .hc-card-placeholder {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.hc-card-compact .hc-card-body {
+  display: contents;
+}
+
+.hc-card-compact .hc-card-body > * {
+  grid-column: 1 / -1;
+}
+
+.hc-card-compact .hc-card-body > h3 {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+}
+
+.hc-card-compact .hc-card-body > p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 8px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.hc-card-sheet {
+  margin-top: 8px;
+}
+
+.hc-card-compact .hc-compare-card-data {
+  margin: 8px 0 0;
+}
+
+.hc-card-compact .hc-card-actions {
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-top: 10px;
+}
+
+.hc-card-compact .hc-card-actions .hc-card-action {
+  gap: 4px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+.hc-card-compact .hc-card-action-secondary {
+  min-height: 44px;
+}
+
 @keyframes hc-pulse {
   0%, 80%, 100% {
     opacity: .4;
