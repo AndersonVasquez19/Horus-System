@@ -1215,7 +1215,8 @@ class HorusAdvisorClient
             && count(array_filter($lineas, static fn (string $linea): bool => in_array($linea, $fragmentosCitados, true))) === count($lineas)) {
             return true;
         }
-        if ($this->esBloqueVerificado($reply['answer'], $reply['sources'])) {
+        if ($this->esBloqueVerificado($reply['answer'], $reply['sources'])
+            || $this->esBloqueVerificado(self::sinRespuestaBreve($reply['answer']), $reply['sources'])) {
             return true;
         }
         // Respuesta a varias preguntas («¿dónde están y cuál es su horario de atención?»): de dos a tres bloques separados
@@ -1252,7 +1253,7 @@ class HorusAdvisorClient
     private function esTextoInstitucionalVerificado(string $texto): bool
     {
         $porTexto = self::conocimiento()['porTexto'];
-        if (isset($porTexto[$texto])) {
+        if (isset($porTexto[$texto]) || isset($porTexto[self::sinRespuestaBreve($texto)])) {
             return true;
         }
         $bloques = explode("\n\n", $texto);
@@ -1306,6 +1307,34 @@ class HorusAdvisorClient
     }
 
     /**
+     * Vuelve a unir las frases cortadas tras un tratamiento o una abreviatura de dirección («el Decano Dr.» + «José…»).
+     * Misma lista que `split_sentences` de Horus AI; las frases que no cambian no se repiten.
+     *
+     * @param  list<string>  $partes
+     * @return list<string>
+     */
+    private static function frasesSinCortarAbreviaturas(array $partes): array
+    {
+        $frases = [];
+        foreach ($partes as $parte) {
+            $ultima = array_key_last($frases);
+            if ($ultima !== null && preg_match('/(?:^|[\s(])(?:Dr|Dra|Drs|Sr|Sra|Srta|Ing|Lic|Mg|Mag|Abg|Prof|Mtro|Mtra|Jr|Av|Nro|Ca|Urb|Psje)\.$|N\.°?$/u', $frases[$ultima])) {
+                $frases[$ultima] .= ' '.$parte;
+            } else {
+                $frases[] = $parte;
+            }
+        }
+
+        return array_values(array_diff($frases, $partes));
+    }
+
+    /** «Sí. »/«No. » delante de un texto verificado contrastado por Horus AI («¿ya venció el convenio?»): no añade datos. */
+    private static function sinRespuestaBreve(string $texto): string
+    {
+        return preg_replace('/\A(?:Sí|No)\. (?=\S)/u', '', $texto, 1) ?? $texto;
+    }
+
+    /**
      * Conocimiento institucional local, cacheado por proceso e invalidado al cambiar el archivo.
      *
      * @return array{porTexto: array<string, list<array{id: string, url_path: string|null}>>, porId: array<string, array{title: string, texto: string, url_path: string|null}>, entidades: list<string>}
@@ -1346,7 +1375,9 @@ class HorusAdvisorClient
             }
             // Frases exactas del texto verificado (respuesta y detalle): el motor puede responder solo con la que aclara la consulta.
             foreach ([$record['answer'], $record['detail_answer'] ?? null] as $texto) {
-                foreach (is_string($texto) ? (preg_split('/(?<=[.;])\s+/u', $texto) ?: []) : [] as $frase) {
+                $partes = is_string($texto) ? (preg_split('/(?<=[.;])\s+/u', $texto) ?: []) : [];
+                // También las frases sin partir en «Dr.», «Mg.», «Jr.» o «N.°», como las corta Horus AI desde la ronda 3.
+                foreach ([...$partes, ...self::frasesSinCortarAbreviaturas($partes)] as $frase) {
                     $frase = trim($frase);
                     if (mb_strlen($frase) >= 10 && mb_strlen($frase) <= 600) {
                         $respuestas[] = $frase;
@@ -1355,7 +1386,10 @@ class HorusAdvisorClient
             }
             $tarjeta = $record['public_card'] ?? null;
             if (is_array($tarjeta) && isset($tarjeta['vigencia']) && is_string($record['title'] ?? null)) {
-                $respuestas[] = $record['title'].': el convenio está vigente hasta el '.Entrada::texto($tarjeta['vigencia']).'.';
+                $vigencia = Entrada::texto($tarjeta['vigencia']);
+                $respuestas[] = $record['title'].': el convenio está vigente hasta el '.$vigencia.'.';
+                // Vigencia publicada ya vencida (Horus AI decide cuál de las dos usa según la fecha).
+                $respuestas[] = $record['title'].': según nuestra información, su vigencia fue hasta el '.$vigencia.'; si se renovó lo confirma un asesor.';
             }
             foreach ($respuestas as $respuesta) {
                 $datos['porTexto'][$respuesta][] = ['id' => $record['id'], 'url_path' => $url];

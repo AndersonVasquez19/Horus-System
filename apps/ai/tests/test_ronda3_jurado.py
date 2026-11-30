@@ -238,3 +238,72 @@ def test_pedir_informacion_de_un_curso_da_la_ficha_completa(motor: AdvisorEngine
 def test_lo_que_ya_funcionaba_no_cambia_de_ruta(motor: AdvisorEngine, pregunta: str) -> None:
     reply = motor.chat(pregunta)
     assert not reply.answer.startswith(("No. ", "Sí. ")), (pregunta, reply.answer)
+
+
+# --- Fase D: convenios ---------------------------------------------------------------------------------------------
+
+def test_partir_frases_respeta_las_abreviaturas() -> None:
+    from app.core.text import split_sentences
+
+    texto = ("Firma con el CORLAD a través de su representante el Decano Dr. José Luis Medina para talleres. "
+             "La sede está en Jr. José Gálvez N.° 123; atiende la Mg. Ana. Fin.")
+    assert split_sentences(texto) == [
+        "Firma con el CORLAD a través de su representante el Decano Dr. José Luis Medina para talleres.",
+        "La sede está en Jr. José Gálvez N.° 123;",
+        "atiende la Mg. Ana.",
+        "Fin.",
+    ]
+
+
+def _vigencia(motor: AdvisorEngine, record_id: str) -> tuple[str, bool]:
+    from app.services.chat_engine import _date_passed
+
+    record = motor.kb.get(record_id)
+    assert record is not None and record.public_card is not None and record.public_card.vigencia
+    return record.public_card.vigencia, _date_passed(record.public_card.vigencia)
+
+
+def test_ya_vencio_el_convenio_responde_la_vigencia_sin_cortar_en_dr(motor: AdvisorEngine) -> None:
+    vigencia, vencido = _vigencia(motor, "convenio_administracion")
+    reply = motor.chat("¿El convenio con CORLAD ya venció?")
+    assert vigencia in reply.answer, reply.answer
+    assert not reply.answer.rstrip().endswith("Dr.")
+    assert reply.answer.startswith("Sí." if vencido else "No."), reply.answer
+    assert [s.id for s in reply.sources] == ["convenio_administracion"]
+
+
+def test_sigue_vigente_un_convenio_vigente_recibe_un_si(motor: AdvisorEngine) -> None:
+    vigencia, vencido = _vigencia(motor, "convenio_isam")
+    reply = motor.chat("¿El convenio con ISAM sigue vigente?")
+    assert vigencia in reply.answer
+    assert reply.answer.startswith("No." if vencido else "Sí."), reply.answer
+
+
+@pytest.mark.parametrize("pregunta", [
+    "¿Qué convenios con enfermeros siguen vigentes?",
+    "¿Tienen convenio con enfermeros y hasta cuándo?",
+    "¿Hasta cuándo es el convenio con enfermeros?",
+    "convenios con el colegio de enfermeros",
+])
+def test_los_dos_convenios_con_enfermeros_se_listan_con_su_vigencia(motor: AdvisorEngine, pregunta: str) -> None:
+    cajamarca, cajamarca_vencido = _vigencia(motor, "convenio_enfermeria")
+    libertad, _ = _vigencia(motor, "convenio_enfermeria_libertad")
+    reply = motor.chat(pregunta)
+    assert not reply.needs_clarification, (pregunta, reply.answer)
+    assert cajamarca in reply.answer and libertad in reply.answer, reply.answer
+    assert "Cajamarca" in reply.answer and "La Libertad" in reply.answer
+    assert {s.id for s in reply.sources} == {"convenio_enfermeria", "convenio_enfermeria_libertad"}
+    if cajamarca_vencido:
+        assert "vigente hasta el " + cajamarca not in reply.answer  # el vencido nunca se da por vigente
+
+
+@pytest.mark.parametrize(("pregunta", "record_id"), [
+    ("¿Sigue vigente el convenio con Enfermeros de Cajamarca?", "convenio_enfermeria"),
+    ("Vigencia del convenio con Enfermeros La Libertad", "convenio_enfermeria_libertad"),
+    ("Vigencia del convenio con CORLAD", "convenio_administracion"),
+    ("¿Cuándo vence el convenio con ISAM?", "convenio_isam"),
+])
+def test_la_vigencia_de_un_convenio_nombrado_sigue_igual(motor: AdvisorEngine, pregunta: str, record_id: str) -> None:
+    vigencia, _ = _vigencia(motor, record_id)
+    reply = motor.chat(pregunta)
+    assert vigencia in reply.answer and [s.id for s in reply.sources] == [record_id], reply.answer

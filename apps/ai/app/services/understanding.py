@@ -7,7 +7,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.core.text import contains_phrase, normalize, strip_accents, tokenize
+from app.core.text import contains_phrase, normalize, split_sentences, strip_accents, tokenize
 from app.schemas.knowledge import KnowledgeRecord
 from app.services.knowledge import KnowledgeBase
 
@@ -88,7 +88,7 @@ def evidence_sentence(record: KnowledgeRecord, terms: list[str]) -> str | None:
     """Primera frase del registro verificado que contiene alguno de los términos (extracción literal)."""
     norm_terms = [normalize(t) for t in terms if normalize(t)]
     for text in (record.answer, record.detail_answer or "", record.description):
-        for sentence in re.split(r"(?<=[.;])\s+", text):
+        for sentence in split_sentences(text):
             sentence = sentence.strip()
             folded = strip_accents(sentence.lower())  # misma longitud que el original
             folded = _FALSE_FRIENDS.sub(lambda m: "\x00" * len(m.group()), folded)

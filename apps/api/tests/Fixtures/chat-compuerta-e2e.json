@@ -1119,7 +1119,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "Colegio de Enfermeros del Perú - CR II La Libertad: el convenio está vigente hasta el 4 de junio del 2029.",
+        "answer": "Sí. Colegio de Enfermeros del Perú - CR II La Libertad: el convenio está vigente hasta el 4 de junio del 2029.",
         "intent": "agreement_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -1175,7 +1175,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "Según la web, la vigencia de este convenio fue hasta el 20 de noviembre del 2026, y si se renovó lo confirma un asesor.",
+        "answer": "No. Según nuestra información, la vigencia de este convenio fue hasta el 20 de noviembre del 2026, y si se renovó lo confirma un asesor.",
         "intent": "agreement_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -2482,6 +2482,226 @@
           "cue_age": null,
           "focus_ids": [
             "faq_medios_pago"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "r3_corlad_vencio",
+      "query": "¿El convenio con CORLAD ya venció?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "No. Colegio Regional de Licenciados en Administración de Cajamarca: el convenio está vigente hasta el 10 de diciembre del 2026.",
+        "intent": "agreement_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "convenio_administracion",
+            "title": "Colegio Regional de Licenciados en Administración de Cajamarca",
+            "url_path": "/#convenios"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "convenio_administracion"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "r3_isam_vigente",
+      "query": "¿El convenio con ISAM sigue vigente?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Sí. Instituto de Educación Superior ISAM: el convenio está vigente hasta el 6 de enero del 2027.",
+        "intent": "agreement_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "convenio_isam",
+            "title": "Instituto de Educación Superior ISAM",
+            "url_path": "/#convenios"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "convenio_isam"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "r3_enfermeros",
+      "query": "¿Qué convenios con enfermeros siguen vigentes?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Colegio de Enfermeros de Cajamarca - CR XIII: según nuestra información, su vigencia fue hasta el 20 de noviembre del 2026; si se renovó lo confirma un asesor.\n\nColegio de Enfermeros del Perú - CR II La Libertad: el convenio está vigente hasta el 4 de junio del 2029.",
+        "intent": "agreement_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "convenio_enfermeria",
+            "title": "Colegio de Enfermeros de Cajamarca - CR XIII",
+            "url_path": "/#convenios"
+          },
+          {
+            "id": "convenio_enfermeria_libertad",
+            "title": "Colegio de Enfermeros del Perú - CR II La Libertad",
+            "url_path": "/#convenios"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "convenio_enfermeria",
+            "convenio_enfermeria_libertad"
+          ],
+          "focus_age": 0,
+          "out_of_scope": false,
+          "quote": false
+        },
+        "suggestions": []
+      }
+    },
+    {
+      "id": "r3_enfermeros_hasta",
+      "query": "¿Tienen convenio con enfermeros y hasta cuándo?",
+      "state": null,
+      "expect_member_cards": false,
+      "expect_recommendations": [],
+      "reply": {
+        "answer": "Colegio de Enfermeros de Cajamarca - CR XIII: según nuestra información, su vigencia fue hasta el 20 de noviembre del 2026; si se renovó lo confirma un asesor.\n\nColegio de Enfermeros del Perú - CR II La Libertad: el convenio está vigente hasta el 4 de junio del 2029.",
+        "intent": "agreement_info",
+        "match_level": "alta",
+        "needs_clarification": false,
+        "clarification_question": null,
+        "abstained": false,
+        "recommendations": [],
+        "missing_data": [],
+        "general_guidance": null,
+        "sources": [
+          {
+            "id": "convenio_enfermeria",
+            "title": "Colegio de Enfermeros de Cajamarca - CR XIII",
+            "url_path": "/#convenios"
+          },
+          {
+            "id": "convenio_enfermeria_libertad",
+            "title": "Colegio de Enfermeros del Perú - CR II La Libertad",
+            "url_path": "/#convenios"
+          }
+        ],
+        "mode": "lexical",
+        "context": {
+          "turns_considered": 0,
+          "topics": [],
+          "level": null,
+          "modality": null,
+          "focus_ids": [],
+          "topic_changed": false,
+          "referential": false
+        },
+        "state": {
+          "topics": [],
+          "objectives": [],
+          "level": "desconocido",
+          "modality": "cualquiera",
+          "audience": "desconocido",
+          "goal": "unknown",
+          "profile_age": null,
+          "cue_age": null,
+          "focus_ids": [
+            "convenio_enfermeria",
+            "convenio_enfermeria_libertad"
           ],
           "focus_age": 0,
           "out_of_scope": false,

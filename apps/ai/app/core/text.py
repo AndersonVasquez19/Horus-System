@@ -188,6 +188,26 @@ def tokenize(text: str) -> list[str]:
     return normalize(text).split()
 
 
+_SENTENCE_BREAK = re.compile(r"(?<=[.;])\s+")
+# Tratamientos y abreviaturas de dirección que terminan en punto sin cerrar la frase: «el Decano Dr. José Luis
+# Medina» cortaba la respuesta en «Dr.» (ronda 3). «p. m.» y «etc.» no se incluyen: no cambian de sitio un corte que
+# ya funcionaba.
+_ABBREVIATION_END = re.compile(
+    r"(?:^|[\s(])(?:Dr|Dra|Drs|Sr|Sra|Srta|Ing|Lic|Mg|Mag|Abg|Prof|Mtro|Mtra|Jr|Av|Nro|Ca|Urb|Psje)\.$|N\.°?$"
+)
+
+
+def split_sentences(text: str) -> list[str]:
+    """Frases de un texto verificado, cortadas en «.» o «;» seguidos de espacio, sin partir en «Dr.», «Jr.» o «N.°»."""
+    sentences: list[str] = []
+    for piece in _SENTENCE_BREAK.split(text):
+        if sentences and _ABBREVIATION_END.search(sentences[-1]):
+            sentences[-1] = f"{sentences[-1]} {piece}"
+        else:
+            sentences.append(piece)
+    return sentences
+
+
 @lru_cache(maxsize=8192)
 def stem(token: str) -> str:
     """Raíz ligera: plurales y algunos sufijos frecuentes. No pretende ser un stemmer completo."""

@@ -2918,7 +2918,7 @@
   {
     "query": "¿Tienen convenio con el Colegio de Enfermeros?",
     "reply": {
-      "answer": "Convenio con Colegio de Enfermeros de Cajamarca - CR XIII para talleres, charlas, cursos y diplomados en Enfermería.",
+      "answer": "Colegio de Enfermeros de Cajamarca - CR XIII: según nuestra información, su vigencia fue hasta el 20 de noviembre del 2026; si se renovó lo confirma un asesor.\n\nColegio de Enfermeros del Perú - CR II La Libertad: el convenio está vigente hasta el 4 de junio del 2029.",
       "intent": "agreement_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -2931,6 +2931,11 @@
         {
           "id": "convenio_enfermeria",
           "title": "Colegio de Enfermeros de Cajamarca - CR XIII",
+          "url_path": "/#convenios"
+        },
+        {
+          "id": "convenio_enfermeria_libertad",
+          "title": "Colegio de Enfermeros del Perú - CR II La Libertad",
           "url_path": "/#convenios"
         }
       ],
@@ -2954,7 +2959,8 @@
         "profile_age": null,
         "cue_age": null,
         "focus_ids": [
-          "convenio_enfermeria"
+          "convenio_enfermeria",
+          "convenio_enfermeria_libertad"
         ],
         "focus_age": 0,
         "out_of_scope": false,

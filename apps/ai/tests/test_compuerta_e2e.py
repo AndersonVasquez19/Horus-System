@@ -79,6 +79,13 @@ CASOS_INDIVIDUALES: list[dict] = [
     {"id": "r3_google", "query": "¿Compartes lo que escribo con Google?", "expect_contains": "el registro de Horus Group no guarda el texto"},
     {"id": "r3_cuenta_bcp", "query": "¿Cuál es su número de cuenta BCP?", "expect_sources": ["faq_medios_pago"]},
     {"id": "r3_yape", "query": "¿A qué número hago el Yape?", "expect_sources": ["faq_medios_pago"]},
+    {"id": "r3_corlad_vencio", "query": "¿El convenio con CORLAD ya venció?", "expect_contains": "10 de diciembre del 2026"},
+    {"id": "r3_isam_vigente", "query": "¿El convenio con ISAM sigue vigente?", "expect_contains": "6 de enero del 2027"},
+    {"id": "r3_enfermeros", "query": "¿Qué convenios con enfermeros siguen vigentes?",
+     "expect_contains": "vigente hasta el 4 de junio del 2029",
+     "expect_sources": ["convenio_enfermeria", "convenio_enfermeria_libertad"]},
+    {"id": "r3_enfermeros_hasta", "query": "¿Tienen convenio con enfermeros y hasta cuándo?",
+     "expect_contains": "20 de noviembre del 2026"},
 ]
 
 CONVERSACIONES: list[dict] = [

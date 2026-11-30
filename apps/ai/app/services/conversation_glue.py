@@ -652,6 +652,38 @@ _NOT_VALIDITY = re.compile(r"\b(?:curso|cursos|clase|clases|atienden|atencion|ho
                            r"matricul\w*|devolucion|reembolso|pago|certificado|promocion|descuento)\b")
 
 
+_EXPIRED_ASK = re.compile(r"\b(?:vencio|vencieron|vencido|vencidos|caduco|caducado|caducaron|expiro)\b")
+_STILL_VALID_ASK = re.compile(r"\b(?:sigue|siguen|esta|estan|continua|continuan)\s+(?:vigentes?|activos?)\b")
+
+
+def asks_if_expired(message: str) -> bool:
+    """«¿El convenio con CORLAD ya venció?»: se contesta con «Sí.» o «No.» antes de la vigencia publicada."""
+    return _EXPIRED_ASK.search(normalize(message)) is not None
+
+
+def asks_if_still_valid(message: str) -> bool:
+    return _STILL_VALID_ASK.search(normalize(message)) is not None
+
+
+def mentions_validity(message: str) -> bool:
+    """Pregunta por la vigencia, sin el límite de longitud de `asks_validity` (que decide un seguimiento corto)."""
+    normalized = normalize(message)
+    return bool(_VALIDITY.search(normalized) or _EXPIRED_ASK.search(normalized) or _STILL_VALID_ASK.search(normalized))
+
+
+_NURSING = re.compile(r"\benfermer\w*\b")
+_AGREEMENT_CUE = re.compile(r"\b(?:convenios?|alianzas?|colegios?|cep|vigentes?|vigencia|vence\w*|vencio|hasta cuando)\b")
+_NURSING_REGION = re.compile(r"\b(?:la libertad|trujillo|cajamarca|cr\s*(?:ii|xiii|2|13)|consejo regional)\b")
+
+
+def asks_nursing_agreements(message: str) -> bool:
+    """«¿Qué convenios con enfermeros siguen vigentes?»: hay dos colegios (CR XIII Cajamarca y CR II La Libertad) y,
+    sin región, se listan los dos con su vigencia en lugar de pedir aclaración o elegir uno."""
+    normalized = normalize(message)
+    return bool(_NURSING.search(normalized) and _AGREEMENT_CUE.search(normalized)
+                and not _NURSING_REGION.search(normalized))
+
+
 def asks_validity(message: str) -> bool:
     normalized = normalize(message)
     return (len(content_words(message)) <= 8 and _VALIDITY.search(normalized) is not None

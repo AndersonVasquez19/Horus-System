@@ -22,7 +22,15 @@ from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Literal
 
 from app.core.security import detect_prompt_injection, detect_sensitive_request
-from app.core.text import contains_phrase, content_tokens, correct_tokens, normalize, tokenize, tokens_match
+from app.core.text import (
+    contains_phrase,
+    content_tokens,
+    correct_tokens,
+    normalize,
+    split_sentences,
+    tokenize,
+    tokens_match,
+)
 from app.schemas.chat import (
     AdvisorReply,
     ConversationContext,
@@ -428,7 +436,7 @@ class AdvisorEngine:
         blocks, sources = [delivery.answer], [self._source(delivery)]
         agreements = self.kb.get("convenios_resumen")
         if public_job and agreements is not None and agreements.status == "verified" and agreements.detail_answer:
-            sentence = next((s.strip() for s in re.split(r"(?<=[.;])\s+", agreements.detail_answer)
+            sentence = next((s.strip() for s in split_sentences(agreements.detail_answer)
                              if "postulaciones" in s and 10 <= len(s.strip()) <= 600), None)
             if sentence:
                 blocks.append(sentence)
@@ -459,7 +467,7 @@ class AdvisorEngine:
             advisory = self.kb.get("asesoramiento_general")
             if advisory is not None and advisory.status == "verified" and advisory.detail_answer:
                 sentence = next(
-                    (s.strip() for s in re.split(r"(?<=[.;])\s+", advisory.detail_answer) if "48 horas" in s),
+                    (s.strip() for s in split_sentences(advisory.detail_answer) if "48 horas" in s),
                     advisory.answer,
                 )
                 return self._reply(
@@ -1179,19 +1187,53 @@ class AdvisorEngine:
             context=ConversationContext(turns_considered=0, focus_ids=[r.id for r in options[:2]]),
         )
 
-    def _agreement_validity(self, record: KnowledgeRecord) -> AdvisorReply | None:
-        """Vigencia publicada de un convenio verificado; None si la ficha no la tiene."""
+    def _agreement_validity(self, record: KnowledgeRecord, message: str = "") -> AdvisorReply | None:
+        """Vigencia publicada de un convenio verificado; None si la ficha no la tiene. «¿Ya venció?» o «¿sigue
+        vigente?» reciben antes un «Sí.» o un «No.» que sale de la misma fecha."""
         if record.status != "verified" or record.public_card is None or not record.public_card.vigencia:
             return None
-        if _date_passed(record.public_card.vigencia):
+        passed = _date_passed(record.public_card.vigencia)
+        reply = self._agreement_validity_text(record, passed)
+        if reply is None:
+            return None
+        if glue.asks_if_expired(message):
+            reply.answer = ("Sí. " if passed else "No. ") + reply.answer
+        elif glue.asks_if_still_valid(message):
+            reply.answer = ("No. " if passed else "Sí. ") + reply.answer
+        return reply
+
+    def _nursing_agreements(self) -> AdvisorReply | None:
+        """Los dos convenios con colegios de enfermeros, cada uno con su vigencia (el vencido nunca como vigente)."""
+        records = [self.kb.get("convenio_enfermeria"), self.kb.get("convenio_enfermeria_libertad")]
+        lines: list[str] = []
+        sources: list[SourceRef] = []
+        for record in records:
+            if record is None or record.status != "verified" or record.public_card is None:
+                return None
+            vigencia = record.public_card.vigencia
+            if not vigencia:
+                return None
+            if _date_passed(vigencia):
+                lines.append(f"{record.title}: según nuestra información, su vigencia fue hasta el {vigencia}; "
+                             "si se renovó lo confirma un asesor.")
+            else:
+                lines.append(f"{record.title}: el convenio está vigente hasta el {vigencia}.")
+            sources.append(self._source(record))
+        # Un bloque por convenio, separados por línea en blanco: Laravel verifica cada uno como texto exacto.
+        return self._reply(answer="\n\n".join(lines), intent="agreement_info", match_level="alta", sources=sources)
+
+    def _agreement_validity_text(self, record: KnowledgeRecord, passed: bool) -> AdvisorReply | None:
+        vigencia = record.public_card.vigencia if record.public_card is not None else None
+        if not vigencia:
+            return None
+        if passed:
             # Vigencia publicada ya vencida (CR XIII, 20/11/2026): no se afirma que siga vigente; se responde la
             # frase verificada que lo dice y remite a un asesor por si se renovó.
-            sentence = next((s.strip() for s in re.split(r"(?<=[.;])\s+", record.detail_answer or "")
-                             if record.public_card.vigencia in s), None)
+            sentence = next((s.strip() for s in split_sentences(record.detail_answer or "") if vigencia in s), None)
             if sentence is None:
                 return None
             return self._reply(answer=sentence, intent="agreement_info", match_level="alta", sources=[self._source(record)])
-        return self._reply(answer=f"{record.title}: el convenio está vigente hasta el {record.public_card.vigencia}.",
+        return self._reply(answer=f"{record.title}: el convenio está vigente hasta el {vigencia}.",
                            intent="agreement_info", match_level="alta", sources=[self._source(record)])
 
     def _validity_followup(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
@@ -1200,9 +1242,11 @@ class AdvisorEngine:
             return None
         focus = list(prior.focus) if prior is not None else self._focus(users) if users else []
         agreements = [r for r in focus if r.category == "convenio" and r.public_card is not None]
+        if {r.id for r in agreements} == {"convenio_enfermeria", "convenio_enfermeria_libertad"}:
+            return self._nursing_agreements()  # los dos colegios de enfermeros en foco: cada uno con su vigencia
         if len(agreements) != 1:
             return None  # sin convenio en foco, o varios (dos colegios de enfermeros): sigue la búsqueda normal
-        return self._agreement_validity(agreements[0])
+        return self._agreement_validity(agreements[0], message)
 
     def _partners(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
         if not glue.asks_with_whom(message):
@@ -2063,7 +2107,7 @@ class AdvisorEngine:
         if reply.answer != record.answer or record.stable_id is not None or record.id == "cat_listado_formacion":
             return reply
         specific = set(content_tokens(message)) - set(content_tokens(record.title + " " + record.answer))
-        sentences = [s.strip() for s in re.split(r"(?<=[.;])\s+", record.detail_answer) if 10 <= len(s.strip()) <= 600]
+        sentences = [s.strip() for s in split_sentences(record.detail_answer) if 10 <= len(s.strip()) <= 600]
         # «Más información en la página…» solo remite a otra parte: como respuesta única no dice nada.
         sentences = [s for s in sentences if not s.startswith(("Más información", "Puedes conocer más"))]
         best = max(sentences, key=lambda s: len(specific & set(content_tokens(s))), default="")
@@ -2228,7 +2272,7 @@ class AdvisorEngine:
                     continue
                 texts.add(text)
                 # Frases sueltas del texto verificado: Laravel las acepta con el mismo corte (10 a 600 caracteres).
-                texts.update(s.strip() for s in re.split(r"(?<=[.;])\s+", text) if 10 <= len(s.strip()) <= 600)
+                texts.update(s.strip() for s in split_sentences(text) if 10 <= len(s.strip()) <= 600)
         blocks = reply.answer.split("\n\n")
         return blocks if all(b in texts for b in blocks) else None
 
@@ -2294,10 +2338,15 @@ class AdvisorEngine:
                 return self._reply(answer=listing.answer, intent="agreement_info", match_level="alta",
                     sources=[self._source(listing)])
 
+        if glue.asks_nursing_agreements(corrected) and (nursing := self._nursing_agreements()) is not None:
+            return nursing
+
         hits = self._disambiguate_agreements(corrected, hits)
 
-        if hits and hits[0].score >= ANSWER_THRESHOLD and terms & {"vigencia", "vence", "vencimiento", "vencen", "vigente"}:
-            validity = self._agreement_validity(hits[0].record)
+        if hits and hits[0].score >= ANSWER_THRESHOLD and (
+            terms & {"vigencia", "vence", "vencimiento", "vencen", "vigente"} or glue.mentions_validity(corrected)
+        ):
+            validity = self._agreement_validity(hits[0].record, corrected)
             if validity is not None:
                 return validity
 
