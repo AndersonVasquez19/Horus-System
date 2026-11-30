@@ -19,6 +19,8 @@ SCHEDULE_LINE = (
     "y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. "
     "(los domingos no atendemos)."
 )
+# Cuando la respuesta ya empieza diciendo que el domingo no se atiende, sin repetirlo al final.
+SCHEDULE_LINE_NO_SUNDAY = SCHEDULE_LINE.replace(" (los domingos no atendemos).", "")  # ya termina en «p. m.»
 
 _DAY_INDEX: dict[str, int] = {
     "lunes": 0,
@@ -195,7 +197,7 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
     if mentioned_day is not None:
         day_label = _DAY_NAMES[mentioned_day]
         if mentioned_day == 6:
-            return f"No, los domingos no atendemos. {SCHEDULE_LINE}"
+            return f"No, los domingos no atendemos. {SCHEDULE_LINE_NO_SUNDAY}"
         if mentioned_day == 5:
             if asks_afternoon or asks_night or (hour_24 is not None and not (9 <= hour_24 < 13)):
                 return (
@@ -227,7 +229,7 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
         if holiday_on((current + timedelta(days=1)).date()):
             return f"Mañana {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
         if tomorrow_day == 6:
-            return f"No, mañana (domingo) no atendemos. {SCHEDULE_LINE}"
+            return f"No, mañana (domingo) no atendemos. {SCHEDULE_LINE_NO_SUNDAY}"
         if tomorrow_day == 5:
             return f"Sí, mañana (sábado) atendemos de 9:00 a. m. a 1:00 p. m. {SCHEDULE_LINE}"
         return f"Sí, mañana ({_DAY_NAMES[tomorrow_day]}) atendemos de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m. {SCHEDULE_LINE}"
@@ -238,7 +240,7 @@ def evaluate_office_hours_query(message: str, now: datetime | None = None) -> st
         if holiday_on(current.date()):
             return f"Hoy {_HOLIDAY_NOTE} {SCHEDULE_LINE}"
         if today_day == 6:
-            return f"No, hoy (domingo) no atendemos. {SCHEDULE_LINE}"
+            return f"No, hoy (domingo) no atendemos. {SCHEDULE_LINE_NO_SUNDAY}"
         if today_day == 5:
             if now_minutes >= 13 * 60:
                 return (

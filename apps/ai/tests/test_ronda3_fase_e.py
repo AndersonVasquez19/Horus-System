@@ -153,3 +153,26 @@ def test_estresado_recibe_orientacion_amable_sin_una_ficha(motor: AdvisorEngine)
     reply = motor.chat("Estoy muy estresado y no sé qué estudiar")
     assert reply.needs_clarification and not reply.sources, reply.answer
     assert "Duración:" not in reply.answer and "Atendemos" not in reply.answer
+
+
+@pytest.mark.parametrize(("pregunta", "ahora"), [
+    ("¿Atienden los domingos?", LUNES_30),
+    ("¿atienden el 13 de diciembre?", LUNES_30),
+    ("¿Atienden mañana?", datetime(2026, 12, 5, 10, 0, tzinfo=LIMA)),
+    ("¿Hoy atienden?", datetime(2026, 12, 6, 10, 0, tzinfo=LIMA)),
+])
+def test_si_la_respuesta_ya_habla_del_domingo_no_lo_repite(pregunta: str, ahora: datetime) -> None:
+    respuesta = evaluate_office_hours_query(pregunta, now=ahora)
+    assert respuesta is not None and respuesta.startswith("No,") and "domingo" in respuesta.split(".")[0], respuesta
+    assert "(los domingos no atendemos)" not in respuesta
+    assert "lunes a viernes" in respuesta
+
+
+def test_las_demas_respuestas_conservan_el_aviso_del_domingo() -> None:
+    respuesta = evaluate_office_hours_query("¿Atienden el sábado?", now=LUNES_30)
+    assert respuesta is not None and "(los domingos no atendemos)" in respuesta
+
+
+def test_sin_el_aviso_del_domingo_no_queda_un_punto_doble() -> None:
+    respuesta = evaluate_office_hours_query("¿Atienden los domingos?", now=LUNES_30)
+    assert respuesta is not None and respuesta.endswith("a 1:00 p. m.") and ".." not in respuesta, respuesta

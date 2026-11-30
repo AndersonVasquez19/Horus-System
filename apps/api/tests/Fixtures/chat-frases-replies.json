@@ -3772,7 +3772,7 @@
   "query": "atienden domingos",
   "state": null,
   "reply": {
-   "answer": "No, los domingos no atendemos. Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. (los domingos no atendemos).",
+   "answer": "No, los domingos no atendemos. Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m.",
    "intent": "contact_info",
    "match_level": "alta",
    "needs_clarification": false,
