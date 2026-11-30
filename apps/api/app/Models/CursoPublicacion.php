@@ -5,7 +5,13 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
+/**
+ * @property Carbon|null $fecha_inicio
+ * @property Carbon $vigente_desde
+ * @property Carbon $vigente_hasta
+ */
 class CursoPublicacion extends Model
 {
     protected $table = 'curso_publicaciones';

@@ -107,12 +107,18 @@ export function EnlaceAccionFila({
   icono,
   tono = 'neutro',
   nuevaPestana = false,
+  nombre,
+  sinDesplazar = false,
 }: {
   href: string;
   etiqueta: string;
   icono: ReactNode;
   tono?: TonoAccionFila;
   nuevaPestana?: boolean;
+  /** Nombre accesible más preciso que el texto visible, p. ej. «Ver el curso CUR-001». */
+  nombre?: string;
+  /** Para enlaces que abren un modal sobre la misma página: no saltar al inicio. */
+  sinDesplazar?: boolean;
 }) {
   const clase = `inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${TONO_BOTON[tono]}`;
   if (nuevaPestana) {
@@ -124,7 +130,7 @@ export function EnlaceAccionFila({
     );
   }
   return (
-    <Link href={href} title={etiqueta} aria-label={etiqueta} className={clase}>
+    <Link href={href} scroll={!sinDesplazar} title={etiqueta} aria-label={nombre ?? etiqueta} className={clase}>
       {icono}
       <span className="hidden xl:inline">{etiqueta}</span>
     </Link>

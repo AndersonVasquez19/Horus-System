@@ -17,7 +17,7 @@ import { Dialogo } from '@/components/shared/ui/dialogo';
 import { Insignia } from '@/components/shared/ui/insignia';
 import type { ImagenRepetida, ObligacionDetalle, TransaccionPagoVista } from '@/features/academico/tipos';
 import { ACEPTA_CAPTURA, IMPORTE, normalizarImporte, validarCaptura } from '@/lib/panel/captura';
-import { fecha, hoyLima, moneda } from '@/lib/panel/formato';
+import { fecha, hoyLima, moneda, COBRO } from '@/lib/panel/formato';
 import { copiarAlPortapapeles, enlaceWaMe, mensajeRecordatorioCuota } from '@/lib/panel/whatsapp-plantillas';
 
 const METODOS_CAPTURA_OBLIGATORIA = new Set(['yape', 'plin']);
@@ -29,9 +29,9 @@ const aCentimos = (valor: string): number => {
   return Number(e) * 100 + Number(d.padEnd(2, '0').slice(0, 2));
 };
 
-const COLOR_COBRO = { pendiente: 'ambar', parcial: 'azul', pagada: 'verde', anulada: 'rojo' } as const;
+const COLOR_COBRO = { pendiente: COBRO.pendiente.color, parcial: COBRO.parcial.color, pagada: COBRO.pagada.color, anulada: COBRO.anulada.color } as const;
 const COLOR_TX = { pendiente: 'ambar', confirmada: 'verde', rechazada: 'rojo' } as const;
-export const ETIQUETA_COBRO = { pendiente: 'Pendiente', parcial: 'Parcial', pagada: 'Pagada', anulada: 'Anulada' } as const;
+export const ETIQUETA_COBRO = { pendiente: COBRO.pendiente.texto, parcial: COBRO.parcial.texto, pagada: COBRO.pagada.texto, anulada: COBRO.anulada.texto } as const;
 
 const MOTIVOS_FRECUENTES = [
   'Comprobante ilegible o incompleto',
@@ -287,7 +287,7 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
         </ul>
       )}
 
-      <Dialogo abierto={pago} lado="derecha" titulo="Registrar pago" descripcion={`Saldo disponible ${moneda((saldoDisponibleCentimos / 100).toFixed(2))}`} onCerrar={() => setPago(false)} bloqueado={ocupado}>
+      <Dialogo abierto={pago} lado="centro" ancho="xl" titulo="Registrar pago" descripcion={`Saldo disponible ${moneda((saldoDisponibleCentimos / 100).toFixed(2))}`} onCerrar={() => setPago(false)} bloqueado={ocupado}>
         {pago ? <FormularioPago obligacion={o} puedeConfirmar={puedeConfirmar && esAdmin} onOcupado={setOcupado} onCerrar={() => setPago(false)} /> : null}
       </Dialogo>
       <Dialogo abierto={porVerificar !== null} titulo="Antes de confirmar" descripcion="Comprueba el pago en tu app, no solo en la captura." onCerrar={() => setPorVerificar(null)} bloqueado={confirmando}>

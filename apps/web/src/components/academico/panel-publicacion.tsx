@@ -1,6 +1,6 @@
 'use client';
 
-import { Globe, GlobeLock, ImagePlus, Trash2 } from 'lucide-react';
+import { Globe, GlobeLock, ImagePlus, Sparkles, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type FormEvent } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
@@ -12,7 +12,7 @@ import { Campo, CampoArea, CampoSeleccion } from '@/components/shared/ui/campo';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import { Insignia } from '@/components/shared/ui/insignia';
 import { ListaDatos, Seccion } from '@/components/shared/ui/tabla';
-import type { CursoDetalle, PublicacionCurso } from '@/features/academico/tipos';
+import type { CursoDetalle, PublicacionCurso, SugerenciasFicha } from '@/features/academico/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import { ETIQUETAS, fecha, hoyLima, sumarDias } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
@@ -50,13 +50,13 @@ function rutaRelativaStorage(url: string | null | undefined): string | null {
  * cada lectura y se devuelve al escribir: si otra persona cambió la ficha, Laravel responde 412 y no se guarda nada.
  * La visibilidad real depende además de la vigencia y de que el curso siga activo (lo decide el catálogo público).
  */
-export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
+export function PanelPublicacion({ curso, prepararAlCargar = false }: { curso: CursoDetalle; prepararAlCargar?: boolean }) {
   const router = useRouter();
   const puede = usePuede('cursos.publicar');
   const { ejecutar } = useOperacionPanel();
   const { mostrar } = useAvisos();
   const [estado, setEstado] = useState<{ tipo: 'cargando' } | { tipo: 'error'; texto: string } | { tipo: 'ok'; datos: PublicacionCurso }>({ tipo: 'cargando' });
-  const [editando, setEditando] = useState(false);
+  const [editando, setEditando] = useState<false | 'ficha' | 'curso'>(false);
   const [retirando, setRetirando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [errorRetiro, setErrorRetiro] = useState<string | null>(null);
@@ -66,16 +66,24 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
   const hoy = useSyncExternalStore(suscribirVacio, hoyLima, () => null);
   const cargar = useCallback(() => setLectura((n) => n + 1), []);
 
+  const preparada = useRef(false);
+
   useEffect(() => {
     if (!puede) return;
     let vigente = true;
     void ejecutar<{ data: PublicacionCurso }>(`academico/cursos/${curso.id}/publicacion`).then((resultado) => {
-      if (vigente) setEstado(resultado.ok ? { tipo: 'ok', datos: resultado.datos.data } : { tipo: 'error', texto: resultado.error.message });
+      if (!vigente) return;
+      setEstado(resultado.ok ? { tipo: 'ok', datos: resultado.datos.data } : { tipo: 'error', texto: resultado.error.message });
+      // Recién registrado el curso: se abre una vez el formulario con los datos propuestos (sigue exigiendo confirmar y publicar).
+      if (resultado.ok && prepararAlCargar && !preparada.current && resultado.datos.data.ficha === null && resultado.datos.data.publicable) {
+        preparada.current = true;
+        setEditando('ficha');
+      }
     });
     return () => {
       vigente = false;
     };
-  }, [puede, curso.id, ejecutar, lectura]);
+  }, [puede, curso.id, ejecutar, lectura, prepararAlCargar]);
 
   if (!puede) {
     return (
@@ -119,7 +127,7 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
                 Retirar
               </Boton>
             ) : null}
-            <Boton icono={<Globe className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditando(true)} disabled={!datos.publicable}>
+            <Boton icono={<Globe className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditando('ficha')} disabled={!datos.publicable}>
               {ficha ? 'Editar y publicar' : 'Autorizar ficha'}
             </Boton>
           </div>
@@ -154,7 +162,42 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
         <p className="mb-3 text-sm text-panel-muted">Ficha autorizada y vigente hasta el {fecha(ficha.vigente_hasta)}, mientras el curso siga activo.</p>
       ) : null}
 
-      {datos && ficha === null ? <p className="py-6 text-center text-sm text-panel-muted">Este curso todavía no tiene ficha pública.</p> : null}
+      {datos && datos.diferencias && datos.diferencias.length > 0 ? (
+        <Alerta tipo="aviso" className="mb-4">
+          <strong>La ficha no coincide con el curso.</strong> La web muestra lo que se autorizó; revisa y vuelve a publicar.
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="text-panel-muted">
+                  <th className="py-1 pr-3 font-medium">Campo</th>
+                  <th className="py-1 pr-3 font-medium">En la ficha</th>
+                  <th className="py-1 pr-3 font-medium">Según el curso o la edición</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.diferencias.map((d) => (
+                  <tr key={d.campo} className="align-top">
+                    <td className="py-1 pr-3 font-semibold">{d.etiqueta}</td>
+                    <td className="py-1 pr-3">{d.ficha ?? '—'}</td>
+                    <td className="py-1 pr-3">{d.sugerido ?? d.mensaje}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {datos.publicable ? (
+            <button type="button" onClick={() => setEditando('curso')} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold underline">
+              <Sparkles className="h-4 w-4" aria-hidden="true" /> Usar datos del curso
+            </button>
+          ) : null}
+        </Alerta>
+      ) : null}
+
+      {datos && ficha === null ? (
+        <p className="py-6 text-center text-sm text-panel-muted">
+          Este curso todavía no tiene ficha pública. Al autorizarla se proponen los datos del curso{datos.sugerencias?.edicion ? ` y de su próxima edición (${datos.sugerencias.edicion.codigo})` : ''}.
+        </p>
+      ) : null}
 
       {ficha ? (
         <>
@@ -194,11 +237,12 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
 
       {datos ? (
         <>
-          <Dialogo abierto={editando} lado="derecha" titulo={ficha ? 'Editar ficha pública' : 'Autorizar ficha pública'} descripcion={`${curso.codigo} · ${curso.nombre}`} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
-            {editando ? (
+          <Dialogo abierto={editando !== false} lado="centro" ancho="xl" titulo={ficha ? 'Editar ficha pública' : 'Autorizar ficha pública'} descripcion={`${curso.codigo} · ${curso.nombre}`} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+            {editando !== false ? (
               <FormularioFicha
                 curso={curso}
                 datos={datos}
+                desdeCurso={editando === 'curso'}
                 onOcupado={setOcupado}
                 onCancelar={() => setEditando(false)}
                 onExpirada={cargar}
@@ -235,9 +279,14 @@ export function PanelPublicacion({ curso }: { curso: CursoDetalle }) {
 const CAMPOS = ['titulo', 'resumen', 'modalidad', 'horario', 'fecha_inicio', 'duracion', 'certificacion', 'temario', 'inscripcion', 'vigente_desde', 'vigente_hasta'] as const;
 type DatosFicha = Record<(typeof CAMPOS)[number], string>;
 
-function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial, onCancelar, onOcupado, onExpirada }: {
+/** Campos que se pueden proponer desde el curso o la edición (los demás no tienen fuente administrativa). */
+const SUGERIBLES = ['titulo', 'resumen', 'modalidad', 'horario', 'fecha_inicio', 'duracion', 'certificacion', 'inscripcion', 'vigente_desde', 'vigente_hasta'] as const;
+
+function FormularioFicha({ curso, datos, desdeCurso = false, onGuardado, onActualizarParcial, onCancelar, onOcupado, onExpirada }: {
   curso: CursoDetalle;
   datos: PublicacionCurso;
+  /** Abierto con «Usar datos del curso»: los campos con diferencias toman el valor propuesto. */
+  desdeCurso?: boolean;
   onGuardado: (datos: PublicacionCurso, mensaje: string) => void;
   onActualizarParcial: (datos: PublicacionCurso) => void;
   onCancelar: () => void;
@@ -249,19 +298,40 @@ function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial, onCanc
   // Hoy se calcula una vez al abrir el formulario; con ficha nueva se sugieren hoy y 30 días de vigencia.
   const [hoy] = useState(() => hoyLima());
   const aviso = vigenciaDe(ficha, hoy);
-  const [valores, setValores] = useState<DatosFicha>({
-    titulo: ficha?.titulo ?? curso.nombre,
-    resumen: ficha?.resumen ?? '',
-    modalidad: ficha?.modalidad ?? curso.modalidad,
-    horario: ficha?.horario ?? curso.horario ?? '',
-    fecha_inicio: ficha?.fecha_inicio ?? '',
-    duracion: ficha?.duracion ?? '',
-    certificacion: ficha?.certificacion ?? '',
-    temario: ficha?.temario ?? '',
-    inscripcion: ficha?.inscripcion ?? '',
-    vigente_desde: ficha?.vigente_desde ?? hoy,
-    vigente_hasta: ficha?.vigente_hasta ?? sumarDias(hoy, VIGENCIA_SUGERIDA_DIAS),
+  const sugerencias: SugerenciasFicha | undefined = datos.sugerencias;
+  // Ficha nueva: se parte de lo que propone Laravel (curso + próxima edición). Ficha existente: se conservan sus valores,
+  // salvo con «Usar datos del curso», que toma lo propuesto solo en los campos con diferencias.
+  const conDiferencia = new Set(desdeCurso ? (datos.diferencias ?? []).map((d) => d.campo) : []);
+  const propuesto = (campo: (typeof SUGERIBLES)[number]): string => {
+    if (!sugerencias) return '';
+    if (campo === 'fecha_inicio') return sugerencias.fecha_inicio ?? '';
+    return sugerencias[campo] ?? '';
+  };
+  const [sugeridos] = useState<Set<string>>(() => {
+    const lista = new Set<string>();
+    for (const campo of SUGERIBLES) {
+      const usar = ficha === null || conDiferencia.has(campo) || (campo === 'vigente_hasta' && conDiferencia.has('vigencia'));
+      if (usar && propuesto(campo) !== '') lista.add(campo);
+    }
+    return lista;
   });
+  const valorInicial = (campo: (typeof SUGERIBLES)[number], actual: string | null | undefined, porDefecto: string): string =>
+    sugeridos.has(campo) ? propuesto(campo) : (actual ?? porDefecto);
+  const [valores, setValores] = useState<DatosFicha>({
+    titulo: valorInicial('titulo', ficha?.titulo, curso.nombre),
+    resumen: valorInicial('resumen', ficha?.resumen, ''),
+    modalidad: valorInicial('modalidad', ficha?.modalidad, curso.modalidad),
+    horario: valorInicial('horario', ficha?.horario, curso.horario ?? ''),
+    fecha_inicio: valorInicial('fecha_inicio', ficha?.fecha_inicio, ''),
+    duracion: valorInicial('duracion', ficha?.duracion, ''),
+    certificacion: valorInicial('certificacion', ficha?.certificacion, ''),
+    temario: ficha?.temario ?? '',
+    inscripcion: valorInicial('inscripcion', ficha?.inscripcion, ''),
+    vigente_desde: valorInicial('vigente_desde', ficha?.vigente_desde, hoy),
+    vigente_hasta: valorInicial('vigente_hasta', ficha?.vigente_hasta, sumarDias(hoy, VIGENCIA_SUGERIDA_DIAS)),
+  });
+  const ayudaSugerida = (campo: string, ayuda?: string) =>
+    sugeridos.has(campo) ? `Sugerido desde el curso o la edición: revísalo.${ayuda ? ` ${ayuda}` : ''}` : ayuda;
   const [confirmada, setConfirmada] = useState(false);
   const [imagenArchivo, setImagenArchivo] = useState<File | null>(null);
   const [vistaPrevia, setVistaPrevia] = useState<string | null>(() => rutaRelativaStorage(ficha?.imagen_url));
@@ -385,28 +455,40 @@ function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial, onCanc
       {aviso === 'programada' || aviso === 'vencida' ? (
         <Alerta tipo="aviso">Las fechas guardadas están {aviso === 'vencida' ? 'vencidas' : 'programadas para el futuro'}. Revísalas antes de publicar.</Alerta>
       ) : null}
-      {ficha === null ? <p className="text-sm text-panel-muted">Para una publicación nueva se sugieren hoy y {VIGENCIA_SUGERIDA_DIAS} días de vigencia. Puedes ajustar las fechas.</p> : null}
+      {sugeridos.size > 0 ? (
+        <Alerta tipo="info">
+          Algunos campos se completaron con los datos del curso{sugerencias?.edicion ? ` y de su próxima edición (${sugerencias.edicion.codigo})` : ''}. Nada se publica hasta que lo revises y confirmes.
+        </Alerta>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Título público" value={valores.titulo} onChange={cambiar('titulo')} error={err('titulo')} required maxLength={120} className="sm:col-span-2" />
-        <CampoArea etiqueta="Resumen" value={valores.resumen} onChange={cambiar('resumen')} error={err('resumen')} required rows={3} maxLength={500} className="sm:col-span-2" />
-        <CampoSeleccion etiqueta="Modalidad" value={valores.modalidad} onChange={cambiar('modalidad')} error={err('modalidad')} opciones={ETIQUETAS.modalidad} />
-        <Campo etiqueta="Horario (opcional)" value={valores.horario} onChange={cambiar('horario')} error={err('horario')} maxLength={200} />
+        <Campo etiqueta="Título público" value={valores.titulo} onChange={cambiar('titulo')} error={err('titulo')} ayuda={ayudaSugerida('titulo')} required maxLength={120} className="sm:col-span-2" />
+        <CampoArea etiqueta="Resumen" value={valores.resumen} onChange={cambiar('resumen')} error={err('resumen')} ayuda={ayudaSugerida('resumen')} required rows={3} maxLength={500} className="sm:col-span-2" />
+        <CampoSeleccion etiqueta="Modalidad" value={valores.modalidad} onChange={cambiar('modalidad')} error={err('modalidad')} ayuda={ayudaSugerida('modalidad')} opciones={ETIQUETAS.modalidad} />
+        <Campo etiqueta="Horario (opcional)" value={valores.horario} onChange={cambiar('horario')} error={err('horario')} ayuda={ayudaSugerida('horario')} maxLength={200} />
         <Campo
           etiqueta="Fecha de inicio (opcional)"
           type="date"
           min={sumarDias(hoy, 1)}
-          ayuda="Desde mañana. Si el curso ya empezó, déjala vacía o indica la próxima fecha."
+          ayuda={ayudaSugerida('fecha_inicio', 'Desde mañana. Si el curso ya empezó, déjala vacía o indica la próxima fecha.')}
           value={valores.fecha_inicio}
           onChange={cambiar('fecha_inicio')}
           error={err('fecha_inicio')}
         />
-        <Campo etiqueta="Duración (opcional)" value={valores.duracion} onChange={cambiar('duracion')} error={err('duracion')} maxLength={120} placeholder="Ej. 24 horas · 4 semanas" />
-        <Campo etiqueta="Certificación (opcional)" value={valores.certificacion} onChange={cambiar('certificacion')} error={err('certificacion')} maxLength={200} placeholder="Ej. Certificado físico y digital" className="sm:col-span-2" />
+        <Campo etiqueta="Duración (opcional)" value={valores.duracion} onChange={cambiar('duracion')} error={err('duracion')} ayuda={ayudaSugerida('duracion')} maxLength={120} placeholder="Ej. 24 horas · 4 semanas" />
+        <Campo etiqueta="Certificación (opcional)" value={valores.certificacion} onChange={cambiar('certificacion')} error={err('certificacion')} ayuda={ayudaSugerida('certificacion')} maxLength={200} placeholder="Ej. Certificado físico y digital" className="sm:col-span-2" />
         <CampoArea etiqueta="Temario / lo que aprenderás (opcional)" value={valores.temario} onChange={cambiar('temario')} error={err('temario')} rows={4} maxLength={1500} placeholder="Escribe un tema o requisito por línea" className="sm:col-span-2" />
-        <Campo etiqueta="Cómo inscribirse (opcional)" value={valores.inscripcion} onChange={cambiar('inscripcion')} error={err('inscripcion')} maxLength={400} className="sm:col-span-2" />
+        <Campo etiqueta="Cómo inscribirse (opcional)" value={valores.inscripcion} onChange={cambiar('inscripcion')} error={err('inscripcion')} ayuda={ayudaSugerida('inscripcion')} maxLength={400} className="sm:col-span-2" />
         <Campo etiqueta="Vigente desde" type="date" value={valores.vigente_desde} onChange={cambiar('vigente_desde')} error={err('vigente_desde')} required />
-        <Campo etiqueta="Vigente hasta" type="date" value={valores.vigente_hasta} onChange={cambiar('vigente_hasta')} error={err('vigente_hasta')} required />
+        <Campo
+          etiqueta="Vigente hasta"
+          type="date"
+          value={valores.vigente_hasta}
+          onChange={cambiar('vigente_hasta')}
+          error={err('vigente_hasta')}
+          ayuda={sugeridos.has('vigente_hasta') && sugerencias?.edicion ? 'Sugerido: hasta el inicio de la próxima edición, cuando cierran las inscripciones.' : undefined}
+          required
+        />
       </div>
 
       <div className="rounded-lg border border-panel-border bg-stone-50/60 p-3.5">

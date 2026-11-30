@@ -98,7 +98,7 @@ export function AccionesReporte({ filtros, filtrosLote, tipo, variosLotes, vista
 
     const resultado = await descargar(destino);
     setGenerando(null);
-    if (resultado.ok) mostrar('exito', 'Reporte generado con los filtros aplicados.');
+    if (resultado.ok) mostrar(resultado.aviso ? 'aviso' : 'exito', resultado.aviso ?? 'Reporte generado con los filtros aplicados.');
     else mostrar('error', resultado.error.message);
   }
 

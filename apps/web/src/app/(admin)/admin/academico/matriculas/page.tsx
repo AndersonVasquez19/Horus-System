@@ -18,7 +18,7 @@ import { EsqueletoListado, Tabla } from '@/components/shared/ui/tabla';
 import type { MatriculaResumen } from '@/features/academico/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
-import { etiqueta, fecha, moneda } from '@/lib/panel/formato';
+import { etiqueta, fecha, moneda, COBRO } from '@/lib/panel/formato';
 
 export const metadata = { title: 'Matrículas · Gestión académica' };
 
@@ -31,13 +31,7 @@ interface MetaMatriculas extends MetaListado {
   convocatorias?: { identificador: string; codigo: string; nombre: string | null }[];
 }
 
-const COLOR_COBRO_BADGE: Record<string, { texto: string; color: ColorInsignia }> = {
-  pendiente: { texto: 'Pendiente', color: 'ambar' },
-  parcial: { texto: 'Parcial', color: 'azul' },
-  pagada: { texto: 'Pagado', color: 'verde' },
-  anulada: { texto: 'Anulada', color: 'rojo' },
-  sin_obligacion: { texto: 'Sin obligación', color: 'gris' },
-};
+const COLOR_COBRO_BADGE: Record<string, { texto: string; color: ColorInsignia }> = COBRO;
 
 export default function MatriculasPage({ searchParams }: { searchParams: Promise<Parametros> }) {
   return (
@@ -217,7 +211,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
                             <span>
                               <Insignia color="verde">Completo</Insignia>
                             </span>
-                            <span className="text-xs tabular-nums text-panel-muted">{moneda(matricula.monto_pagado)}</span>
+                            {matricula.monto_pagado !== null ? <span className="text-xs tabular-nums text-panel-muted">{moneda(matricula.monto_pagado)}</span> : null}
                           </>
                         ) : matricula.saldo_cobro && Number.parseFloat(matricula.saldo_cobro) > 0 ? (
                           <>

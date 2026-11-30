@@ -72,9 +72,9 @@ final class MatriculaController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:matriculas.ver', only: ['index', 'show', 'constancia', 'encuesta']),
+            new Middleware('permission:matriculas.ver', only: ['index', 'show', 'constancia']),
             new Middleware('permission:matriculas.crear', only: ['store']),
-            new Middleware('permission:matriculas.editar', only: ['update', 'etiqueta']),
+            new Middleware('permission:matriculas.editar', only: ['update', 'etiqueta', 'encuesta']),
             new Middleware('permission:matriculas.anular', only: ['anular']),
             new Middleware('permission:matriculas.eliminar', only: ['destroy']),
             new Middleware('permission:matriculas.restaurar', only: ['restaurar']),
@@ -88,17 +88,20 @@ final class MatriculaController extends Controller implements HasMiddleware
     {
         [$query, $filtros] = $this->consultaFiltrada($request);
         $orden = Listado::ordenar($query, $request, self::ORDENABLES, '-fecha');
+        $mostrarMontos = $this->puedeVerMontos($request);
 
         $respuesta = Listado::responder(
             Listado::paginar($query, $request),
-            fn (Matricula $matricula): array => self::resumen($matricula),
+            fn (Matricula $matricula): array => self::resumen($matricula, $mostrarMontos),
             $orden,
             $filtros,
         );
         $contenido = Listado::contenido($respuesta);
+        // Solo las más recientes: el selector no crece sin límite con el historial.
         $contenido['meta']['convocatorias'] = Convocatoria::query()
             ->orderByDesc('fecha_inicio')
             ->orderBy('codigo')
+            ->limit(200)
             ->get(['identificador', 'codigo', 'nombre'])
             ->map(fn (Convocatoria $c): array => [
                 'identificador' => $c->identificador,
@@ -113,7 +116,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     {
         $modelo = Matricula::withTrashed()->with(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones'])->findOrFail($matricula);
 
-        return response()->json(['data' => $this->detalle($modelo, true)]);
+        return response()->json(['data' => $this->detalle($modelo, true, $this->puedeVerMontos($request))]);
     }
 
     public function constancia(Request $request, int $matricula): Response
@@ -150,7 +153,7 @@ final class MatriculaController extends Controller implements HasMiddleware
             'saldos' => $saldos,
             'horarios' => $horarios,
             'qrDataUri' => $qrDataUri,
-            'mostrarMontos' => (bool) $request->user()?->can('pagos.ver'),
+            'mostrarMontos' => $this->puedeVerMontos($request),
             'fecha' => HoraLocal::ahora()->format('d/m/Y H:i'),
         ]);
 
@@ -167,7 +170,7 @@ final class MatriculaController extends Controller implements HasMiddleware
 
         return response()->json([
             'message' => 'La matrícula se registró correctamente.',
-            'data' => $this->detalle($matricula->refresh()->load(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones']), false),
+            'data' => $this->detalle($matricula->refresh()->load(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones']), false, $this->puedeVerMontos($request)),
         ], 201);
     }
 
@@ -182,7 +185,7 @@ final class MatriculaController extends Controller implements HasMiddleware
 
         return response()->json([
             'message' => 'La matrícula se actualizó correctamente.',
-            'data' => $this->detalle($actualizada->refresh()->load(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones']), false),
+            'data' => $this->detalle($actualizada->refresh()->load(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones']), false, $this->puedeVerMontos($request)),
         ]);
     }
 
@@ -300,6 +303,7 @@ final class MatriculaController extends Controller implements HasMiddleware
         $actor = AuditoriaAcademica::actorDe($request);
         [$query, $filtros] = $this->consultaFiltrada($request);
         $matriculas = $query->orderBy('id');
+        $mostrarMontos = $this->puedeVerMontos($request);
         $nombreArchivo = 'matriculas_'.now()->format('Ymd_His').'.xlsx';
 
         AuditoriaAcademica::registrarExportacionMatriculas(
@@ -339,7 +343,7 @@ final class MatriculaController extends Controller implements HasMiddleware
             $totalMonto = 0.0;
             $estadosPorFila = [];
 
-            $matriculas->chunk(500, function ($lote) use ($sheet, &$rowNumber, &$anchos, &$totalRegistros, &$totalMonto, &$estadosPorFila): void {
+            $matriculas->chunk(500, function ($lote) use ($sheet, $mostrarMontos, &$rowNumber, &$anchos, &$totalRegistros, &$totalMonto, &$estadosPorFila): void {
                 foreach ($lote as $matricula) {
                     $estadoLabel = match ($matricula->estado) {
                         'pendiente' => 'Pendiente',
@@ -347,7 +351,7 @@ final class MatriculaController extends Controller implements HasMiddleware
                         'anulada' => 'Anulada',
                         default => $matricula->estado,
                     };
-                    $monto = $matricula->monto_pagado === null ? null : (float) $matricula->monto_pagado;
+                    $monto = ! $mostrarMontos || $matricula->monto_pagado === null ? null : (float) $matricula->monto_pagado;
                     $fila = [
                         $matricula->id,
                         $matricula->estudiante?->dni,
@@ -373,7 +377,7 @@ final class MatriculaController extends Controller implements HasMiddleware
 
             EstiloExcelHorus::escribirKpis($sheet, count($cabeceras), [
                 'Matrículas' => (string) $totalRegistros,
-                'Total pagado' => ConfiguracionSistema::monto($totalMonto),
+                ...($mostrarMontos ? ['Total pagado' => ConfiguracionSistema::monto($totalMonto)] : []),
             ]);
 
             EstiloExcelHorus::finalizarHoja(
@@ -386,7 +390,7 @@ final class MatriculaController extends Controller implements HasMiddleware
                 columnasEntero: [0],
                 indiceColumnaEstado: 6,
                 estadosPorFila: $estadosPorFila,
-                incluirFilaTotales: true,
+                incluirFilaTotales: $mostrarMontos,
             );
 
             $writer = new Xlsx($spreadsheet);
@@ -529,8 +533,14 @@ final class MatriculaController extends Controller implements HasMiddleware
         return $contexto;
     }
 
+    /** Los importes de una matrícula (pagado y saldo) solo salen con `pagos.ver`; el estado del cobro sí se informa. */
+    private function puedeVerMontos(Request $request): bool
+    {
+        return $request->user()?->can('pagos.ver') === true;
+    }
+
     /** @return array<string, mixed> */
-    private static function resumen(Matricula $matricula): array
+    private static function resumen(Matricula $matricula, bool $mostrarMontos): array
     {
         $estudiante = $matricula->estudiante;
         $curso = $matricula->curso;
@@ -546,7 +556,7 @@ final class MatriculaController extends Controller implements HasMiddleware
                 $saldos['confirmado'] > 0 => 'parcial',
                 default => 'pendiente',
             };
-            $saldoCobro = GestionPagos::formato($saldos['saldo']);
+            $saldoCobro = $mostrarMontos ? GestionPagos::formato($saldos['saldo']) : null;
         }
 
         return [
@@ -577,16 +587,16 @@ final class MatriculaController extends Controller implements HasMiddleware
             'obligacion_identificador' => $obligacion?->identificador,
             'saldo_cobro' => $saldoCobro,
             'fecha' => $matricula->fecha_matricula->toDateString(),
-            'monto_pagado' => $matricula->monto_pagado,
+            'monto_pagado' => $mostrarMontos ? $matricula->monto_pagado : null,
             'eliminado' => $matricula->trashed(),
         ];
     }
 
     /** @return array<string, mixed> */
-    private function detalle(Matricula $matricula, bool $conHistorial): array
+    private function detalle(Matricula $matricula, bool $conHistorial, bool $mostrarMontos): array
     {
         $datos = [
-            ...self::resumen($matricula),
+            ...self::resumen($matricula, $mostrarMontos),
             'observaciones' => $matricula->observaciones,
             'motivo_anulacion' => $matricula->motivo_anulacion,
             'curso_cupos_disponibles' => $matricula->curso?->cupos_disponibles,

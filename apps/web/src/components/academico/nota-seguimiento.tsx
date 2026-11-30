@@ -39,7 +39,7 @@ export function FormularioNotaSeguimiento({ estudianteId }: { estudianteId: numb
       return;
     }
     setTexto('');
-    mostrar('exito', 'Nota agregada al seguimiento.');
+    mostrar('exito', 'Nota interna agregada.');
     router.refresh();
   }
 

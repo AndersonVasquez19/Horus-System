@@ -9,6 +9,7 @@ use App\Models\Matricula;
 use App\Support\Entrada;
 use App\Support\HoraLocal;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\In;
@@ -87,6 +88,8 @@ class StoreMatriculaRequest extends FormRequest
                         $validator->errors()->add('convocatoria', 'La convocatoria no admite matrículas en su estado actual.');
                     } elseif ($convocatoria->cupos_disponibles <= 0) {
                         $validator->errors()->add('convocatoria', 'La convocatoria no tiene cupos disponibles.');
+                    } elseif (Carbon::parse(Entrada::texto($this->input('fecha_matricula')))->toDateString() > $convocatoria->fecha_fin->toDateString()) {
+                        $validator->errors()->add('fecha_matricula', 'La fecha de matrícula no puede ser posterior al fin de la edición ('.$convocatoria->fecha_fin->format('d/m/Y').').');
                     }
 
                     return;

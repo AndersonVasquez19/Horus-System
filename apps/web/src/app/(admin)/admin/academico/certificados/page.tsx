@@ -2,11 +2,10 @@ import Link from 'next/link';
 import { Award } from 'lucide-react';
 import { Suspense } from 'react';
 import { AccionesFilaCertificado } from '@/components/academico/acciones-certificado';
-import { BotonCopiarDato } from '@/components/shared/ui/acciones-celda';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/shared/ui/estados';
-import { CampoBusqueda, FiltrosListado, SelectorFiltro, SelectorPorPagina, parametro } from '@/components/shared/ui/filtros-listado';
+import { CampoBusqueda, CampoFecha, FiltrosListado, SelectorFiltro, SelectorPorPagina, parametro } from '@/components/shared/ui/filtros-listado';
 import { Insignia } from '@/components/shared/ui/insignia';
 import { Paginacion, type MetaListado } from '@/components/shared/ui/paginacion';
 import { EsqueletoListado, Tabla } from '@/components/shared/ui/tabla';
@@ -17,7 +16,8 @@ import { fecha } from '@/lib/panel/formato';
 export const metadata = { title: 'Certificados · Gestión académica' };
 
 const RUTA = '/admin/academico/certificados';
-const PARAMETROS = ['buscar', 'estado', 'convocatoria', 'sort', 'per_page', 'page'] as const;
+const PARAMETROS = ['buscar', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort', 'per_page', 'page'] as const;
+const FILTROS_EXPORTACION = ['buscar', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort'] as const;
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -30,11 +30,6 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
         migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Certificados' }]}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
-            <BotonExportarListado
-              ruta="academico/certificados/exportar"
-              rutaPdf="academico/certificados/pdf"
-              permiso="certificados.ver"
-            />
             <Link
               href="/admin/academico/convocatorias"
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-4 text-sm font-medium text-panel-ink transition hover:bg-panel-bg"
@@ -55,7 +50,7 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
 async function ListadoCertificados({ searchParams }: { searchParams: Promise<Parametros> }) {
   const parametros = await searchParams;
   const cadena = consulta(parametros, PARAMETROS);
-  const resultado = await consultarPanel<{ data: CertificadoResumen[]; meta: MetaListado }>(
+  const resultado = await consultarPanel<{ data: CertificadoResumen[]; meta: MetaListado & { cursos?: { id: number; codigo: string; nombre: string }[] } }>(
     `academico/certificados${cadena}`,
     `${RUTA}${cadena}`,
   );
@@ -75,7 +70,23 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
 
   return (
     <div className="space-y-4">
-      <FiltrosListado tono="academico" ruta={RUTA} hayFiltros={hayFiltros}>
+      <div className="flex justify-end">
+        <BotonExportarListado
+          ruta="academico/certificados/exportar"
+          rutaPdf="academico/certificados/pdf"
+          filtros={consulta(parametros, FILTROS_EXPORTACION)}
+          permiso="certificados.ver"
+        />
+      </div>
+      <FiltrosListado
+        tono="academico"
+        ruta={RUTA}
+        hayFiltros={hayFiltros}
+        ocultos={{
+          convocatoria: parametro(parametros, 'convocatoria'),
+          estudiante_id: parametro(parametros, 'estudiante_id'),
+        }}
+      >
         <CampoBusqueda
           tono="academico"
           nombre="buscar"
@@ -90,6 +101,25 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
           valor={parametro(parametros, 'estado')}
           opciones={{ emitido: 'Emitidos', anulado: 'Anulados' }}
         />
+        {meta.cursos && meta.cursos.length > 0 ? (
+          <SelectorFiltro
+            tono="academico"
+            nombre="curso_id"
+            etiqueta="Curso"
+            valor={parametro(parametros, 'curso_id')}
+            opciones={Object.fromEntries(meta.cursos.map((c) => [String(c.id), `${c.codigo} · ${c.nombre}`]))}
+          />
+        ) : null}
+        <SelectorFiltro
+          tono="academico"
+          nombre="sort"
+          etiqueta="Ordenar"
+          valor={parametro(parametros, 'sort')}
+          todos="Más recientes"
+          opciones={{ emitido_en: 'Más antiguos', codigo: 'Código (A–Z)', '-codigo': 'Código (Z–A)' }}
+        />
+        <CampoFecha tono="academico" nombre="desde" etiqueta="Emitido desde" valor={parametro(parametros, 'desde')} />
+        <CampoFecha tono="academico" nombre="hasta" etiqueta="Emitido hasta" valor={parametro(parametros, 'hasta')} />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
       </FiltrosListado>
 
@@ -120,10 +150,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
           {certificados.map((c) => (
             <tr key={c.identificador} className="hover:bg-academico-50/50">
               <td className="whitespace-nowrap px-4 py-3">
-                <div className="inline-flex items-center gap-1">
-                  <span className="font-mono text-sm font-semibold text-panel-ink">{c.codigo}</span>
-                  <BotonCopiarDato valor={c.codigo} etiqueta={`Copiar código ${c.codigo}`} />
-                </div>
+                <span className="font-mono text-sm font-semibold text-panel-ink">{c.codigo}</span>
               </td>
               <td className="px-4 py-3">
                 {c.estudiante.id ? (

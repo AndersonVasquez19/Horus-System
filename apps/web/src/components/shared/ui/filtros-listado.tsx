@@ -1,13 +1,13 @@
-import Form from 'next/form';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { TonoUi } from './boton';
 import { ContenedorFiltros } from './contenedor-filtros';
+import { FormularioFiltrosAuto } from './formulario-filtros-auto';
 
 /*
- * Barra de filtros de los listados del panel: formulario GET (funciona sin JavaScript; con él, `next/form`
- * navega en el cliente). Los valores llegan a Laravel, que aplica su lista blanca.
+ * Barra de filtros de los listados del panel: formulario GET que se aplica solo al cambiar un control (la búsqueda,
+ * tras una pausa al escribir), igual que el filtro de Matrículas. Los valores llegan a Laravel, que aplica su lista blanca.
  */
 
 const ESTILOS: Record<TonoUi, { control: string; boton: string }> = {
@@ -26,26 +26,28 @@ interface FiltrosListadoProps {
   ruta: string;
   rutaLimpiar?: string;
   hayFiltros: boolean;
+  /** Parámetros que el formulario no muestra pero debe conservar al aplicar (p. ej. `sort` o una edición elegida desde otro sitio). */
+  ocultos?: Record<string, string>;
   children: ReactNode;
 }
 
-export function FiltrosListado({ tono, ruta, rutaLimpiar, hayFiltros, children }: FiltrosListadoProps) {
+export function FiltrosListado({ tono, ruta, rutaLimpiar, hayFiltros, ocultos = {}, children }: FiltrosListadoProps) {
   return (
-    <Form action={ruta} className="flex flex-wrap items-end gap-3 rounded-xl border border-panel-border bg-panel-surface p-4 shadow-sm print:hidden">
+    <FormularioFiltrosAuto ruta={ruta} className="flex flex-wrap items-end gap-3 rounded-xl border border-panel-border bg-panel-surface p-4 shadow-sm print:hidden">
+      {Object.entries(ocultos).map(([nombre, valor]) => (valor !== '' ? <input key={nombre} type="hidden" name={nombre} value={valor} /> : null))}
       <ContenedorFiltros activos={hayFiltros}>
         {children}
         <div className="flex gap-2">
-          <button type="submit" className={`min-h-10 rounded-lg px-4 py-2 text-sm font-semibold text-white outline-offset-2 focus-visible:outline-2 ${ESTILOS[tono].boton}`}>
-            Aplicar
-          </button>
+          {/* Se aplica solo; el botón queda para el teclado (Enter) y como respaldo accesible. */}
+          <button type="submit" className="sr-only">Aplicar filtros</button>
           {hayFiltros ? (
-            <Link href={rutaLimpiar ?? ruta} className="inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-sm font-medium text-panel-muted hover:bg-panel-bg hover:text-panel-text">
-              Limpiar
+            <Link href={rutaLimpiar ?? ruta} className={`inline-flex min-h-10 items-center rounded-lg border border-panel-border px-3 py-2 text-sm font-medium text-panel-text hover:bg-panel-bg ${ESTILOS[tono].control}`}>
+              Limpiar filtros
             </Link>
           ) : null}
         </div>
       </ContenedorFiltros>
-    </Form>
+    </FormularioFiltrosAuto>
   );
 }
 

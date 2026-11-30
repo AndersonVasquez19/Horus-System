@@ -15,11 +15,13 @@ use App\Services\GestionPagos;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
 use App\Support\Entrada;
+use App\Support\HoraLocal;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
 use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
 use App\Support\Panel\PrecondicionesPanel;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,7 +41,6 @@ use Illuminate\Http\Response;
  */
 final class ConvocatoriaController extends Controller implements HasMiddleware
 {
-    private const LIMITE_EXPORTACION = 5000;
 
     private const ORDENABLES = ['inicio' => 'fecha_inicio', 'codigo' => 'codigo', 'creado' => 'created_at'];
 
@@ -54,6 +55,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         return [
             new Middleware('permission:convocatorias.ver', only: ['index', 'show', 'exportar', 'exportarPdf', 'encuestas']),
             new Middleware('permission:matriculas.ver', only: ['listaAulaPdf', 'matriculadosExcel']),
+            // Llevan documento y contacto de los estudiantes: además de ver, exigen `matriculas.exportar-listas` (solo admin por defecto).
+            new Middleware('permission:matriculas.exportar-listas', only: ['listaAulaPdf', 'matriculadosExcel']),
             new Middleware('permission:convocatorias.crear', only: ['store', 'siguiente']),
             // `estado` exige además `convocatorias.cerrar` para cerrar o cancelar: lo comprueba el servicio.
             new Middleware('permission:convocatorias.editar|convocatorias.cerrar', only: ['estado']),
@@ -67,8 +70,9 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
 
         $respuesta = Listado::responder(Listado::paginar($consulta, $request), fn (Convocatoria $c): array => $this->resumen($c), $orden, $filtros);
         $contenido = Listado::contenido($respuesta);
-        $contenido['meta']['cursos'] = Curso::withTrashed()
+        $contenido['meta']['cursos'] = Curso::query()
             ->orderBy('nombre')
+            ->limit(500)
             ->get(['id', 'codigo', 'nombre'])
             ->map(fn (Curso $c): array => ['id' => $c->id, 'codigo' => $c->codigo, 'nombre' => $c->nombre])
             ->all();
@@ -79,7 +83,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     public function exportar(Request $request): StreamedResponse|BinaryFileResponse
     {
         [$consulta, $filtros] = $this->consultaFiltrada($request);
-        $filas = $consulta->limit(self::LIMITE_EXPORTACION)->get()->map(fn (Convocatoria $c): array => [
+        // Una fila más que el máximo para que ExportacionListado detecte y avise el truncamiento.
+        $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (Convocatoria $c): array => [
             $c->codigo,
             $c->nombre ?: ($c->curso->nombre ?? $c->codigo),
             $c->curso ? $c->curso->codigo.' · '.$c->curso->nombre : null,
@@ -154,6 +159,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             ->orderByDesc('id')
             ->limit(ExportacionListado::MAX_FILAS + 1)
             ->get();
+        $mostrarMontos = $request->user()?->can('pagos.ver') === true;
 
         $filas = $matriculas->map(fn (Matricula $m): array => [
             $m->estudiante?->dni ?? '—',
@@ -162,7 +168,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             $m->estudiante?->email ?? '—',
             $m->fecha_matricula->format('d/m/Y'),
             ucfirst((string) $m->estado),
-            Entrada::decimal($m->monto_pagado),
+            $mostrarMontos ? Entrada::decimal($m->monto_pagado) : '—',
         ]);
 
         return ExportacionListado::responder(
@@ -185,7 +191,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             'busqueda' => ListFilter::text($request, 'busqueda'),
             'estado' => ListFilter::in($request, 'estado', Convocatoria::ESTADOS),
             'vigentes' => $request->boolean('vigentes'),
-            'curso_id' => ctype_digit((string) $request->query('curso_id')) ? (int) $request->query('curso_id') : null,
+            'atencion' => $request->boolean('atencion'),
+            'curso_id' => ctype_digit(Entrada::texto($request->input('curso_id'))) ? Entrada::entero($request->input('curso_id')) : null,
             'desde' => ListFilter::date($request, 'desde'),
             'hasta' => ListFilter::date($request, 'hasta'),
         ];
@@ -202,6 +209,18 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         }
         if ($filtros['curso_id'] !== null) {
             $consulta->where('curso_id', $filtros['curso_id']);
+        }
+        if ($filtros['atencion']) {
+            // Mismas dos situaciones que {@see self::avisos()}.
+            [$hoy, $enUnaSemana] = $this->ventanaDeAtencion();
+            $consulta->whereIn('estado', Convocatoria::MATRICULABLES)->where(function (Builder $q) use ($hoy, $enUnaSemana): void {
+                $q->whereDate('fecha_fin', '<', $hoy)->orWhere(function (Builder $sinInscritos) use ($hoy, $enUnaSemana): void {
+                    $sinInscritos->where('estado', 'abierta')
+                        ->whereColumn('cupos_disponibles', '>=', 'cupos_maximos')
+                        ->whereDate('fecha_inicio', '>=', $hoy)
+                        ->whereDate('fecha_inicio', '<=', $enUnaSemana);
+                });
+            });
         }
         if ($filtros['desde'] !== '') {
             $consulta->whereDate('fecha_inicio', '>=', $filtros['desde']);
@@ -270,15 +289,20 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     {
         $maxCupos = Entrada::entero(config('academico.cupos_maximos', 10));
         $datos = $request->validate([
-            'fecha_inicio' => ['required', 'date_format:Y-m-d'],
-            'fecha_fin' => ['required', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio'],
-            'nombre' => ['nullable', 'string', 'max:120'],
+            // Mismos límites que al registrar o editar una edición (GuardarConvocatoriaRequest).
+            'fecha_inicio' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
+            'fecha_fin' => ['required', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio', 'before_or_equal:2035-12-31'],
+            'nombre' => ['nullable', 'string', 'max:160', 'not_regex:/[<>]/u'],
             'cupos_maximos' => ['nullable', 'integer', 'min:1', 'max:'.$maxCupos],
             'abrir' => ['nullable', 'boolean'],
         ], [
             'fecha_inicio.required' => 'Indica la fecha de inicio.',
             'fecha_fin.required' => 'Indica la fecha de fin.',
             'fecha_fin.after_or_equal' => 'La fecha de fin debe ser igual o posterior al inicio.',
+            'fecha_inicio.after_or_equal' => 'La fecha de inicio no puede ser anterior a 2020.',
+            'fecha_inicio.before_or_equal' => 'La fecha de inicio no puede ser posterior a 2035.',
+            'fecha_fin.before_or_equal' => 'La fecha de fin no puede ser posterior a 2035.',
+            'nombre.not_regex' => 'El nombre no puede contener etiquetas HTML.',
             'cupos_maximos.max' => "El máximo permitido por edición es {$maxCupos} cupos.",
         ]);
 
@@ -382,7 +406,34 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             'fecha_inicio' => $c->fecha_inicio->toDateString(),
             'fecha_fin' => $c->fecha_fin->toDateString(),
             'cupos' => ['maximos' => $c->cupos_maximos, 'disponibles' => $c->cupos_disponibles, 'ocupados' => $c->cuposOcupados()],
+            'avisos' => $this->avisos($c),
         ];
+    }
+
+    /** @return array{0: string, 1: string} hoy y dentro de siete días (calendario de Lima) */
+    private function ventanaDeAtencion(): array
+    {
+        $hoy = HoraLocal::hoy();
+
+        return [$hoy, CarbonImmutable::parse($hoy)->addDays(7)->toDateString()];
+    }
+
+    /** @return list<string> Situaciones de la edición que conviene revisar. */
+    private function avisos(Convocatoria $c): array
+    {
+        if (! in_array($c->estado, Convocatoria::MATRICULABLES, true)) {
+            return [];
+        }
+        [$hoy, $enUnaSemana] = $this->ventanaDeAtencion();
+        if ($c->fecha_fin->toDateString() < $hoy) {
+            return ['El periodo terminó y la edición sigue sin cerrar.'];
+        }
+        $inicio = $c->fecha_inicio->toDateString();
+        if ($c->estado === 'abierta' && $c->cuposOcupados() <= 0 && $inicio >= $hoy && $inicio <= $enUnaSemana) {
+            return ['Sin matriculados y empieza en 7 días o menos.'];
+        }
+
+        return [];
     }
 
     private function detalle(Convocatoria $c, int $estado = 200, ?string $mensaje = null, ?User $usuario = null): JsonResponse

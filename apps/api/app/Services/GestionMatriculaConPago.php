@@ -13,6 +13,7 @@ use App\Models\TransaccionPago;
 use App\Models\User;
 use App\Support\AuditoriaAcademica;
 use Carbon\CarbonImmutable;
+use App\Support\Entrada;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +61,10 @@ class GestionMatriculaConPago
                 throw ValidationException::withMessages(['convocatoria' => 'La convocatoria no existe.']);
             }
             $curso = $convocatoria->curso;
+            // Si además llega el curso, tiene que ser el de la edición: antes ganaba la edición sin avisar.
+            if (! empty($datos['curso_id']) && Entrada::entero($datos['curso_id']) !== (int) $curso->id) {
+                throw ValidationException::withMessages(['convocatoria' => 'La edición elegida no pertenece al curso seleccionado.']);
+            }
         } elseif (! empty($datos['curso_id'])) {
             $curso = \App\Models\Curso::query()->find((int) $datos['curso_id']);
             if ($curso === null) {

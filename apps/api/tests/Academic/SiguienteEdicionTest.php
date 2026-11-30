@@ -62,8 +62,8 @@ it('crea la siguiente edición copiando curso, modalidad, cupos y horarios', fun
     $resp = $this->actingAs($admin)
         ->withHeaders(['X-Horus-Web-Token' => str_repeat('a', 32)])
         ->postJson("/api/panel/v1/academico/convocatorias/{$origen->identificador}/siguiente", [
-            'fecha_inicio' => '2099-04-01',
-            'fecha_fin' => '2099-04-30',
+            'fecha_inicio' => '2030-04-01',
+            'fecha_fin' => '2030-04-30',
             'nombre' => 'Edición Abril',
             'abrir' => true,
         ]);
@@ -112,8 +112,8 @@ it('rechaza abrir siguiente edición sin permiso convocatorias.crear', function 
     $this->actingAs($lector)
         ->withHeaders(['X-Horus-Web-Token' => str_repeat('a', 32)])
         ->postJson("/api/panel/v1/academico/convocatorias/{$origen->identificador}/siguiente", [
-            'fecha_inicio' => '2099-05-01',
-            'fecha_fin' => '2099-05-31',
+            'fecha_inicio' => '2030-05-01',
+            'fecha_fin' => '2030-05-31',
         ])
         ->assertStatus(403);
 });

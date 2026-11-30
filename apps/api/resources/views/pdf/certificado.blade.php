@@ -194,7 +194,7 @@
                     <div class="verificacion">
                         <div>Código de verificación:</div>
                         <div class="codigo-badge">{{ $certificado->codigo }}</div>
-                        <div>Fecha de emisión: {{ $certificado->emitido_en->format('d/m/Y') }}</div>
+                        <div>Fecha de emisión: {{ \App\Support\HoraLocal::formato($certificado->emitido_en, 'd/m/Y') }}</div>
                         @if ($anulado)
                             <div style="color: #b91c1c; font-weight: bold;">Documento sin validez (anulado)</div>
                         @endif

@@ -22,7 +22,7 @@ const PERMISOS = [
   'convocatorias.crear', 'convocatorias.editar', 'convocatorias.ver', 'cursos.crear', 'cursos.editar', 'cursos.eliminar',
   'cursos.publicar', 'cursos.restaurar', 'cursos.ver', 'estudiantes.crear', 'estudiantes.editar', 'estudiantes.eliminar',
   'estudiantes.restaurar', 'estudiantes.ver', 'matriculas.anular', 'matriculas.crear', 'matriculas.editar',
-  'matriculas.eliminar', 'matriculas.exportar', 'matriculas.restaurar', 'matriculas.ver', 'pagos.confirmar',
+  'matriculas.eliminar', 'matriculas.exportar', 'matriculas.exportar-listas', 'matriculas.restaurar', 'matriculas.ver', 'pagos.confirmar',
   'pagos.exportar', 'pagos.planificar', 'pagos.registrar', 'pagos.reversar', 'pagos.ver', 'reclamaciones.gestionar',
   'reclamaciones.responder', 'reclamaciones.ver', 'reportes.ver', 'reportes.exportar.excel', 'reportes.exportar.pdf', 'respaldo.exportar', 'respaldo.ver', 'roles.crear',
   'roles.editar', 'roles.eliminar', 'roles.ver',
@@ -261,6 +261,31 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
   if (ruta === 'academico/estudiantes' && req.method === 'GET') return enviar(res, 200, listado(ESTUDIANTES, consulta, ['dni', 'nombres', 'apellidos']));
   if (ruta === 'academico/matriculas' && req.method === 'GET') return enviar(res, 200, listado(MATRICULAS, consulta, []));
   if (ruta === 'academico/cursos' && req.method === 'GET') return enviar(res, 200, listado(CURSOS, consulta, ['codigo', 'nombre']));
+  // Ficha de un curso (modal del listado) y sus ediciones.
+  const fichaCurso = /^academico\/cursos\/(\d+)$/.exec(ruta);
+  if (fichaCurso && req.method === 'GET') {
+    const curso = CURSOS.find((c) => c.id === Number(fichaCurso[1]));
+    if (!curso) return enviar(res, 404, { message: 'El curso no existe.', code: 'no_encontrado' });
+    return enviar(res, 200, {
+      data: {
+        ...curso, descripcion: 'Descripción de prueba del curso.', horario: 'Lun 18:00–20:00', actualizado_en: AHORA, matriculas_activas: 1, historial: [],
+        estudiantes: [{ id: 1, nombre: 'Ana Quispe Rojas', matricula_id: 1, estado_matricula: 'pendiente', fecha_matricula: '2026-11-10' }],
+      },
+    });
+  }
+  if (/^academico\/cursos\/\d+\/publicacion$/.test(ruta) && req.method === 'GET') {
+    return enviar(res, 200, { data: { revision: 'publicacion-1', publicable: true, ficha: null, sugerencias: null, diferencias: [] } });
+  }
+  if (ruta === 'academico/convocatorias' && req.method === 'GET') {
+    return enviar(res, 200, {
+      data: [{
+        identificador: '11111111-1111-4111-8111-111111111111', codigo: 'CNV-2026-0001', nombre: 'Edición de prueba', nombre_propio: null,
+        curso: { id: 1, codigo: 'CUR-001', nombre: 'Curso de prueba 1' }, modalidad: 'presencial', estado: 'abierta',
+        fecha_inicio: '2026-12-01', fecha_fin: '2026-12-30', cupos: { maximos: 10, disponibles: 8, ocupados: 2 }, avisos: [],
+      }],
+      meta: { total: 1, pagina: 1, por_pagina: 20, paginas: 1, orden: '-inicio', filtros: {} },
+    });
+  }
 
   if (ruta === 'academico/estudiantes' && req.method === 'POST') {
     const datos = cuerpo ?? {};

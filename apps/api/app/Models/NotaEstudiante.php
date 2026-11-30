@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Services\Estudiante360;
+use App\Services\NotasEstudiante;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -12,7 +12,7 @@ use LogicException;
 
 /**
  * Nota interna de seguimiento de un estudiante. Solo se agrega: no se actualiza ni se borra. El texto es libre y no se copia a la
- * auditoría. {@see Estudiante360}
+ * auditoría. {@see NotasEstudiante}
  *
  * @property int $id
  * @property string $identificador

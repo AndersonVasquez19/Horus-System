@@ -39,10 +39,13 @@ export async function copiarAlPortapapeles(texto: string): Promise<boolean> {
     area.value = texto;
     area.style.position = 'fixed';
     area.style.opacity = '0';
-    document.body.appendChild(area);
+    // Con un modal abierto el resto de la página es inerte y no admite selección: el área va dentro del diálogo superior.
+    const abiertos = document.querySelectorAll('dialog[open]');
+    const destino = abiertos[abiertos.length - 1] ?? document.body;
+    destino.appendChild(area);
     area.select();
     const ok = document.execCommand('copy');
-    document.body.removeChild(area);
+    destino.removeChild(area);
     return ok;
   } catch {
     return false;

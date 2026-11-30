@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Award, Ban, FileDown, Mail } from 'lucide-react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
@@ -118,10 +119,10 @@ export function AccionesFilaCertificado({
             maxLength={300}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
-            placeholder="Ejemplo: Error en el nombre del estudiante o corrección de nota."
+            placeholder="Ejemplo: error en el nombre del estudiante o en el curso."
             error={error ?? undefined}
           />
-          <div className="flex justify-end gap-2">
+          <div className="pie-acciones">
             <Boton variante="secundario" type="button" onClick={() => setAbiertoAnular(false)} disabled={enviando}>
               Cancelar
             </Boton>
@@ -133,6 +134,15 @@ export function AccionesFilaCertificado({
       </Dialogo>
     </div>
   );
+}
+
+interface ResultadoLote {
+  emitidos: number;
+  ya_emitidos: number;
+  omitidos: number;
+  omitidos_por_deuda: number;
+  omitidos_sin_cobro: number;
+  detalle_omitidos: { matricula_id: number; estudiante: string; motivo: string }[];
 }
 
 /** Botón para emitir en lote todos los certificados elegibles de una edición. */
@@ -149,13 +159,14 @@ export function BotonEmitirLoteCertificados({
   const puedeEmitir = usePuede('certificados.emitir');
   const [ocupado, setOcupado] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [omisiones, setOmisiones] = useState<ResultadoLote | null>(null);
 
   if (!puedeEmitir) return null;
 
   async function emitirLote() {
     if (ocupado) return;
     setOcupado(true);
-    const r = await ejecutar<{ message?: string; data?: { emitidos: number; ya_emitidos: number; omitidos: number; omitidos_por_deuda?: number } }>(
+    const r = await ejecutar<{ message?: string; data?: ResultadoLote }>(
       `academico/convocatorias/${encodeURIComponent(convocatoriaId)}/certificados/emitir-lote`,
       'POST',
     );
@@ -167,9 +178,10 @@ export function BotonEmitirLoteCertificados({
     }
     const d = r.datos?.data;
     const detalle = d
-      ? `Emitidos: ${d.emitidos} · Ya emitidos: ${d.ya_emitidos} · Omitidos por requisitos: ${d.omitidos}${d.omitidos_por_deuda ? ` (${d.omitidos_por_deuda} por deuda)` : ''}.`
+      ? `Emitidos: ${d.emitidos} · Ya emitidos: ${d.ya_emitidos} · Omitidos por requisitos: ${d.omitidos}.`
       : r.datos?.message || `Lote procesado para ${codigoEdicion}.`;
     mostrar(d && d.emitidos > 0 ? 'exito' : 'aviso', detalle);
+    if (d && d.omitidos > 0) setOmisiones(d);
     router.refresh();
   }
 
@@ -188,13 +200,44 @@ export function BotonEmitirLoteCertificados({
         onCerrar={() => setConfirmar(false)}
         bloqueado={ocupado}
         titulo="Emitir certificados en lote"
-        descripcion={`Se emitirán los certificados de todas las matrículas elegibles de la edición ${codigoEdicion} que aún no tengan uno vigente.`}
+        descripcion={`Se emitirán los certificados de las matrículas de la edición ${codigoEdicion} que tengan el cobro saldado y aún no tengan uno vigente. Las demás se listan al terminar.`}
       >
         <div className="pie-acciones">
           <Boton variante="secundario" onClick={() => setConfirmar(false)} disabled={ocupado}>Cancelar</Boton>
           <Boton cargando={ocupado} icono={<Award className="h-4 w-4" aria-hidden="true" />} onClick={() => void emitirLote()}>
             Confirmar emisión
           </Boton>
+        </div>
+      </Dialogo>
+      <Dialogo
+        abierto={omisiones !== null}
+        onCerrar={() => setOmisiones(null)}
+        lado="centro"
+        ancho="xl"
+        titulo="Matrículas sin certificado"
+        descripcion={
+          omisiones
+            ? `Quedaron fuera ${omisiones.omitidos}: ${omisiones.omitidos_por_deuda} con saldo pendiente y ${omisiones.omitidos_sin_cobro} sin cobro registrado. Un administrador puede emitirlos uno por uno con un motivo.`
+            : undefined
+        }
+      >
+        <div className="space-y-4">
+          <ul className="divide-y divide-panel-border rounded-xl border border-panel-border text-sm">
+            {(omisiones?.detalle_omitidos ?? []).map((o) => (
+              <li key={o.matricula_id} className="px-4 py-3">
+                <Link href={`/admin/academico/matriculas/${o.matricula_id}`} className="font-semibold text-academico-700 hover:underline">
+                  {o.estudiante || `Matrícula #${o.matricula_id}`}
+                </Link>
+                <p className="text-panel-muted">{o.motivo}</p>
+              </li>
+            ))}
+          </ul>
+          {omisiones && omisiones.omitidos > omisiones.detalle_omitidos.length ? (
+            <p className="text-sm text-panel-muted">Se muestran las primeras {omisiones.detalle_omitidos.length}.</p>
+          ) : null}
+          <div className="pie-acciones">
+            <Boton variante="secundario" type="button" onClick={() => setOmisiones(null)}>Cerrar</Boton>
+          </div>
         </div>
       </Dialogo>
     </>
@@ -230,7 +273,7 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
     router.refresh();
   }
 
-  // Antes de emitir se consultan los requisitos: si hay bloqueos (deuda o edición sin cerrar) se advierten; solo admin puede seguir con motivo.
+  // Antes de emitir se consultan los requisitos: si hay bloqueos (edición, cobro o deuda) se advierten; solo admin puede seguir con motivo.
   async function revisar() {
     setOcupado(true);
     const r = await ejecutar<{ data: { elegible: boolean; certificado_vigente?: { codigo: string } | null; bloqueos: { codigo: string; mensaje: string }[]; puede_excepcion: boolean } }>(`academico/matriculas/${matriculaId}/certificado/elegibilidad`, 'GET');
@@ -274,7 +317,7 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
           {puedeExcepcion ? (
             <>
               <CampoArea etiqueta="Motivo de la excepción" rows={3} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} error={error ?? undefined} />
-              <div className="flex justify-end gap-2">
+              <div className="pie-acciones">
                 <Boton variante="secundario" type="button" onClick={() => setBloqueos(null)} disabled={ocupado}>Cancelar</Boton>
                 <Boton
                   variante="peligro"
@@ -287,7 +330,7 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
               </div>
             </>
           ) : (
-            <div className="flex justify-end">
+            <div className="pie-acciones">
               <Boton variante="secundario" type="button" onClick={() => setBloqueos(null)}>Entendido</Boton>
             </div>
           )}

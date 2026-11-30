@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Convocatoria;
 use App\Models\Matricula;
 use App\Support\Entrada;
+use App\Support\HoraLocal;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\In;
@@ -33,7 +36,8 @@ class UpdateMatriculaRequest extends FormRequest
             ],
             // La convocatoria queda fija desde el alta: no se cambia ni se quita al editar.
             'convocatoria' => ['prohibited'],
-            'fecha_matricula' => ['required', 'date'],
+            // Mismos límites que al registrar: desde 2020 y nunca en el futuro (hoy en Lima).
+            'fecha_matricula' => ['required', 'date', 'after_or_equal:2020-01-01', 'before_or_equal:'.HoraLocal::hoy()],
             'estado' => ['required', Rule::in(['pendiente', 'pagada', 'anulada'])],
             'monto_pagado' => ['prohibited'],
             'motivo' => ['nullable', 'string', 'min:3', 'max:200'],
@@ -52,6 +56,12 @@ class UpdateMatriculaRequest extends FormRequest
 
                 $matricula = $this->route('matricula');
                 if (! $matricula instanceof Matricula) {
+                    return;
+                }
+                $convocatoria = $matricula->convocatoria_id !== null ? Convocatoria::withTrashed()->find($matricula->convocatoria_id) : null;
+                if ($convocatoria !== null && Carbon::parse(Entrada::texto($this->input('fecha_matricula')))->toDateString() > $convocatoria->fecha_fin->toDateString()) {
+                    $validator->errors()->add('fecha_matricula', 'La fecha de matrícula no puede ser posterior al fin de la edición ('.$convocatoria->fecha_fin->format('d/m/Y').').');
+
                     return;
                 }
                 $estadoSolicitado = Entrada::texto($this->input('estado'));
@@ -107,6 +117,8 @@ class UpdateMatriculaRequest extends FormRequest
             'convocatoria.prohibited' => 'La convocatoria de una matrícula no se puede cambiar.',
             'fecha_matricula.required' => 'La fecha de matrícula es obligatoria.',
             'fecha_matricula.date' => 'La fecha de matrícula no es válida.',
+            'fecha_matricula.after_or_equal' => 'La fecha de matrícula no puede ser anterior a 2020.',
+            'fecha_matricula.before_or_equal' => 'La fecha de matrícula no puede ser futura.',
             'estado.required' => 'Debes seleccionar el estado de la matrícula.',
             'estado.in' => 'El estado seleccionado no es válido.',
             'monto_pagado.prohibited' => 'El monto pagado se calcula automáticamente desde el libro de pagos.',

@@ -19,8 +19,8 @@ test.describe('Filtros del listado de estudiantes', () => {
     await expect(buscar).toBeVisible();
     await capturar(page, info, 'filtros-abiertos');
 
+    // Se aplica solo, tras una pausa al escribir: no hay botón «Aplicar» que pulsar.
     await buscar.fill('Torres');
-    await page.getByRole('button', { name: 'Aplicar' }).click();
     await expect(page).toHaveURL(/busqueda=Torres/);
     // El valor viajó realmente hasta el servidor.
     await expect.poll(async () => (await peticiones(page)).some((p) => p.consulta.busqueda === 'Torres')).toBe(true);
@@ -36,8 +36,8 @@ test.describe('Filtros del listado de estudiantes', () => {
     if (esMovil(info)) await page.getByRole('button', { name: /^Filtros/ }).click();
     await expect(page.getByText('1–20 de 25')).toBeVisible();
 
+    // El selector se aplica al cambiarlo.
     await page.getByLabel('Por página').selectOption('50');
-    await page.getByRole('button', { name: 'Aplicar' }).click();
     await expect(page).toHaveURL(/per_page=50/);
     await expect(page.getByText('1–25 de 25')).toBeVisible();
   });

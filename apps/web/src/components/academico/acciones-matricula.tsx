@@ -280,14 +280,29 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
   );
 }
 
+/** Descarga la constancia de una matrícula (la usan la fila del listado y la ficha). */
+function useConstancia(matriculaId: number) {
+  const { mostrar } = useAvisos();
+  const { descargar } = useOperacionPanel();
+  const [descargando, setDescargando] = useState(false);
+
+  async function descargarConstancia() {
+    setDescargando(true);
+    const resultado = await descargar(`academico/matriculas/${matriculaId}/constancia`, 'GET');
+    setDescargando(false);
+    if (resultado.ok) mostrar('exito', 'Constancia descargada en PDF.');
+    else mostrar('error', resultado.error.message);
+  }
+
+  return { descargando, descargarConstancia };
+}
+
 /**
  * Acciones por fila en el listado de matrículas:
  *  - Acción directa «Ver» (estándar `EnlaceAccionFila`)
  *  - Menú contextual accesible `⋯` (`MenuFila`) con permisos verificados y edición en modal centrado.
  */
 export function MenuFilaMatricula({ matricula }: { matricula: { id: number; estado: string; eliminado: boolean } }) {
-  const { mostrar } = useAvisos();
-  const { descargar } = useOperacionPanel();
   const puedeVer = usePuede('matriculas.ver');
   const puedeEditar = usePuede('matriculas.editar');
   const puedeAnular = usePuede('matriculas.anular');
@@ -295,15 +310,7 @@ export function MenuFilaMatricula({ matricula }: { matricula: { id: number; esta
   const puedeRestaurar = usePuede('matriculas.restaurar');
   const [operacion, setOperacion] = useState<Operacion | null>(null);
   const [editando, setEditando] = useState(false);
-  const [descargando, setDescargando] = useState(false);
-
-  async function descargarConstancia() {
-    setDescargando(true);
-    const resultado = await descargar(`academico/matriculas/${matricula.id}/constancia`, 'GET');
-    setDescargando(false);
-    if (resultado.ok) mostrar('exito', 'Constancia descargada en PDF.');
-    else mostrar('error', resultado.error.message);
-  }
+  const { descargando, descargarConstancia } = useConstancia(matricula.id);
 
   const elementos: ElementoMenuFila[] = [];
   if (!matricula.eliminado && puedeEditar) {
@@ -528,7 +535,7 @@ export function AccionesMatricula({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { mostrar } = useAvisos();
-  const { descargar, ejecutar } = useOperacionPanel();
+  const { ejecutar } = useOperacionPanel();
   const puedeVer = usePuede('matriculas.ver');
   const puedeEditar = usePuede('matriculas.editar');
   const puedeAnular = usePuede('matriculas.anular');
@@ -536,7 +543,7 @@ export function AccionesMatricula({
   const puedeRestaurar = usePuede('matriculas.restaurar');
   const [operacion, setOperacion] = useState<Operacion | null>(null);
   const [editando, setEditando] = useState(abrirEditarInicial && !matricula.eliminado);
-  const [descargandoConstancia, setDescargandoConstancia] = useState(false);
+  const { descargando: descargandoConstancia, descargarConstancia } = useConstancia(matricula.id);
   const editarPorUrl = !matricula.eliminado && puedeEditar && searchParams.get('editar') === '1';
   const modalEdicionAbierto = editando || editarPorUrl;
 
@@ -549,14 +556,6 @@ export function AccionesMatricula({
       router.replace(destino, { scroll: false });
     }
   }, [pathname, router, searchParams]);
-
-  async function descargarConstancia() {
-    setDescargandoConstancia(true);
-    const resultado = await descargar(`academico/matriculas/${matricula.id}/constancia`, 'GET');
-    setDescargandoConstancia(false);
-    if (resultado.ok) mostrar('exito', 'Constancia descargada en PDF.');
-    else mostrar('error', resultado.error.message);
-  }
 
   const textoBienvenida = mensajeBienvenidaMatricula({
     estudiante: matricula.estudiante?.nombre ?? 'estudiante',
@@ -574,7 +573,7 @@ export function AccionesMatricula({
       aviso: 'Mensaje de bienvenida copiado para WhatsApp.',
       icono: Copy,
     });
-    if (matricula.convocatoria) {
+    if (matricula.convocatoria && puedeEditar && matricula.estado !== 'anulada') {
       masAcciones.push({
         tipo: 'accion',
         etiqueta: 'Copiar enlace de encuesta',

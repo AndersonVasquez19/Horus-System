@@ -66,8 +66,10 @@ class UpdateCursoRequest extends FormRequest
                     return;
                 }
 
+                // Las matrículas de una edición ocupan el cupo de la edición, no el del curso.
                 $matriculasActivas = $curso->matriculas()
                     ->where('estado', '!=', 'anulada')
+                    ->whereNull('convocatoria_id')
                     ->count();
 
                 if (Entrada::entero($this->input('cupos_maximos')) < $matriculasActivas) {

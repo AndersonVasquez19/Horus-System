@@ -1,7 +1,8 @@
 'use client';
 
 import { Loader2, Search } from 'lucide-react';
-import { useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useFormularioPanel } from '@/components/shared/use-formulario-panel';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
@@ -45,10 +46,15 @@ const DNI_COMPLETO = /^\d{8}$/;
 export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcupado }: FormularioEstudianteProps) {
   const { ejecutar } = useOperacionPanel();
   const { mostrar } = useAvisos();
-  const puedeConsultarDni = usePuede('estudiantes.crear');
+  const puedeCrear = usePuede('estudiantes.crear');
+  const puedeEditar = usePuede('estudiantes.editar');
+  // Laravel admite la consulta con `estudiantes.crear` o `estudiantes.editar` (corregir nombres al editar).
+  const puedeConsultarDni = estudiante ? puedeEditar || puedeCrear : puedeCrear;
   const [consultandoDni, setConsultandoDni] = useState(false);
   const [errorDni, setErrorDni] = useState<string | null>(null);
   const [avisoDni, setAvisoDni] = useState<string | null>(null);
+  const [registrado, setRegistrado] = useState<{ id: number; activo: boolean } | null>(null);
+  const ultimoDniConsultado = useRef<string | null>(estudiante?.dni ?? null);
 
   const f = useFormularioPanel({
     esquema: esquemaEstudiante,
@@ -67,34 +73,67 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
   const dniEscrito = f.form.watch('dni');
   const dniListo = DNI_COMPLETO.test(dniEscrito.trim());
 
-  async function consultarDni() {
+  /**
+   * Consulta el DNI. `automatica`: se lanzó sola al completar 8 dígitos; entonces no pisa nombres ya escritos ni muestra
+   * el aviso de éxito (la lupa sigue forzando la carga).
+   */
+  async function consultarDni(automatica = false) {
     const dni = f.form.getValues('dni').trim();
     if (!DNI_COMPLETO.test(dni) || consultandoDni) return;
+    ultimoDniConsultado.current = dni;
     setConsultandoDni(true);
     setErrorDni(null);
     setAvisoDni(null);
+    setRegistrado(null);
     const resultado = await ejecutar<{ data: PersonaDni }>('academico/consultas/dni', 'POST', { dni });
     setConsultandoDni(false);
+    if (f.form.getValues('dni').trim() !== dni) return; // se cambió el DNI mientras tanto
     if (!resultado.ok) {
       setErrorDni(errorDeCampo(resultado.error, 'dni') ?? resultado.error.message);
       return;
     }
     const persona = resultado.datos.data;
-    if (persona.nombres) f.form.setValue('nombres', persona.nombres, { shouldDirty: true, shouldValidate: true });
-    if (persona.apellidos) f.form.setValue('apellidos', persona.apellidos, { shouldDirty: true, shouldValidate: true });
-    if (persona.ya_registrado_como_estudiante && (!estudiante || estudiante.dni !== dni)) {
-      setAvisoDni('Este DNI ya figura registrado como estudiante en el sistema.');
-    } else {
-      mostrar('exito', 'Datos del DNI cargados correctamente.');
+    const otro = persona.ya_registrado_como_estudiante && (!estudiante || estudiante.dni !== dni);
+    if (otro) {
+      // No se rellenan los nombres: el DNI es de otra ficha y no se debe duplicar.
+      setAvisoDni('Este DNI ya pertenece a un estudiante registrado. Abre su ficha en lugar de registrarlo otra vez.');
+      if (persona.estudiante_id) setRegistrado({ id: persona.estudiante_id, activo: persona.estudiante_activo === true });
+      return;
     }
+    const vacio = (campo: 'nombres' | 'apellidos') => f.form.getValues(campo).trim() === '';
+    if (persona.nombres && (!automatica || vacio('nombres'))) f.form.setValue('nombres', persona.nombres, { shouldDirty: true, shouldValidate: true });
+    if (persona.apellidos && (!automatica || vacio('apellidos'))) f.form.setValue('apellidos', persona.apellidos, { shouldDirty: true, shouldValidate: true });
+    if (!automatica) mostrar('exito', 'Datos del DNI cargados correctamente.');
   }
+
+  // Al completar los 8 dígitos se consulta sola (tras una breve pausa), una sola vez por DNI.
+  useEffect(() => {
+    const dni = dniEscrito.trim();
+    if (!puedeConsultarDni || !DNI_COMPLETO.test(dni) || dni === '00000000' || dni === ultimoDniConsultado.current) return undefined;
+    const temporizador = window.setTimeout(() => void consultarDni(true), 400);
+    return () => window.clearTimeout(temporizador);
+    // consultarDni lee el formulario en el momento; solo debe reaccionar al DNI escrito.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dniEscrito, puedeConsultarDni]);
 
   return (
     <form onSubmit={f.enviar} noValidate className="space-y-4">
       {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
       {f.hayErroresDeCampo ? <Alerta tipo="error">Revisa los campos marcados.</Alerta> : null}
       {errorDni ? <Alerta tipo="error">{errorDni}</Alerta> : null}
-      {avisoDni ? <Alerta tipo="aviso">{avisoDni}</Alerta> : null}
+      {avisoDni ? (
+        <Alerta tipo="aviso">
+          {avisoDni}
+          {registrado ? (
+            <span className="mt-2 flex flex-wrap gap-3">
+              <Link href={`/admin/academico/estudiantes/${registrado.id}`} className="font-semibold underline">Ver ficha</Link>
+              {registrado.activo ? (
+                <Link href={`/admin/academico/matriculas/nueva?estudiante_id=${registrado.id}`} className="font-semibold underline">Matricularlo</Link>
+              ) : null}
+            </span>
+          ) : null}
+        </Alerta>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo
@@ -103,8 +142,8 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           inputMode="numeric"
           maxLength={8}
           autoComplete="off"
-          ayuda={puedeConsultarDni ? '8 dígitos. La lupa carga los nombres.' : '8 dígitos'}
-          {...f.registro('dni', { onChange: () => { setAvisoDni(null); setErrorDni(null); } })}
+          ayuda={puedeConsultarDni ? '8 dígitos. Los nombres se cargan solos; la lupa vuelve a consultar.' : '8 dígitos'}
+          {...f.registro('dni', { onChange: () => { setAvisoDni(null); setErrorDni(null); setRegistrado(null); } })}
           error={f.error('dni')}
           accesorio={
             puedeConsultarDni ? (
@@ -129,8 +168,8 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           etiqueta="Teléfono (opcional)"
           type="tel"
           inputMode="numeric"
-          maxLength={15}
-          ayuda="9 dígitos (celular peruano, inicia en 9)."
+          maxLength={11}
+          ayuda="9 dígitos (celular peruano, inicia en 9). Puedes separarlos con espacios."
           {...f.registro('telefono')}
           error={f.error('telefono')}
           autoComplete="off"

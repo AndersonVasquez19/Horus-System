@@ -4,7 +4,8 @@ import { Suspense } from 'react';
 import { AccionesConvocatoria, EditorHorarios } from '@/components/academico/acciones-convocatoria';
 import { PanelListaEspera } from '@/components/academico/lista-espera';
 import { BotonMatriculaMasiva } from '@/components/academico/matricula-masiva';
-import { BotonMatricularConPago } from '@/components/academico/matricular-con-pago';
+import { BotonMatricularEnEdicion } from '@/components/academico/modal-matricula';
+import { Alerta } from '@/components/shared/ui/alerta';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { BotonesContacto, BotonesGrupoWhatsApp } from '@/components/shared/ui/acciones-contacto';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
@@ -16,7 +17,7 @@ import { AccionesFilaCertificado, BotonEmitirLoteCertificados } from '@/componen
 import { TRANSICIONES_CONVOCATORIA, type CertificadoResumen, type ConvocatoriaDetalle, type EstadoCobro, type ListaEsperaVista } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
-import { etiqueta, fecha, moneda } from '@/lib/panel/formato';
+import { etiqueta, fecha, moneda, COBRO } from '@/lib/panel/formato';
 
 export const metadata = { title: 'Edición · Gestión académica' };
 
@@ -24,12 +25,7 @@ export const metadata = { title: 'Edición · Gestión académica' };
 export const instant = false;
 
 const LISTADO = '/admin/academico/convocatorias';
-const ESTADOS_COBRO: Record<EstadoCobro, { texto: string; color: ColorInsignia }> = {
-  pendiente: { texto: 'Pendiente', color: 'ambar' },
-  parcial: { texto: 'Parcial', color: 'azul' },
-  pagada: { texto: 'Pagada', color: 'verde' },
-  anulada: { texto: 'Anulada', color: 'rojo' },
-};
+const ESTADOS_COBRO: Record<EstadoCobro, { texto: string; color: ColorInsignia }> = COBRO;
 
 export default function ConvocatoriaDetallePage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -65,12 +61,18 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
         migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Ediciones', href: LISTADO }, { etiqueta: c.codigo }]}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
-            <BotonMatricularConPago convocatoria={c.identificador} disponible={c.estado === 'abierta' || c.estado === 'en_curso'} />
+            <BotonMatricularEnEdicion cursoId={c.curso?.id ?? null} convocatoria={c.identificador} disponible={c.estado === 'abierta' || c.estado === 'en_curso'} />
             <BotonMatriculaMasiva convocatoria={c.identificador} disponible={c.estado === 'abierta' || c.estado === 'en_curso'} />
             <AccionesConvocatoria convocatoria={c} transiciones={transiciones} />
           </div>
         }
       />
+
+      {c.avisos && c.avisos.length > 0 ? (
+        <div className="mb-4">
+          <Alerta tipo="aviso">{c.avisos.join(' ')}</Alerta>
+        </div>
+      ) : null}
 
       <Pestanas
         etiquetaAria={`Secciones de la edición ${c.codigo}`}
@@ -126,7 +128,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                           <BotonExportarListado
                             ruta={`academico/convocatorias/${c.identificador}/matriculados/excel`}
                             rutaPdf={`academico/convocatorias/${c.identificador}/lista-aula/pdf`}
-                            permiso="matriculas.ver"
+                            permiso="matriculas.exportar-listas"
                             etiquetaPdf="Lista PDF"
                           />
                         </div>
@@ -237,7 +239,7 @@ async function ListaEsperaDeLaEdicion({ identificador }: { identificador: string
 
 /** Certificados emitidos de esta edición + emisión en lote (solo si el usuario tiene `certificados.ver`). */
 async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {
-  const resultado = await consultarPanel<{ data: CertificadoResumen[] }>(
+  const resultado = await consultarPanel<{ data: CertificadoResumen[]; meta: { total: number } }>(
     `academico/certificados?convocatoria=${encodeURIComponent(c.identificador)}&per_page=100`,
     `${LISTADO}/${c.identificador}`,
   );
@@ -247,11 +249,12 @@ async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: Conv
   }
 
   const lista = resultado.datos.data;
+  const total = resultado.datos.meta.total;
 
   return (
     <Seccion
       id="titulo-certificados"
-      titulo={`Certificados (${lista.length})`}
+      titulo={`Certificados (${total})`}
       descripcion="Emite diplomas en lote para los matriculados sin deuda pendiente, o descarga cada PDF."
       acciones={<BotonEmitirLoteCertificados convocatoriaId={c.identificador} codigoEdicion={c.codigo} />}
     >
@@ -280,7 +283,7 @@ async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: Conv
                 </Insignia>
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-xs text-panel-muted">
-                {cert.emitido_en}
+                {fecha(cert.emitido_en)}
               </td>
               <td className="px-4 py-3">
                 <AccionesFilaCertificado
@@ -293,6 +296,12 @@ async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: Conv
           ))}
         </Tabla>
       )}
+      {total > lista.length ? (
+        <p className="mt-3 text-xs text-panel-muted">
+          Se muestran {lista.length} de {total}.{' '}
+          <Link href={`/admin/academico/certificados?convocatoria=${c.identificador}`} className="font-semibold text-academico-700 hover:underline">Ver todos</Link>
+        </p>
+      ) : null}
     </Seccion>
   );
 }

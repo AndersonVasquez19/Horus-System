@@ -18,7 +18,7 @@ El propietario decidió dejar **Pagos** como única sección del panel para el d
 ## Qué se conserva
 
 - La tabla `seguimientos_cobranza`, su migración (`2026_11_24_000100`) y el modelo `SeguimientoCobranza` (inmutable). No se borró ningún dato.
-- Los contactos ya registrados se siguen viendo, solo lectura, en la ficha 360° del estudiante (permiso `pagos.ver`).
+- Los contactos ya registrados se conservan en la base. Hasta el 30/11/2026 se veían en la ficha 360° del estudiante; esa vista se retiró (auditoría de las secciones académicas) y hoy no se muestran en el panel.
 - Las etiquetas de auditoría de esos contactos.
 - No hubo migraciones ni cambios de permisos.
 

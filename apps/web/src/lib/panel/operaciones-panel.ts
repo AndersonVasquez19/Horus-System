@@ -76,7 +76,7 @@ const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
 const CAMPOS_ESTUDIANTE = ['dni', 'nombres', 'apellidos', 'email', 'telefono', 'fecha_nacimiento', 'direccion', 'estado'] as const;
 const CAMPOS_CURSO = ['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'cupos_maximos', 'estado', 'enlace_grupo_whatsapp'] as const;
 const CAMPOS_FICHA = ['titulo', 'resumen', 'modalidad', 'horario', 'fecha_inicio', 'duracion', 'certificacion', 'temario', 'inscripcion', 'vigente_desde', 'vigente_hasta', 'confirmacion_publica', '_revision'] as const;
-const FILTROS_REPORTE = ['tipo', 'busqueda', 'estado', 'curso_id', 'eliminados', 'completo', 'lote'] as const;
+const FILTROS_REPORTE = ['tipo', 'busqueda', 'estado', 'curso_id', 'convocatoria', 'desde', 'hasta', 'eliminados', 'completo', 'lote'] as const;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const IMAGENES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const CAMPOS_CONVOCATORIA = ['curso_id', 'nombre', 'modalidad', 'fecha_inicio', 'fecha_fin', 'cupos_maximos', '_revision'] as const;
@@ -84,6 +84,8 @@ const CAMPOS_MATRICULA = ['estudiante_id', 'curso_id', 'fecha_matricula', 'estad
 /** La convocatoria y la creación automática de obligación solo se eligen al registrar. */
 const CAMPOS_MATRICULA_ALTA = [...CAMPOS_MATRICULA, 'convocatoria', 'crear_obligacion'] as const;
 const FILTROS_MATRICULAS = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados'] as const;
+/** Filtros del registro de certificados que se reenvían a sus exportaciones. */
+const FILTROS_CERTIFICADOS = ['buscar', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort'] as const;
 
 const SESION = '[a-f0-9]{32}';
 const CAMPOS_GESTION_RECLAMACION = ['operacion', 'responsable_id', 'tipo', 'nota', 'asunto', 'cuerpo', 'fecha_recepcion', 'medio', 'constancia', 'respuesta', 'canal', 'envio_id', 'confirmar_envio'] as const;
@@ -168,9 +170,9 @@ export const OPERACIONES: readonly Operacion[] = [
 
   // Estudiantes
   { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}$`) },
-  { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}/360$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/notas$`), campos: ['texto'] },
   { metodo: 'POST', patron: /^academico\/estudiantes\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'eliminados', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/estudiantes\/pdf$/, consulta: ['busqueda', 'estado', 'eliminados', 'sort'], archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/historial/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^academico\/estudiantes$/, campos: CAMPOS_ESTUDIANTE },
   { metodo: 'PUT', patron: new RegExp(`^academico/estudiantes/${ID}$`), campos: CAMPOS_ESTUDIANTE },
@@ -179,7 +181,10 @@ export const OPERACIONES: readonly Operacion[] = [
 
   // Cursos y ficha pública (la revisión viaja en el cuerpo: `_revision`)
   { metodo: 'GET', patron: new RegExp(`^academico/cursos/${ID}$`) },
-  { metodo: 'POST', patron: /^academico\/cursos\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/cursos\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/cursos\/pdf$/, consulta: ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort'], archivo: ['application/pdf'] },
+  { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/estudiantes/excel$`), consulta: ['formato'], archivo: [XLSX] },
+  { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/estudiantes/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^academico\/cursos$/, campos: CAMPOS_CURSO },
   { metodo: 'PUT', patron: new RegExp(`^academico/cursos/${ID}$`), campos: CAMPOS_CURSO },
   { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/duplicar$`) },
@@ -200,7 +205,11 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: /^academico\/cursos$/, consulta: ['busqueda', 'estado'] },
   // Selector de convocatoria del formulario de matrícula (las vigentes de un curso)
   { metodo: 'GET', patron: /^academico\/convocatorias$/, consulta: ['curso_id', 'vigentes'] },
-  { metodo: 'POST', patron: /^academico\/convocatorias\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/convocatorias\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/convocatorias\/pdf$/, consulta: ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort'], archivo: ['application/pdf'] },
+  { metodo: 'GET', patron: /^academico\/estudiantes\/importar\/plantilla$/, archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/estudiantes\/importar\/vista-previa$/, multipart: [], planilla: true },
+  { metodo: 'POST', patron: /^academico\/estudiantes\/importar$/, multipart: ['huella'], planilla: true },
   { metodo: 'GET', patron: /^academico\/matriculas\/masiva\/plantilla$/, archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matricula-masiva/vista-previa$`), multipart: [], planilla: true },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matricula-masiva$`), multipart: ['crear_obligacion'], planilla: true },
@@ -208,6 +217,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera$`), campos: ['estudiante_id', 'nota'] },
   { metodo: 'DELETE', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera/${UUID}$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-aula/pdf$`), archivo: ['application/pdf'] },
+  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matriculados/excel$`), consulta: ['formato'], archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/siguiente$`), campos: ['fecha_inicio', 'fecha_fin', 'cupos_maximos', 'nombre', 'abrir'] },
   { metodo: 'POST', patron: /^academico\/convocatorias$/, campos: CAMPOS_CONVOCATORIA },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}$`), campos: CAMPOS_CONVOCATORIA },
@@ -216,6 +226,8 @@ export const OPERACIONES: readonly Operacion[] = [
 
 
   // Certificados institucionales
+  { metodo: 'POST', patron: /^academico\/certificados\/exportar$/, consulta: ['formato', ...FILTROS_CERTIFICADOS], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/certificados\/pdf$/, consulta: FILTROS_CERTIFICADOS, archivo: ['application/pdf'] },
   { metodo: 'GET', patron: new RegExp(`^academico/certificados/${UUID}/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/certificado/elegibilidad$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/certificado$`), campos: ['motivo_excepcion'] },

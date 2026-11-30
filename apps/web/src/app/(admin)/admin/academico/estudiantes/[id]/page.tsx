@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { Suspense } from 'react';
 import { AccionesEstudiante } from '@/components/academico/acciones-estudiante';
 import { AccionesFilaCertificado } from '@/components/academico/acciones-certificado';
 import { HistorialAcademico } from '@/components/academico/historial-academico';
+import { BotonMatricularEstudiante } from '@/components/academico/modal-matricula';
 import { FormularioNotaSeguimiento } from '@/components/academico/nota-seguimiento';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { BotonesContacto, BotonesGrupoWhatsApp } from '@/components/shared/ui/acciones-contacto';
@@ -11,7 +12,7 @@ import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/shared/ui/estados';
 import { Insignia, colorEstado } from '@/components/shared/ui/insignia';
 import { EsqueletoFicha, ListaDatos, Seccion, Tabla } from '@/components/shared/ui/tabla';
-import type { CertificadoResumen, EstudianteDetalle, EventoLineaTiempo, LineaTiempoEstudiante } from '@/features/academico/tipos';
+import type { CertificadoResumen, EstudianteDetalle, NotaInternaEstudiante } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeEstudiante } from '@/lib/panel/contacto';
 import { etiqueta, fecha, moneda } from '@/lib/panel/formato';
@@ -63,7 +64,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
       />
 
       {estudiante.eliminado ? (
-        <Alerta tipo="aviso" className="mb-6">Este estudiante está desactivado: no aparece en los listados ni puede matricularse.</Alerta>
+        <Alerta tipo="aviso" className="mb-6">Este estudiante está eliminado: no aparece en los listados ni puede matricularse. Puedes restaurarlo desde las acciones.</Alerta>
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-3">
@@ -73,7 +74,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
           acciones={
             <div className="flex flex-wrap gap-1">
               <Insignia color={colorEstado(estudiante.estado)}>{etiqueta('estadoEstudiante', estudiante.estado)}</Insignia>
-              {estudiante.eliminado ? <Insignia color="rojo">Desactivado</Insignia> : null}
+              {estudiante.eliminado ? <Insignia color="rojo">Eliminado</Insignia> : null}
             </div>
           }
         >
@@ -107,26 +108,33 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
             sinRelleno
             acciones={
               !estudiante.eliminado && estudiante.estado === 'activo' ? (
-                <Link
-                  href={`/admin/academico/matriculas/nueva?estudiante_id=${estudiante.id}`}
-                  className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-academico-800 hover:bg-academico-50"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" /> Matricular
-                </Link>
+                <BotonMatricularEstudiante estudianteId={estudiante.id} />
               ) : null
             }
           >
             {estudiante.matriculas.length === 0 ? (
               <p className="px-5 py-12 text-center text-sm text-panel-muted">Este estudiante todavía no tiene matrículas.</p>
             ) : (
-              <Tabla plana titulo={`Matrículas de ${nombre}`} columnas={['Curso', 'Fecha', 'Estado', 'Pago']}>
+              <Tabla plana titulo={`Matrículas de ${nombre}`} columnas={['Curso y edición', 'Fecha', 'Estado', 'Pago']}>
                     {estudiante.matriculas.map((matricula) => (
                       <tr key={matricula.id}>
                         <td className="px-4 py-3">
                           <Link href={`/admin/academico/matriculas/${matricula.id}`} className="font-medium text-panel-text hover:text-academico-800 hover:underline">
                             {matricula.curso?.nombre ?? 'Curso no disponible'}
                           </Link>
-                          {matricula.curso ? <p className="text-xs text-panel-muted">{matricula.curso.codigo}</p> : null}
+                          {matricula.curso ? (
+                            <p className="text-xs text-panel-muted">
+                              {matricula.curso.codigo}
+                              {matricula.convocatoria ? (
+                                <>
+                                  {' · '}
+                                  <Link href={`/admin/academico/convocatorias/${matricula.convocatoria.identificador}`} className="hover:text-academico-700 hover:underline">
+                                    Edición {matricula.convocatoria.codigo}
+                                  </Link>
+                                </>
+                              ) : ' · Sin edición'}
+                            </p>
+                          ) : null}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 text-panel-muted">{fecha(matricula.fecha)}</td>
                         <td className="px-4 py-3">
@@ -142,7 +150,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                             <span className="text-panel-muted">—</span>
                           ) : matricula.estado_cobro === 'pagada' ? (
                             <Link href={`/admin/academico/matriculas/${matricula.id}`} className="inline-flex flex-col gap-0.5 hover:underline">
-                              <Insignia color="verde">Pagado completo</Insignia>
+                              <Insignia color="verde">Pagado</Insignia>
                               {matricula.pagado ? <span className="tabular-nums text-panel-muted">{moneda(matricula.pagado)}</span> : null}
                             </Link>
                           ) : matricula.estado_cobro === 'parcial' || matricula.estado_cobro === 'pendiente' ? (
@@ -169,11 +177,11 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
         ) : null}
 
         <Suspense fallback={null}>
-          <CertificadosDelEstudiante dni={estudiante.dni} volver={`${LISTADO}/${estudiante.id}`} />
+          <CertificadosDelEstudiante estudianteId={estudiante.id} volver={`${LISTADO}/${estudiante.id}`} />
         </Suspense>
 
-        <Suspense fallback={null}>
-          <Seguimiento360 estudianteId={estudiante.id} volver={`${LISTADO}/${estudiante.id}`} />
+        <Suspense fallback={<p className="text-sm text-panel-muted xl:col-span-3" aria-busy="true">Cargando las notas internas…</p>}>
+          <NotasInternas estudianteId={estudiante.id} volver={`${LISTADO}/${estudiante.id}`} />
         </Suspense>
 
         <Seccion id="titulo-historial" titulo="Historial" descripcion="Operaciones registradas en la auditoría." className="xl:col-span-3">
@@ -184,63 +192,63 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-const ETIQUETA_EVENTO: Record<EventoLineaTiempo['tipo'], { texto: string; color: 'azul' | 'verde' | 'ambar' | 'rojo' | 'gris' }> = {
-  matricula: { texto: 'Matrícula', color: 'azul' },
-  pago: { texto: 'Pago', color: 'verde' },
-  cobranza: { texto: 'Cobranza', color: 'ambar' },
-  certificado: { texto: 'Certificado', color: 'azul' },
-  nota_interna: { texto: 'Nota interna', color: 'gris' },
-};
+const NOTAS_POR_PAGINA = 20;
 
-/** Línea de tiempo del estudiante y notas internas (cada tipo de evento depende del permiso de su módulo). */
-async function Seguimiento360({ estudianteId, volver }: { estudianteId: number; volver: string }) {
-  const res = await consultarPanel<{ data: LineaTiempoEstudiante }>(`academico/estudiantes/${estudianteId}/360`, volver);
-  if (res.estado !== 'ok') return null;
-  const { eventos, truncado } = res.datos.data;
+/** Notas internas de seguimiento (`estudiantes.ver`; agregar exige `estudiantes.crear` o `estudiantes.editar`). */
+async function NotasInternas({ estudianteId, volver }: { estudianteId: number; volver: string }) {
+  const res = await consultarPanel<{ data: NotaInternaEstudiante[]; meta: { total: number } }>(
+    `academico/estudiantes/${estudianteId}/notas?per_page=${NOTAS_POR_PAGINA}`,
+    volver,
+  );
+  if (res.estado === 'prohibido') return null;
 
   return (
-    <Seccion id="titulo-360" titulo="Seguimiento 360°" descripcion="Matrículas, pagos, certificados, contactos de cobranza anteriores y notas internas, del más reciente al más antiguo." className="xl:col-span-3">
+    <Seccion id="titulo-notas" titulo="Notas internas" descripcion="Solo las ve el personal del panel. No se editan ni se borran." className="xl:col-span-3">
       <div className="space-y-4">
         <FormularioNotaSeguimiento estudianteId={estudianteId} />
-        {eventos.length === 0 ? (
-          <p className="text-sm text-panel-muted">Todavía no hay actividad registrada.</p>
+        {res.estado !== 'ok' ? (
+          <Alerta tipo="error">No se pudieron cargar las notas. Inténtalo de nuevo en unos minutos.</Alerta>
+        ) : res.datos.data.length === 0 ? (
+          <p className="text-sm text-panel-muted">Todavía no hay notas internas.</p>
         ) : (
-          <ol className="space-y-2">
-            {eventos.map((e, i) => (
-              <li key={`${e.tipo}-${e.fecha}-${i}`} className="flex flex-wrap items-start gap-3 rounded-lg border border-panel-border p-3 text-sm">
-                <span className="w-24 shrink-0 text-xs text-panel-muted">{e.fecha ? fecha(e.fecha) : '—'}</span>
-                <Insignia color={ETIQUETA_EVENTO[e.tipo].color}>{ETIQUETA_EVENTO[e.tipo].texto}</Insignia>
-                <div className="min-w-0 flex-1">
-                  {e.enlace ? (
-                    <Link href={e.enlace} className="font-medium text-academico-700 hover:underline">{e.titulo}</Link>
-                  ) : (
-                    <span className="font-medium text-panel-ink">{e.titulo}</span>
-                  )}
-                  {e.detalle ? <div className="text-panel-text">{e.detalle}</div> : null}
-                  {e.autor ? <div className="text-xs text-panel-muted">por {e.autor}</div> : null}
-                </div>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol className="space-y-2">
+              {res.datos.data.map((nota) => (
+                <li key={nota.identificador} className="rounded-lg border border-panel-border p-3 text-sm">
+                  <p className="whitespace-pre-line text-panel-text">{nota.texto}</p>
+                  <p className="mt-1 text-xs text-panel-muted">
+                    {nota.creado ? fecha(nota.creado) : '—'}
+                    {nota.autor ? ` · ${nota.autor}` : ''}
+                  </p>
+                </li>
+              ))}
+            </ol>
+            {res.datos.meta.total > res.datos.data.length ? (
+              <p className="text-xs text-panel-muted">Se muestran las {res.datos.data.length} notas más recientes de {res.datos.meta.total}.</p>
+            ) : null}
+          </>
         )}
-        {truncado ? <p className="text-xs text-panel-muted">Se muestran los 200 eventos más recientes.</p> : null}
       </div>
     </Seccion>
   );
 }
 
 /** Certificados emitidos del estudiante (solo visible si el rol tiene `certificados.ver`). */
-async function CertificadosDelEstudiante({ dni, volver }: { dni: string; volver: string }) {
-  const res = await consultarPanel<{ data: CertificadoResumen[] }>(
-    `academico/certificados?buscar=${encodeURIComponent(dni)}&per_page=20`,
+async function CertificadosDelEstudiante({ estudianteId, volver }: { estudianteId: number; volver: string }) {
+  const res = await consultarPanel<{ data: CertificadoResumen[]; meta: { total: number } }>(
+    `academico/certificados?estudiante_id=${estudianteId}&per_page=20`,
     volver,
   );
-  if (res.estado !== 'ok' || res.datos.data.length === 0) return null;
+  if (res.estado === 'prohibido' || (res.estado === 'ok' && res.datos.data.length === 0)) return null;
+  if (res.estado !== 'ok') {
+    return <Alerta tipo="error" className="xl:col-span-3">No se pudieron cargar los certificados del estudiante.</Alerta>;
+  }
+  const total = res.datos.meta.total;
 
   return (
     <Seccion
       id="titulo-certificados"
-      titulo={`Certificados emitidos (${res.datos.data.length})`}
+      titulo={`Certificados emitidos (${total})`}
       descripcion="Diplomas emitidos a nombre de este estudiante."
       className="xl:col-span-3"
       sinRelleno
@@ -260,6 +268,12 @@ async function CertificadosDelEstudiante({ dni, volver }: { dni: string; volver:
           </tr>
         ))}
       </Tabla>
+      {total > res.datos.data.length ? (
+        <p className="border-t border-panel-border px-5 py-3 text-xs text-panel-muted">
+          Se muestran {res.datos.data.length} de {total}.{' '}
+          <Link href={`/admin/academico/certificados?estudiante_id=${estudianteId}`} className="font-semibold text-academico-700 hover:underline">Ver todos</Link>
+        </p>
+      ) : null}
     </Seccion>
   );
 }

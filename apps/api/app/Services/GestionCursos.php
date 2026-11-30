@@ -37,7 +37,7 @@ final class GestionCursos
     }
 
     /**
-     * No se puede reducir el cupo máximo por debajo de las matrículas no anuladas (ValidationException).
+     * No se puede reducir el cupo máximo por debajo de las matrículas no anuladas que ocupan cupo del curso (sin edición).
      *
      * @param  array<string, mixed>  $datos  datos ya validados (UpdateCursoRequest)
      */
@@ -45,12 +45,23 @@ final class GestionCursos
     {
         return DB::transaction(function () use ($curso, $datos, $actor): Curso {
             $bloqueado = Curso::query()->lockForUpdate()->findOrFail($curso->id);
-            $matriculasActivas = $bloqueado->matriculas()->where('estado', '!=', 'anulada')->count();
+            // Solo ocupan cupo del curso las matrículas sin edición: las de una edición descuentan el cupo de la edición.
+            $matriculasActivas = $bloqueado->matriculas()->where('estado', '!=', 'anulada')->whereNull('convocatoria_id')->count();
 
             if ($datos['cupos_maximos'] < $matriculasActivas) {
                 throw ValidationException::withMessages([
                     'cupos_maximos' => "No puedes reducir los cupos por debajo de las {$matriculasActivas} matrículas activas.",
                 ]);
+            }
+
+            // Un curso con ediciones que admiten matrículas no se inactiva ni se archiva: primero se cierran o cancelan.
+            if (($datos['estado'] ?? 'activo') !== 'activo' && $bloqueado->estado === 'activo') {
+                $abiertas = $bloqueado->convocatorias()->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)->count();
+                if ($abiertas > 0) {
+                    throw ValidationException::withMessages([
+                        'estado' => "El curso tiene {$abiertas} ".($abiertas === 1 ? 'edición abierta o en curso' : 'ediciones abiertas o en curso').': ciérralas o cancélalas antes de cambiar su estado.',
+                    ]);
+                }
             }
 
             $datos['cupos_disponibles'] = Entrada::entero($datos['cupos_maximos']) - $matriculasActivas;
@@ -81,6 +92,10 @@ final class GestionCursos
             if ($vigentes > 0) {
                 return $vigentes;
             }
+
+            // Tampoco con ediciones que todavía admiten matrículas (aunque estén vacías): quedarían abiertas sin curso.
+            $abiertas = $bloqueado->convocatorias()->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)->count();
+            abort_if($abiertas > 0, 409, 'El curso tiene ediciones abiertas o en curso: ciérralas o cancélalas antes de archivarlo.');
 
             $bloqueado->delete();
 

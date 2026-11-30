@@ -170,3 +170,14 @@ it('rechaza «matricular con pago» si la captura ya respalda otro pago vigente,
         ->and(count(Storage::disk('local')->allFiles('comprobantes')))->toBe($antes['archivos'])
         ->and(TransaccionPago::count())->toBe(1);
 });
+
+it('rechaza una edición que no pertenece al curso enviado, sin crear nada', function (): void {
+    [$c, $e] = cpEscenario();
+    $otroCurso = Curso::create(['codigo' => 'CPG-OTRO', 'nombre' => 'Otro curso', 'descripcion' => 'x', 'categoria' => 'tecnologia', 'duracion_horas' => 10,
+        'precio' => 100, 'modalidad' => 'virtual', 'horario' => 'Lun', 'cupos_maximos' => 5, 'cupos_disponibles' => 5, 'estado' => 'activo']);
+
+    cpEnviar($this, $this->usuarioConRol('admin'), cpDatos($c, $e, ['curso_id' => $otroCurso->id]), 'clave-caja-mismatch')
+        ->assertStatus(422)->assertJsonValidationErrors('convocatoria');
+
+    expect(Matricula::query()->count())->toBe(0);
+});

@@ -185,6 +185,11 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             ->middleware('throttle:admin-export')->name('convocatorias.pdf');
         Route::get('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'show'])->name('convocatorias.show');
         Route::get('convocatorias/{identificador}/encuestas', [Academico\ConvocatoriaController::class, 'encuestas'])->name('convocatorias.encuestas');
+        Route::get('estudiantes/importar/plantilla', [Academico\ImportacionEstudiantesController::class, 'plantilla'])->middleware('throttle:admin-export')->name('estudiantes.importar.plantilla');
+        Route::post('estudiantes/importar/vista-previa', [Academico\ImportacionEstudiantesController::class, 'vistaPrevia'])
+            ->middleware('throttle:admin-heavy-read')->name('estudiantes.importar.vista-previa');
+        Route::post('estudiantes/importar', [Academico\ImportacionEstudiantesController::class, 'confirmar'])
+            ->middleware('throttle:admin-write')->name('estudiantes.importar');
         Route::get('matriculas/masiva/plantilla', [Academico\MatriculaMasivaController::class, 'plantilla'])->middleware('throttle:admin-export')->name('matriculas.masiva.plantilla');
         Route::post('convocatorias/{identificador}/matricula-masiva/vista-previa', [Academico\MatriculaMasivaController::class, 'vistaPrevia'])
             ->middleware('throttle:admin-heavy-read')->name('convocatorias.matricula-masiva.vista-previa');
@@ -272,10 +277,10 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('estudiantes/pdf', [Academico\EstudianteController::class, 'exportarPdf'])
             ->middleware('throttle:admin-export')->name('estudiantes.pdf');
         Route::get('estudiantes/{estudiante}', [Academico\EstudianteController::class, 'show'])->whereNumber('estudiante')->name('estudiantes.show');
-        // Estudiante 360° (Fase 3.3): línea de tiempo y notas internas de seguimiento.
-        Route::get('estudiantes/{estudiante}/360', [Academico\Estudiante360Controller::class, 'linea'])->whereNumber('estudiante')
-            ->middleware('throttle:admin-heavy-read')->name('estudiantes.360');
-        Route::post('estudiantes/{estudiante}/notas', [Academico\Estudiante360Controller::class, 'nota'])->whereNumber('estudiante')
+        // Notas internas de seguimiento (la vista 360° se retiró el 30/11/2026; los datos se conservan).
+        Route::get('estudiantes/{estudiante}/notas', [Academico\NotaEstudianteController::class, 'index'])->whereNumber('estudiante')
+            ->name('estudiantes.notas.index');
+        Route::post('estudiantes/{estudiante}/notas', [Academico\NotaEstudianteController::class, 'store'])->whereNumber('estudiante')
             ->middleware('throttle:admin-write')->name('estudiantes.notas');
         Route::post('estudiantes/{estudiante}/historial/pdf', [Academico\EstudianteController::class, 'historialPdf'])
             ->whereNumber('estudiante')->middleware('throttle:admin-export')->name('estudiantes.historial.pdf');
@@ -305,7 +310,7 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('matriculas/exportar', [Academico\MatriculaController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('matriculas.exportar');
         Route::get('matriculas/{matricula}', [Academico\MatriculaController::class, 'show'])->whereNumber('matricula')->name('matriculas.show');
-        Route::get('matriculas/{matricula}/constancia', [Academico\MatriculaController::class, 'constancia'])->whereNumber('matricula')->name('matriculas.constancia');
+        Route::get('matriculas/{matricula}/constancia', [Academico\MatriculaController::class, 'constancia'])->whereNumber('matricula')->middleware('throttle:admin-heavy-read')->name('matriculas.constancia');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('matriculas', [Academico\MatriculaController::class, 'store'])->name('matriculas.store');
             Route::put('matriculas/{matricula}', [Academico\MatriculaController::class, 'update'])->whereNumber('matricula')->name('matriculas.update');

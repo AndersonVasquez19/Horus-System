@@ -1,8 +1,8 @@
 'use client';
 
-import { CalendarClock, CircleX, Copy, CopyPlus, FileText, Pencil, Play, Plus, Trash2, DoorOpen, CheckCheck } from 'lucide-react';
+import { CalendarClock, CircleX, Copy, CopyPlus, Pencil, Play, Plus, Trash2, DoorOpen, CheckCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
@@ -10,9 +10,10 @@ import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Campo, CampoSeleccion } from '@/components/shared/ui/campo';
 import { Dialogo } from '@/components/shared/ui/dialogo';
-import type { ConvocatoriaDetalle, EstadoConvocatoria, HorarioConvocatoria } from '@/features/academico/tipos';
+import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
+import type { ConvocatoriaDetalle, CursoResumen, EstadoConvocatoria, HorarioConvocatoria } from '@/features/academico/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
-import { ETIQUETAS } from '@/lib/panel/formato';
+import { ETIQUETAS, hoyLima, sumarDias } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
 import { copiarAlPortapapeles } from '@/lib/panel/whatsapp-plantillas';
 
@@ -23,6 +24,45 @@ interface CursoOpcion {
   id: number;
   codigo: string;
   nombre: string;
+  /** Con modalidad y cupos, el formulario los propone al elegir el curso. */
+  modalidad?: string;
+  cupos_maximos?: number;
+}
+
+/** Las ediciones nuevas solo son presenciales o virtuales (Convocatoria::MODALIDADES_NUEVAS en Laravel). */
+const MODALIDADES_NUEVAS: Record<string, string> = { presencial: ETIQUETAS.modalidad.presencial, virtual: ETIQUETAS.modalidad.virtual };
+const MAX_CUPOS_EDICION = 10;
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const FECHA = /^(\d{4})-(\d{2})-\d{2}$/;
+
+/** Días entre dos fechas AAAA-MM-DD (fin − inicio). */
+function diasEntre(inicio: string, fin: string): number {
+  const aUtc = (iso: string) => {
+    const [anio, mes, dia] = iso.split('-').map(Number);
+    return Date.UTC(anio, mes - 1, dia);
+  };
+  return Math.round((aUtc(fin) - aUtc(inicio)) / 86_400_000);
+}
+
+/**
+ * Fechas propuestas para la siguiente edición: empieza una semana después de que termine la actual (o mañana, si eso ya
+ * pasó) y dura lo mismo.
+ */
+function fechasSiguiente(inicio: string, fin: string): { inicio: string; fin: string } {
+  const duracion = Math.max(0, diasEntre(inicio, fin));
+  const manana = sumarDias(hoyLima(), 1);
+  const propuesto = sumarDias(fin, 7);
+  const nuevoInicio = propuesto > manana ? propuesto : manana;
+  return { inicio: nuevoInicio, fin: sumarDias(nuevoInicio, duracion) };
+}
+
+/** Nombre sugerido «Curso · mes año» a partir de la fecha de inicio (AAAA-MM-DD). */
+function nombreSugerido(curso: CursoOpcion | null, inicio: string): string {
+  if (!curso) return '';
+  const coincide = FECHA.exec(inicio);
+  if (!coincide) return curso.nombre;
+  const mes = MESES[Number(coincide[2]) - 1];
+  return mes ? `${curso.nombre} · ${mes} ${coincide[1]}`.slice(0, 160) : curso.nombre;
 }
 
 const opcional = (texto: string) => (texto.trim() === '' ? null : texto.trim());
@@ -50,29 +90,49 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
     fecha_fin: convocatoria?.fecha_fin ?? '',
     cupos_maximos: convocatoria ? String(convocatoria.cupos.maximos) : '',
   });
-  const [busqueda, setBusqueda] = useState('');
-  const [cursos, setCursos] = useState<CursoOpcion[] | null>(null);
-  const [curso, setCurso] = useState(cursoInicial ? String(cursoInicial.id) : '');
+  const [cursoElegido, setCursoElegido] = useState<CursoOpcion | null>(cursoInicial ?? null);
+  const [cursosVistos, setCursosVistos] = useState<Record<number, CursoOpcion>>({});
+  const [errorFechas, setErrorFechas] = useState<string | null>(null);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [guardando, setGuardando] = useState(false);
-  const cambiar = (campo: keyof DatosConvocatoria) => (evento: { target: { value: string } }) => setDatos((actuales) => ({ ...actuales, [campo]: evento.target.value }));
+  const curso = cursoElegido ? String(cursoElegido.id) : '';
+  const cambiar = (campo: keyof DatosConvocatoria) => (evento: { target: { value: string } }) => {
+    setDatos((actuales) => ({ ...actuales, [campo]: evento.target.value }));
+    if (campo === 'fecha_inicio' || campo === 'fecha_fin') setErrorFechas(null);
+  };
 
-  async function buscarCursos() {
-    setGuardando(true);
-    setError(null);
-    const consulta = new URLSearchParams({ busqueda: busqueda.trim(), estado: 'activo' }).toString();
-    const resultado = await ejecutar<{ data: CursoOpcion[] }>(`academico/cursos?${consulta}`);
-    setGuardando(false);
-    if (!resultado.ok) {
-      setError(resultado.error);
-      return;
-    }
-    setCurso('');
-    setCursos(resultado.datos.data);
+  const buscarCursos = useCallback(
+    async (texto: string): Promise<OpcionRemota[] | null> => {
+      const consulta = new URLSearchParams({ busqueda: texto.trim(), estado: 'activo' }).toString();
+      const resultado = await ejecutar<{ data: CursoResumen[] }>(`academico/cursos?${consulta}`);
+      if (!resultado.ok) return null;
+      setCursosVistos((previos) => ({
+        ...previos,
+        ...Object.fromEntries(resultado.datos.data.map((c) => [c.id, { id: c.id, codigo: c.codigo, nombre: c.nombre, modalidad: c.modalidad, cupos_maximos: c.cupos_maximos }])),
+      }));
+      return resultado.datos.data.map((c) => ({ id: c.id, texto: `${c.codigo} · ${c.nombre}` }));
+    },
+    [ejecutar],
+  );
+
+  /** Al elegir el curso se proponen su modalidad (si es presencial o virtual) y sus cupos, sin pisar lo ya escrito. */
+  function elegirCurso(opcion: OpcionRemota | null) {
+    const elegido = opcion ? (cursosVistos[opcion.id] ?? { id: opcion.id, codigo: '', nombre: opcion.texto }) : null;
+    setCursoElegido(elegido);
+    if (!elegido) return;
+    setDatos((actuales) => ({
+      ...actuales,
+      modalidad: elegido.modalidad && elegido.modalidad in MODALIDADES_NUEVAS ? elegido.modalidad : actuales.modalidad,
+      cupos_maximos: actuales.cupos_maximos === '' && elegido.cupos_maximos ? String(Math.min(elegido.cupos_maximos, MAX_CUPOS_EDICION)) : actuales.cupos_maximos,
+    }));
   }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (datos.fecha_inicio !== '' && datos.fecha_fin !== '' && datos.fecha_fin < datos.fecha_inicio) {
+      setErrorFechas('La fecha de fin debe ser igual o posterior al inicio.');
+      return;
+    }
     setGuardando(true);
     onOcupado(true);
     setError(null);
@@ -107,35 +167,51 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
           </p>
         </section>
       ) : (
-        <section aria-labelledby="titulo-convocatoria-curso" className="space-y-2">
-          <h3 id="titulo-convocatoria-curso" className="text-sm font-semibold text-panel-text">Curso</h3>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <Campo etiqueta="Buscar curso por código o nombre" value={busqueda} onChange={(evento) => setBusqueda(evento.target.value)} maxLength={200} autoComplete="off" className="flex-1" onKeyDown={(evento) => { if (evento.key === 'Enter') { evento.preventDefault(); void buscarCursos(); } }} />
-            <Boton variante="secundario" cargando={guardando} onClick={() => void buscarCursos()}>Buscar</Boton>
-          </div>
-          {cursos === null ? null : cursos.length === 0 ? (
-            <p className="text-sm text-panel-muted">Ningún curso activo coincide.</p>
-          ) : (
-            <fieldset className="space-y-1">
-              <legend className="sr-only">Cursos</legend>
-              {cursos.map((c) => (
-                <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-md border border-panel-border px-3 py-2 text-sm text-panel-text">
-                  <input type="radio" name="curso-convocatoria" value={c.id} checked={curso === String(c.id)} onChange={() => setCurso(String(c.id))} className="h-4 w-4 accent-academico-700" />
-                  <span className="font-medium">{c.nombre}</span>
-                  <span className="text-panel-muted">{c.codigo}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {err('curso_id') ? <p role="alert" className="text-sm text-estado-error">{err('curso_id')}</p> : null}
-        </section>
+        <SelectorRemoto
+          etiqueta="Curso"
+          requerido
+          valor={cursoElegido ? { id: cursoElegido.id, texto: cursoElegido.codigo ? `${cursoElegido.codigo} · ${cursoElegido.nombre}` : cursoElegido.nombre } : null}
+          onCambiar={elegirCurso}
+          buscar={buscarCursos}
+          marcador="Busca por código o nombre"
+          ayuda="Solo cursos activos. Al elegirlo se proponen su modalidad y sus cupos."
+          error={err('curso_id')}
+        />
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Nombre (opcional)" value={datos.nombre} onChange={cambiar('nombre')} error={err('nombre')} maxLength={160} ayuda="Si lo dejas vacío se usa el del curso." className="sm:col-span-2" />
-        <CampoSeleccion etiqueta="Modalidad" value={datos.modalidad} onChange={cambiar('modalidad')} error={err('modalidad')} opciones={ETIQUETAS.modalidad} />
-        <Campo etiqueta="Cupos máximos" type="number" inputMode="numeric" min="1" max="10" step="1" value={datos.cupos_maximos} onChange={cambiar('cupos_maximos')} error={err('cupos_maximos')} required />
-        <Campo etiqueta="Inicio" type="date" value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} error={err('fecha_inicio')} required />
-        <Campo etiqueta="Fin" type="date" value={datos.fecha_fin} onChange={cambiar('fecha_fin')} error={err('fecha_fin')} required />
+        <div className="sm:col-span-2">
+          <Campo
+            etiqueta="Nombre (opcional)"
+            value={datos.nombre}
+            onChange={cambiar('nombre')}
+            error={err('nombre')}
+            maxLength={160}
+            placeholder={nombreSugerido(convocatoria ? null : cursoElegido, datos.fecha_inicio) || undefined}
+            ayuda="Si lo dejas vacío se usa el del curso."
+          />
+          {!convocatoria && datos.nombre === '' && cursoElegido && FECHA.test(datos.fecha_inicio) ? (
+            <button
+              type="button"
+              onClick={() => setDatos((actuales) => ({ ...actuales, nombre: nombreSugerido(cursoElegido, actuales.fecha_inicio) }))}
+              className="mt-1 text-xs font-semibold text-academico-700 hover:underline"
+            >
+              Usar «{nombreSugerido(cursoElegido, datos.fecha_inicio)}»
+            </button>
+          ) : null}
+        </div>
+        <CampoSeleccion
+          etiqueta="Modalidad"
+          value={datos.modalidad}
+          onChange={cambiar('modalidad')}
+          error={err('modalidad')}
+          // Una edición antigua puede conservar su modalidad histórica; las nuevas solo son presenciales o virtuales.
+          opciones={convocatoria && !(convocatoria.modalidad in MODALIDADES_NUEVAS)
+            ? { ...MODALIDADES_NUEVAS, [convocatoria.modalidad]: ETIQUETAS.modalidad[convocatoria.modalidad as keyof typeof ETIQUETAS.modalidad] ?? convocatoria.modalidad }
+            : MODALIDADES_NUEVAS}
+        />
+        <Campo etiqueta="Cupos máximos" type="number" inputMode="numeric" min="1" max={String(MAX_CUPOS_EDICION)} step="1" value={datos.cupos_maximos} onChange={cambiar('cupos_maximos')} error={err('cupos_maximos')} ayuda={`Entre 1 y ${MAX_CUPOS_EDICION}.`} required />
+        <Campo etiqueta="Inicio" type="date" min="2020-01-01" max="2035-12-31" value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} error={err('fecha_inicio')} required />
+        <Campo etiqueta="Fin" type="date" min={datos.fecha_inicio || '2020-01-01'} max="2035-12-31" value={datos.fecha_fin} onChange={cambiar('fecha_fin')} error={errorFechas ?? err('fecha_fin')} required />
       </div>
       <div className="pie-acciones">
         <Boton variante="secundario" onClick={onCancelar} disabled={guardando}>Cancelar</Boton>
@@ -158,7 +234,7 @@ export function BotonNuevaConvocatoria({ cursoInicial }: { cursoInicial?: CursoO
   return (
     <>
       <Boton icono={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>Nueva edición</Boton>
-      <Dialogo abierto={abierto} lado="derecha" titulo="Registrar edición" descripcion="Una edición de un curso con sus fechas, cupos y horario." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
+      <Dialogo abierto={abierto} lado="centro" ancho="xl" titulo="Registrar edición" descripcion="Una edición de un curso con sus fechas, cupos y horario." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
         <FormularioConvocatoria
           cursoInicial={cursoInicial}
           onOcupado={setOcupado}
@@ -187,10 +263,9 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
   const puedeEditar = usePuede('convocatorias.editar');
   const puedeCrear = usePuede('convocatorias.crear');
   const puedeCerrar = usePuede('convocatorias.cerrar');
-  const puedeMatriculas = usePuede('matriculas.ver');
   const router = useRouter();
   const { mostrar } = useAvisos();
-  const { ejecutar, descargar } = useOperacionPanel();
+  const { ejecutar } = useOperacionPanel();
   const [editando, setEditando] = useState(false);
   const [duplicando, setDuplicando] = useState(false);
   const [sigNombre, setSigNombre] = useState(convocatoria.nombre_propio ?? '');
@@ -199,7 +274,6 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
   const [sigCupos, setSigCupos] = useState(String(convocatoria.cupos.maximos));
   const [sigAbrir, setSigAbrir] = useState(true);
   const [ocupado, setOcupado] = useState(false);
-  const [descargandoPdf, setDescargandoPdf] = useState(false);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [confirmar, setConfirmar] = useState<'cerrada' | 'cancelada' | null>(null);
 
@@ -249,6 +323,9 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
             setError(null);
             setSigNombre(convocatoria.nombre_propio ?? '');
             setSigCupos(String(convocatoria.cupos.maximos));
+            const propuestas = fechasSiguiente(convocatoria.fecha_inicio, convocatoria.fecha_fin);
+            setSigInicio(propuestas.inicio);
+            setSigFin(propuestas.fin);
             setDuplicando(true);
           }}
         >
@@ -266,25 +343,9 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
       >
         Copiar cronograma
       </Boton>
-      {puedeMatriculas ? (
-        <Boton
-          variante="fantasma"
-          icono={<FileText className="h-4 w-4" aria-hidden="true" />}
-          cargando={descargandoPdf}
-          onClick={async () => {
-            if (descargandoPdf) return;
-            setDescargandoPdf(true);
-            const r = await descargar(`academico/convocatorias/${convocatoria.identificador}/lista-aula/pdf`);
-            setDescargandoPdf(false);
-            mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Lista imprimible de aula descargada.' : r.error.message);
-          }}
-        >
-          Lista aula PDF
-        </Boton>
-      ) : null}
       {error && !editando && !duplicando && confirmar === null ? <p role="alert" className="basis-full text-sm text-estado-error">{error.message}</p> : null}
 
-      <Dialogo abierto={editando} lado="derecha" titulo="Editar edición" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+      <Dialogo abierto={editando} lado="centro" ancho="xl" titulo="Editar edición" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
         <FormularioConvocatoria
           convocatoria={convocatoria}
           onOcupado={setOcupado}
@@ -333,12 +394,27 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
           className="space-y-4"
         >
           {error ? <Alerta tipo="error">{error.message}</Alerta> : null}
-          <Campo etiqueta="Nombre de la nueva edición (opcional)" value={sigNombre} onChange={(e) => setSigNombre(e.target.value)} maxLength={120} error={errorDeCampo(error, 'nombre')} />
+          <Campo etiqueta="Nombre de la nueva edición (opcional)" value={sigNombre} onChange={(e) => setSigNombre(e.target.value)} maxLength={160} error={errorDeCampo(error, 'nombre')} />
+          <p className="text-xs text-panel-muted">Fechas propuestas: una semana después del fin de esta edición, con la misma duración. Puedes cambiarlas.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Campo etiqueta="Fecha de inicio" type="date" required value={sigInicio} onChange={(e) => setSigInicio(e.target.value)} error={errorDeCampo(error, 'fecha_inicio')} />
-            <Campo etiqueta="Fecha de fin" type="date" required value={sigFin} onChange={(e) => setSigFin(e.target.value)} error={errorDeCampo(error, 'fecha_fin')} />
+            <Campo
+              etiqueta="Fecha de inicio"
+              type="date"
+              required
+              min="2020-01-01"
+              max="2035-12-31"
+              value={sigInicio}
+              onChange={(e) => {
+                const nuevo = e.target.value;
+                // Al mover el inicio, el fin se desplaza para conservar la duración de la edición original.
+                if (/^\d{4}-\d{2}-\d{2}$/.test(nuevo)) setSigFin(sumarDias(nuevo, Math.max(0, diasEntre(convocatoria.fecha_inicio, convocatoria.fecha_fin))));
+                setSigInicio(nuevo);
+              }}
+              error={errorDeCampo(error, 'fecha_inicio')}
+            />
+            <Campo etiqueta="Fecha de fin" type="date" required min={sigInicio || '2020-01-01'} max="2035-12-31" value={sigFin} onChange={(e) => setSigFin(e.target.value)} error={errorDeCampo(error, 'fecha_fin')} />
           </div>
-          <Campo etiqueta="Cupos máximos" type="number" min={1} max={10000} value={sigCupos} onChange={(e) => setSigCupos(e.target.value)} error={errorDeCampo(error, 'cupos_maximos')} />
+          <Campo etiqueta="Cupos máximos" type="number" min={1} max={MAX_CUPOS_EDICION} value={sigCupos} onChange={(e) => setSigCupos(e.target.value)} ayuda={`Entre 1 y ${MAX_CUPOS_EDICION}.`} error={errorDeCampo(error, 'cupos_maximos')} />
           <label className="flex items-center gap-2 text-sm text-panel-text">
             <input type="checkbox" checked={sigAbrir} onChange={(e) => setSigAbrir(e.target.checked)} className="h-4 w-4 rounded border-panel-border" />
             Abrir inmediatamente para matrículas
@@ -416,7 +492,7 @@ export function EditorHorarios({ convocatoria, editable }: { convocatoria: Convo
       )}
       {puede ? <Boton variante="secundario" icono={<CalendarClock className="h-4 w-4" aria-hidden="true" />} onClick={abrir}>Editar horario</Boton> : null}
 
-      <Dialogo abierto={editando} lado="derecha" titulo="Editar horario" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+      <Dialogo abierto={editando} lado="centro" ancho="xl" titulo="Editar horario" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
         <form onSubmit={(evento) => void guardar(evento)} noValidate className="space-y-4">
           {error && error.code !== 'validacion' ? <Alerta tipo="error">{error.message}</Alerta> : null}
           {error?.code === 'validacion' ? <Alerta tipo="error">{Object.values(error.errors ?? {})[0]?.[0] ?? 'Revisa los bloques marcados.'}</Alerta> : null}

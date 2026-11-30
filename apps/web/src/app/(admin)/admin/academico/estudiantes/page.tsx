@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Eye, UserPlus } from 'lucide-react';
 import { Suspense } from 'react';
 import { BotonNuevoEstudiante } from '@/components/academico/acciones-estudiante';
+import { BotonImportarEstudiantes } from '@/components/academico/importar-estudiantes';
 import { BotonCopiarDato, CeldaCorreo, CeldaTelefono, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { Casilla } from '@/components/shared/ui/casilla';
@@ -30,7 +31,12 @@ export default function EstudiantesPage({ searchParams }: { searchParams: Promis
         titulo="Estudiantes"
         descripcion="Registro de estudiantes, sus datos de contacto y su estado."
         migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Estudiantes' }]}
-        acciones={<BotonNuevoEstudiante />}
+        acciones={
+          <div className="flex flex-wrap gap-2">
+            <BotonImportarEstudiantes />
+            <BotonNuevoEstudiante />
+          </div>
+        }
       />
       <Suspense fallback={<EsqueletoListado etiqueta="Cargando estudiantes" />}>
         <ListadoEstudiantes searchParams={searchParams} />
@@ -67,7 +73,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
           opciones={{ apellidos: 'Apellidos (A–Z)', '-apellidos': 'Apellidos (Z–A)', dni: 'DNI', '-creado': 'Más recientes' }}
         />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
-        <Casilla compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Desactivados" className="pb-0.5" />
+        <Casilla compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Eliminados" className="pb-0.5" />
       </FiltrosListado>
 
       <div className="flex justify-end">
@@ -88,7 +94,17 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
       ) : (
         <Tabla accionesFijas
           titulo={`Estudiantes (${meta.total})`}
-          columnas={['Estudiante', 'DNI', { texto: 'Contacto' }, 'Registrado', 'Estado', { texto: 'Acciones', oculta: true, derecha: true }]}
+          columnas={[
+            { texto: 'Estudiante', orden: 'apellidos' },
+            { texto: 'DNI', orden: 'dni' },
+            { texto: 'Contacto' },
+            { texto: 'Registrado', orden: 'creado' },
+            'Estado',
+            { texto: 'Acciones', oculta: true, derecha: true },
+          ]}
+          ordenActual={meta.orden}
+          rutaOrden={RUTA}
+          parametrosOrden={actuales}
           pie={<Paginacion meta={meta} ruta={RUTA} parametros={actuales} />}
         >
           {estudiantes.map((estudiante) => {
@@ -116,7 +132,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
                     <Insignia color={colorEstado(estudiante.estado)}>{etiqueta('estadoEstudiante', estudiante.estado)}</Insignia>
-                    {estudiante.eliminado ? <Insignia color="rojo">Desactivado</Insignia> : null}
+                    {estudiante.eliminado ? <Insignia color="rojo">Eliminado</Insignia> : null}
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right">

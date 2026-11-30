@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { BotonNuevoCurso, MenuFilaCurso } from '@/components/academico/acciones-curso';
+import { ContenidoFichaCurso, EsqueletoFichaCurso } from '@/components/academico/ficha-curso/contenido';
+import { ModalFichaCurso } from '@/components/academico/ficha-curso/modal';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Casilla } from '@/components/shared/ui/casilla';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
@@ -11,12 +13,13 @@ import { Paginacion, type MetaListado } from '@/components/shared/ui/paginacion'
 import { EsqueletoListado, Tabla } from '@/components/shared/ui/tabla';
 import type { CursoResumen } from '@/features/academico/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
+import { rutaFichaCurso } from '@/lib/panel/ficha-curso';
 import { ETIQUETAS, etiqueta, moneda, numero } from '@/lib/panel/formato';
 
 export const metadata = { title: 'Cursos · Gestión académica' };
 
 const RUTA = '/admin/academico/cursos';
-const PARAMETROS = ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort', 'per_page', 'page'] as const;
+const PARAMETROS = ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort', 'per_page', 'page'] as const;
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -32,7 +35,31 @@ export default function CursosPage({ searchParams }: { searchParams: Promise<Par
       <Suspense fallback={<EsqueletoListado etiqueta="Cargando cursos" />}>
         <ListadoCursos searchParams={searchParams} />
       </Suspense>
+      <Suspense fallback={null}>
+        <FichaDeLaDireccion searchParams={searchParams} />
+      </Suspense>
     </>
+  );
+}
+
+/** El modal de la ficha, abierto por `?ver=<id>`. Va aparte del listado: abrirlo no cambia lo que se ve detrás. */
+async function FichaDeLaDireccion({ searchParams }: { searchParams: Promise<Parametros> }) {
+  const parametros = await searchParams;
+  const ver = parametro(parametros, 'ver').slice(0, 20);
+  const pestana = parametro(parametros, 'pestana');
+  const preparar = parametro(parametros, 'preparar') === '1';
+  const volverA = ver === ''
+    ? RUTA
+    : rutaFichaCurso(ver, consulta(parametros, PARAMETROS), { pestana: pestana === 'publicacion' ? 'publicacion' : undefined, preparar });
+
+  return (
+    <ModalFichaCurso ver={ver === '' ? null : ver}>
+      {ver === '' ? null : (
+        <Suspense key={ver} fallback={<EsqueletoFichaCurso />}>
+          <ContenidoFichaCurso id={ver} volverA={volverA} pestanaInicial={pestana === 'publicacion' ? 'publicacion' : undefined} prepararFicha={preparar} />
+        </Suspense>
+      )}
+    </ModalFichaCurso>
   );
 }
 
@@ -85,6 +112,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
         />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
         <Casilla compacta name="con_cupos" value="1" defaultChecked={parametro(parametros, 'con_cupos') === '1'} etiqueta="Con cupos" className="pb-0.5" />
+        <Casilla compacta name="ficha_desactualizada" value="1" defaultChecked={parametro(parametros, 'ficha_desactualizada') === '1'} etiqueta="Ficha desactualizada" className="pb-0.5" />
         <Casilla compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Archivados" className="pb-0.5" />
       </FiltrosListado>
 
@@ -92,7 +120,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
         <BotonExportarListado
           ruta="academico/cursos/exportar"
           rutaPdf="academico/cursos/pdf"
-          filtros={consulta(parametros, ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'])}
+          filtros={consulta(parametros, ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort'])}
           permiso="cursos.ver"
         />
       </div>
@@ -128,7 +156,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
             return (
               <tr key={curso.id} className="hover:bg-academico-50/50">
                 <td className="px-4 py-3">
-                  <Link href={`${RUTA}/${curso.id}`} className="font-semibold text-panel-text hover:text-academico-800 hover:underline">
+                  <Link href={rutaFichaCurso(curso.id, cadena)} scroll={false} className="font-semibold text-panel-text hover:text-academico-800 hover:underline">
                     {curso.nombre}
                   </Link>
                   <p className="text-xs text-panel-muted">{curso.codigo}</p>
@@ -148,9 +176,16 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <Insignia color={curso.publicado ? 'verde' : 'gris'}>
-                    {curso.publicado ? 'Publicado' : 'Privado'}
-                  </Insignia>
+                  <div className="flex flex-wrap gap-1">
+                    <Insignia color={curso.publicado ? 'verde' : 'gris'}>
+                      {curso.publicado ? 'Publicado' : 'Privado'}
+                    </Insignia>
+                    {curso.ficha_desactualizada ? (
+                      <Link href={rutaFichaCurso(curso.id, cadena, { pestana: 'publicacion' })} scroll={false} title="La ficha pública no coincide con el curso o no tiene ediciones abiertas">
+                        <Insignia color="ambar">Ficha desactualizada</Insignia>
+                      </Link>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
@@ -159,7 +194,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <MenuFilaCurso curso={curso} />
+                  <MenuFilaCurso curso={curso} href={rutaFichaCurso(curso.id, cadena)} />
                 </td>
               </tr>
             );

@@ -113,7 +113,7 @@
                     <td class="text-center">{{ $matricula->fecha_matricula?->format('d/m/Y') ?? '—' }}</td>
                     <td class="text-center {{ $stClass }}">{{ ucfirst((string) $matricula->estado) }}</td>
                     <td class="text-right font-semibold">
-                        {{ $matricula->monto_pagado !== null ? \App\Support\ConfiguracionSistema::monto($matricula->monto_pagado) : '—' }}
+                        {{ ($mostrarMontos ?? false) && $matricula->monto_pagado !== null ? \App\Support\ConfiguracionSistema::monto($matricula->monto_pagado) : '—' }}
                     </td>
                 </tr>
             @empty
@@ -126,7 +126,7 @@
             <tfoot>
                 <tr>
                     <td colspan="4" class="text-right">SUBTOTAL DEL LOTE ({{ $matriculas->count() }} registros)</td>
-                    <td class="text-right">{{ \App\Support\ConfiguracionSistema::monto($subtotalLote ?? 0) }}</td>
+                    <td class="text-right">{{ ($mostrarMontos ?? false) ? \App\Support\ConfiguracionSistema::monto($subtotalLote ?? 0) : '—' }}</td>
                 </tr>
             </tfoot>
         @endif

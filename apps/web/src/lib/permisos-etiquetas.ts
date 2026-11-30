@@ -60,6 +60,9 @@ const ESPECIALES: Record<string, string> = {
   'auditoria.ver': 'Ver el historial de actividad',
   'auditoria.exportar': 'Descargar el historial de actividad',
   'matriculas.eliminar': 'Eliminar matrículas',
+  'matriculas.exportar': 'Exportar el Excel de todas las matrículas',
+  'matriculas.exportar-listas': 'Descargar listas de alumnos e historial del estudiante',
+  'estudiantes.importar': 'Importar estudiantes desde Excel',
 };
 
 const legible = (texto: string) => {

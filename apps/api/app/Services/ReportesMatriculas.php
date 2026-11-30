@@ -59,6 +59,7 @@ final class ReportesMatriculas
         if (isset($filtros['curso_id'])) {
             $query->where('curso_id', $filtros['curso_id']);
         }
+        $this->porPeriodoYEdicion($query, $filtros);
         if (isset($filtros['busqueda'])) {
             $busqueda = Entrada::texto($filtros['busqueda']);
             $query->where(function (Builder $query) use ($busqueda): void {
@@ -73,6 +74,25 @@ final class ReportesMatriculas
         }
 
         return $query;
+    }
+
+    /**
+     * Rango de fecha de matrícula (columna `date`, sin zona) y edición.
+     *
+     * @param  Builder<Matricula>  $query
+     * @param  array<string, mixed>  $filtros
+     */
+    private function porPeriodoYEdicion(Builder $query, array $filtros): void
+    {
+        if (isset($filtros['desde'])) {
+            $query->whereDate('fecha_matricula', '>=', Entrada::texto($filtros['desde']));
+        }
+        if (isset($filtros['hasta'])) {
+            $query->whereDate('fecha_matricula', '<=', Entrada::texto($filtros['hasta']));
+        }
+        if (isset($filtros['convocatoria'])) {
+            $query->whereHas('convocatoria', fn (Builder $c) => $c->where('identificador', $filtros['convocatoria']));
+        }
     }
 
     /**
@@ -165,7 +185,7 @@ final class ReportesMatriculas
     /**
      * Resumen acotado de los filtros usados en la exportación (el texto libre de búsqueda no se guarda).
      *
-     * @return array{estado: string|null, curso_id: int|null, eliminados: bool, con_busqueda: bool, lote?: int}
+     * @return array{estado: string|null, curso_id: int|null, eliminados: bool, con_busqueda: bool, lote?: int, desde?: string, hasta?: string, convocatoria?: string}
      */
     public function filtrosAuditados(ReportMatriculasRequest $request, ?int $lote = null): array
     {
@@ -180,29 +200,63 @@ final class ReportesMatriculas
         if ($lote !== null) {
             $resumen['lote'] = $lote;
         }
+        foreach (['desde', 'hasta', 'convocatoria'] as $campo) {
+            if (isset($filtros[$campo])) {
+                $resumen[$campo] = Entrada::texto($filtros[$campo]);
+            }
+        }
 
         return $resumen;
     }
 
+    /** Confirmado neto (pagos menos reversos) de cada obligación, como subconsulta correlacionada. */
+    private const SQL_CONFIRMADO = "(SELECT COALESCE(SUM(CASE WHEN t.tipo = 'pago' THEN t.monto ELSE -t.monto END), 0) FROM transacciones_pago t"
+        ." WHERE t.obligacion_pago_id = obligaciones_pago.id AND t.estado = 'confirmada')";
+
     /**
-     * Reporte de cobranza (obligaciones, cobrado neto y saldo pendiente).
+     * Reporte de cobranza completo (obligaciones, cobrado neto y saldo pendiente), para las exportaciones.
      *
      * @return array{rows: list<FilaCobranza>, resumen: ResumenCobranza}
      */
     public function cobranza(ReportMatriculasRequest $request): array
     {
+        $consulta = $this->consultaCobranza($request);
+        $filas = [];
+        (clone $consulta)->with($this->relacionesCobranza())->chunk(200, function ($lote) use (&$filas): void {
+            foreach ($lote as $obligacion) {
+                $filas[] = $this->filaCobranza($obligacion);
+            }
+        });
+
+        return ['rows' => $filas, 'resumen' => $this->resumenCobranza($consulta)];
+    }
+
+    /**
+     * Un lote del reporte de cobranza, paginado y totalizado en la base.
+     *
+     * @return array{rows: list<FilaCobranza>, resumen: ResumenCobranza}
+     */
+    public function loteCobranza(ReportMatriculasRequest $request, int $pagina): array
+    {
+        $consulta = $this->consultaCobranza($request);
+
+        return [
+            'rows' => array_values((clone $consulta)->with($this->relacionesCobranza())->forPage($pagina, self::TAMANO_LOTE)->get()
+                ->map(fn (ObligacionPago $o): array => $this->filaCobranza($o))->all()),
+            'resumen' => $this->resumenCobranza($consulta),
+        ];
+    }
+
+    /** @return Builder<ObligacionPago> */
+    private function consultaCobranza(ReportMatriculasRequest $request): Builder
+    {
         $filtros = $request->filters();
         $query = ObligacionPago::query()
-            ->with([
-                'matricula.estudiante:id,dni,nombres,apellidos',
-                'matricula.curso:id,codigo,nombre',
-                'matricula.convocatoria:id,codigo,nombre',
-                'transacciones',
-            ])
             ->whereHas('matricula', function (Builder $m) use ($filtros): void {
                 if (isset($filtros['curso_id'])) {
                     $m->where('curso_id', Entrada::entero($filtros['curso_id']));
                 }
+                $this->porPeriodoYEdicion($m, $filtros);
             });
 
         if (isset($filtros['busqueda'])) {
@@ -217,67 +271,76 @@ final class ReportesMatriculas
             });
         }
 
-        $query->orderByDesc('id');
+        $estado = isset($filtros['estado']) ? Entrada::texto($filtros['estado']) : '';
+        $query->where('estado', $estado === 'anulada' ? 'anulada' : 'vigente');
 
-        if (($filtros['estado'] ?? null) === 'anulada') {
-            $query->where('estado', 'anulada');
-        } else {
-            $query->where('estado', 'vigente');
-        }
+        // Se comparan céntimos redondeados para que SQLite (coma flotante) y PostgreSQL (numeric) coincidan.
+        $confirmado = 'ROUND('.self::SQL_CONFIRMADO.' * 100)';
+        $total = 'ROUND(monto_total * 100)';
+        match ($estado) {
+            'pagada' => $query->whereRaw("{$confirmado} >= {$total}"),
+            'parcial' => $query->whereRaw("{$confirmado} < {$total}")->whereRaw("{$confirmado} > 0"),
+            'pendiente' => $query->whereRaw("{$confirmado} < {$total}")->whereRaw("{$confirmado} <= 0"),
+            default => $query,
+        };
 
-        $pagos = app(GestionPagos::class);
-        $estadoFiltro = isset($filtros['estado']) ? Entrada::texto($filtros['estado']) : '';
-        $filas = [];
-        $totalFacturado = 0;
-        $totalCobrado = 0;
-        $totalSaldo = 0;
+        return $query->orderByDesc('id');
+    }
 
-        $query->chunkById(200, function ($lote) use ($pagos, $estadoFiltro, &$filas, &$totalFacturado, &$totalCobrado, &$totalSaldo): void {
-            foreach ($lote as $ob) {
-                $saldos = $pagos->saldos($ob);
-                $saldoContable = max(0, $saldos['total'] - $saldos['confirmado']);
-                $estadoCobro = match (true) {
-                    $ob->estado === 'anulada' => 'anulada',
-                    $saldos['confirmado'] >= $saldos['total'] => 'pagada',
-                    $saldos['confirmado'] > 0 => 'parcial',
-                    default => 'pendiente',
-                };
-                if (in_array($estadoFiltro, ['pendiente', 'parcial', 'pagada'], true) && $estadoCobro !== $estadoFiltro) {
-                    continue;
-                }
-                $mat = $ob->matricula;
-                $est = $mat?->estudiante;
-                $curso = $mat?->curso;
-                $conv = $mat?->convocatoria;
+    /** @return list<string> */
+    private function relacionesCobranza(): array
+    {
+        return ['matricula.estudiante:id,dni,nombres,apellidos', 'matricula.curso:id,codigo,nombre', 'matricula.convocatoria:id,codigo,nombre', 'transacciones'];
+    }
 
-                $totalFacturado += $saldos['total'];
-                $totalCobrado += $saldos['confirmado'];
-                $totalSaldo += $saldoContable;
-
-                $filas[] = [
-                    'id' => $ob->matricula_id,
-                    'obligacion' => $ob->identificador,
-                    'estudiante' => $est ? trim($est->nombres.' '.$est->apellidos) : null,
-                    'dni' => $est?->dni,
-                    'curso' => $curso ? ['codigo' => $curso->codigo, 'nombre' => $curso->nombre] : null,
-                    'edicion' => $conv?->codigo,
-                    'concepto' => $ob->concepto,
-                    'total' => GestionPagos::formato($saldos['total']),
-                    'pagado' => GestionPagos::formato($saldos['confirmado']),
-                    'saldo' => GestionPagos::formato($saldoContable),
-                    'estado' => $estadoCobro,
-                ];
-            }
-        });
+    /** @return FilaCobranza */
+    private function filaCobranza(ObligacionPago $ob): array
+    {
+        $saldos = app(GestionPagos::class)->saldos($ob);
+        $mat = $ob->matricula;
+        $est = $mat?->estudiante;
+        $curso = $mat?->curso;
 
         return [
-            'rows' => $filas,
-            'resumen' => [
-                'obligaciones' => count($filas),
-                'total_facturado' => GestionPagos::formato($totalFacturado),
-                'cobrado' => GestionPagos::formato($totalCobrado),
-                'saldo_pendiente' => GestionPagos::formato($totalSaldo),
-            ],
+            'id' => $ob->matricula_id,
+            'obligacion' => $ob->identificador,
+            'estudiante' => $est ? trim($est->nombres.' '.$est->apellidos) : null,
+            'dni' => $est?->dni,
+            'curso' => $curso ? ['codigo' => $curso->codigo, 'nombre' => $curso->nombre] : null,
+            'edicion' => $mat?->convocatoria?->codigo,
+            'concepto' => $ob->concepto,
+            'total' => GestionPagos::formato($saldos['total']),
+            'pagado' => GestionPagos::formato($saldos['confirmado']),
+            'saldo' => GestionPagos::formato(max(0, $saldos['total'] - $saldos['confirmado'])),
+            'estado' => match (true) {
+                $ob->estado === 'anulada' => 'anulada',
+                $saldos['confirmado'] >= $saldos['total'] => 'pagada',
+                $saldos['confirmado'] > 0 => 'parcial',
+                default => 'pendiente',
+            },
+        ];
+    }
+
+    /**
+     * Totales en céntimos calculados por la base sobre la misma consulta filtrada.
+     *
+     * @param  Builder<ObligacionPago>  $consulta
+     * @return ResumenCobranza
+     */
+    private function resumenCobranza(Builder $consulta): array
+    {
+        $porFila = (clone $consulta)->reorder()->toBase()->select([])
+            ->selectRaw('ROUND(monto_total * 100) as total, ROUND('.self::SQL_CONFIRMADO.' * 100) as confirmado');
+        $totales = DB::query()->fromSub($porFila, 'f')
+            ->selectRaw('COUNT(*) as obligaciones, COALESCE(SUM(total), 0) as facturado, COALESCE(SUM(confirmado), 0) as cobrado, '
+                .'COALESCE(SUM(CASE WHEN total > confirmado THEN total - confirmado ELSE 0 END), 0) as saldo')
+            ->first();
+
+        return [
+            'obligaciones' => Entrada::entero($totales?->obligaciones),
+            'total_facturado' => GestionPagos::formato((int) round(Entrada::decimal($totales?->facturado))),
+            'cobrado' => GestionPagos::formato((int) round(Entrada::decimal($totales?->cobrado))),
+            'saldo_pendiente' => GestionPagos::formato((int) round(Entrada::decimal($totales?->saldo))),
         ];
     }
 

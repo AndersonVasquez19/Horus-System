@@ -29,7 +29,7 @@ export function BotonNuevoEstudiante() {
       <Boton icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
         Nuevo estudiante
       </Boton>
-      <Dialogo abierto={abierto} lado="derecha" titulo="Registrar estudiante" descripcion="Los campos opcionales pueden completarse después." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
+      <Dialogo abierto={abierto} lado="centro" ancho="xl" titulo="Registrar estudiante" descripcion="Los campos opcionales pueden completarse después." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
         <FormularioEstudiante
           onOcupado={setOcupado}
           onCancelar={() => setAbierto(false)}
@@ -54,7 +54,8 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
   const puedeEditar = usePuede('estudiantes.editar');
   const puedeEliminar = usePuede('estudiantes.eliminar');
   const puedeRestaurar = usePuede('estudiantes.restaurar');
-  const puedeMatriculas = usePuede('matriculas.ver');
+  const puedeVerMatriculas = usePuede('matriculas.ver');
+  const puedeExportarListas = usePuede('matriculas.exportar-listas');
   const [editando, setEditando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [descargandoPdf, setDescargandoPdf] = useState(false);
@@ -86,7 +87,7 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
 
   return (
     <>
-      {puedeMatriculas ? (
+      {puedeVerMatriculas && puedeExportarListas ? (
         <Boton
           variante="fantasma"
           icono={<FileText className="h-4 w-4" aria-hidden="true" />}
@@ -127,13 +128,13 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
           ) : null}
           {puedeEliminar ? (
             <Boton variante="secundario" icono={<UserMinus className="h-4 w-4" aria-hidden="true" />} onClick={() => setConfirmacion('desactivar')}>
-              Desactivar
+              Eliminar
             </Boton>
           ) : null}
         </>
       )}
 
-      <Dialogo abierto={editando} lado="derecha" titulo="Editar estudiante" descripcion={`${estudiante.nombres} ${estudiante.apellidos}`} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+      <Dialogo abierto={editando} lado="centro" ancho="xl" titulo="Editar estudiante" descripcion={`${estudiante.nombres} ${estudiante.apellidos}`} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
         <FormularioEstudiante
           estudiante={estudiante}
           onOcupado={setOcupado}
@@ -148,7 +149,7 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
 
       <DialogoConfirmacion
         abierto={confirmacion !== null}
-        titulo={confirmacion === 'restaurar' ? '¿Restaurar al estudiante?' : '¿Desactivar al estudiante?'}
+        titulo={confirmacion === 'restaurar' ? '¿Restaurar al estudiante?' : '¿Eliminar al estudiante?'}
         texto={
           confirmacion === 'restaurar' ? (
             <p>Volverá a aparecer en los listados y podrá matricularse si su estado es «Activo».</p>
@@ -159,7 +160,7 @@ export function AccionesEstudiante({ estudiante }: { estudiante: EstudianteDetal
             </p>
           )
         }
-        confirmar={confirmacion === 'restaurar' ? 'Restaurar' : 'Desactivar'}
+        confirmar={confirmacion === 'restaurar' ? 'Restaurar' : 'Eliminar'}
         peligro={confirmacion === 'desactivar'}
         cargando={ocupado}
         error={error}

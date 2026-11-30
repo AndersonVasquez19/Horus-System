@@ -28,9 +28,9 @@ final class MatriculasExcelExport
     public const CABECERAS = ['DNI', 'Estudiante', 'Curso', 'Edición', 'Fecha', 'Estado', 'Monto pagado'];
 
     /** @param Builder<Matricula> $query */
-    public function write(Builder $query, string $file, string $subtitulo = ''): void
+    public function write(Builder $query, string $file, string $subtitulo = '', bool $mostrarMontos = true): void
     {
-        $this->writeRows($this->rows($query), $file, $subtitulo);
+        $this->writeRows($this->rows($query, $mostrarMontos), $file, $subtitulo, $mostrarMontos);
     }
 
     /**
@@ -39,7 +39,7 @@ final class MatriculasExcelExport
      * @param  Builder<Matricula>  $query
      * @return Generator<int, list<string|int|float|null>>
      */
-    private function rows(Builder $query): Generator
+    private function rows(Builder $query, bool $mostrarMontos): Generator
     {
         $connection = $query->getConnection();
         $level = $connection->transactionLevel();
@@ -70,7 +70,7 @@ final class MatriculasExcelExport
                 }
                 $models = $batch->limit(500)->get();
                 foreach ($models as $matricula) {
-                    yield $this->row($matricula);
+                    yield $this->row($matricula, $mostrarMontos);
                 }
                 $fullBatch = $models->count() === 500;
                 $last = $models->last();
@@ -86,7 +86,7 @@ final class MatriculasExcelExport
     }
 
     /** @return list<string|int|float|null> */
-    private function row(Matricula $matricula): array
+    private function row(Matricula $matricula, bool $mostrarMontos): array
     {
         // Relaciones ya precargadas; no iniciar consultas implícitas desde el escritor.
         $estudiante = $matricula->relationLoaded('estudiante') ? $matricula->getRelation('estudiante') : null;
@@ -100,12 +100,12 @@ final class MatriculasExcelExport
             $convocatoria instanceof Convocatoria ? $convocatoria->codigo : '—',
             $matricula->fecha_matricula->format('d/m/Y'),
             ucfirst((string) $matricula->estado),
-            Entrada::decimal($matricula->monto_pagado),
+            $mostrarMontos ? Entrada::decimal($matricula->monto_pagado) : '—',
         ];
     }
 
     /** @param iterable<list<string|int|float|null>> $rows */
-    public function writeRows(iterable $rows, string $file, string $subtitulo = ''): void
+    public function writeRows(iterable $rows, string $file, string $subtitulo = '', bool $mostrarMontos = true): void
     {
         $previousCache = Settings::getCache();
         $cache = new SpreadsheetCellCache;
@@ -149,7 +149,7 @@ final class MatriculasExcelExport
 
             EstiloExcelHorus::escribirKpis($sheet, count(self::CABECERAS), [
                 'Matrículas' => (string) $totalRegistros,
-                'Total pagado' => ConfiguracionSistema::monto($totalMonto),
+                ...($mostrarMontos ? ['Total pagado' => ConfiguracionSistema::monto($totalMonto)] : []),
             ]);
 
             EstiloExcelHorus::finalizarHoja(
@@ -161,7 +161,7 @@ final class MatriculasExcelExport
                 columnasMoneda: [6],
                 indiceColumnaEstado: 5,
                 estadosPorFila: $estadosPorFila,
-                incluirFilaTotales: true,
+                incluirFilaTotales: $mostrarMontos,
             );
 
             // El escritor aún retiene índices, cadenas únicas y XML: no es memoria constante.

@@ -39,6 +39,14 @@ if (config('respaldo.programado') === true) {
         ->withoutOverlapping(60);
 }
 
+// Estados automáticos de ediciones por fecha. Apagado por defecto: solo se programa con EDICIONES_ESTADOS_AUTO_ENABLED=true.
+if (config('academico.ediciones_estados_auto.activo') === true) {
+    Schedule::command('horus:ediciones-estados')
+        ->dailyAt('00:15')
+        ->timezone('America/Lima')
+        ->withoutOverlapping(30);
+}
+
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');

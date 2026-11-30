@@ -23,12 +23,15 @@ use Illuminate\Validation\ValidationException;
  *  - Una matrícula anulada o eliminada no puede recibir certificado.
  *  - A lo sumo un certificado en estado `emitido` por matrícula (se bloquea la matrícula con `lockForUpdate`).
  *  - Código secuencial único `HORUS-AAAA-NNNN` tomado de `secuencias_codigo` dentro de la misma transacción.
- *  - La elegibilidad (deuda y, si se configura, edición cerrada) sale de {@see ElegibilidadCertificado}: ante un
+ *  - La elegibilidad (edición válida, cobro saldado y, si se configura, edición cerrada) sale de {@see ElegibilidadCertificado}: ante un
  *    bloqueo solo un administrador puede emitir indicando un `motivo_excepcion`.
  *  - La verificación pública jamás expone DNI, correo, teléfono ni nombre completo (solo iniciales abreviadas).
  */
 class GestionCertificados
 {
+    /** Tope de matrículas omitidas que el lote detalla en la respuesta (los contadores siempre son completos). */
+    private const MAX_DETALLE_OMITIDOS = 50;
+
     public function __construct(private readonly ElegibilidadCertificado $elegibilidad) {}
 
     public function emitirParaMatricula(Matricula $matricula, User $actor, ?string $motivoExcepcion = null): Certificado
@@ -39,7 +42,7 @@ class GestionCertificados
         $emitido = DB::transaction(function () use ($matricula, $actor, $motivo): Certificado {
             /** @var Matricula $bloqueada */
             $bloqueada = Matricula::query()
-                ->with(['estudiante', 'curso', 'convocatoria'])
+                ->with(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones'])
                 ->lockForUpdate()
                 ->findOrFail($matricula->id);
 
@@ -69,7 +72,7 @@ class GestionCertificados
                 'estudiante_id' => $bloqueada->estudiante_id,
                 'curso_id' => $bloqueada->curso_id,
                 'estado' => EstadoCertificado::Emitido,
-                'emitido_en' => HoraLocal::ahora(),
+                'emitido_en' => now(), // UTC, como toda columna con hora (HoraLocal solo es para mostrar)
                 'emitido_por' => $actor->id,
                 'motivo_excepcion' => $errores !== [] ? $motivo : null,
             ]);
@@ -100,14 +103,18 @@ class GestionCertificados
     /**
      * Emite en lote los certificados de todas las matrículas elegibles de una edición.
      *
-     * @return array{emitidos: int, ya_emitidos: int, omitidos: int, omitidos_por_deuda: int}
+     * Las obligaciones y sus transacciones se cargan de una vez para descartar a quien no cumple; la emisión de cada
+     * elegible vuelve a comprobarlo bajo bloqueo (el estado pudo cambiar).
+     *
+     * @return array{emitidos: int, ya_emitidos: int, omitidos: int, omitidos_por_deuda: int, omitidos_sin_cobro: int, detalle_omitidos: list<array{matricula_id: int, estudiante: string, motivo: string}>}
      */
     public function emitirLoteEdicion(Convocatoria $convocatoria, User $actor): array
     {
         $matriculas = Matricula::query()
-            ->with(['estudiante', 'curso', 'convocatoria'])
+            ->with(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones'])
             ->where('convocatoria_id', $convocatoria->id)
             ->where('estado', '!=', 'anulada')
+            ->orderBy('id')
             ->get();
 
         $emitidosIds = Certificado::query()
@@ -118,8 +125,7 @@ class GestionCertificados
 
         $emitidos = 0;
         $yaEmitidos = 0;
-        $omitidos = 0;
-        $porDeuda = 0;
+        $omitidas = [];
 
         foreach ($matriculas as $matricula) {
             if ($emitidosIds->has($matricula->id)) {
@@ -129,8 +135,7 @@ class GestionCertificados
 
             $bloqueos = $this->elegibilidad->bloqueos($matricula);
             if ($bloqueos !== []) {
-                $omitidos++;
-                $porDeuda += in_array('deuda', array_column($bloqueos, 'codigo'), true) ? 1 : 0;
+                $omitidas[] = $this->omitida($matricula, $bloqueos);
                 continue;
             }
 
@@ -141,21 +146,41 @@ class GestionCertificados
                 if ($e->getStatusCode() === 409) {
                     $yaEmitidos++;
                 } else {
-                    $omitidos++;
+                    $omitidas[] = $this->omitida($matricula, [], $e->getMessage());
                 }
             } catch (ValidationException $e) {
-                $omitidos++;
-                if (array_key_exists('deuda', $e->errors())) {
-                    $porDeuda++;
-                }
+                // Cambió entre la precarga y el bloqueo: el motivo se relee de la elegibilidad con datos frescos.
+                $matricula->unsetRelation('obligacionPago')->unsetRelation('convocatoria');
+                $omitidas[] = $this->omitida($matricula, $this->elegibilidad->bloqueos($matricula), $e->getMessage());
             }
         }
+
+        $conCodigo = fn (string $codigo): int => count(array_filter($omitidas, fn (array $o): bool => in_array($codigo, $o['codigos'], true)));
 
         return [
             'emitidos' => $emitidos,
             'ya_emitidos' => $yaEmitidos,
-            'omitidos' => $omitidos,
-            'omitidos_por_deuda' => $porDeuda,
+            'omitidos' => count($omitidas),
+            'omitidos_por_deuda' => $conCodigo('deuda'),
+            'omitidos_sin_cobro' => $conCodigo('sin_cobro'),
+            'detalle_omitidos' => array_map(
+                fn (array $o): array => ['matricula_id' => $o['matricula_id'], 'estudiante' => $o['estudiante'], 'motivo' => $o['motivo']],
+                array_slice($omitidas, 0, self::MAX_DETALLE_OMITIDOS),
+            ),
+        ];
+    }
+
+    /**
+     * @param  list<array{codigo: string, mensaje: string}>  $bloqueos
+     * @return array{matricula_id: int, estudiante: string, motivo: string, codigos: list<string>}
+     */
+    private function omitida(Matricula $matricula, array $bloqueos, string $porDefecto = ''): array
+    {
+        return [
+            'matricula_id' => $matricula->id,
+            'estudiante' => trim(($matricula->estudiante->nombres ?? '').' '.($matricula->estudiante->apellidos ?? '')),
+            'motivo' => $bloqueos === [] ? $porDefecto : implode(' ', array_column($bloqueos, 'mensaje')),
+            'codigos' => array_column($bloqueos, 'codigo'),
         ];
     }
 
@@ -173,7 +198,7 @@ class GestionCertificados
             abort_if($bloqueado->estado === EstadoCertificado::Anulado, 409, 'Este certificado ya fue anulado.');
 
             $bloqueado->estado = EstadoCertificado::Anulado;
-            $bloqueado->anulado_en = HoraLocal::ahora();
+            $bloqueado->anulado_en = now();
             $bloqueado->anulado_por = $actor->id;
             $bloqueado->motivo_anulacion = $motivoLimpio;
             $bloqueado->save();
@@ -216,7 +241,7 @@ class GestionCertificados
             'estado' => $certificado->estado->value,
             'codigo' => $certificado->codigo,
             'curso' => $certificado->curso?->nombre ?? 'Curso institucional',
-            'fecha_emision' => $certificado->emitido_en->format('Y-m-d'),
+            'fecha_emision' => HoraLocal::formato($certificado->emitido_en, 'Y-m-d'),
             'titular_abreviado' => $certificado->titularAbreviado(),
         ];
     }
@@ -228,7 +253,7 @@ class GestionCertificados
      */
     public function vistaPrevia(Matricula $matricula, User $actor): array
     {
-        $matricula->loadMissing(['convocatoria']);
+        $matricula->loadMissing(['convocatoria', 'obligacionPago.transacciones']);
         $bloqueos = $this->elegibilidad->bloqueos($matricula);
         $vigente = Certificado::query()->where('matricula_id', $matricula->id)->where('estado', EstadoCertificado::Emitido->value)->value('codigo');
 

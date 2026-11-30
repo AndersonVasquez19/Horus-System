@@ -10,6 +10,7 @@ use App\Models\Curso;
 use App\Models\CursoPublicacion;
 use App\Services\ImagenesCursos;
 use App\Services\PublicacionCursos;
+use App\Services\SugerenciasFichaCurso;
 use App\Support\Entrada;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ final class CursoPublicacionController extends Controller implements HasMiddlewa
     public function __construct(
         private readonly PublicacionCursos $publicacion,
         private readonly ImagenesCursos $imagenes,
+        private readonly SugerenciasFichaCurso $sugerencias,
     ) {}
 
     /** @return list<Middleware> */
@@ -50,6 +52,10 @@ final class CursoPublicacionController extends Controller implements HasMiddlewa
             'publicable' => ! $modelo->trashed() && $modelo->estado === 'activo',
             'curso' => ['id' => $modelo->id, 'codigo' => $modelo->codigo, 'nombre' => $modelo->nombre, 'modalidad' => $modelo->modalidad],
             'ficha' => $ficha === null ? null : self::ficha($ficha),
+            // Solo lectura: valores propuestos para autorizar la ficha y desajustes de la publicada frente al curso.
+            // Nada de esto se guarda sin que la persona lo revise y publique.
+            'sugerencias' => $this->sugerencias->sugerencias($modelo),
+            'diferencias' => $this->sugerencias->diferencias($modelo, $ficha),
         ]])->header('ETag', $revision)->header('Cache-Control', 'no-store, private');
     }
 

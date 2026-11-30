@@ -2,6 +2,16 @@
 
 28 de octubre de 2026. Alcance exclusivo: escrituras administrativas de matrícula, pruebas SQLite en memoria y documentación. Sin commits, push, despliegue, cambios de infraestructura, credenciales, `.env.example`, stashes, Resend ni los módulos Docentes, Sesiones y Certificados. PostgreSQL S7 continúa suspendido.
 
+## Actualización del 30/11/2026
+
+Reglas añadidas en la auditoría de las secciones académicas ([detalle](auditoria-secciones-academicas-2026-11.md)); no cambian la
+matriz de elegibilidad ni el protocolo de bloqueo:
+
+- `fecha_matricula`: al crear y al editar, entre 2020 y hoy y nunca posterior al `fecha_fin` de su edición.
+- Matrícula con pago: 422 si `curso_id` no es el curso de la edición.
+- Al editar una matrícula con edición no se cambia el curso (el servidor ya lo rechazaba; ahora la interfaz lo bloquea).
+- `POST matriculas/{id}/encuesta` exige `matriculas.editar`.
+
 ## Contratos reales y reglas finales
 
 Fuentes: `routes/web.php`, `MatriculaController`, `StoreMatriculaRequest`, `UpdateMatriculaRequest`, los tres modelos con SoftDeletes, `RolesAndPermissionsSeeder`, la restricción `matriculas_vigente_unica` y la matriz documentada en el Sprint 07.

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Models\Convocatoria;
+use App\Services\ReportesTabulares;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
@@ -20,13 +22,19 @@ class ReportMatriculasRequest extends FormRequest
     /** @return array<string, list<string|In|Exists>> */
     public function rules(): array
     {
-        $esCobranza = $this->input('tipo') === 'cobranza';
-        $estadosPermitidos = $esCobranza
-            ? ['pendiente', 'parcial', 'pagada', 'anulada', 'vigente']
-            : ['pendiente', 'pagada', 'anulada'];
+        $estadosPermitidos = match ($this->input('tipo')) {
+            'cobranza' => ['pendiente', 'parcial', 'pagada', 'anulada', 'vigente'],
+            'ediciones' => Convocatoria::ESTADOS,
+            'certificados' => ['emitido', 'anulado'],
+            'estudiantes_sin_matricula' => [],
+            default => ['pendiente', 'pagada', 'anulada'],
+        };
 
         return [
-            'tipo' => ['nullable', Rule::in(['matriculas', 'cobranza'])],
+            'tipo' => ['nullable', Rule::in(['matriculas', 'cobranza', ...array_keys(ReportesTabulares::PERMISOS)])],
+            'desde' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
+            'hasta' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31', ...($this->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'convocatoria' => ['nullable', 'string', 'uuid', Rule::exists('convocatorias', 'identificador')],
             'busqueda' => ['nullable', 'string', 'max:200'],
             'estado' => ['nullable', Rule::in($estadosPermitidos)],
             'curso_id' => ['nullable', 'integer', Rule::exists('cursos', 'id')],
@@ -47,7 +55,7 @@ class ReportMatriculasRequest extends FormRequest
     public function filters(): array
     {
         $filtros = array_filter(
-            $this->safe()->only(['busqueda', 'curso_id', 'estado', 'eliminados']),
+            $this->safe()->only(['busqueda', 'curso_id', 'estado', 'eliminados', 'desde', 'hasta', 'convocatoria']),
             fn ($value) => $value !== null && $value !== '',
         );
 
@@ -63,6 +71,14 @@ class ReportMatriculasRequest extends FormRequest
     {
         return [
             'tipo.in' => 'Selecciona un tipo de reporte válido.',
+            'desde.date_format' => 'La fecha inicial debe tener el formato AAAA-MM-DD.',
+            'desde.after_or_equal' => 'La fecha inicial no puede ser anterior a 2020.',
+            'desde.before_or_equal' => 'La fecha inicial está fuera del rango permitido.',
+            'hasta.date_format' => 'La fecha final debe tener el formato AAAA-MM-DD.',
+            'hasta.after_or_equal' => 'La fecha final no puede ser anterior a la inicial ni a 2020.',
+            'hasta.before_or_equal' => 'La fecha final está fuera del rango permitido.',
+            'convocatoria.uuid' => 'Selecciona una edición válida.',
+            'convocatoria.exists' => 'La edición seleccionada no existe.',
             'busqueda.string' => 'La búsqueda debe ser un texto.',
             'busqueda.max' => 'La búsqueda no debe superar los 200 caracteres.',
             'estado.in' => 'Selecciona un estado válido.',

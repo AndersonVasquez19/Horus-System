@@ -1,7 +1,9 @@
 'use client';
 
+import { UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
@@ -20,6 +22,8 @@ interface ModalNuevaMatriculaProps {
   cursoInicialId?: string | null;
   /** Fecha actual en Lima calculada por el servidor. */
   fechaInicial?: string;
+  /** Edición (UUID) preseleccionada cuando se matricula desde la ficha de la edición. */
+  convocatoriaInicial?: string | null;
 }
 
 /** Modal centrado amplio para registrar una nueva matrícula sin abandonar el listado. */
@@ -29,6 +33,7 @@ export function ModalNuevaMatricula({
   estudianteInicialId = null,
   cursoInicialId = null,
   fechaInicial,
+  convocatoriaInicial = null,
 }: ModalNuevaMatriculaProps) {
   const [ocupado, setOcupado] = useState(false);
 
@@ -47,6 +52,7 @@ export function ModalNuevaMatricula({
           estudianteInicialId={estudianteInicialId}
           cursoInicialId={cursoInicialId}
           fechaInicial={fechaInicial}
+          convocatoriaInicial={convocatoriaInicial}
           onOcupado={setOcupado}
           onCerrar={onCerrar}
         />
@@ -55,16 +61,78 @@ export function ModalNuevaMatricula({
   );
 }
 
+/**
+ * «Matricular» desde la ficha de una edición: abre el mismo modal de Nueva matrícula con el curso y la edición ya elegidos.
+ * Quien además tiene los permisos de pagos puede registrar el cobro inicial en el mismo paso (sustituye a «Matricular con pago»).
+ */
+export function BotonMatricularEnEdicion({ cursoId, convocatoria, disponible }: { cursoId: number | null; convocatoria: string; disponible: boolean }) {
+  const puede = usePuede('matriculas.crear');
+  const [abierto, setAbierto] = useState(false);
+  if (!puede || !disponible || cursoId === null) return null;
+
+  return (
+    <>
+      <Boton icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
+        Matricular
+      </Boton>
+      <ModalNuevaMatricula
+        abierto={abierto}
+        onCerrar={() => setAbierto(false)}
+        cursoInicialId={String(cursoId)}
+        convocatoriaInicial={convocatoria}
+      />
+    </>
+  );
+}
+
+/** «Matricular» desde la ficha del curso: abre el mismo modal con el curso ya elegido, sin salir de la ficha. */
+export function BotonMatricularEnCurso({ cursoId, disponible }: { cursoId: number; disponible: boolean }) {
+  const puede = usePuede('matriculas.crear');
+  const [abierto, setAbierto] = useState(false);
+  if (!puede || !disponible) return null;
+
+  return (
+    <>
+      <Boton variante="secundario" icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
+        Matricular
+      </Boton>
+      <ModalNuevaMatricula abierto={abierto} onCerrar={() => setAbierto(false)} cursoInicialId={String(cursoId)} />
+    </>
+  );
+}
+
+/** «Matricular» desde la ficha del estudiante: abre el modal de Nueva matrícula con el estudiante ya elegido, sin salir de la ficha. */
+export function BotonMatricularEstudiante({ estudianteId }: { estudianteId: number }) {
+  const puede = usePuede('matriculas.crear');
+  const [abierto, setAbierto] = useState(false);
+  if (!puede) return null;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-academico-800 hover:bg-academico-50"
+      >
+        <UserPlus className="h-4 w-4" aria-hidden="true" /> Matricular
+      </button>
+      <ModalNuevaMatricula abierto={abierto} onCerrar={() => setAbierto(false)} estudianteInicialId={String(estudianteId)} />
+    </>
+  );
+}
+
 function ContenidoNuevaMatricula({
   estudianteInicialId,
   cursoInicialId,
   fechaInicial,
+  convocatoriaInicial,
   onOcupado,
   onCerrar,
 }: {
   estudianteInicialId: string | null;
   cursoInicialId: string | null;
   fechaInicial?: string;
+  convocatoriaInicial: string | null;
   onOcupado: (v: boolean) => void;
   onCerrar: () => void;
 }) {
@@ -100,8 +168,9 @@ function ContenidoNuevaMatricula({
         ejecutar<{ data: CursoDetalle }>(`academico/cursos/${cursoInicialId}`).then((res) => {
           if (!vigente || !res.ok) return;
           const c = res.datos.data;
-          if (c.estado === 'activo' && !c.eliminado && c.cupos_disponibles > 0) {
-            setCursoInicial({ id: c.id, texto: `${c.codigo} · ${c.nombre} (${c.cupos_disponibles} cupos)` });
+          // Con edición preseleccionada el cupo es el de la edición: el del curso no importa.
+          if (c.estado === 'activo' && !c.eliminado && (convocatoriaInicial || c.cupos_disponibles > 0)) {
+            setCursoInicial({ id: c.id, texto: convocatoriaInicial ? `${c.codigo} · ${c.nombre}` : `${c.codigo} · ${c.nombre} (${c.cupos_disponibles} cupos)` });
           }
         }),
       );
@@ -114,7 +183,7 @@ function ContenidoNuevaMatricula({
     return () => {
       vigente = false;
     };
-  }, [requierePrecarga, estudianteInicialId, cursoInicialId, ejecutar]);
+  }, [requierePrecarga, estudianteInicialId, cursoInicialId, convocatoriaInicial, ejecutar]);
 
   if (cargando) {
     return (
@@ -134,6 +203,7 @@ function ContenidoNuevaMatricula({
       estudianteInicial={estudianteInicial}
       cursoInicial={cursoInicial}
       fechaInicial={fechaInicial}
+      convocatoriaInicial={convocatoriaInicial}
       onOcupado={onOcupado}
       onCancelar={onCerrar}
       onGuardado={({ mensaje }) => {

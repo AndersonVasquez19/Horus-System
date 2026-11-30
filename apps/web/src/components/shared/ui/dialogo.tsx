@@ -10,8 +10,8 @@ interface DialogoProps {
   descripcion?: string;
   onCerrar: () => void;
   children: ReactNode;
-  /** Ancho máximo del panel centrado. En móvil, `lg` y `xl` ocupan toda la pantalla. */
-  ancho?: 'sm' | 'lg' | 'xl';
+  /** Ancho máximo del panel centrado. En móvil, todos salvo `sm` ocupan toda la pantalla. `2xl` es para fichas con pestañas. */
+  ancho?: 'sm' | 'lg' | 'xl' | '2xl';
   /**
    * `centro` (modal) o `derecha` (panel lateral a toda la altura). Los paneles laterales son para crear o editar
    * entidades con varios campos; en móvil ocupan toda la pantalla.
@@ -35,6 +35,9 @@ const SELECTOR_PRIMER_CAMPO =
  *   de descartar. Los botones «Cancelar» de cada formulario llaman a `onCerrar` directamente y descartan sin
  *   preguntar, porque son una decisión explícita.
  * - **Pie de acciones:** una barra con la clase `pie-acciones` queda fija al borde inferior del área con scroll.
+ * - **Diálogos encima de otro:** un diálogo puede abrir otro dentro de su cuerpo. Cada uno atiende solo sus propios
+ *   eventos: React los propaga hasta el padre, que si no los filtrara creería tener cambios sin guardar o se cerraría
+ *   con el Escape dirigido al hijo.
  */
 export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, ancho = 'lg', lado = 'centro', bloqueado = false }: DialogoProps) {
   const referencia = useRef<HTMLDialogElement>(null);
@@ -62,6 +65,11 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
       destino?.focus();
     }
     if (!abierto && dialogo.open) dialogo.close();
+    // Al navegar, Next puede ocultar la página sin desmontarla (`cacheComponents`): un modal que siguiera abierto dentro de
+    // ella dejaría inerte la página nueva. Se cierra al limpiar el efecto y se reabre si la página vuelve a mostrarse.
+    return () => {
+      if (dialogo.open) dialogo.close();
+    };
   }, [abierto]);
 
   useEffect(() => {
@@ -74,9 +82,12 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
     else onCerrar();
   }
 
+  /** Verdadero si el evento nació en este diálogo y no en uno abierto encima. */
+  const esPropio = (destino: EventTarget) => destino instanceof Element && destino.closest('dialog') === referencia.current;
+
   const esPanel = lado === 'derecha';
-  const esGrande = ancho === 'lg' || ancho === 'xl';
-  const claseAnchoCentro = ancho === 'sm' ? 'max-w-md' : ancho === 'xl' ? 'max-w-3xl' : 'max-w-2xl';
+  const esGrande = ancho !== 'sm';
+  const claseAnchoCentro = { sm: 'max-w-md', lg: 'max-w-2xl', xl: 'max-w-3xl', '2xl': 'max-w-6xl' }[ancho];
   const claseDialogo = esPanel
     ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-xl rounded-none border-y-0 border-r-0 sm:rounded-l-xl'
     : `m-auto w-[calc(100%-2rem)] rounded-xl border ${claseAnchoCentro} ${
@@ -95,6 +106,7 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
       aria-labelledby={idTitulo}
       aria-describedby={descripcion ? idDescripcion : undefined}
       onCancel={(evento) => {
+        if (!esPropio(evento.target)) return;
         evento.preventDefault();
         if (referencia.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
         if (confirmandoDescarte) setConfirmandoDescarte(false);
@@ -141,8 +153,12 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
 
           <div
             data-cuerpo-dialogo
-            onInput={() => setSucio(true)}
-            onChange={() => setSucio(true)}
+            onInput={(evento) => {
+              if (esPropio(evento.target)) setSucio(true);
+            }}
+            onChange={(evento) => {
+              if (esPropio(evento.target)) setSucio(true);
+            }}
             className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
           >
             {children}

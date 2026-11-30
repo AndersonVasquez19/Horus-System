@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Certificado;
 use App\Models\Convocatoria;
+use App\Models\Curso;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Services\CorreoCertificados;
@@ -16,6 +17,7 @@ use App\Services\GestionCertificados;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
 use App\Support\ConfiguracionSistema;
+use App\Support\Entrada;
 use App\Support\HoraLocal;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
@@ -23,6 +25,7 @@ use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
 use App\Support\UrlWeb;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,12 +63,22 @@ final class CertificadoController extends Controller implements HasMiddleware
         [$consulta, $filtros] = $this->consultaFiltrada($request);
         $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, '-emitido_en');
 
-        return Listado::responder(
+        $contenido = Listado::contenido(Listado::responder(
             Listado::paginar($consulta, $request),
             fn (Certificado $c): array => $this->representar($c),
             $orden,
             $filtros,
-        )->header('Cache-Control', 'no-store, private');
+        ));
+        // Opciones del filtro de curso: solo los cursos que ya tienen certificados (acotado).
+        $contenido['meta']['cursos'] = Curso::withTrashed()
+            ->whereIn('id', Certificado::query()->select('curso_id')->distinct())
+            ->orderBy('nombre')
+            ->limit(200)
+            ->get(['id', 'codigo', 'nombre'])
+            ->map(fn (Curso $c): array => ['id' => $c->id, 'codigo' => $c->codigo, 'nombre' => $c->nombre])
+            ->all();
+
+        return response()->json($contenido)->header('Cache-Control', 'no-store, private');
     }
 
     public function exportar(Request $request): BinaryFileResponse
@@ -81,7 +94,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             $c->convocatoria?->codigo ?? '—',
             $c->estado->etiqueta(),
             $c->emitido_en->timezone('America/Lima')->format('d/m/Y'),
-            $c->enviado_correo_en !== null ? 'Sí' : 'No',
+            $c->correo_enviado_at !== null ? 'Sí' : 'No',
         ]);
 
         return ExportacionListado::responder(
@@ -140,16 +153,34 @@ final class CertificadoController extends Controller implements HasMiddleware
         );
     }
 
-    /** @return array{0: Builder<Certificado>, 1: array{buscar: string, estado: string, convocatoria: string}} */
+    /** @return array{0: Builder<Certificado>, 1: array{buscar: string, estado: string, convocatoria: string, curso_id: int|null, estudiante_id: int|null, desde: string, hasta: string}} */
     private function consultaFiltrada(Request $request): array
     {
         $filtros = [
             'buscar' => ListFilter::text($request, 'buscar', 80),
             'estado' => ListFilter::in($request, 'estado', Certificado::ESTADOS),
             'convocatoria' => ListFilter::text($request, 'convocatoria', 40),
+            'curso_id' => $this->idFiltro($request, 'curso_id'),
+            'estudiante_id' => $this->idFiltro($request, 'estudiante_id'),
+            'desde' => ListFilter::date($request, 'desde'),
+            'hasta' => ListFilter::date($request, 'hasta'),
         ];
 
         $consulta = Certificado::query()->with(['estudiante', 'curso', 'convocatoria', 'emisor', 'anulador']);
+
+        if ($filtros['curso_id'] !== null) {
+            $consulta->where('curso_id', $filtros['curso_id']);
+        }
+        if ($filtros['estudiante_id'] !== null) {
+            $consulta->where('estudiante_id', $filtros['estudiante_id']);
+        }
+        // Las fechas del filtro son días completos en Lima; `emitido_en` se guarda en UTC.
+        if ($filtros['desde'] !== '') {
+            $consulta->where('emitido_en', '>=', CarbonImmutable::parse($filtros['desde'], HoraLocal::ZONA)->startOfDay()->utc());
+        }
+        if ($filtros['hasta'] !== '') {
+            $consulta->where('emitido_en', '<', CarbonImmutable::parse($filtros['hasta'], HoraLocal::ZONA)->addDay()->startOfDay()->utc());
+        }
 
         if ($filtros['estado'] !== '') {
             $consulta->where('estado', $filtros['estado']);
@@ -175,6 +206,13 @@ final class CertificadoController extends Controller implements HasMiddleware
         return [$consulta, $filtros];
     }
 
+    private function idFiltro(Request $request, string $clave): ?int
+    {
+        $valor = Entrada::texto($request->input($clave));
+
+        return ctype_digit($valor) && strlen($valor) <= 18 && (int) $valor > 0 ? (int) $valor : null;
+    }
+
     public function show(string $certificado): JsonResponse
     {
         $modelo = $this->buscar($certificado);
@@ -183,7 +221,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             ->header('Cache-Control', 'no-store, private');
     }
 
-    /** Vista previa de los requisitos para emitir (bloqueos por asistencia, nota, deuda o acta) sin emitir. */
+    /** Vista previa de los requisitos para emitir (bloqueos por edición, cobro, deuda o acta) sin emitir. */
     public function elegibilidad(Request $request, int $matricula): JsonResponse
     {
         /** @var User $actor */

@@ -100,8 +100,8 @@ test('curso: los campos de texto obligatorios no pueden quedar vacíos', () => {
   assert.equal(e.horario, 'Indica el horario.');
 });
 
-test('curso: duración y cupos son enteros entre 1 y el límite de PostgreSQL', () => {
-  assert.equal(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: String(LIMITE_ENTERO), cupos_maximos: String(LIMITE_ENTERO) }).success, true);
+test('curso: duración y cupos son enteros positivos; la duración llega al límite de PostgreSQL y los cupos a 10', () => {
+  assert.equal(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: String(LIMITE_ENTERO), cupos_maximos: '10' }).success, true);
   for (const valor of ['0', '-3', '1.5', 'abc', String(LIMITE_ENTERO + 1)]) {
     const e = errores(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: valor, cupos_maximos: valor }));
     assert.ok(e.duracion_horas, `duración «${valor}» debe rechazarse`);
@@ -120,8 +120,8 @@ test('curso: el precio admite hasta 2 decimales y hasta 99999999.99', () => {
   assert.equal(errores(esquemaCurso.safeParse({ ...cursoValido, precio: '' })).precio, 'Indica el precio.');
 });
 
-test('curso: no inventa reglas que Laravel no tiene (cupos > 10 pasan; Laravel decide)', () => {
-  assert.equal(esquemaCurso.safeParse({ ...cursoValido, cupos_maximos: '50' }).success, true);
+test('curso: los cupos no pasan de 10, el mismo tope que Laravel (config academico.cupos_maximos)', () => {
+  assert.equal(errores(esquemaCurso.safeParse({ ...cursoValido, cupos_maximos: '11' })).cupos_maximos, 'El máximo permitido por curso es 10 cupos.');
 });
 
 const usuarioNuevo = { name: 'Luis', email: 'luis@example.com', password: 'Clave-Segura-123', password_confirmation: 'Clave-Segura-123', temporal: true, roles: ['secretaria'] };

@@ -18,7 +18,7 @@ import { ETIQUETAS, etiqueta, fecha } from '@/lib/panel/formato';
 export const metadata = { title: 'Ediciones · Gestión académica' };
 
 const RUTA = '/admin/academico/convocatorias';
-const PARAMETROS = ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'sort', 'per_page', 'page'] as const;
+const PARAMETROS = ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort', 'per_page', 'page'] as const;
 type Parametros = Record<string, string | string[] | undefined>;
 interface MetaEdiciones extends MetaListado {
   cursos?: { id: number; codigo: string; nombre: string }[];
@@ -75,13 +75,14 @@ async function Listado({ searchParams }: { searchParams: Promise<Parametros> }) 
         />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
         <Casilla compacta name="vigentes" value="1" defaultChecked={parametro(parametros, 'vigentes') === '1'} etiqueta="Solo vigentes" className="pb-0.5" />
+        <Casilla compacta name="atencion" value="1" defaultChecked={parametro(parametros, 'atencion') === '1'} etiqueta="Requieren atención" className="pb-0.5" />
       </FiltrosListado>
 
       <div className="flex justify-end">
         <BotonExportarListado
           ruta="academico/convocatorias/exportar"
           rutaPdf="academico/convocatorias/pdf"
-          filtros={consulta(parametros, ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'sort'])}
+          filtros={consulta(parametros, ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort'])}
           permiso="convocatorias.ver"
         />
       </div>
@@ -113,6 +114,11 @@ async function Listado({ searchParams }: { searchParams: Promise<Parametros> }) 
                   <BotonCopiarDato valor={c.codigo} etiqueta={`Copiar código ${c.codigo}`} />
                   {c.curso ? <span>· {c.curso.codigo}</span> : null}
                 </div>
+                {(c.avisos ?? []).map((aviso) => (
+                  <div key={aviso} className="mt-1">
+                    <Insignia color="ambar">{aviso}</Insignia>
+                  </div>
+                ))}
               </td>
               <td className="px-4 py-3"><Insignia color={colorEstado(c.estado)}>{etiqueta('estadoConvocatoria', c.estado)}</Insignia></td>
               <td className="px-4 py-3 text-panel-muted">{etiqueta('modalidad', c.modalidad)}</td>

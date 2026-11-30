@@ -64,6 +64,8 @@ export interface CursoResumen {
   cupos_maximos: number;
   cupos_disponibles: number;
   publicado: boolean;
+  /** Ficha publicada y visible cuyo título ya no coincide con el curso o que no tiene ediciones abiertas. */
+  ficha_desactualizada?: boolean;
   enlace_grupo_whatsapp: string | null;
   eliminado: boolean;
   creado_en: string | null;
@@ -98,11 +100,37 @@ export interface FichaPublica {
 }
 
 /** `academico/cursos/{id}/publicacion`: la revisión se devuelve en cada lectura y debe enviarse al escribir. */
+/** Valores que Laravel PROPONE para la ficha a partir del curso y de su próxima edición (no se guardan solos). */
+export interface SugerenciasFicha {
+  titulo: string;
+  resumen: string | null;
+  modalidad: string;
+  horario: string | null;
+  fecha_inicio: string | null;
+  duracion: string | null;
+  certificacion: string;
+  inscripcion: string;
+  vigente_desde: string;
+  vigente_hasta: string;
+  edicion: { codigo: string; fecha_inicio: string; fecha_fin: string } | null;
+}
+
+/** Campo en el que la ficha publicada ya no coincide con el curso o con su próxima edición. */
+export interface DiferenciaFicha {
+  campo: string;
+  etiqueta: string;
+  ficha: string | null;
+  sugerido: string | null;
+  mensaje: string;
+}
+
 export interface PublicacionCurso {
   revision: string;
   publicable: boolean;
   curso: { id: number; codigo: string; nombre: string; modalidad: string };
   ficha: FichaPublica | null;
+  sugerencias?: SugerenciasFicha;
+  diferencias?: DiferenciaFicha[];
 }
 
 export interface CursoDetalle extends CursoResumen {
@@ -135,6 +163,7 @@ export interface EstudianteDetalle extends EstudianteResumen {
   matriculas?: {
     id: number;
     curso: { id: number; codigo: string; nombre: string; enlace_grupo_whatsapp?: string | null } | null;
+    convocatoria?: { identificador: string; codigo: string } | null;
     estado: string;
     fecha: string | null;
     /** Solo con permiso `pagos.ver`. */
@@ -202,6 +231,8 @@ export interface ConvocatoriaResumen {
   fecha_inicio: string;
   fecha_fin: string;
   cupos: { maximos: number; disponibles: number; ocupados: number };
+  /** Situaciones que conviene revisar (periodo vencido sin cerrar o sin matriculados a días del inicio). */
+  avisos?: string[];
 }
 
 export interface HorarioConvocatoria {
@@ -241,10 +272,14 @@ export type EstadoActivo = 'activo' | 'inactivo';
 export interface PersonaDni {
   dni: string;
   nombres: string;
-  apellido_paterno: string;
-  apellido_materno: string;
+  apellido_paterno?: string;
+  apellido_materno?: string;
   apellidos: string;
   ya_registrado_como_estudiante?: boolean;
+  /** Solo si ya es estudiante y quien consulta puede verlo: la consulta se responde con su ficha local. */
+  estudiante_id?: number;
+  estudiante_activo?: boolean;
+  estudiante_eliminado?: boolean;
 }
 
 export interface MatriculaMasivaAnalisis {
@@ -361,18 +396,18 @@ export interface CertificadoResumen {
   correo_error?: string | null;
 }
 
-// ---- Estudiante 360° ----
+// ---- Notas internas del estudiante (la vista 360° se retiró el 30/11/2026) ----
 
-export interface EventoLineaTiempo {
-  tipo: 'matricula' | 'pago' | 'cobranza' | 'certificado' | 'nota_interna';
-  fecha: string;
-  titulo: string;
-  detalle: string | null;
-  enlace: string | null;
+export interface NotaInternaEstudiante {
+  identificador: string;
+  texto: string;
+  creado: string | null;
   autor: string | null;
 }
 
-export interface LineaTiempoEstudiante {
-  eventos: EventoLineaTiempo[];
-  truncado: boolean;
+/** Vista previa o resultado de la importación de estudiantes desde Excel (`huella` solo en la vista previa). */
+export interface ImportacionEstudiantes {
+  huella?: string;
+  resumen: Partial<Record<'crear' | 'creado' | 'omitir' | 'error', number>>;
+  filas: { fila: number; dni: string; nombre: string; accion: string; motivo: string | null }[];
 }

@@ -15,11 +15,12 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /*
- * Plan de mejora del panel, Fase 3.3: estudiante 360° (línea de tiempo con permisos por tipo de evento y notas internas de seguimiento).
+ * Notas internas de seguimiento del estudiante. La vista 360° (línea de tiempo) se retiró el 30/11/2026; las notas y los
+ * contactos de cobranza históricos se conservan.
  */
 
 /** @return array{estudiante: Estudiante, matricula: Matricula} */
-function s360Escenario(): array
+function notasEscEscenario(): array
 {
     $curso = Curso::create(['codigo' => 'S360-1', 'nombre' => 'Curso 360', 'descripcion' => 'x', 'categoria' => 'tecnologia', 'duracion_horas' => 20,
         'precio' => 300, 'modalidad' => 'virtual', 'horario' => 'Lun', 'cupos_maximos' => 10, 'cupos_disponibles' => 10, 'estado' => 'activo']);
@@ -44,49 +45,29 @@ function s360Escenario(): array
         'fecha_pago' => now('America/Lima')->subDays(10)->toDateString(), 'created_at' => now(), 'updated_at' => now()]);
     DB::table('seguimientos_cobranza')->insert(['identificador' => (string) Str::uuid(), 'obligacion_pago_id' => $o, 'canal' => 'llamada', 'resultado' => 'contactado',
         'created_at' => now()->subDays(2), 'updated_at' => now()]);
+
     return ['estudiante' => $e, 'matricula' => $m];
 }
 
-it('arma la línea de tiempo con matrícula, pago y contacto de cobranza, del más reciente al más antiguo', function (): void {
-    $e = s360Escenario()['estudiante'];
-
-    $r = $this->panelComo($this->usuarioConRol('admin'), 'GET', "academico/estudiantes/{$e->id}/360")->assertOk()->json('data');
-
-    expect(array_column($r['eventos'], 'tipo'))->toBe(['cobranza', 'pago', 'matricula'])
-        ->and($r['eventos'][1]['titulo'])->toBe('Pago de S/ 100.00')
-        ->and($r['eventos'][2]['titulo'])->toContain('Curso 360')
-        ->and($r['truncado'])->toBeFalse();
-});
-
-it('cada evento depende del permiso de su módulo', function (): void {
-    $e = s360Escenario()['estudiante'];
-    // Sin pagos.ver no se envían ni los pagos ni los contactos de cobro.
-    $secretaria = $this->usuarioConRol('secretaria');
-    Role::findByName('secretaria', 'web')->revokePermissionTo(['pagos.ver']);
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-    $r = $this->panelComo($secretaria->fresh(), 'GET', "academico/estudiantes/{$e->id}/360")->assertOk()->json('data');
-
-    expect(array_column($r['eventos'], 'tipo'))->toBe(['matricula']);
-});
-
 it('agrega notas internas, las muestra en la línea de tiempo y audita sin el texto', function (): void {
-    $e = s360Escenario()['estudiante'];
+    $e = notasEscEscenario()['estudiante'];
     $u = $this->usuarioConRol('secretaria');
 
     $nota = $this->panelComo($u, 'POST', "academico/estudiantes/{$e->id}/notas", ['texto' => 'Pidió cambiar de turno por trabajo'])->assertCreated()->json('data');
     expect($nota['autor'])->toBe($u->name);
 
-    $r = $this->panelComo($u, 'GET', "academico/estudiantes/{$e->id}/360")->json('data');
-    $interna = collect($r['eventos'])->firstWhere('tipo', 'nota_interna');
-    expect($interna['detalle'])->toBe('Pidió cambiar de turno por trabajo')->and($interna['autor'])->toBe($u->name);
+    $this->panelComo($u, 'POST', "academico/estudiantes/{$e->id}/notas", ['texto' => 'Segunda nota'])->assertCreated();
+    $r = $this->panelComo($u, 'GET', "academico/estudiantes/{$e->id}/notas")->assertOk();
+    $r->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.texto', 'Segunda nota')
+        ->assertJsonPath('data.1.texto', 'Pidió cambiar de turno por trabajo')->assertJsonPath('data.1.autor', $u->name);
+    expect(array_keys($r->json('data.0')))->toBe(['identificador', 'texto', 'creado', 'autor']);
 
     $auditoria = AuditLog::query()->where('action', 'nota_estudiante_agregada')->firstOrFail();
     expect(json_encode($auditoria->changes))->not->toContain('turno');
 });
 
 it('valida la nota y no admite etiquetas HTML', function (): void {
-    $e = s360Escenario()['estudiante'];
+    $e = notasEscEscenario()['estudiante'];
     $u = $this->usuarioConRol('coordinador');
 
     $this->panelComo($u, 'POST', "academico/estudiantes/{$e->id}/notas", ['texto' => 'ab'])->assertStatus(422);
@@ -97,7 +78,7 @@ it('valida la nota y no admite etiquetas HTML', function (): void {
 });
 
 it('un contacto de cobro histórico no se modifica ni se borra', function (): void {
-    s360Escenario();
+    notasEscEscenario();
     $s = SeguimientoCobranza::query()->firstOrFail();
 
     $s->nota = 'cambiada';
@@ -105,10 +86,22 @@ it('un contacto de cobro histórico no se modifica ni se borra', function (): vo
 });
 
 it('una nota no se modifica ni se borra', function (): void {
-    $e = s360Escenario()['estudiante'];
+    $e = notasEscEscenario()['estudiante'];
     $this->panelComo($this->usuarioConRol('admin'), 'POST', "academico/estudiantes/{$e->id}/notas", ['texto' => 'Nota fija'])->assertCreated();
     $n = NotaEstudiante::query()->firstOrFail();
 
     $n->texto = 'cambiada';
     expect(fn () => $n->save())->toThrow(LogicException::class)->and(fn () => $n->delete())->toThrow(LogicException::class);
+});
+
+it('la línea de tiempo 360° ya no existe y las notas exigen permiso de estudiantes', function (): void {
+    $e = notasEscEscenario()['estudiante'];
+
+    $this->panelComo($this->usuarioConRol('admin'), 'GET', "academico/estudiantes/{$e->id}/360")->assertNotFound();
+    $this->panelComo($this->usuarioConRol('admin'), 'GET', 'academico/estudiantes/999999/notas')->assertNotFound();
+
+    $secretaria = $this->usuarioConRol('secretaria');
+    Role::findByName('secretaria', 'web')->revokePermissionTo(['estudiantes.ver']);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $this->panelComo($secretaria->fresh(), 'GET', "academico/estudiantes/{$e->id}/notas")->assertForbidden();
 });

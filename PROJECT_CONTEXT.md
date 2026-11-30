@@ -1,5 +1,10 @@
 # Horus-System — Contexto técnico del proyecto
 
+> **Estado vigente — 30/11/2026: auditoría de las secciones académicas** (Matrículas, Certificados, Estudiantes, Cursos, Ediciones y
+> Reportes), sin commit. Seguimiento 360° retirado, certificados más estrictos, importación de estudiantes, estados automáticos de
+> ediciones (apagados) y reportes nuevos. Migraciones `2026_11_30_000106` y `000107` **sin aplicar** a bases reales. Pendiente de
+> datos: la hora de los certificados anteriores a la corrección. Detalle: [`docs/auditoria-secciones-academicas-2026-11.md`](docs/auditoria-secciones-academicas-2026-11.md).
+
 > **Estado vigente — 18/11/2026: Blade y Vite retirados de `apps/api`.** Next.js (`apps/web`) es la **única interfaz web**; Laravel
 > solo expone API (`/api/auth/*` JWT, `/api/public/v1/*` para el BFF, `/api/panel/v1/*` para el panel) y genera PDF, correos y páginas de
 > error. El retiro se hizo en cinco fases con autorización expresa del propietario en cada una (páginas públicas; panel `/admin`;

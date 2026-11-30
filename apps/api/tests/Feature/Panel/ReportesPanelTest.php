@@ -89,7 +89,7 @@ final class ReportesPanelTest extends PanelApiTestCase
         $this->assertSame(0, AuditLog::query()->whereIn('action', ['report_excel_exported', 'report_pdf_exported'])->count());
 
         $exportador = User::factory()->create();
-        $exportador->givePermissionTo(['panel.academico.acceder', 'reportes.exportar.excel', 'reportes.exportar.pdf']);
+        $exportador->givePermissionTo(['panel.academico.acceder', 'reportes.exportar.excel', 'reportes.exportar.pdf', 'pagos.ver']);
         $this->como($exportador, 'GET', 'reportes')->assertForbidden();
 
         $excel = $this->como($exportador, 'POST', 'reportes/exportar/excel', ['busqueda' => 'Nombre', 'estado' => 'pagada'])->assertOk()->assertDownload();

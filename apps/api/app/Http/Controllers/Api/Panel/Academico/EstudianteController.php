@@ -57,6 +57,8 @@ final class EstudianteController extends Controller implements HasMiddleware
         return [
             new Middleware('permission:estudiantes.ver', only: ['index', 'show', 'exportar', 'exportarPdf', 'historialPdf']),
             new Middleware('permission:matriculas.ver', only: ['historialPdf']),
+            // Llevan documento y contacto de los estudiantes: además de ver, exigen `matriculas.exportar-listas` (solo admin por defecto).
+            new Middleware('permission:matriculas.exportar-listas', only: ['historialPdf']),
             new Middleware('permission:estudiantes.crear', only: ['store']),
             new Middleware('permission:estudiantes.editar', only: ['update']),
             new Middleware('permission:estudiantes.eliminar', only: ['destroy']),
@@ -299,7 +301,11 @@ final class EstudianteController extends Controller implements HasMiddleware
 
         // Las matrículas solo con `matriculas.ver` y los importes/saldos solo con `pagos.ver`.
         if ($conMatriculas) {
-            $relaciones = ['curso:id,codigo,nombre,enlace_grupo_whatsapp,deleted_at'];
+            $relaciones = [
+                'curso:id,codigo,nombre,enlace_grupo_whatsapp,deleted_at',
+                // También una edición eliminada: la matrícula sigue perteneciendo a ella.
+                'convocatoria' => fn ($q) => $q->withTrashed()->select(['id', 'identificador', 'codigo']),
+            ];
             if ($conPagos) {
                 $relaciones[] = 'obligacionPago.transacciones';
             }
@@ -309,7 +315,7 @@ final class EstudianteController extends Controller implements HasMiddleware
                 ->with($relaciones)
                 ->latest('fecha_matricula')
                 ->latest('id')
-                ->get(['id', 'curso_id', 'estudiante_id', 'estado', 'fecha_matricula'])
+                ->get(['id', 'curso_id', 'convocatoria_id', 'estudiante_id', 'estado', 'fecha_matricula'])
                 ->map(function (Matricula $matricula) use ($conPagos, $pagosService): array {
                     $fila = [
                         'id' => $matricula->id,
@@ -318,6 +324,10 @@ final class EstudianteController extends Controller implements HasMiddleware
                             'codigo' => $matricula->curso->codigo,
                             'nombre' => $matricula->curso->nombre,
                             'enlace_grupo_whatsapp' => $matricula->estado !== 'anulada' ? \App\Models\Curso::enlaceGrupoVisible($matricula->curso->enlace_grupo_whatsapp) : null,
+                        ],
+                        'convocatoria' => $matricula->convocatoria === null ? null : [
+                            'identificador' => $matricula->convocatoria->identificador,
+                            'codigo' => $matricula->convocatoria->codigo,
                         ],
                         'estado' => $matricula->estado,
                         'fecha' => $matricula->fecha_matricula->toDateString(),

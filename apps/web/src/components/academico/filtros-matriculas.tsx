@@ -3,6 +3,8 @@
 import { ChevronDown, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useState, useTransition, type FormEvent } from 'react';
+import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
+import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
 
 export interface ConvocatoriaFiltro {
   identificador: string;
@@ -33,9 +35,9 @@ const ESTADOS_COBRO: Record<string, string> = {
   con_saldo: 'Con saldo pendiente',
   pendiente: 'Pendiente (sin abonos)',
   parcial: 'Abono parcial',
-  pagada: 'Pagada',
-  anulada: 'Obligación anulada',
-  sin_obligacion: 'Sin obligación',
+  pagada: 'Pagado',
+  anulada: 'Cobro anulado',
+  sin_obligacion: 'Sin cobro',
 };
 
 const ORDENES: Record<string, string> = {
@@ -79,6 +81,7 @@ function construirUrl(ruta: string, valores: FiltrosMatriculasValores): string {
  */
 export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoNombre }: FiltrosMatriculasProps) {
   const router = useRouter();
+  const { ejecutar } = useOperacionPanel();
   const [pendiente, iniciarTransicion] = useTransition();
   const [textoBusqueda, setTextoBusqueda] = useState(valores.busqueda);
   const [filtrosMovilAbiertos, setFiltrosMovilAbiertos] = useState(false);
@@ -114,6 +117,18 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
     }, 380);
     return () => window.clearTimeout(temporizador);
   }, [textoBusqueda, valores.busqueda, navegar]);
+
+  const buscarCursos = useCallback(
+    async (texto: string): Promise<OpcionRemota[] | null> => {
+      const parametros = new URLSearchParams({ contexto: 'filtro' });
+      if (texto) parametros.set('q', texto);
+      const resultado = await ejecutar<{ data: OpcionRemota[] }>(`academico/matriculas/opciones/cursos?${parametros}`);
+      return resultado.ok ? resultado.datos.data : null;
+    },
+    [ejecutar],
+  );
+  const cursoElegido: OpcionRemota | null =
+    valores.curso_id !== '' ? { id: Number(valores.curso_id), texto: cursoFiltradoNombre ?? `Curso #${valores.curso_id}` } : null;
 
   function enviarBusqueda(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -166,7 +181,7 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
     return lista;
   }, [valores.busqueda, valores.curso_id, valores.convocatoria, valores.estado_cobro, cursoFiltradoNombre, etiquetaEdicion, navegar]);
 
-  const filtrosSecundariosActivos = [valores.convocatoria, valores.estado_cobro].filter(Boolean).length;
+  const filtrosSecundariosActivos = [valores.curso_id, valores.convocatoria, valores.estado_cobro].filter(Boolean).length;
   const hayAlgunFiltro = chips.length > 0 || pestanaActiva !== 'todas';
 
   return (
@@ -264,6 +279,16 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
           </button>
 
           <div id={idFiltrosMovil} className={`${filtrosMovilAbiertos ? 'grid' : 'hidden'} grid-cols-1 gap-3 sm:grid-cols-3 md:flex md:items-end`}>
+            <div className="min-w-0 md:w-56">
+              <SelectorRemoto
+                etiqueta="Curso"
+                valor={cursoElegido}
+                onCambiar={(opcion) => navegar({ curso_id: opcion ? String(opcion.id) : '' })}
+                buscar={buscarCursos}
+                marcador="Todos los cursos"
+              />
+            </div>
+
             <div className="min-w-0 md:w-44 lg:w-48">
               <label htmlFor={idConvocatoria} className="mb-1 block text-xs font-medium text-panel-muted">
                 Edición
@@ -324,9 +349,9 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
         </div>
 
         {/* Chips removibles de filtros activos */}
-        {chips.length > 0 ? (
+        {hayAlgunFiltro ? (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-panel-border/80 pt-3">
-            <span className="text-xs font-medium text-panel-muted">Filtros activos:</span>
+            {chips.length > 0 ? <span className="text-xs font-medium text-panel-muted">Filtros activos:</span> : null}
             {chips.map((chip) => (
               <span
                 key={chip.clave}
@@ -343,8 +368,7 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
                 </button>
               </span>
             ))}
-            {hayAlgunFiltro ? (
-              <button
+            <button
                 type="button"
                 onClick={() => {
                   setTextoBusqueda('');
@@ -356,7 +380,6 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
               >
                 Limpiar todo
               </button>
-            ) : null}
           </div>
         ) : null}
       </div>

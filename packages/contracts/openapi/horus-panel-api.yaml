@@ -404,7 +404,7 @@ paths:
     post:
       tags: [academico]
       summary: "Consulta un DNI peruano en RENIEC (vía JSON.pe, desde el servidor) para completar el alta de una persona"
-      description: "Permiso: `estudiantes.crear`. Sirve al alta de estudiantes. Solo consulta, no registra a nadie; el frontend muestra los datos y la persona los confirma. Limitada a 10 consultas por minuto y usuario. El token del proveedor nunca sale del servidor; el resultado correcto se guarda 10 minutos en caché. Los errores del proveedor se traducen a códigos propios y no se reenvía ningún texto suyo."
+      description: "Permiso: `estudiantes.crear|estudiantes.editar`. Sirve al alta y a la corrección de estudiantes. Rechaza `00000000`. Si el DNI ya es de un estudiante y quien consulta tiene `estudiantes.ver`, responde con su ficha local (`estudiante_id`, `estudiante_activo`, `estudiante_eliminado`) sin consultar al proveedor. Solo consulta, no registra a nadie; el frontend muestra los datos y la persona los confirma. Limitada a 10 consultas por minuto y usuario. El token del proveedor nunca sale del servidor; el resultado correcto se guarda 10 minutos en caché. Los errores del proveedor se traducen a códigos propios y no se reenvía ningún texto suyo."
       x-estado: vigente
       parameters:
         - { $ref: '#/components/parameters/Csrf' }
@@ -430,7 +430,7 @@ paths:
     post:
       tags: [academico]
       summary: "Descarga el historial académico del estudiante en PDF"
-      description: "Permiso: `estudiantes.ver`."
+      description: "Permiso: `estudiantes.ver`, `matriculas.ver`, `matriculas.exportar-listas`."
       x-estado: vigente
       parameters:
         - { name: estudiante, in: path, required: true, schema: { type: integer } }
@@ -705,7 +705,7 @@ paths:
     post:
       tags: [academico]
       summary: "Crea o devuelve el token de encuesta post-clase de la matrícula"
-      description: "Permiso: `matriculas.ver`."
+      description: "Permiso: `matriculas.editar`."
       x-estado: vigente
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer } }
@@ -749,16 +749,19 @@ paths:
   /academico/reportes:
     get:
       tags: [academico]
-      summary: "Resumen y listado de reportes académicos (matrículas y pagos)"
-      description: "Permiso: `reportes.ver`."
+      summary: "Resumen y listado de reportes académicos"
+      description: "Permiso: `reportes.ver`. `cobranza` exige además `pagos.ver`; `ediciones`, `convocatorias.ver`; `certificados`, `certificados.ver`; `estudiantes_sin_matricula`, `estudiantes.ver`. Los importes solo salen con `pagos.ver`."
       parameters:
         - { $ref: '#/components/parameters/Pagina' }
         - { $ref: '#/components/parameters/PorPagina' }
-        - { name: tipo, in: query, schema: { type: string, enum: [matriculas, cobranza] } }
+        - { name: tipo, in: query, schema: { type: string, enum: [matriculas, cobranza, ediciones, certificados, estudiantes_sin_matricula] } }
         - { name: busqueda, in: query, schema: { type: string, maxLength: 200 } }
-        - { name: estado, in: query, schema: { type: string, enum: [pendiente, pagada, anulada, parcial, vigente] } }
+        - { name: estado, in: query, schema: { type: string, enum: [pendiente, pagada, anulada, parcial, vigente, borrador, abierta, en_curso, cerrada, cancelada, emitido] } }
         - { name: curso_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: eliminados, in: query, schema: { type: boolean } }
+        - { name: desde, in: query, description: 'Desde esta fecha (matrícula, emisión, inicio de edición o registro según el tipo)', schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: convocatoria, in: query, description: 'Edición (matriculas, cobranza y certificados)', schema: { type: string, format: uuid } }
         - { name: lote, in: query, description: 'Lote de 50 filas', schema: { type: integer, minimum: 1 } }
       responses:
         '200': { $ref: '#/components/responses/Listado' }
@@ -771,11 +774,14 @@ paths:
       summary: "Exporta el reporte filtrado a Excel (coincide con el listado y tipo elegido)"
       description: "Permiso: `reportes.exportar.excel`. Limitador `admin-export` (6 por minuto y usuario)."
       parameters:
-        - { name: tipo, in: query, schema: { type: string, enum: [matriculas, cobranza] } }
+        - { name: tipo, in: query, schema: { type: string, enum: [matriculas, cobranza, ediciones, certificados, estudiantes_sin_matricula] } }
         - { name: busqueda, in: query, schema: { type: string, maxLength: 200 } }
-        - { name: estado, in: query, schema: { type: string, enum: [pendiente, pagada, anulada, parcial, vigente] } }
+        - { name: estado, in: query, schema: { type: string, enum: [pendiente, pagada, anulada, parcial, vigente, borrador, abierta, en_curso, cerrada, cancelada, emitido] } }
         - { name: curso_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: eliminados, in: query, schema: { type: boolean } }
+        - { name: desde, in: query, description: 'Desde esta fecha (matrícula, emisión, inicio de edición o registro según el tipo)', schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: convocatoria, in: query, description: 'Edición (matriculas, cobranza y certificados)', schema: { type: string, format: uuid } }
         - { name: lote, in: query, description: 'Lote de 50 filas', schema: { type: integer, minimum: 1 } }
         - { $ref: '#/components/parameters/Csrf' }
       responses:
@@ -789,11 +795,14 @@ paths:
       summary: "Exporta un lote o el consolidado completo del reporte a PDF"
       description: "Permiso: `reportes.exportar.pdf`. Limitador `admin-export` (6 por minuto y usuario)."
       parameters:
-        - { name: tipo, in: query, schema: { type: string, enum: [matriculas, cobranza] } }
+        - { name: tipo, in: query, schema: { type: string, enum: [matriculas, cobranza, ediciones, certificados, estudiantes_sin_matricula] } }
         - { name: busqueda, in: query, schema: { type: string, maxLength: 200 } }
-        - { name: estado, in: query, schema: { type: string, enum: [pendiente, pagada, anulada, parcial, vigente] } }
+        - { name: estado, in: query, schema: { type: string, enum: [pendiente, pagada, anulada, parcial, vigente, borrador, abierta, en_curso, cerrada, cancelada, emitido] } }
         - { name: curso_id, in: query, schema: { type: integer, minimum: 1 } }
         - { name: eliminados, in: query, schema: { type: boolean } }
+        - { name: desde, in: query, description: 'Desde esta fecha (matrícula, emisión, inicio de edición o registro según el tipo)', schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: convocatoria, in: query, description: 'Edición (matriculas, cobranza y certificados)', schema: { type: string, format: uuid } }
         - { name: completo, in: query, schema: { type: boolean } }
         - { name: lote, in: query, description: 'Lote de 50 filas para exportación por lote', schema: { type: integer, minimum: 1 } }
         - { $ref: '#/components/parameters/Csrf' }
@@ -954,6 +963,45 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
+  /academico/estudiantes/importar/plantilla:
+    get:
+      tags: [academico]
+      summary: "Descarga la planilla modelo de importación de estudiantes (.xlsx)"
+      description: "Permiso: `estudiantes.importar`."
+      x-estado: vigente
+      responses:
+        '200': { description: "Planilla Excel" }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /academico/estudiantes/importar/vista-previa:
+    post:
+      tags: [academico]
+      summary: "Vista previa de la importación: valida la planilla sin escribir nada"
+      description: "Permiso: `estudiantes.importar`. Cuerpo multipart: `archivo` (.xlsx de hasta 1 MB, 1000 filas). Devuelve `huella`, `resumen` y cada fila como crear, omitir (DNI ya registrado) o error."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { $ref: '#/components/responses/Recurso' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /academico/estudiantes/importar:
+    post:
+      tags: [academico]
+      summary: "Confirma la importación: vuelve a analizar la planilla y crea las filas válidas"
+      description: "Permiso: `estudiantes.importar`. Cuerpo multipart: `archivo` y `huella` de la vista previa. No modifica estudiantes existentes."
+      x-estado: vigente
+      parameters:
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { $ref: '#/components/responses/Recurso' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /academico/matriculas/masiva/plantilla:
     get:
       tags: [academico]
@@ -1064,7 +1112,7 @@ paths:
     post:
       tags: [academico]
       summary: "Descarga lista imprimible de aula en PDF"
-      description: "Permiso: `matriculas.ver`."
+      description: "Permiso: `matriculas.ver`, `matriculas.exportar-listas`."
       x-estado: vigente
       parameters:
         - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
@@ -1235,21 +1283,21 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /academico/estudiantes/{estudiante}/360:
+  /academico/estudiantes/{estudiante}/notas:
     get:
       tags: [academico]
-      summary: "Línea de tiempo del estudiante (matrículas, pagos, certificados, cobranza histórica y notas internas)"
-      description: "Permiso: `estudiantes.ver`. Cada tipo de evento solo aparece con el permiso de su módulo (`pagos.ver`, `asistencias.ver`, `calificaciones.ver`, `certificados.ver`). Hasta 200 eventos, el más reciente primero."
+      summary: "Notas internas de seguimiento del estudiante, la más reciente primero (la línea de tiempo 360° se retiró el 30/11/2026)"
+      description: "Permiso: `estudiantes.ver`. Cada nota trae `identificador`, `texto`, `creado` y `autor`."
       x-estado: vigente
       parameters:
         - { name: estudiante, in: path, required: true, schema: { type: integer } }
+        - { $ref: '#/components/parameters/Pagina' }
+        - { $ref: '#/components/parameters/PorPagina' }
       responses:
-        '200': { $ref: '#/components/responses/Recurso' }
+        '200': { $ref: '#/components/responses/Listado' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/estudiantes/{estudiante}/notas:
     post:
       tags: [academico]
       summary: "Agrega una nota interna de seguimiento (solo se agrega; no se edita ni se borra)"
@@ -2505,7 +2553,7 @@ paths:
     post:
       tags: [academico]
       summary: "Exporta estudiantes matriculados en un curso en Excel (XLSX)"
-      description: "Permiso: `cursos.ver`, `matriculas.ver`."
+      description: "Permiso: `cursos.ver`, `matriculas.ver`, `matriculas.exportar-listas`."
       x-estado: vigente
       parameters:
         - { name: curso, in: path, required: true, schema: { type: integer } }
@@ -2519,7 +2567,7 @@ paths:
     post:
       tags: [academico]
       summary: "Exporta estudiantes matriculados en un curso en PDF"
-      description: "Permiso: `cursos.ver`, `matriculas.ver`."
+      description: "Permiso: `cursos.ver`, `matriculas.ver`, `matriculas.exportar-listas`."
       x-estado: vigente
       parameters:
         - { name: curso, in: path, required: true, schema: { type: integer } }
@@ -2545,7 +2593,7 @@ paths:
     post:
       tags: [academico]
       summary: "Exporta estudiantes matriculados de una edición en Excel (XLSX)"
-      description: "Permiso: `matriculas.ver`."
+      description: "Permiso: `matriculas.ver`, `matriculas.exportar-listas`."
       x-estado: vigente
       parameters:
         - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }

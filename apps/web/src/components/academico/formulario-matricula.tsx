@@ -50,6 +50,8 @@ export interface FormularioMatriculaProps {
   cursoInicial?: OpcionRemota | null;
   /** Fecha propuesta para un registro nuevo (hoy en Lima). */
   fechaInicial?: string;
+  /** Edición (UUID) que se preselecciona al cargar las ediciones abiertas del curso, p. ej. desde la ficha de la edición. */
+  convocatoriaInicial?: string | null;
   /** Cuando vive dentro de `<Dialogo>`, elimina el envoltorio de tarjeta y delega el cierre y la advertencia de cambios. */
   enModal?: boolean;
   onCancelar?: () => void;
@@ -66,6 +68,7 @@ export function FormularioMatricula({
   estudianteInicial = null,
   cursoInicial = null,
   fechaInicial = '',
+  convocatoriaInicial = null,
   enModal = false,
   onCancelar,
   onOcupado,
@@ -155,7 +158,8 @@ export function FormularioMatricula({
         ? resConv.datos.data.filter((c) => (c.estado === 'abierta' || c.estado === 'en_curso') && c.cupos.disponibles > 0)
         : [];
       setConvocatorias(lista);
-      setConvocatoria(lista.length > 0 ? lista[0].identificador : '');
+      const preferida = lista.find((c) => c.identificador === convocatoriaInicial);
+      setConvocatoria(preferida ? preferida.identificador : lista.length > 0 ? lista[0].identificador : '');
       if (resCurso.ok) {
         const p = Number.parseFloat(String(resCurso.datos.data.precio ?? '0'));
         setCursoInfo({
@@ -171,7 +175,7 @@ export function FormularioMatricula({
     return () => {
       vigente = false;
     };
-  }, [matricula, cursoId, ejecutar]);
+  }, [matricula, cursoId, ejecutar, convocatoriaInicial]);
 
   const registraPagoAhora = !matricula && puedeConPago && (estado === 'parcial' || estado === 'pagada');
   const referenciaLimpia = referenciaPago.trim();
@@ -392,7 +396,15 @@ export function FormularioMatricula({
             }}
             buscar={buscarCursos}
             marcador="Busca por código o nombre"
-            ayuda={matricula ? undefined : 'Solo cursos activos con cupos disponibles.'}
+            // Laravel rechaza cambiar el curso de una matrícula con edición: el cupo pertenece a esa edición.
+            deshabilitado={Boolean(matricula?.convocatoria)}
+            ayuda={
+              matricula?.convocatoria
+                ? 'Pertenece a una edición: para cambiar de curso, anula esta matrícula y registra una nueva.'
+                : matricula
+                  ? undefined
+                  : 'Solo cursos activos con cupos disponibles.'
+            }
             error={err('curso_id')}
           />
         </div>
@@ -473,7 +485,7 @@ export function FormularioMatricula({
                 error={err('estado')}
                 ayuda="El estado «Pagada» se actualiza automáticamente desde Pagos."
               />
-              <Campo etiqueta="Monto pagado (libro)" value={moneda(matricula.monto_pagado)} readOnly ayuda="Se calcula desde los pagos confirmados." />
+              {matricula.monto_pagado !== null ? <Campo etiqueta="Monto pagado (libro)" value={moneda(matricula.monto_pagado)} readOnly ayuda="Se calcula desde los pagos confirmados." /> : null}
             </>
           ) : null}
         </div>

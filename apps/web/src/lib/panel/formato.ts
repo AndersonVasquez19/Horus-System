@@ -34,6 +34,34 @@ export function numero(valor: number | null | undefined): string {
   return typeof valor === 'number' ? NUMERO.format(valor) : '—';
 }
 
+/**
+ * Estado de cobro de una matrícula (obligación de pago). Única fuente de textos y colores para todas las pantallas:
+ * «Pagado» es el cobro; «Pagada» queda solo para el estado de la matrícula.
+ */
+export const COBRO = {
+  pendiente: { texto: 'Pendiente', color: 'ambar' },
+  parcial: { texto: 'Parcial', color: 'azul' },
+  pagada: { texto: 'Pagado', color: 'verde' },
+  anulada: { texto: 'Cobro anulado', color: 'rojo' },
+  sin_obligacion: { texto: 'Sin cobro', color: 'gris' },
+} as const satisfies Record<string, { texto: string; color: 'verde' | 'ambar' | 'rojo' | 'azul' | 'gris' }>;
+
+export type EstadoCobroClave = keyof typeof COBRO;
+
+/** Texto y color de un estado de cobro; si llega uno desconocido, se muestra tal cual en gris. */
+export function cobro(estado: string | null | undefined): { texto: string; color: 'verde' | 'ambar' | 'rojo' | 'azul' | 'gris' } {
+  if (estado && estado in COBRO) return COBRO[estado as EstadoCobroClave];
+  return { texto: estado ?? '—', color: 'gris' };
+}
+
+/** Opciones de estado de cobro para selectores (sin «sin cobro»). */
+export const OPCIONES_COBRO: Record<string, string> = {
+  pendiente: COBRO.pendiente.texto,
+  parcial: COBRO.parcial.texto,
+  pagada: COBRO.pagada.texto,
+  anulada: COBRO.anulada.texto,
+};
+
 export const ETIQUETAS = {
   estadoCurso: { activo: 'Activo', inactivo: 'Inactivo', archivado: 'Archivado' },
   modalidad: { presencial: 'Presencial', semipresencial: 'Semipresencial', virtual: 'Virtual', hibrido: 'Híbrido' },

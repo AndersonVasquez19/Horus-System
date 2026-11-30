@@ -226,7 +226,14 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
 /** Obligación de pago y comprobantes de la matrícula (solo se muestra a quien tiene `pagos.ver`). */
 async function PagosDeLaMatricula({ matriculaId, permiteCrear }: { matriculaId: number; permiteCrear: boolean }) {
   const r = await consultarPanel<{ data: ObligacionDetalle | null }>(`academico/matriculas/${matriculaId}/obligacion`, `${LISTADO}/${matriculaId}`);
-  if (r.estado !== 'ok') return null;
+  if (r.estado === 'prohibido') return null;
+  if (r.estado !== 'ok') {
+    return (
+      <Seccion id="titulo-pagos" titulo="Pagos y comprobantes">
+        <Alerta tipo="error">No se pudieron cargar los pagos de esta matrícula. Inténtalo de nuevo en unos minutos.</Alerta>
+      </Seccion>
+    );
+  }
   const o = r.datos.data;
 
   if (o === null) {

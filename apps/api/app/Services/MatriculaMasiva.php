@@ -12,15 +12,13 @@ use App\Models\Matricula;
 use App\Models\User;
 use App\Support\Entrada;
 use App\Support\HoraLocal;
+use App\Support\LectorPlanilla;
 use App\Support\SafeSpreadsheet;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpKernel\Exception\HttpException;
-use Throwable;
-use ZipArchive;
 
 /**
  * Plan de mejora del panel, Fase 3.8: matrícula masiva por convenio desde una planilla Excel.
@@ -40,10 +38,7 @@ final class MatriculaMasiva
 {
     public const MAX_FILAS = 200;
 
-    public const MAX_BYTES = 1_048_576;
-
-    /** Descompresión máxima admitida del XLSX (frente a archivos «bomba»). */
-    private const MAX_DESCOMPRIMIDO = 20_971_520;
+    public const MAX_BYTES = LectorPlanilla::MAX_BYTES;
 
     public const MATRICULAR = 'matricular';
 
@@ -86,61 +81,27 @@ final class MatriculaMasiva
      */
     public function leer(string $ruta): array
     {
-        if (! is_file($ruta) || filesize($ruta) === false || filesize($ruta) === 0 || filesize($ruta) > self::MAX_BYTES) {
-            $this->rechazar('La planilla debe pesar hasta 1 MB.');
-        }
-        $zip = new ZipArchive;
-        if ($zip->open($ruta, ZipArchive::CHECKCONS) !== true) {
-            $this->rechazar('El archivo no es una planilla Excel (.xlsx) válida.');
-        }
-        $total = 0;
-        for ($i = 0; $i < $zip->numFiles; $i++) {
-            $total += (int) ($zip->statIndex($i)['size'] ?? 0);
-        }
-        $entradas = $zip->numFiles;
-        $zip->close();
-        if ($entradas > 200 || $total > self::MAX_DESCOMPRIMIDO) {
-            $this->rechazar('La planilla es demasiado grande o no tiene el formato esperado.');
-        }
-
-        try {
-            $lector = IOFactory::createReader('Xlsx');
-            $lector->setReadDataOnly(true);
-            $libro = $lector->load($ruta);
-            $matriz = $libro->getSheet(0)->toArray(null, false, false, false);
-            $libro->disconnectWorksheets();
-        } catch (Throwable) {
-            $this->rechazar('No se pudo leer la planilla. Usa la planilla modelo y guárdala como .xlsx.');
-        }
-
-        $cabecera = array_shift($matriz) ?? [];
-        $indices = [];
-        foreach ($cabecera as $i => $titulo) {
-            $clave = $this->clave($titulo);
-            if (in_array($clave, self::COLUMNAS, true) && ! isset($indices[$clave])) {
-                $indices[$clave] = (int) $i;
-            }
-        }
+        [$indices, $matriz] = LectorPlanilla::leer($ruta, self::COLUMNAS);
         if (! isset($indices['dni'])) {
-            $this->rechazar('La primera fila debe tener el encabezado «dni» (usa la planilla modelo).');
+            LectorPlanilla::rechazar('La primera fila debe tener el encabezado «dni» (usa la planilla modelo).');
         }
 
         $filas = [];
         foreach ($matriz as $n => $celdas) {
             $fila = ['fila' => $n + 2];
             foreach (self::COLUMNAS as $columna) {
-                $fila[$columna] = isset($indices[$columna]) ? $this->texto($celdas[$indices[$columna]] ?? null, $columna === 'dni') : '';
+                $fila[$columna] = isset($indices[$columna]) ? mb_substr(LectorPlanilla::texto($celdas[$indices[$columna]] ?? null, $columna === 'dni'), 0, 150) : '';
             }
             if ($fila['dni'] === '' && $fila['nombres'] === '' && $fila['apellidos'] === '') {
                 continue;
             }
             $filas[] = $fila;
             if (count($filas) > self::MAX_FILAS) {
-                $this->rechazar('La planilla admite hasta '.self::MAX_FILAS.' filas por carga.');
+                LectorPlanilla::rechazar('La planilla admite hasta '.self::MAX_FILAS.' filas por carga.');
             }
         }
         if ($filas === []) {
-            $this->rechazar('La planilla no tiene filas con datos.');
+            LectorPlanilla::rechazar('La planilla no tiene filas con datos.');
         }
 
         /** @var list<Fila> $filas */
@@ -344,27 +305,5 @@ final class MatriculaMasiva
         abort_unless(in_array($c->estado, Convocatoria::MATRICULABLES, true), 409, 'La edición no admite matrículas en su estado actual.');
         $curso = Curso::query()->find($c->curso_id);
         abort_unless($curso !== null && $curso->estado === 'activo', 409, 'El curso de la edición no está activo.');
-    }
-
-    private function clave(mixed $titulo): string
-    {
-        $t = mb_strtolower(trim(Entrada::texto($titulo)));
-
-        return strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n']);
-    }
-
-    private function texto(mixed $valor, bool $esDni): string
-    {
-        if (is_int($valor) || is_float($valor)) {
-            // Un DNI guardado como número pierde los ceros de la izquierda.
-            return $esDni ? str_pad((string) (int) $valor, 8, '0', STR_PAD_LEFT) : (string) $valor;
-        }
-
-        return mb_substr(trim(Entrada::texto($valor)), 0, 150);
-    }
-
-    private function rechazar(string $mensaje): never
-    {
-        throw ValidationException::withMessages(['archivo' => $mensaje]);
     }
 }

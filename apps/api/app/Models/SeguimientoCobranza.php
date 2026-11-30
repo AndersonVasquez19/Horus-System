@@ -11,8 +11,8 @@ use LogicException;
 
 /**
  * Contacto de cobro histórico (con su promesa de pago, si la hubo). La pantalla de Cobranza se retiró el 27/11/2026
- * (docs/retiro-cobranza-riesgo.md): ya no se registran contactos y las filas existentes solo se muestran en la ficha 360° del
- * estudiante. No se actualiza ni se borra. La nota es texto libre y no se copia a la auditoría.
+ * (docs/retiro-cobranza-riesgo.md): ya no se registran contactos. La ficha 360° que los mostraba se retiró el 30/11/2026,
+ * así que las filas existentes solo se conservan como histórico. No se actualiza ni se borra. La nota es texto libre y no se copia a la auditoría.
  *
  * @property int $id
  * @property string $identificador

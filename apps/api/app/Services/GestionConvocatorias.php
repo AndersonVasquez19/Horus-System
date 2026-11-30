@@ -8,6 +8,7 @@ use App\Models\AuditLog;
 use App\Models\Convocatoria;
 use App\Models\ConvocatoriaHorario;
 use App\Models\Curso;
+use App\Models\Matricula;
 use App\Models\User;
 use App\Support\CodigoSecuencial;
 use App\Support\Entrada;
@@ -64,10 +65,15 @@ class GestionConvocatorias
     public function abrirSiguiente(Request $request, string $identificador, array $datos): Convocatoria
     {
         return DB::transaction(function () use ($request, $identificador, $datos): Convocatoria {
+            // Orden de bloqueo igual al de matrículas (curso → edición) para no cruzarse con ellas. El curso de una edición
+            // no cambia nunca, así que leerlo antes del bloqueo es seguro.
+            abort_unless(preg_match('/\A[0-9a-f-]{36}\z/i', $identificador) === 1, 404);
+            $cursoId = Convocatoria::query()->where('identificador', strtolower($identificador))->value('curso_id');
+            abort_if($cursoId === null, 404);
+            $curso = Curso::withTrashed()->lockForUpdate()->find(Entrada::entero($cursoId));
             $origen = $this->bloquear($identificador);
             $autor = $this->autorizar($request, 'convocatorias.crear');
 
-            $curso = Curso::withTrashed()->lockForUpdate()->find($origen->curso_id);
             if ($curso === null || $curso->trashed() || $curso->estado !== 'activo') {
                 throw ValidationException::withMessages(['curso_id' => 'El curso de esta edición ya no está activo o disponible.']);
             }
@@ -146,6 +152,18 @@ class GestionConvocatorias
                 return $convocatoria;
             }
 
+            // Una edición que admite matrículas no puede terminar en el pasado, y su inicio no se mueve una vez que empezó o
+            // tiene matriculados (cambiaría el calendario que ya se les comunicó).
+            if ($convocatoria->isDirty('fecha_fin') && in_array($convocatoria->estado, Convocatoria::MATRICULABLES, true)
+                && $convocatoria->fecha_fin->toDateString() < HoraLocal::hoy()) {
+                throw ValidationException::withMessages(['fecha_fin' => 'Una edición abierta o en curso no puede terminar en una fecha pasada. Ciérrala si ya terminó.']);
+            }
+            if ($convocatoria->isDirty('fecha_inicio')) {
+                $conMatriculas = Matricula::query()->where('convocatoria_id', $convocatoria->id)->where('estado', '!=', 'anulada')->exists();
+                if ($convocatoria->estado === 'en_curso' || $conMatriculas) {
+                    throw ValidationException::withMessages(['fecha_inicio' => 'No se puede cambiar el inicio de una edición en curso o con matriculados.']);
+                }
+            }
             if ($convocatoria->isDirty('modalidad') && ! in_array($convocatoria->modalidad, Convocatoria::MODALIDADES_NUEVAS, true)) {
                 throw ValidationException::withMessages(['modalidad' => 'No se puede cambiar una edición a una modalidad histórica (semipresencial o híbrida).']);
             }
