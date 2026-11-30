@@ -1178,9 +1178,22 @@ body {
   transition: border-color .15s, box-shadow .15s;
 }
 
-.hc-compose form:focus-within {
-  border-color: #1d4ed8;
-  outline: 3px solid rgba(29, 78, 216, 0.4);
+/* Un solo trazo de foco: el borde pasa a 2 px y el relleno cede 1 px, así nada se mueve. */
+.hc-compose form:has(textarea:focus) {
+  padding: 2px 2px 2px 7px;
+  border: 2px solid #1d4ed8;
+}
+
+/* En contraste forzado el color del borde se pierde: ahí el foco se marca con contorno. */
+@media (forced-colors: active) {
+  .hc-compose form:has(textarea:focus) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+.hc-dialog .hc-compose textarea:focus-visible {
+  outline: none;
 }
 
 .hc-compose textarea {
@@ -1197,7 +1210,14 @@ body {
   color: var(--hc-ink);
   font: inherit;
   font-size: 14px;
-  line-height: 1.4;
+  /* En píxeles: una línea más el relleno caben justos en 44 px; con 1.4 sobraban décimas y aparecía la barra. */
+  line-height: 22px;
+  /* Sin barra visible (heredaba la ámbar del sitio); con varias líneas se sigue desplazando. */
+  scrollbar-width: none;
+}
+
+.hc-compose textarea::-webkit-scrollbar {
+  display: none;
 }
 
 .hc-compose textarea::placeholder {

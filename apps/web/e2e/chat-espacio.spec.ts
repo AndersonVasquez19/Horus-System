@@ -171,6 +171,38 @@ test('el texto de ejemplo y el borde del campo tienen contraste suficiente', asy
   expect(contraste.borde).toBeGreaterThanOrEqual(3);
 });
 
+test('al escribir, el campo muestra un solo borde de foco', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Escribe tu consulta' });
+  const caja = page.locator('.hc-compose form');
+  const medidas = () => caja.evaluate((el) => [el.getBoundingClientRect().height, el.querySelector('textarea')?.getBoundingClientRect().width]);
+  await campo.evaluate((el: HTMLTextAreaElement) => el.blur());
+  const sinFoco = await medidas();
+  await campo.click();
+  await campo.pressSequentially('Qué');
+  // El área de texto no dibuja el suyo y la caja usa un solo trazo: su borde, sin contorno ni sombra encima.
+  await expect(campo).toHaveCSS('outline-style', 'none');
+  await expect(caja).toHaveCSS('border-top-color', 'rgb(29, 78, 216)');
+  await expect(caja).toHaveCSS('border-top-width', '2px');
+  await expect(caja).toHaveCSS('outline-style', 'none');
+  await expect(caja).toHaveCSS('box-shadow', 'none');
+  // Enfocar no desplaza ni cambia el tamaño del campo.
+  expect(await medidas()).toEqual(sinFoco);
+});
+
+test('el campo no muestra barra de desplazamiento y una línea cabe entera', async ({ page }) => {
+  const campo = page.getByRole('textbox', { name: 'Escribe tu consulta' });
+  // La barra global del sitio (ámbar) no debe aparecer dentro del campo.
+  await expect(campo).toHaveCSS('scrollbar-width', 'none');
+  const sobra = await campo.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return parseFloat(s.lineHeight) + parseFloat(s.paddingTop) + parseFloat(s.paddingBottom) - parseFloat(s.minHeight);
+  });
+  expect(sobra).toBeLessThanOrEqual(0);
+  // Un texto de varias líneas se sigue pudiendo recorrer.
+  await campo.fill(Array.from({ length: 8 }, (_, i) => `línea ${i + 1}`).join('\n'));
+  expect(await campo.evaluate((el) => getComputedStyle(el).overflowY)).not.toBe('hidden');
+});
+
 test('a 320 px no hay desborde ni faltas graves de accesibilidad', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await preguntar(page, 'todo', 'Resumen de Matemática.');
