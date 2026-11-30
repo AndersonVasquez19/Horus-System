@@ -1675,8 +1675,8 @@ export function ChatWidget() {
                 </p>
                 <div className="hc-compose-foot">
                   <p className="hc-privacy-hint">
-                    <Shield className="w-3 h-3" aria-hidden="true" />
-                    <span>Algunas respuestas pueden usar IA de Google. No compartas datos personales en el chat.</span>
+                    <Shield aria-hidden="true" />
+                    Algunas respuestas pueden usar IA de Google. No compartas datos personales en el chat.
                   </p>
                   {draft.length > 150 && <span className="hc-count">{draft.length} / 2000</span>}
                 </div>

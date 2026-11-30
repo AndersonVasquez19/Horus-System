@@ -172,6 +172,31 @@ test('el texto de ejemplo y el borde del campo tienen contraste suficiente', asy
   expect(contraste.borde).toBeGreaterThanOrEqual(3);
 });
 
+test('el escudo del aviso queda junto a la primera palabra, en una o dos líneas', async ({ page }, info) => {
+  const separacion = () =>
+    page.locator('.hc-privacy-hint').evaluate((el) => {
+      const escudo = (el.querySelector('svg') as SVGElement).getBoundingClientRect();
+      const recorrido = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let texto = recorrido.nextNode();
+      while (texto && (texto.textContent ?? '').trim() === '') texto = recorrido.nextNode();
+      const rango = document.createRange();
+      rango.setStart(texto as Node, 0);
+      rango.setEnd(texto as Node, 1);
+      const letra = rango.getBoundingClientRect();
+      return {
+        hueco: Math.round(letra.left - escudo.right),
+        misma: Math.abs((escudo.top + escudo.bottom) / 2 - (letra.top + letra.bottom) / 2) <= 5,
+      };
+    });
+  for (const ancho of esMovil(info) ? [360, 320] : [1280]) {
+    await page.setViewportSize({ width: ancho, height: 740 });
+    const medida = await separacion();
+    expect(medida.hueco, `ancho ${ancho}`).toBeGreaterThanOrEqual(2);
+    expect(medida.hueco, `ancho ${ancho}`).toBeLessThanOrEqual(9);
+    expect(medida.misma, `ancho ${ancho}`).toBe(true);
+  }
+});
+
 test('al escribir, el campo muestra un solo borde de foco', async ({ page }) => {
   const campo = page.getByRole('textbox', { name: 'Escribe tu consulta' });
   const caja = page.locator('.hc-compose form');
