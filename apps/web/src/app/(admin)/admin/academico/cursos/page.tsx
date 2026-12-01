@@ -19,7 +19,7 @@ import { ETIQUETAS, etiqueta, moneda, numero } from '@/lib/panel/formato';
 export const metadata = { title: 'Cursos · Gestión académica' };
 
 const RUTA = '/admin/academico/cursos';
-const PARAMETROS = ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort', 'per_page', 'page'] as const;
+const PARAMETROS = ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort', 'per_page', 'page'] as const;
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -112,7 +112,6 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
         />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
         <Casilla compacta name="con_cupos" value="1" defaultChecked={parametro(parametros, 'con_cupos') === '1'} etiqueta="Con cupos" className="pb-0.5" />
-        <Casilla compacta name="ficha_desactualizada" value="1" defaultChecked={parametro(parametros, 'ficha_desactualizada') === '1'} etiqueta="Ficha desactualizada" className="pb-0.5" />
         <Casilla compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Archivados" className="pb-0.5" />
       </FiltrosListado>
 
@@ -120,7 +119,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
         <BotonExportarListado
           ruta="academico/cursos/exportar"
           rutaPdf="academico/cursos/pdf"
-          filtros={consulta(parametros, ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort'])}
+          filtros={consulta(parametros, ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'])}
           permiso="cursos.ver"
         />
       </div>
@@ -176,16 +175,9 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
                   </div>
                 </td>
                 <td className="px-4 py-3">
-                  <div className="flex flex-wrap gap-1">
-                    <Insignia color={curso.publicado ? 'verde' : 'gris'}>
-                      {curso.publicado ? 'Publicado' : 'Privado'}
-                    </Insignia>
-                    {curso.ficha_desactualizada ? (
-                      <Link href={rutaFichaCurso(curso.id, cadena, { pestana: 'publicacion' })} scroll={false} title="La ficha pública no coincide con el curso o no tiene ediciones abiertas">
-                        <Insignia color="ambar">Ficha desactualizada</Insignia>
-                      </Link>
-                    ) : null}
-                  </div>
+                  <Insignia color={curso.publicado ? 'verde' : 'gris'}>
+                    {curso.publicado ? 'Publicado' : 'Privado'}
+                  </Insignia>
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">

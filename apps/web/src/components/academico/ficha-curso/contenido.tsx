@@ -7,10 +7,10 @@ import { Alerta } from '@/components/shared/ui/alerta';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/shared/ui/estados';
 import { Insignia, colorEstado } from '@/components/shared/ui/insignia';
 import { Pestanas, type ElementoPestana } from '@/components/shared/ui/pestanas';
-import { Seccion } from '@/components/shared/ui/tabla';
 import type { ConvocatoriaResumen, CursoDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { etiqueta } from '@/lib/panel/formato';
+import { BloqueFicha } from './bloque';
 import { EdicionesCurso } from './ediciones';
 import { EstudiantesCurso } from './estudiantes';
 import { ResumenCurso } from './resumen';
@@ -80,38 +80,42 @@ export async function ContenidoFichaCurso({
       etiqueta: 'Historial',
       insignia: curso.historial.length,
       contenido: (
-        <Seccion id="ficha-historial" titulo="Historial" descripcion="Operaciones registradas en la auditoría.">
+        <BloqueFicha id="ficha-historial" titulo="Historial" descripcion="Operaciones registradas en la auditoría.">
           <HistorialAcademico entidad="curso" eventos={curso.historial} />
-        </Seccion>
+        </BloqueFicha>
       ),
     },
   );
 
   const activo = !curso.eliminado && curso.estado === 'activo';
 
-  return (
-    <div className="space-y-4">
-      <div>
-        <p className="font-heading text-xl font-semibold text-panel-text">{curso.nombre}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-panel-muted">
-          <span className="font-mono text-xs">{curso.codigo}</span>
-          <Insignia color={colorEstado(curso.estado)}>{etiqueta('estadoCurso', curso.estado)}</Insignia>
-          <Insignia color={curso.publicado ? 'verde' : 'gris'}>{curso.publicado ? 'Publicado' : 'Privado'}</Insignia>
-          {curso.ficha_desactualizada ? <Insignia color="ambar">Ficha desactualizada</Insignia> : null}
-          {curso.eliminado ? <Insignia color="rojo">Archivado</Insignia> : null}
+  const cabecera = (
+    <div className="space-y-3 pb-1">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <p className="break-words font-heading text-xl font-semibold text-panel-text">{curso.nombre}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-panel-muted">
+            <span className="font-mono text-xs">{curso.codigo}</span>
+            <Insignia color={colorEstado(curso.estado)}>{etiqueta('estadoCurso', curso.estado)}</Insignia>
+            <Insignia color={curso.publicado ? 'verde' : 'gris'}>{curso.publicado ? 'Publicado' : 'Privado'}</Insignia>
+            {curso.eliminado ? <Insignia color="rojo">Archivado</Insignia> : null}
+          </div>
         </div>
+        <AccionesCurso curso={curso}>
+          {activo ? (
+            <BotonNuevaConvocatoria cursoInicial={{ id: curso.id, codigo: curso.codigo, nombre: curso.nombre, modalidad: curso.modalidad, cupos_maximos: curso.cupos_maximos }} />
+          ) : null}
+          <BotonMatricularEnCurso cursoId={curso.id} disponible={activo && curso.cupos_disponibles > 0} />
+        </AccionesCurso>
       </div>
 
       {curso.eliminado ? <Alerta tipo="aviso">Este curso está archivado: no aparece en los listados ni admite nuevas matrículas.</Alerta> : null}
+    </div>
+  );
 
-      <AccionesCurso curso={curso}>
-        {activo ? (
-          <BotonNuevaConvocatoria cursoInicial={{ id: curso.id, codigo: curso.codigo, nombre: curso.nombre, modalidad: curso.modalidad, cupos_maximos: curso.cupos_maximos }} />
-        ) : null}
-        <BotonMatricularEnCurso cursoId={curso.id} disponible={activo && curso.cupos_disponibles > 0} />
-      </AccionesCurso>
-
-      <Pestanas inicial={pestanaInicial} etiquetaAria={`Secciones del curso ${curso.codigo}`} elementos={pestanas} />
+  return (
+    <div>
+      <Pestanas cabeceraFija={cabecera} inicial={pestanaInicial} etiquetaAria={`Secciones del curso ${curso.codigo}`} elementos={pestanas} />
     </div>
   );
 }

@@ -31,6 +31,8 @@ interface TablaProps {
   accionesFijas?: boolean;
   /** Sin borde, sombra ni esquinas propias: para una tabla dentro de una `Seccion`, que ya es una tarjeta. */
   plana?: boolean;
+  /** Tabla de pocas columnas que cabe en el celular: sin ancho mínimo, el texto se parte en vez de desplazarse. */
+  ajustada?: boolean;
 }
 
 /** Última columna pegada a la derecha. La sombra solo aparece en pantallas pequeñas, donde la tabla se desplaza. */
@@ -48,7 +50,7 @@ function hrefOrden(ruta: string, parametros: Record<string, string>, sort: strin
   return `${ruta}?${qs.toString()}`;
 }
 
-export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden, parametrosOrden = {}, accionesFijas = false, plana = false }: TablaProps) {
+export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden, parametrosOrden = {}, accionesFijas = false, plana = false, ajustada = false }: TablaProps) {
   const campoActivo = ordenActual ? ordenActual.replace(/^-/, '') : '';
   const descActivo = ordenActual ? ordenActual.startsWith('-') : false;
 
@@ -57,7 +59,7 @@ export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden,
       {/* Región con desplazamiento: debe poder enfocarse con el teclado para desplazarla (WCAG 2.1.1) y llevar nombre. */}
       <div className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-academico-700" tabIndex={0} role="region" aria-label={titulo}>
         {/* `min-w` evita que las celdas se aplasten en móvil: la tabla se desplaza en vez de partir cada palabra. */}
-        <table className={`w-full min-w-[40rem] text-left text-sm ${accionesFijas ? ACCIONES_FIJAS : ''}`}>
+        <table className={`w-full text-left text-sm ${ajustada ? 'max-sm:[&_:is(th,td)]:px-3' : 'min-w-[40rem]'} ${accionesFijas ? ACCIONES_FIJAS : ''}`}>
           <caption className="sr-only">{titulo}</caption>
           <thead className="border-b border-panel-border bg-panel-bg text-sm font-semibold text-panel-muted">
             <tr>

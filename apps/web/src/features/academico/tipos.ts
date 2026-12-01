@@ -64,8 +64,6 @@ export interface CursoResumen {
   cupos_maximos: number;
   cupos_disponibles: number;
   publicado: boolean;
-  /** Ficha publicada y visible cuyo título ya no coincide con el curso o que no tiene ediciones abiertas. */
-  ficha_desactualizada?: boolean;
   enlace_grupo_whatsapp: string | null;
   eliminado: boolean;
   creado_en: string | null;
@@ -99,38 +97,26 @@ export interface FichaPublica {
   autorizado_en: string | null;
 }
 
-/** `academico/cursos/{id}/publicacion`: la revisión se devuelve en cada lectura y debe enviarse al escribir. */
-/** Valores que Laravel PROPONE para la ficha a partir del curso y de su próxima edición (no se guardan solos). */
+/** Datos del curso con los que Laravel rellena el formulario de la ficha (no se guardan solos). */
 export interface SugerenciasFicha {
   titulo: string;
   resumen: string | null;
+  /** Por qué la descripción del curso no se copió tal cual: tiene datos que la web no admite o se recortó a 500. */
+  resumen_aviso: 'privado' | 'recortado' | null;
   modalidad: string;
   horario: string | null;
-  fecha_inicio: string | null;
   duracion: string | null;
-  certificacion: string;
-  inscripcion: string;
   vigente_desde: string;
   vigente_hasta: string;
-  edicion: { codigo: string; fecha_inicio: string; fecha_fin: string } | null;
 }
 
-/** Campo en el que la ficha publicada ya no coincide con el curso o con su próxima edición. */
-export interface DiferenciaFicha {
-  campo: string;
-  etiqueta: string;
-  ficha: string | null;
-  sugerido: string | null;
-  mensaje: string;
-}
-
+/** `academico/cursos/{id}/publicacion`: la revisión se devuelve en cada lectura y debe enviarse al escribir. */
 export interface PublicacionCurso {
   revision: string;
   publicable: boolean;
   curso: { id: number; codigo: string; nombre: string; modalidad: string };
   ficha: FichaPublica | null;
   sugerencias?: SugerenciasFicha;
-  diferencias?: DiferenciaFicha[];
 }
 
 export interface CursoDetalle extends CursoResumen {

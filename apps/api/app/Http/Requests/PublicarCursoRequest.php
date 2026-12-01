@@ -42,6 +42,12 @@ class PublicarCursoRequest extends FormRequest
         ];
     }
 
+    /** En pantalla el campo `resumen` se llama «Descripción», igual que en el curso. @return array<string, string> */
+    public function attributes(): array
+    {
+        return ['resumen' => 'descripción'];
+    }
+
     /** @return array<string, string> */
     public function messages(): array
     {
@@ -73,7 +79,7 @@ class PublicarCursoRequest extends FormRequest
             if ($validator->errors()->isEmpty()) {
                 $unido = implode(' ', array_map(fn (string $campo): string => trim(Entrada::texto($this->input($campo))), ['titulo', 'resumen', 'inscripcion', 'horario', 'duracion', 'certificacion']));
                 if (preg_match(ExportadorCatalogoAdvisor::PRIVACIDAD, $unido) === 1) {
-                    $validator->errors()->add('resumen', 'Revisa título, resumen, horario, duración y certificación: juntos parecen contener un número de teléfono o documento.');
+                    $validator->errors()->add('resumen', 'Revisa título, descripción, horario, duración y certificación: juntos parecen contener un número de teléfono o documento.');
                 }
             }
         }];

@@ -268,13 +268,33 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
     if (!curso) return enviar(res, 404, { message: 'El curso no existe.', code: 'no_encontrado' });
     return enviar(res, 200, {
       data: {
-        ...curso, descripcion: 'Descripción de prueba del curso.', horario: 'Lun 18:00–20:00', actualizado_en: AHORA, matriculas_activas: 1, historial: [],
+        ...curso, descripcion: 'Descripción de prueba del curso.', horario: 'Lun 18:00–20:00', actualizado_en: AHORA, matriculas_activas: 1,
+        historial: [
+          { id: 2, accion: 'curso_actualizado', fecha: AHORA, usuario: 'Administrador de prueba', campos: ['modalidad', 'horario'], estado_anterior: null, estado_nuevo: null },
+          { id: 1, accion: 'curso_creado', fecha: AHORA, usuario: 'Administrador de prueba', campos: [], estado_anterior: null, estado_nuevo: null },
+        ],
         estudiantes: [{ id: 1, nombre: 'Ana Quispe Rojas', matricula_id: 1, estado_matricula: 'pendiente', fecha_matricula: '2026-11-10' }],
       },
     });
   }
-  if (/^academico\/cursos\/\d+\/publicacion$/.test(ruta) && req.method === 'GET') {
-    return enviar(res, 200, { data: { revision: 'publicacion-1', publicable: true, ficha: null, sugerencias: null, diferencias: [] } });
+  // Curso 1: ficha publicada con datos viejos, distintos de los del curso. Los demás, sin ficha.
+  const publicacion = /^academico\/cursos\/(\d+)\/publicacion$/.exec(ruta);
+  if (publicacion && req.method === 'GET') {
+    return enviar(res, 200, {
+      data: {
+        revision: 'publicacion-1',
+        publicable: true,
+        ficha: publicacion[1] !== '1' ? null : {
+          titulo: 'Curso de prueba 1', resumen: 'Descripción pública guardada en la ficha.', imagen_url: null, modalidad: 'semipresencial',
+          horario: '1:00 p. m. a 6:00 p. m.', duracion: '8 semanas', fecha_inicio: null, certificacion: 'Certificado físico', temario: 'Tema uno\nTema dos',
+          inscripcion: null, vigente_desde: '2026-01-01', vigente_hasta: '2035-12-31', publicada: true, autorizado_en: AHORA,
+        },
+        sugerencias: {
+          titulo: 'Curso de prueba 1', resumen: 'Descripción de prueba del curso.', resumen_aviso: null, modalidad: 'presencial',
+          horario: 'Lun 18:00–20:00', duracion: '180 horas', vigente_desde: '2026-11-30', vigente_hasta: '2026-12-30',
+        },
+      },
+    });
   }
   if (ruta === 'academico/convocatorias' && req.method === 'GET') {
     return enviar(res, 200, {

@@ -52,10 +52,8 @@ final class CursoPublicacionController extends Controller implements HasMiddlewa
             'publicable' => ! $modelo->trashed() && $modelo->estado === 'activo',
             'curso' => ['id' => $modelo->id, 'codigo' => $modelo->codigo, 'nombre' => $modelo->nombre, 'modalidad' => $modelo->modalidad],
             'ficha' => $ficha === null ? null : self::ficha($ficha),
-            // Solo lectura: valores propuestos para autorizar la ficha y desajustes de la publicada frente al curso.
-            // Nada de esto se guarda sin que la persona lo revise y publique.
+            // Solo lectura: datos del curso con los que se rellena el formulario. Nada se guarda sin que la persona lo publique.
             'sugerencias' => $this->sugerencias->sugerencias($modelo),
-            'diferencias' => $this->sugerencias->diferencias($modelo, $ficha),
         ]])->header('ETag', $revision)->header('Cache-Control', 'no-store, private');
     }
 

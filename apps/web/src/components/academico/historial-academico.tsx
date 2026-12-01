@@ -19,23 +19,32 @@ export function HistorialAcademico({ entidad, eventos }: { entidad: Entidad; eve
   const estado = (valor: string) => ESTADOS[entidad][valor] ?? valor;
 
   return (
-    <ol className="relative space-y-5 border-l border-panel-border pl-5">
+    <ol className="space-y-3">
       {eventos.map((evento) => {
         const campos = evento.campos.map((campo) => CAMPOS[entidad][campo] ?? campo);
+        const cambioDeEstado = evento.estado_anterior && evento.estado_nuevo ? `${estado(evento.estado_anterior)} → ${estado(evento.estado_nuevo)}` : null;
+        const camposCambiados = campos.length > 0 && evento.accion.endsWith('_actualizado') ? campos : [];
         return (
-          <li key={evento.id} className="relative">
-            <span className="absolute -left-[1.6rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-panel-surface bg-academico-600" aria-hidden="true" />
-            <p className="text-sm font-semibold text-panel-text">{ACCIONES[entidad][evento.accion] ?? evento.accion}</p>
-            <p className="text-xs text-panel-muted">
-              <time dateTime={evento.fecha}>{FECHA_HORA.format(new Date(evento.fecha))}</time>
-              {evento.usuario ? ` · ${evento.usuario}` : ''}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-panel-muted">
-              {evento.estado_anterior && evento.estado_nuevo ? (
-                <span>{estado(evento.estado_anterior)} → {estado(evento.estado_nuevo)}</span>
-              ) : null}
-              {campos.length > 0 && evento.accion.endsWith('_actualizado') ? <span>Cambios en: {campos.join(', ')}</span> : null}
+          <li key={evento.id} className="rounded-lg border border-panel-border bg-panel-surface p-4">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+              <p className="flex items-center gap-2.5 text-sm font-semibold text-panel-text">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-academico-600" aria-hidden="true" />
+                {ACCIONES[entidad][evento.accion] ?? evento.accion}
+              </p>
+              <p className="text-xs text-panel-muted">
+                <time dateTime={evento.fecha}>{FECHA_HORA.format(new Date(evento.fecha))}</time>
+                {evento.usuario ? ` · ${evento.usuario}` : ''}
+              </p>
             </div>
+            {cambioDeEstado ? <p className="mt-2 pl-5 text-sm text-panel-muted">Estado: {cambioDeEstado}</p> : null}
+            {camposCambiados.length > 0 ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-5">
+                <span className="text-xs text-panel-muted">Cambios en:</span>
+                {camposCambiados.map((campo) => (
+                  <span key={campo} className="rounded-full bg-panel-bg px-2.5 py-0.5 text-xs text-panel-text">{campo}</span>
+                ))}
+              </div>
+            ) : null}
           </li>
         );
       })}

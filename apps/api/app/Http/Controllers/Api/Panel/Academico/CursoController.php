@@ -7,7 +7,6 @@ namespace App\Http\Controllers\Api\Panel\Academico;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreCursoRequest;
 use App\Http\Requests\UpdateCursoRequest;
-use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
@@ -16,7 +15,6 @@ use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
 use App\Support\ConfiguracionSistema;
 use App\Support\Entrada;
-use App\Support\HoraLocal;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
 use App\Support\Panel\ExportacionPdfListado;
@@ -259,10 +257,7 @@ final class CursoController extends Controller implements HasMiddleware
     /** @return array{0: Builder<Curso>, 1: array<string, mixed>, 2: string} */
     private function consultaFiltrada(Request $request): array
     {
-        $hoy = HoraLocal::hoy();
-        $query = Curso::query()
-            ->with('publicacion:id,curso_id,publicada,titulo,vigente_hasta')
-            ->withExists(['convocatorias as tiene_edicion_abierta' => fn ($q) => $q->whereIn('estado', Convocatoria::MATRICULABLES)->whereDate('fecha_fin', '>=', $hoy)]);
+        $query = Curso::query()->with('publicacion:id,curso_id,publicada');
 
         $eliminados = $request->boolean('eliminados');
         if ($eliminados) {
@@ -271,7 +266,6 @@ final class CursoController extends Controller implements HasMiddleware
 
         $publicado = ListFilter::in($request, 'publicado', ['1', '0']);
         $conCupos = $request->boolean('con_cupos');
-        $fichaDesactualizada = $request->boolean('ficha_desactualizada');
 
         $filtros = [
             'busqueda' => ListFilter::text($request, 'busqueda'),
@@ -280,7 +274,6 @@ final class CursoController extends Controller implements HasMiddleware
             'modalidad' => ListFilter::in($request, 'modalidad', self::MODALIDADES),
             'con_cupos' => $conCupos,
             'publicado' => $publicado,
-            'ficha_desactualizada' => $fichaDesactualizada,
             'eliminados' => $eliminados,
         ];
 
@@ -297,18 +290,6 @@ final class CursoController extends Controller implements HasMiddleware
             $query->whereHas('publicacion', fn ($q) => $q->where('publicada', true));
         } elseif ($publicado === '0') {
             $query->whereDoesntHave('publicacion', fn ($q) => $q->where('publicada', true));
-        }
-
-        if ($fichaDesactualizada) {
-            // Mismo criterio que `ficha_desactualizada` del resumen: ficha publicada y visible cuyo título ya no es el
-            // nombre del curso, o sin ninguna edición abierta. El detalle de la ficha lista todas las diferencias.
-            $query->whereHas('publicacion', fn ($q) => $q->where('publicada', true)->whereDate('vigente_hasta', '>=', $hoy)
-                ->where(fn ($d) => $d->whereColumn('curso_publicaciones.titulo', '<>', 'cursos.nombre')
-                    ->orWhereNotExists(fn ($e) => $e->selectRaw('1')->from('convocatorias')
-                        ->whereColumn('convocatorias.curso_id', 'cursos.id')
-                        ->whereNull('convocatorias.deleted_at')
-                        ->whereIn('convocatorias.estado', Convocatoria::MATRICULABLES)
-                        ->whereDate('convocatorias.fecha_fin', '>=', $hoy))));
         }
 
         $orden = Listado::ordenar($query, $request, self::ORDENABLES, 'nombre');
@@ -375,9 +356,7 @@ final class CursoController extends Controller implements HasMiddleware
     /** @return array<string, mixed> */
     private function detalle(Curso $modelo): array
     {
-        // Las mismas columnas y el mismo dato de ediciones que usa el listado: `resumen` calcula con ellos «ficha desactualizada».
-        $modelo->loadMissing('publicacion:id,curso_id,publicada,titulo,vigente_hasta');
-        $modelo->loadExists(['convocatorias as tiene_edicion_abierta' => fn ($q) => $q->whereIn('estado', Convocatoria::MATRICULABLES)->whereDate('fecha_fin', '>=', HoraLocal::hoy())]);
+        $modelo->loadMissing('publicacion:id,curso_id,publicada');
         $totalEstudiantes = $modelo->estudiantes()->count();
         $estudiantes = $modelo->estudiantes()
             ->orderBy('apellidos')
@@ -414,21 +393,6 @@ final class CursoController extends Controller implements HasMiddleware
         return $pivote instanceof Model ? $pivote->getAttribute($campo) : null;
     }
 
-    /** Aviso del listado: ficha publicada y visible cuyo título ya no es el nombre del curso, o sin ediciones abiertas. */
-    private static function fichaDesactualizada(Curso $curso): bool
-    {
-        if (! $curso->relationLoaded('publicacion') || $curso->publicacion === null || ! $curso->publicacion->publicada) {
-            return false;
-        }
-        $ficha = $curso->publicacion;
-        if ($ficha->vigente_hasta->toDateString() < HoraLocal::hoy()) {
-            return false;
-        }
-        $sinEdicion = array_key_exists('tiene_edicion_abierta', $curso->getAttributes()) && ! (bool) $curso->getAttribute('tiene_edicion_abierta');
-
-        return $ficha->titulo !== $curso->nombre || $sinEdicion;
-    }
-
     /** @return array<string, mixed> */
     private static function resumen(Curso $curso): array
     {
@@ -442,7 +406,6 @@ final class CursoController extends Controller implements HasMiddleware
             'modalidad' => $curso->modalidad,
             'estado' => $curso->estado,
             'publicado' => $curso->relationLoaded('publicacion') && (bool) ($curso->publicacion->publicada ?? false),
-            'ficha_desactualizada' => self::fichaDesactualizada($curso),
             'enlace_grupo_whatsapp' => Curso::enlaceGrupoVisible($curso->enlace_grupo_whatsapp),
             'cupos_maximos' => $curso->cupos_maximos,
             'cupos_disponibles' => $curso->cupos_disponibles,

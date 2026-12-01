@@ -1,7 +1,9 @@
 # Auditoría de Matrículas, Certificados, Estudiantes, Cursos, Ediciones y Reportes (30/11/2026)
 
 Alcance: solo estas seis secciones del panel (`/admin/academico`), backend y frontend, con autorización expresa del
-propietario. Sin commits, sin despliegue y sin migraciones sobre bases reales: todo se probó en SQLite en memoria.
+propietario. La auditoría se desarrolló y probó sin tocar bases reales (SQLite en memoria). Después el propietario pidió
+aplicar los cambios en local, subirlos a `main` (commit `a7b90e81`, que desplegó a producción) y aplicó él mismo las
+migraciones de producción (ver «Migraciones nuevas»).
 
 ## Decisiones del propietario
 
@@ -27,9 +29,9 @@ propietario. Sin commits, sin despliegue y sin migraciones sobre bases reales: t
 
 **Datos:** los certificados emitidos o anulados **antes** de la corrección conservan `emitido_en` y `anulado_en` 5 horas
 atrás. En la base **local** se corrigió el único afectado el 30/11/2026, con autorización y respaldo previo
-(`apps/api/storage/app/private/respaldos/`, ignorado por Git). **En producción sigue pendiente**: al publicar, solo deben
-sumarse 5 horas a las filas creadas con el código anterior (`created_at - emitido_en` ≈ 5 h; para las anuladas,
-`updated_at - anulado_en`), con respaldo y autorización.
+(`apps/api/storage/app/private/respaldos/`, ignorado por Git). En **producción** el propietario corrigió los 2 afectados (ambos
+anulados) en una transacción, con copia previa (`pg_dump`) y los valores anteriores en la tabla
+`certificados_respaldo_horas`; según su salida de terminal quedaron `emitido_en = created_at` y `anulado_en = updated_at`.
 
 **Error corregido después:** al guardar en UTC, el PDF del certificado y la verificación pública mostraban la fecha en UTC (un
 día más si se emitía después de las 19:00 en Lima). Ahora usan el día de Lima.
@@ -51,9 +53,15 @@ día más si se emitía después de las 19:00 en Lima). Ahora usan el día de Li
 - Nueva edición: modalidad, cupos y nombre propuestos desde el curso. Siguiente edición: fechas propuestas con la misma duración.
 
 ### Curso y ficha pública
-`SugerenciasFichaCurso` calcula, sin escribir, los valores propuestos (título, resumen, modalidad, horario, inicio, duración,
-textos institucionales de `config/academico.php` y vigencia) y las **diferencias** de una ficha publicada. El listado de cursos
-marca y filtra «Ficha desactualizada». No se propone precio, cupos ni enlaces privados.
+El formulario de la ficha pública se rellena con los datos del **curso**: nombre, modalidad, duración («180 horas») y
+horario, siempre que se abre (ficha nueva o existente); si difieren de lo publicado, lo dice. En una ficha nueva copia además
+la descripción (hasta 500 caracteres; si tiene datos que la web no admite no se copia y se explica) y propone la vigencia
+(hoy + 30 días). Fecha de inicio, certificación, temario e inscripción no se completan solos. Nunca precio, cupos ni código.
+La web solo cambia al pulsar «Autorizar y publicar». En pantalla el campo `resumen` se llama «Descripción».
+
+Esto **sustituye** la primera versión, que proponía datos de la próxima edición, avisaba de diferencias y marcaba el listado
+con «Ficha desactualizada»: confundía y se retiró por decisión del propietario (aviso, enlace «Usar datos del curso», insignia,
+filtro y los campos `diferencias` y `ficha_desactualizada` de la API).
 
 ### Permisos y datos
 - Sin `pagos.ver` no salen importes en el reporte de matrículas, el Excel de matrículas, las listas del curso y de la edición ni el
@@ -77,13 +85,15 @@ qué. Los cursos gratuitos sin obligación requieren la excepción de administra
 - **Reportes:** rango de fechas y edición; tipos nuevos `ediciones` (`convocatorias.ver`), `certificados` (`certificados.ver`) y
   `estudiantes_sin_matricula` (`estudiantes.ver`), con Excel y PDF.
 
-## Migraciones nuevas (aplicadas solo en la base local; no en producción)
+## Migraciones nuevas (aplicadas en local y en producción)
 
 | Migración | Efecto |
 | --- | --- |
 | `2026_11_30_000106_add_certificados_emitido_unico` | Índice único: un certificado emitido por matrícula. Se detiene sin cambiar nada si ya hay duplicados |
 | `2026_11_30_000107_add_estudiantes_importar_permission` | Crea `estudiantes.importar` y lo concede a `admin` sin resincronizar roles |
 | `2026_11_30_000108_add_matriculas_exportar_listas_permission` | Crea `matriculas.exportar-listas` y lo concede a `admin` sin resincronizar roles |
+
+En producción las ejecutó el propietario (`migrate --force`); las tres terminaron en `DONE`.
 
 ## Del plan, no implementado
 
@@ -114,6 +124,15 @@ Publicación web e Historial. Los permisos no cambian.
 - El diálogo compartido ignora los eventos de un diálogo abierto encima y se cierra cuando Next oculta su página.
 - **Error corregido:** abrir un curso con ficha publicada devolvía 500 en el código local sin publicar (`detalle()` no cargaba
   `vigente_hasta`); lo introdujo esta misma auditoría. Cubierto por `FichaCursoPublicadoTest`.
+
+## Rediseño de la ficha del curso
+
+- Nombre, estados, botones y pestañas quedan fijos arriba del modal y solo se desplaza el contenido; el alto es fijo para que
+  no salte al cambiar de pestaña. Las pestañas van en una fila, deslizable en celular.
+- Todas las pestañas comparten el mismo patrón (`ficha-curso/bloque.tsx`). Publicación web separa la vista previa, la
+  información adicional y la autorización; el formulario se agrupa en cuatro bloques (`ficha-publica/`).
+- El historial por bloques también se aplica en la ficha del estudiante.
+- La pestaña Publicación web vuelve a leer los datos si el curso cambia estando abierta.
 
 ## Límites de la evidencia
 

@@ -181,8 +181,8 @@ export const OPERACIONES: readonly Operacion[] = [
 
   // Cursos y ficha pública (la revisión viaja en el cuerpo: `_revision`)
   { metodo: 'GET', patron: new RegExp(`^academico/cursos/${ID}$`) },
-  { metodo: 'POST', patron: /^academico\/cursos\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort'], archivo: [XLSX] },
-  { metodo: 'POST', patron: /^academico\/cursos\/pdf$/, consulta: ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'ficha_desactualizada', 'eliminados', 'sort'], archivo: ['application/pdf'] },
+  { metodo: 'POST', patron: /^academico\/cursos\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^academico\/cursos\/pdf$/, consulta: ['busqueda', 'estado', 'modalidad', 'categoria', 'con_cupos', 'publicado', 'eliminados', 'sort'], archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/estudiantes/excel$`), consulta: ['formato'], archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/estudiantes/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^academico\/cursos$/, campos: CAMPOS_CURSO },

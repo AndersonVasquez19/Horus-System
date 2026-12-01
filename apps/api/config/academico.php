@@ -19,13 +19,10 @@ return [
     ],
 
     /*
-     * Textos institucionales que el panel PROPONE al autorizar la ficha pública de un curso (SugerenciasFichaCurso). Nunca se
-     * guardan solos: la persona con `cursos.publicar` los revisa y publica. Sin teléfonos ni correos (el filtro de privacidad
-     * de la ficha los rechazaría).
+     * Días de vigencia que se proponen en el formulario de la ficha pública de un curso (SugerenciasFichaCurso). El resto de
+     * datos propuestos sale del propio curso.
      */
     'ficha_sugerencias' => [
-        'certificacion' => 'Certificado digital con código de verificación',
-        'inscripcion' => 'Escríbenos por WhatsApp desde la web o visítanos en nuestra oficina para reservar tu cupo.',
         'vigencia_dias' => 30,
     ],
 ];

@@ -97,7 +97,7 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
       }`;
   const clasePanel = esPanel
     ? 'flex h-dvh max-h-dvh flex-col'
-    : `flex max-h-[88dvh] flex-col ${esGrande ? 'max-sm:h-dvh max-sm:max-h-dvh' : ''}`;
+    : `flex max-h-[88dvh] flex-col ${ancho === '2xl' ? 'h-[88dvh]' : ''} ${esGrande ? 'max-sm:h-dvh max-sm:max-h-dvh' : ''}`;
 
   return (
     <dialog
