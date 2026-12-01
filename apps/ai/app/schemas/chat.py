@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_serializer
 
 from app.core.config import get_settings
 
@@ -63,6 +63,30 @@ class ConversationState(StrictModel):
     focus_age: int | None = Field(default=None, ge=0, le=4)
     out_of_scope: bool = False
     quote: bool = False
+    enrollment: bool = False
+    office_day: Literal["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"] | None = None
+
+    @model_serializer(mode="plain")
+    def _serialize_compact(self) -> dict[str, object]:
+        data: dict[str, object] = {
+            "topics": self.topics,
+            "objectives": self.objectives,
+            "level": self.level,
+            "modality": self.modality,
+            "audience": self.audience,
+            "goal": self.goal,
+            "profile_age": self.profile_age,
+            "cue_age": self.cue_age,
+            "focus_ids": self.focus_ids,
+            "focus_age": self.focus_age,
+            "out_of_scope": self.out_of_scope,
+            "quote": self.quote,
+        }
+        if self.enrollment:
+            data["enrollment"] = True
+        if self.office_day is not None:
+            data["office_day"] = self.office_day
+        return data
 
 
 class ChatRequest(StrictModel):

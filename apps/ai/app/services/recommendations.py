@@ -407,7 +407,7 @@ def rank_catalog_courses(
         if profile.urgency and rec.start_date is not None and earliest_start is not None:
             if rec.start_date == earliest_start:
                 score += 0.20
-                reasons.append(f"es el próximo en iniciar ({rec.start_text})")
+                reasons.append(f"es el primero en iniciar ({rec.start_text})")
                 signals.append("inicio: próximo")
             else:
                 score += 0.05

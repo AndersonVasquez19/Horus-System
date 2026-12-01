@@ -51,7 +51,7 @@ from app.services.intent_classifier import OTHER as CLASSIFIER_OTHER
 from app.services.intent_classifier import IntentClassifier
 from app.services.knowledge import KnowledgeBase
 from app.services.lexical_search import LexicalIndex
-from app.services.office_hours import current_office_status, evaluate_office_hours_query
+from app.services.office_hours import current_office_status, evaluate_office_hours_query, extract_office_day_key
 from app.services.query_plan import QUERY_WORDS, plan_query
 from app.services.recommendations import (
     AUDIENCE_LABEL,
@@ -215,6 +215,8 @@ class _Prior:
     focus_age: int | None
     out_of_scope: bool
     quote: bool
+    enrollment: bool = False
+    office_day: str | None = None
 
 
 def _older(age: int | None) -> int | None:
@@ -457,19 +459,113 @@ class AdvisorEngine:
         if glue.is_data_sharing_question(text):  # «¿lo que escribo lo recibe Google?»: lo que de verdad hace el sistema
             drafts = self.gemini is not None and self.gemini.grounded
             return self._reply(answer=glue.data_sharing_reply(self.contact.email, generative=drafts), intent="capabilities", match_level="alta")  # trata del propio asistente, como la presentación
+        if glue.asks_trust_reliability(text):
+            return self._reply(
+                answer=(
+                    "Respondo únicamente a partir de la información verificada de Horus Group, pero soy un asistente "
+                    "automático y puedo cometer errores: te recomiendo confirmar los datos importantes con un asesor por WhatsApp."
+                ),
+                intent="capabilities",
+                match_level="alta",
+            )
+        if glue.asks_when_unknown(text):
+            return self._reply(
+                answer=(
+                    "Cuando no tengo un dato confirmado en la información oficial de Horus Group, te lo indico con "
+                    "honestidad en lugar de inventar y te derivo a un asesor por WhatsApp o correo."
+                ),
+                intent="capabilities",
+                match_level="alta",
+            )
         if glue.is_identity_question(text) and not glue.asks_whom_to_contact(text) and not glue.is_rude(text):  # «¿con quién hablo para coordinar?»
             drafts = self.gemini is not None and self.gemini.grounded
             presentation = glue.IDENTITY_REPLY_GENERATIVE if drafts else glue.IDENTITY_REPLY
             return self._reply(answer=presentation, intent="capabilities", match_level="alta")
         if glue.is_math(text) or glue.is_creative_request(text):
             return self._off_topic(text)
+        if glue.asks_mobile_app(text):
+            return self._reply(
+                answer=(
+                    f"Horus Group no tiene una aplicación móvil publicada; puedes consultar los cursos y comunicarte "
+                    f"a través de nuestra página web o por WhatsApp al {self.contact.phone}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_class_size(text):
+            return self._reply(
+                answer=(
+                    f"No tengo publicado el número máximo de alumnos por salón o grupo. Un asesor puede confirmártelo "
+                    f"por WhatsApp al {self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_cert_if_fail(text):
+            return self._reply(
+                answer=(
+                    f"No tengo confirmados los requisitos de aprobación para emitir el certificado si se reprueba un curso. "
+                    f"Un asesor puede confirmártelo por WhatsApp al {self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_cert_hours(text):
+            cert_rec = self.kb.get("cursos_certificados")
+            cert_sources = [self._source(cert_rec)] if (cert_rec is not None and cert_rec.status == "verified") else []
+            return self._reply(
+                answer=(
+                    f"Las horas académicas que figuran en el certificado no están detalladas en la ficha del curso; "
+                    f"un asesor puede confirmártelo por WhatsApp al {self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+                sources=cert_sources,
+            )
+        if glue.asks_cert_shipping_cost(text):
+            return self._reply(
+                answer=(
+                    f"No tengo confirmado el costo ni las condiciones de envío del certificado físico a otras ciudades. "
+                    f"Un asesor puede confirmártelo por WhatsApp al {self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_unsupported_payment(text) and (reply := self._verified_answer("faq_medios_pago")) is not None:
+            reply.answer = "No. " + reply.answer
+            return reply
+        if glue.asks_foreign_currency(text):
+            return self._reply(
+                answer=(
+                    f"No tengo confirmado si se aceptan pagos en moneda extranjera. Un asesor puede confirmarte "
+                    f"la moneda aceptada y los datos de pago por WhatsApp al {self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_write_whole_thesis(text) and (tesis := self.kb.get("asesoramiento_educativo")) is not None and tesis.status == "verified":
+            return self._reply(
+                answer=f"No hacemos ni elaboramos la tesis completa por ti; solo brindamos asesoramiento. {tesis.answer}",
+                intent=CATEGORY_INTENTS[tesis.category],
+                match_level="alta",
+                sources=[self._source(tesis)],
+            )
         if glue.asks_payment_account(text) and (reply := self._verified_answer("faq_medios_pago")) is not None:
             return reply
         if glue.asks_equipment_warranty(text) and (reply := self._verified_answer("politica_garantia_equipos")) is not None:
             return reply
         if (glue.asks_legal_action(text) and not glue.is_complaint(text)
                 and (reply := self._verified_answer("asesoramiento_legal")) is not None):
-            return reply  # «quiero demandar a alguien»: Horus Group ofrece asesoramiento legal
+            return reply  # «quiero demandar a alguien», «me despidieron»: Horus Group ofrece asesoramiento legal
+        if glue.asks_old_address(text) and (reply := self._verified_answer("ubicacion_sede")) is not None:
+            reply.answer = "No. " + reply.answer
+            return reply
         if glue.asks_other_city_branch(text) and (reply := self._verified_answer("ubicacion_sede")) is not None:
             reply.answer = "No. " + reply.answer  # «¿Tienen sede en Lima?»: la única sede es la de Cajamarca
             return reply
@@ -580,23 +676,52 @@ class AdvisorEngine:
                                    sources=[self._source(steps)])
         if glue.asks_location(text) and (reply := self._verified_answer("ubicacion_sede")) is not None:
             return reply
+        norm_text = normalize(text)
+        if (
+            re.search(r"\b(?:direccion|ubicacion|donde\s+(?:estan|quedan|se\s+ubican))\b", norm_text)
+            and re.search(r"\b(?:telefono|whatsapp|celular|correo|email|numero)\b", norm_text)
+            and not re.search(r"\b(?:horario|hora|atienden|abren|curso|cursos)\b", norm_text)
+        ):
+            loc_rec = self.kb.get("ubicacion_sede")
+            cnt_rec = self.kb.get("contacto_canales")
+            if loc_rec is not None and cnt_rec is not None and loc_rec.status == "verified" and cnt_rec.status == "verified":
+                return self._reply(
+                    answer=f"{loc_rec.answer}\n\n{cnt_rec.answer}",
+                    intent=CATEGORY_INTENTS[loc_rec.category],
+                    match_level="alta",
+                    sources=[self._source(loc_rec), self._source(cnt_rec)],
+                )
         hours = self.kb.get("horario_atencion")
         if hours is not None and hours.status == "verified":
             concrete_hours = evaluate_office_hours_query(text)
             if concrete_hours is not None:
+                sources_h = [self._source(hours)]
+                answer_h = concrete_hours
+                # «ola kiero un curso, atienden el sabado en la tarde?» (#8): responder horario y orientar sobre cursos.
+                if re.search(r"\b(?:quiero|busco|necesito)\s+(?:un\s+)?curso\b", normalize(text)):
+                    listing = self.kb.get("cat_listado_formacion")
+                    courses = self._published_courses()
+                    if listing is not None and listing.status == "verified" and courses:
+                        names = ", ".join(r.title for r in courses[:5])
+                        answer_h = f"{concrete_hours}\n\nSobre cursos vigentes, tenemos: {names}. Pregúntame por el que te interese."
+                        sources_h.append(self._source(listing))
                 return self._reply(
-                    answer=concrete_hours,
+                    answer=answer_h,
                     intent=CATEGORY_INTENTS[hours.category],
                     match_level="alta",
-                    sources=[self._source(hours)],
+                    sources=sources_h,
                 )
             if glue.asks_office_hours(text):
                 # El texto ampliado publicado (horario y WhatsApp): «¿en qué horario responden por WhatsApp?» no se reduce a
                 # la frase del WhatsApp sin el horario.
                 return self._reply(answer=hours.detail_answer or hours.answer, intent=CATEGORY_INTENTS[hours.category],
                                    match_level="alta", sources=[self._source(hours)])
-        if glue.asks_privacy(text) and (reply := self._verified_answer("politica_privacidad")) is not None:
-            return reply
+        if glue.asks_privacy(text):
+            priv = self.kb.get("politica_privacidad")
+            if priv is not None and priv.status == "verified":
+                body = (priv.detail_answer or priv.answer) if glue.asks_privacy_purpose(text) else priv.answer
+                return self._reply(answer=body, intent=CATEGORY_INTENTS[priv.category], match_level="alta",
+                                   sources=[self._source(priv)])
         if glue.asks_missed_class(text) and (reply := self._verified_answer("faq_practica_perdida")) is not None:
             return reply
         if glue.asks_certificate_validity(text) and not has_recommendation_cue(text, self.kb):
@@ -611,6 +736,10 @@ class AdvisorEngine:
                                abstained=True)
         if glue.not_offered_topic(text) and self._course_by_title(text, set()) is None:
             return self._unpublished_topic("learn", text)
+        # Mensajes muy largos terminados en una pregunta concreta (#239): evaluar esa cláusula sin diluirla en el relleno.
+        clause = glue.final_question_clause(text)
+        if clause is not None and clause != text:
+            return self._about(clause)
         return None
 
     def _full_course_detail(self, record: KnowledgeRecord) -> str:
@@ -644,6 +773,145 @@ class AdvisorEngine:
                 intent="unavailable_info", match_level="ninguna", abstained=True,
             )
         lima_today = datetime.now(LIMA).date()
+        norm_msg = normalize(message)
+
+        # Calendario general sobre todos los cursos vigentes (antes de exigir un solo curso nombrado).
+        if glue.asks_courses_without_start(message):
+            undated = [r for r in courses if r.start_date is None]
+            if not undated:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in courses[:5]]
+                return self._reply(
+                    answer="Todos los cursos vigentes tienen fecha de inicio confirmada:\n" + "\n".join(lines),
+                    intent="followup_attribute", match_level="alta", sources=[self._source(r) for r in courses[:5]],
+                )
+            lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in undated[:5]]
+            return self._reply(
+                answer="Cursos vigentes sin fecha de inicio publicada:\n" + "\n".join(lines),
+                intent="followup_attribute", match_level="alta", sources=[self._source(r) for r in undated[:5]],
+            )
+
+        if glue.asks_courses_ends_first(message):
+            with_end: list[tuple[date, KnowledgeRecord]] = []
+            for r in courses:
+                d_days = glue.duration_days(r.duration)
+                if r.start_date is not None and d_days is not None:
+                    with_end.append((r.start_date + timedelta(days=int(round(d_days))), r))
+            if with_end:
+                with_end.sort(key=lambda pair: pair[0])
+                winner = with_end[0][1]
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for _, r in with_end[:5]]
+                return self._reply(
+                    answer=(
+                        f"Según el inicio y la duración publicados, el primero en terminar sería «{winner.title}» "
+                        f"(inicia el {winner.start_text} y dura {winner.duration}).\n" + "\n".join(lines)
+                    ),
+                    intent="followup_attribute", match_level="alta",
+                    sources=[self._source(r) for _, r in with_end[:5]],
+                )
+
+        # «¿Qué cursos empiezan antes de Navidad / antes del 25 de diciembre?» (#266)
+        if re.search(r"\b(?:antes\s+de\s+navidad|antes\s+del\s+25\s+de\s+diciembre)\b", norm_msg) and re.search(
+            r"\b(?:curso|cursos|empiez\w*|inici\w*|arranc\w*|comienz\w*)\b", norm_msg
+        ):
+            cutoff = date(lima_today.year, 12, 25)
+            matching = sorted([r for r in courses if r.start_date is not None and r.start_date < cutoff],
+                              key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if matching:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in matching[:5]]
+                return self._reply(
+                    answer="Cursos vigentes que inician antes de esa fecha:\n" + "\n".join(lines),
+                    intent="followup_attribute", match_level="alta",
+                    sources=[self._source(r) for r in matching[:5]],
+                )
+
+        # «¿Qué curso empieza esta semana / la próxima semana?» (#267)
+        week_match = re.search(
+            r"\b(?:esta\s+semana|la\s+proxima\s+semana|proxima\s+semana|semana\s+que\s+viene)\b", norm_msg
+        )
+        if week_match is not None and re.search(r"\b(?:curso|cursos|empiez\w*|inici\w*|arranc\w*|comienz\w*)\b", norm_msg):
+            is_next = "esta semana" not in week_match.group(0)
+            if is_next:
+                start_w = lima_today + timedelta(days=7 - lima_today.weekday())
+                end_w = start_w + timedelta(days=6)
+            else:
+                start_w = lima_today
+                end_w = lima_today + timedelta(days=6 - lima_today.weekday())
+            in_window = sorted([r for r in courses if r.start_date is not None and start_w <= r.start_date <= end_w],
+                               key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if in_window:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in in_window[:5]]
+                return self._reply(answer="\n".join(lines), intent="followup_attribute", match_level="alta",
+                                   sources=[self._source(r) for r in in_window[:5]])
+            dated = sorted([r for r in courses if r.start_date is not None and r.start_date > lima_today],
+                           key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if dated and dated[0].start_text:
+                return self._reply(
+                    answer=(f"Ningún curso vigente inicia en esas fechas. El primero en iniciar es «{dated[0].title}» "
+                            f"({dated[0].start_text})."),
+                    intent="followup_attribute", match_level="alta", sources=[self._source(dated[0])],
+                )
+
+        # «¿Qué curso empieza el 24?» / «¿Cuál inicia el 16 de diciembre?» (#276)
+        day_course_match = re.search(
+            r"\b(?:que|cual|cuales|algun)\s+(?:curso|cursos)\s+(?:empieza|empiezan|inicia|inician|comienza|arranca)\s+"
+            r"(?:el\s+)?(\d{1,2})(?:\s+(?:de\s+)?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|dic))?\b",
+            norm_msg,
+        )
+        if day_course_match is not None:
+            asked_day = int(day_course_match.group(1))
+            month_raw = day_course_match.group(2)
+            asked_month = 12 if month_raw == "dic" else (_SPANISH_MONTHS.get(month_raw) if month_raw else None)
+            matched_day = [
+                r for r in courses
+                if r.start_date is not None and r.start_date.day == asked_day
+                and (asked_month is None or r.start_date.month == asked_month)
+            ]
+            if matched_day:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in matched_day[:5]]
+                return self._reply(answer="\n".join(lines), intent="followup_attribute", match_level="alta",
+                                   sources=[self._source(r) for r in matched_day[:5]])
+            dated = sorted([r for r in courses if r.start_date is not None], key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if dated:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in dated[:5]]
+                return self._reply(
+                    answer="Ningún curso vigente inicia en esa fecha. Estos son los inicios actuales:\n" + "\n".join(lines),
+                    intent="followup_attribute", match_level="alta", sources=[self._source(r) for r in dated[:5]],
+                )
+
+        # «¿Hay cursos en enero?» / «¿Qué cursos empiezan en diciembre?» / «¿Hay cursos para el próximo mes?» (#265)
+        month_query = re.search(
+            r"\b(?:en|para|de)\s+(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b"
+            r"|\b(?:el\s+)?proximo\s+mes\b|\beste\s+mes\b",
+            norm_msg,
+        )
+        if (month_query is not None
+                and re.search(r"\b(?:curso|cursos|capacitacion\w*)\b", norm_msg)
+                and not re.search(r"\b(?:primero|antes)\b", norm_msg)
+                and self._course_by_title(self.corrected(message), set()) is None):
+            if month_query.group(1):
+                m_key = "septiembre" if month_query.group(1) == "setiembre" else month_query.group(1)
+                target_month = _SPANISH_MONTHS[m_key]
+            elif "este mes" in month_query.group(0):
+                target_month = lima_today.month
+            else:
+                target_month = (lima_today.month % 12) + 1
+            in_month = sorted([r for r in courses if r.start_date is not None and r.start_date.month == target_month],
+                              key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if in_month:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in in_month[:5]]
+                return self._reply(answer="\n".join(lines), intent="followup_attribute", match_level="alta",
+                                   sources=[self._source(r) for r in in_month[:5]])
+            dated = sorted([r for r in courses if r.start_date is not None], key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if dated:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in dated[:5]]
+                return self._reply(
+                    answer=(
+                        "Por ahora no tenemos cursos programados para iniciar en ese mes. "
+                        "Estos son los cursos vigentes y sus inicios:\n" + "\n".join(lines)
+                    ),
+                    intent="followup_attribute", match_level="alta", sources=[self._source(r) for r in dated[:5]],
+                )
+
         which = glue.asks_which_starts_tomorrow(message)
         if which is not None:
             target = lima_today + timedelta(days=0 if which == "hoy" else 1)
@@ -673,6 +941,13 @@ class AdvisorEngine:
                 line = self._attribute_line(course, "duracion", u)[0]
                 return self._reply(answer=f"{'Sí' if abs(real - said) <= 3 else 'No'}. {line}", intent="followup_attribute",
                                    match_level="alta", sources=[self._source(course)])
+        # «Comunicación empieza el 30 de noviembre, ¿no?» (#264)
+        explicit_claim = glue.claimed_start_date(corrected)
+        if explicit_claim is not None and course.start_date is not None:
+            line, _known = self._attribute_line(course, "fechas", u)
+            matches_date = (course.start_date.month, course.start_date.day) == explicit_claim
+            return self._reply(answer=f"{'Sí' if matches_date else 'No'}. {line}", intent="followup_attribute",
+                               match_level="alta", sources=[self._source(course)])
         start_claim = glue.claimed_start(corrected)
         if start_claim is not None:
             line, known = self._attribute_line(course, "fechas", u)
@@ -682,7 +957,43 @@ class AdvisorEngine:
             target = lima_today + timedelta(days=0 if start_claim == "hoy" else 1)
             return self._reply(answer=f"{'Sí' if course.start_date == target else 'No'}. {line}",
                                intent="followup_attribute", match_level="alta", sources=[self._source(course)])
-        if glue.asks_days_left(corrected) or (glue.asks_course_schedule(corrected) and not set(u.attributes) - {"fechas"}):
+        # «¿Ya empezó Comunicación?» (#263)
+        if glue.asks_already_started(corrected):
+            line, known = self._attribute_line(course, "fechas", u)
+            if not known or course.start_date is None:
+                return self._reply(answer=line, intent="followup_attribute", match_level="media",
+                                   sources=[self._source(course)])
+            prefix = "No, todavía no ha iniciado." if course.start_date > lima_today else "Sí, ya inició."
+            return self._reply(answer=f"{prefix} {line}", intent="followup_attribute", match_level="alta",
+                               sources=[self._source(course)])
+        # «¿Hasta cuándo me puedo inscribir en Matemática?» (#152)
+        if glue.asks_enrollment_deadline(corrected) and course.valid_until_text:
+            return self._reply(
+                answer=f"«{course.title}»: la ficha está vigente hasta el {course.valid_until_text}.",
+                intent="followup_attribute", match_level="alta", sources=[self._source(course)],
+            )
+        # «¿Cuántos días faltan para que empiece Comunicación / Ciencias Sociales?» (#142, #262)
+        if glue.asks_days_left(message) or glue.asks_days_left(corrected):
+            if course.start_date is not None and course.start_text:
+                days_left = (course.start_date - lima_today).days
+                if days_left > 1:
+                    return self._reply(
+                        answer=f"«{course.title}»: inicia el {course.start_text} (faltan {days_left} días).",
+                        intent="followup_attribute", match_level="alta", sources=[self._source(course)],
+                    )
+                if days_left == 1:
+                    return self._reply(
+                        answer=f"«{course.title}»: inicia el {course.start_text} (falta 1 día).",
+                        intent="followup_attribute", match_level="alta", sources=[self._source(course)],
+                    )
+                if days_left == 0:
+                    return self._reply(
+                        answer=f"«{course.title}»: inicia el {course.start_text} (inicia hoy).",
+                        intent="followup_attribute", match_level="alta", sources=[self._source(course)],
+                    )
+            line, _known = self._attribute_line(course, "fechas", u)
+            return self._reply(answer=line, intent="followup_attribute", match_level="alta", sources=[self._source(course)])
+        if glue.asks_course_schedule(corrected) and not set(u.attributes) - {"fechas"}:
             line, _known = self._attribute_line(course, "fechas", u)
             return self._reply(answer=line, intent="followup_attribute", match_level="alta", sources=[self._source(course)])
         if glue.asks_course_information(corrected):
@@ -744,6 +1055,103 @@ class AdvisorEngine:
         listing_in_focus = any(r.id == "cat_listado_formacion" for r in focus)
         corrected = self.corrected(message)
         u = understand(corrected, self.kb)
+        normalized = normalize(corrected)
+        raw_norm = normalize(message)
+
+        # Cruce de horarios entre dos cursos («¿Puedo llevar Matemática y Ciencias Sociales a la vez?» #321 / mt-14).
+        if glue.asks_schedule_overlap(corrected):
+            pair = self._courses_in_message(corrected)
+            if len(pair) == 1 and focus_courses:
+                other_focus = next((r for r in focus_courses if r.id != pair[0].id), None)
+                if other_focus is not None:
+                    pair = [other_focus, pair[0]]
+            elif len(pair) < 2 and len(focus_courses) >= 2:
+                pair = focus_courses[:2]
+            if len(pair) >= 2:
+                chosen_pair = pair[:3]
+                overlaps: list[bool | None] = []
+                for idx_a in range(len(chosen_pair)):
+                    for idx_b in range(idx_a + 1, len(chosen_pair)):
+                        overlaps.append(glue.schedules_overlap(chosen_pair[idx_a].schedule, chosen_pair[idx_b].schedule))
+                lines = [self._attribute_line(r, "fechas", replace(u, attributes=("fechas",)))[0] for r in chosen_pair]
+                if any(o is True for o in overlaps):
+                    intro = "Los horarios se cruzan:"
+                elif overlaps and all(o is False for o in overlaps):
+                    intro = "Sus horarios no se cruzan, así que podrías llevarlos a la vez:"
+                else:
+                    intro = "No puedo confirmar si los horarios se cruzan porque falta detalle en las fichas. Horarios publicados:"
+                return self._reply(
+                    answer=f"{intro}\n" + "\n".join(lines),
+                    intent="followup_attribute",
+                    match_level="alta",
+                    sources=[self._source(r) for r in chosen_pair],
+                )
+
+        # Comparación ordinal sobre el curso en foco («¿y empieza antes que el tercero?» #307).
+        if len(focus_courses) == 1 and not self._courses_in_message(corrected):
+            ord_cmp = re.search(
+                r"\b(?:antes|despues|mas\s+corto|mas\s+largo|dura\s+mas|dura\s+menos)\s+que\s+(?:el\s+)?"
+                r"(primero|segundo|tercero|cuarto|ultimo|1|2|3|4)\b",
+                normalized,
+            )
+            if ord_cmp is not None:
+                ord_map = {"primero": 0, "1": 0, "segundo": 1, "2": 1, "tercero": 2, "3": 2, "cuarto": 3, "4": 3, "ultimo": -1}
+                idx = ord_map[ord_cmp.group(1)]
+                other_course = courses[idx] if (-len(courses) <= idx < len(courses)) else None
+                cur = focus_courses[0]
+                if other_course is not None and other_course.id != cur.id:
+                    if re.search(r"\b(?:antes|despues)\b", ord_cmp.group(0)) and cur.start_date and other_course.start_date:
+                        asks_before = "antes" in ord_cmp.group(0)
+                        if cur.start_date == other_course.start_date:
+                            verdict = "Inician en la misma fecha."
+                        else:
+                            yes = (cur.start_date < other_course.start_date) if asks_before else (cur.start_date > other_course.start_date)
+                            verdict = "Sí." if yes else "No."
+                        lines = [self._attribute_line(r, "fechas", replace(u, attributes=("fechas",)))[0] for r in (cur, other_course)]
+                        return self._reply(
+                            answer=f"{verdict}\n" + "\n".join(lines),
+                            intent="followup_attribute",
+                            match_level="alta",
+                            sources=[self._source(cur), self._source(other_course)],
+                        )
+                    cur_days = glue.duration_days(cur.duration)
+                    oth_days = glue.duration_days(other_course.duration)
+                    if cur_days is not None and oth_days is not None and re.search(r"\b(?:corto|largo|dura)\b", ord_cmp.group(0)):
+                        asks_shorter = bool(re.search(r"\b(?:corto|menos)\b", ord_cmp.group(0)))
+                        if abs(cur_days - oth_days) < 1e-6:
+                            verdict = "Tienen la misma duración."
+                        else:
+                            yes = (cur_days < oth_days) if asks_shorter else (cur_days > oth_days)
+                            verdict = "Sí." if yes else "No."
+                        lines = [self._attribute_line(r, "duracion", replace(u, attributes=("duracion",)))[0] for r in (cur, other_course)]
+                        return self._reply(
+                            answer=f"{verdict}\n" + "\n".join(lines),
+                            intent="followup_attribute",
+                            match_level="alta",
+                            sources=[self._source(cur), self._source(other_course)],
+                        )
+
+        # Cambio de foco por modalidad nominalizada («¿y el virtual cuándo empieza?» #312 / «¿y los presenciales?»).
+        if not self._courses_in_message(corrected) and len(tokenize(corrected)) <= 12:
+            nom_mod = re.search(
+                r"\b(?:y\s+)?(?:el|la|los|las)\s+(?:cursos?\s+)?(?:que\s+(?:es|son)\s+)?"
+                r"(virtual|virtuales|presencial|presenciales|semipresencial|semipresenciales|online)\b",
+                normalized,
+            )
+            if nom_mod is not None and not re.search(r"\b(?:modalidad|modalidades|diferencia|certificad\w*)\b", normalized):
+                mod_tok = nom_mod.group(1)
+                target_mod = MODALITY_PLURALS.get(mod_tok, "virtual" if mod_tok == "online" else mod_tok)
+                matched_mod = [
+                    r for r in courses if target_mod in {"virtual" if m == "online" else m for m in r.modalities}
+                ]
+                if matched_mod:
+                    non_mod_attrs = tuple(a for a in u.attributes if a != "modalidad")
+                    if non_mod_attrs:
+                        return self._followup(matched_mod[:5], replace(u, attributes=non_mod_attrs, asked_modalities=()))
+                    if len(matched_mod) == 1:
+                        return self._focus_reference(matched_mod)
+                    return self._browse_courses_reply(target_mod, False)
+                return self._browse_courses_reply(target_mod, False)
 
         kind = glue.comparison_kind(message) or glue.comparison_kind(corrected)
         named = self._courses_in_message(corrected) if kind is not None else []
@@ -828,23 +1236,42 @@ class AdvisorEngine:
                 days = [glue.duration_days(r.duration) for r in chosen]
                 if all(d is not None for d in days):  # sin datos comparables se conserva el orden del catálogo
                     longest = glue.asks_longest(corrected)
-                    chosen = [r for _, r in sorted(zip(days, chosen, strict=True), key=lambda p: p[0] or 0.0,
-                                                   reverse=longest)]
+                    pairs = sorted(zip(days, chosen, strict=True), key=lambda p: p[0] or 0.0, reverse=longest)
+                    chosen = [r for _, r in pairs]
                     if (not longest
                             and re.search(r"\b(?:muestrame|dame|quiero|prefiero|recomiendame)\b", normalize(message))
                             and not re.search(r"\bcual\b", normalize(message))):
                         return self._focus_reference([chosen[0]])
                     if chosen[0].duration:
                         label = "más largo" if longest else "más corto"
-                        duration_header = f"El curso {label} es «{chosen[0].title}» ({chosen[0].duration})."
-            attrs = ("duracion",) if kind == "duration" else ("modalidad", "duracion", "fechas")
+                        best_days = pairs[0][0] or 0.0
+                        tied = [r for d, r in pairs if abs((d or 0.0) - best_days) < 1e-6]
+                        if len(tied) >= 2:
+                            t_names = [f"«{r.title}»" for r in tied]
+                            joined_tied = f"{', '.join(t_names[:-1])} y {t_names[-1]}"
+                            duration_header = f"Empatan como más {'largo' if longest else 'corto'} {joined_tied} ({tied[0].duration})."
+                        else:
+                            duration_header = f"El curso {label} es «{chosen[0].title}» ({chosen[0].duration})."
+            attrs = (
+                ("duracion",)
+                if kind == "duration"
+                else (u.attributes if u.attributes else ("modalidad", "duracion", "fechas"))
+            )
             followup = self._followup(chosen, replace(u, attributes=attrs, asked_modalities=()))
             if duration_header is not None:
                 return followup.model_copy(update={"answer": f"{duration_header}\n{followup.answer}", "match_level": "alta"})
+            if kind == "general" and re.search(r"\b(?:conviene|mejor|recomiendas|elegir)\b", raw_norm):
+                return followup.model_copy(
+                    update={
+                        "answer": (
+                            "Depende de tu objetivo, modalidad y horario disponibles; elige el que mejor se adapte "
+                            f"a lo que buscas:\n{followup.answer}"
+                        ),
+                        "match_level": "alta",
+                    }
+                )
             return followup
 
-        normalized = normalize(corrected)
-        raw_norm = normalize(message)
         days_pref, slots_pref = glue.extract_schedule_preferences(message)
         after_hour = glue.extract_after_hour(message)
         busy_days = glue.extract_unavailable_days(message)
@@ -920,11 +1347,41 @@ class AdvisorEngine:
             r"reenvi\w*|perdi\w*|extravi\w*|moj\w*|malogr\w*|firma\w*|decano|valid\w*|postular|estado|concurso\w*)\b",
             normalized,
         )
-        if (re.search(r"\bcertificad\w*\b", normalized) and re.search(r"\b(?:fisico|digital|impreso)\b", normalized)
+        if (re.search(r"\bcertificad\w*\b", raw_norm) and re.search(r"\b(?:fisico|digital|impreso)\b", raw_norm)
                 and not glue.is_complaint(corrected) and non_format_cert is None):
+            named_courses = self._courses_in_message(corrected)
+            wants_digital = bool(re.search(r"\bdigital\b", raw_norm))
+            wants_physical = bool(re.search(r"\b(?:fisico|impreso)\b", raw_norm))
+            asks_which_cert = bool(
+                re.search(
+                    r"\b(?:que\s+cursos?|cual(?:es)?|el\s+que|los\s+que|hay|tienen|ofrecen|algun\w*|"
+                    r"busco|quiero|necesito|prefiero|con\s+certificad\w*)\b",
+                    raw_norm,
+                )
+            )
+            if not named_courses and asks_which_cert and (wants_digital ^ wants_physical):
+                filtered_cert = [
+                    r for r in courses
+                    if r.certification and (
+                        ("digital" in normalize(r.certification))
+                        if wants_digital
+                        else ("fisic" in normalize(r.certification) or "impres" in normalize(r.certification))
+                    )
+                ]
+                non_cert_attrs = tuple(a for a in u.attributes if a != "certificado")
+                if filtered_cert:
+                    attrs_cert = non_cert_attrs or ("certificado",)
+                    return self._followup(filtered_cert[:5], replace(u, attributes=attrs_cert, asked_modalities=()))
+                label_cert = "digital" if wants_digital else "físico"
+                lines_cert = [self._attribute_line(r, "certificado", u)[0] for r in courses[:5]]
+                return self._reply(
+                    answer=f"Ninguno de los cursos vigentes indica certificado {label_cert} en su ficha:\n" + "\n".join(lines_cert),
+                    intent="followup_attribute",
+                    match_level="alta",
+                    sources=[self._source(r) for r in courses[:5]],
+                )
             # «¿El certificado es físico o digital?»: lo que dice la ficha de cada curso publicado (la web anuncia
             # ambos en general, pero cada curso puede decir solo uno; pruebas del compañero, 26/11/2026).
-            named_courses = self._courses_in_message(corrected)
             chosen = named_courses or focus_courses or courses[:5]
             if chosen and all(r.certification for r in chosen):
                 return self._followup(chosen, replace(u, attributes=("certificado",), asked_modalities=()))
@@ -985,6 +1442,11 @@ class AdvisorEngine:
             return self._reply(answer=f"Cursos vigentes que no son {_plural(MODALITY_LABEL[rejected])}: {labels}.",
                                intent="training_info", match_level="media", sources=[self._source(r) for r in others[:5]])
 
+        named_multi = self._courses_in_message(corrected)
+        if len(named_multi) >= 2 and (u.attributes or u.asked_modalities):
+            attrs_m = u.attributes or ("modalidad",)
+            return self._followup(named_multi[:5], replace(u, attributes=attrs_m))
+
         named_course = self._course_by_title(corrected, set())
         if named_course is not None and (u.attributes or u.asked_modalities):
             offered_mods = {"virtual" if m == "online" else m for m in named_course.modalities}
@@ -1043,7 +1505,12 @@ class AdvisorEngine:
         flujo de seguimiento ya verificado («sí» con un curso en foco pide más detalles de ese curso). Nada se afirma
         que la ficha publicada no tenga: el precio, por ejemplo, sigue derivándose a un asesor.
         """
-        if " ".join(glue.content_words(message)) in glue.ENROLLMENT_WORDS or glue.asks_how_to_enroll(message):
+        clause = glue.final_question_clause(message)
+        if (
+            " ".join(glue.content_words(message)) in glue.ENROLLMENT_WORDS
+            or glue.asks_how_to_enroll(message)
+            or (clause is not None and glue.asks_how_to_enroll(clause))
+        ):
             return None, glue.ENROLLMENT_QUERY  # «inscripción» sola o «¿cómo puedo matricularme?»: los pasos
         if re.search(r"\b(gratis|gratuit[oa]s?|sin costo)\b", normalize(message)):
             return None, "¿Tienen becas o descuentos?"  # «¿hay cursos gratuitos?»: promociones (sin dato confirmado)
@@ -1052,6 +1519,9 @@ class AdvisorEngine:
             # «Información» sola lleva a los canales de contacto; con cursos cargados respondía la ficha de uno.
             return self._reply(answer=contact.answer, intent=CATEGORY_INTENTS[contact.category], match_level="alta",
                                sources=[self._source(contact)]), message
+        enroll_pick = self._enrollment_course_followup(message, users, prior)
+        if enroll_pick is not None:
+            return enroll_pick, message
         choice = self._choose_course(message, users, prior)
         if choice is not None:
             return choice, message
@@ -1116,9 +1586,11 @@ class AdvisorEngine:
         if focus:
             options = focus
             catalog_courses = self._published_courses()[:15]
-            if len(focus) == 1 and (
-                focus[0].id == "cat_listado_formacion"
-                or (pick in {"first", "second", "third", "fourth", "last"} and focus[0] in catalog_courses and len(catalog_courses) >= 2)
+            if any(r.id == "cat_listado_formacion" for r in focus) or (
+                len(focus) == 1
+                and pick in {"first", "second", "third", "fourth", "last"}
+                and focus[0] in catalog_courses
+                and len(catalog_courses) >= 2
             ):
                 # «Qué cursos tienen» (o un curso elegido de esa lista) permite navegar «el primero / el tercero / el último».
                 options = catalog_courses
@@ -1254,19 +1726,74 @@ class AdvisorEngine:
         return self._reply(answer=f"{record.title}: el convenio está vigente hasta el {vigencia}.",
                            intent="agreement_info", match_level="alta", sources=[self._source(record)])
 
+    def _previous_was_enrollment(self, users: list[str]) -> bool:
+        if not users:
+            return False
+        earlier = [HistoryItem(role="user", content=t) for t in users[:-1]]
+        previous = self._respond(users[-1], earlier, depth=1)
+        has_course = any(
+            (r := self.kb.get(s.id)) is not None and r.stable_id is not None for s in previous.sources
+        )
+        return (
+            (previous.intent == "enrollment_request" or any(s.id == "proceso_matricula_pasos" for s in previous.sources))
+            and not has_course
+        )
+
+    def _enrollment_course_followup(
+        self, message: str, users: list[str], prior: _Prior | None
+    ) -> AdvisorReply | None:
+        """«Quiero matricularme» → «En Matemática»: combina la ficha del curso con los pasos de matrícula (#309)."""
+        if len(tokenize(message)) > 6 or (prior is None and not users):
+            return None
+        corrected = self.corrected(message)
+        named = self._course_by_title(corrected, set())
+        if named is None:
+            return None
+        u = understand(corrected, self.kb)
+        if u.attributes:
+            return None
+        enrolling = prior.enrollment if prior is not None else self._previous_was_enrollment(users)
+        if not enrolling:
+            return None
+        steps = self.kb.get("proceso_matricula_pasos")
+        if steps is None or steps.status != "verified":
+            return None
+        return self._reply(
+            answer=f"{named.answer}\n\n{steps.answer}",
+            intent="enrollment_request",
+            match_level="alta",
+            sources=[self._source(named), self._source(steps)],
+        )
+
     def _office_day_followup(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
-        """«¿y los domingos?» con el horario de atención en foco: se evalúa ese día (antes repetía el horario sin «no»)."""
-        if not glue.names_only_a_day(message):
+        """«¿y los domingos?» o «¿y a las 4 de la tarde?» con el horario de atención en foco (#310)."""
+        only_day = glue.names_only_a_day(message)
+        only_hour = False if only_day else glue.names_only_an_hour(message)
+        if not only_day and not only_hour:
             return None
         focus = list(prior.focus) if prior is not None else self._focus(users) if users else []
         hours = self.kb.get("horario_atencion")
         if hours is None or hours.status != "verified" or all(r.id != hours.id for r in focus):
             return None
-        answer = evaluate_office_hours_query(f"¿Atienden {message.strip(' ¿?')}?")
-        if answer is None:
-            return None
-        return self._reply(answer=answer, intent=CATEGORY_INTENTS[hours.category], match_level="alta",
-                           sources=[self._source(hours)])
+        if only_day:
+            answer = evaluate_office_hours_query(f"¿Atienden {message.strip(' ¿?')}?")
+            if answer is None:
+                return None
+            return self._reply(answer=answer, intent=CATEGORY_INTENTS[hours.category], match_level="alta",
+                               sources=[self._source(hours)])
+        if only_hour:
+            day_key = prior.office_day if prior is not None else None
+            if day_key is None and users:
+                for prev in reversed(users):
+                    day_key = extract_office_day_key(prev)
+                    if day_key is not None:
+                        break
+            if day_key is not None:
+                answer = evaluate_office_hours_query(f"¿Atienden el {day_key} {message.strip(' ¿?')}?")
+                if answer is not None:
+                    return self._reply(answer=answer, intent=CATEGORY_INTENTS[hours.category], match_level="alta",
+                                       sources=[self._source(hours)])
+        return None
 
     def _validity_followup(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
         """«¿Y hasta cuándo?» con un convenio en contexto: su vigencia (antes se tomaba como el horario de atención)."""
@@ -1385,15 +1912,18 @@ class AdvisorEngine:
             return top.record, second.record
         return None
 
-    def _confirmed_subject(self, hits: list[Hit], exclude: set[str]) -> KnowledgeRecord | None:
+    def _confirmed_subject(self, hits: list[Hit], exclude: set[str], message: str = "") -> KnowledgeRecord | None:
         """Registro verificado que explica de qué trata la consulta, más allá de las palabras de atributo."""
+        norm = normalize(message)
         for h in hits:
             if (
                 h.record.status == "verified"
-                and h.score >= CLARIFY_THRESHOLD
+                and h.score >= ANSWER_THRESHOLD
                 and h.record.category != "contacto"
                 and set(h.matched) - exclude
             ):
+                if h.record.id == "faq_pedido" and not re.search(r"\b(?:pedido|compra|envio|producto|llega)\b", norm):
+                    continue
                 return h.record
         return None
 
@@ -1663,7 +2193,7 @@ class AdvisorEngine:
         # ficha genérica de «sin calendario»; va antes que una coincidencia parcial con otra ficha.
         subject = (ranked[0].record if ranked else None) or (self._course_by_title(message, attr_terms) if message else None)
         if subject is None:
-            subject = self._confirmed_subject(hits, attr_terms)
+            subject = self._confirmed_subject(hits, attr_terms, message)
         if subject is not None and subject.category == "convenio" and not glue.mentions_agreement(message):
             # «¿Cuánto cuesta el envío del certificado a Trujillo?»: la ciudad no es el convenio de La Libertad.
             subject = None
@@ -1812,6 +2342,8 @@ class AdvisorEngine:
             focus_age=state.focus_age if focus else None,
             out_of_scope=state.out_of_scope,
             quote=state.quote,
+            enrollment=state.enrollment,
+            office_day=state.office_day,
         )
 
     def _is_every_course(self, ids: list[str]) -> bool:
@@ -1851,6 +2383,18 @@ class AdvisorEngine:
         if not focus_ids and prior is not None and prior.focus and UNPUBLISHED_COURSE not in reply.answer:
             focus_age = _older(prior.focus_age)
             focus_ids = [r.id for r in prior.focus] if focus_age is not None else []
+        cited_course = any((r := self.kb.get(s.id)) is not None and r.stable_id is not None for s in reply.sources)
+        enrollment = (
+            (reply.intent == "enrollment_request" or any(s.id == "proceso_matricula_pasos" for s in reply.sources))
+            and not cited_course
+        )
+        office_day = None
+        if any(s.id == "horario_atencion" for s in reply.sources):
+            day_key = extract_office_day_key(message)
+            if day_key is not None:
+                office_day = day_key
+            elif prior is not None and prior.office_day is not None and glue.names_only_an_hour(message):
+                office_day = prior.office_day
         return ConversationState(
             topics=sorted(saved.topics)[:8] if saved else [],
             objectives=sorted(saved.objectives)[:8] if saved else [],
@@ -1865,6 +2409,8 @@ class AdvisorEngine:
             out_of_scope=(reply.abstained and not reply.sources and not reply.recommendations
                           and (reply.intent == "out_of_scope" or reply.answer.startswith(OUT_OF_SCOPE_OPENING))),
             quote=quote,
+            enrollment=enrollment,
+            office_day=office_day,  # type: ignore[arg-type]
         )
 
     def _names_antecedent(self, message: str) -> bool:
@@ -1960,16 +2506,30 @@ class AdvisorEngine:
         """Invoca Gemini grounded solo cuando agrega valor real (ahorra cuota y latencia en consultas exactas)."""
         if self._safety(message) is not None or self._rules(message) is not None:
             return False
-        # Una afirmación contrastada con la ficha ya tiene respuesta fija: «Matemática es gratis, ¿verdad?» no son
-        # dos preguntas aunque la coletilla «¿verdad?» se separe como una segunda.
+        # Una afirmación contrastada con la ficha o una consulta determinista de _about() ya tiene respuesta fija:
+        # Gemini no debe secuestrarla por contener una coma o un signo de pregunta (#239, #254, #302).
         if self._course_claims(message) is not None:
+            return False
+        about_reply = self._about(message)
+        if about_reply is not None:
+            parts_multi = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
+            parts_multi = [p for p in parts_multi if p and content_tokens(p)]
+            multi_conj = bool(
+                re.search(r"\b(?:y\s+ademas|y\s+tambien|ademas\s+saber|tambien\s+saber)\b", normalize(message))
+            )
+            if not (
+                multi_conj
+                and len(parts_multi) >= 2
+                and not about_reply.abstained
+                and about_reply.intent == "contact_info"
+            ):
+                return False
+        if reply.intent == "followup_attribute" and reply.match_level == "alta" and not reply.abstained:
             return False
         parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
         parts = [p for p in parts if p and content_tokens(p)]
         if len(parts) >= 2 and len(reply.sources) < len(parts):
             return True
-        if self._about(message) is not None:
-            return False
         if (
             reply.intent == "course_recommendation"
             and not reply.abstained
@@ -2248,6 +2808,14 @@ class AdvisorEngine:
             reply = self._unpublished_topic("learn", message)
         if depth == 0 and reply.intent == "clarification" and not focus:
             reply = self._classifier_fallback(message, reply)
+        # Mensajes muy largos terminados en una pregunta concreta (#239): si el relleno diluyó la búsqueda,
+        # resolver directamente la última cláusula interrogativa.
+        if depth == 0 and (reply.abstained or reply.needs_clarification or not reply.sources):
+            trailing_clause = glue.final_question_clause(message)
+            if trailing_clause is not None and trailing_clause != message:
+                clause_reply = self._respond(trailing_clause, history, depth=1, state=state)
+                if not clause_reply.abstained and not clause_reply.needs_clarification and clause_reply.sources:
+                    reply = clause_reply
         if depth == 0:
             reply.state = self._next_state(message, prior, u.quote, profile, reply)
             reply.context = ConversationContext(
@@ -2333,13 +2901,25 @@ class AdvisorEngine:
         parts = [p for p in parts if p and content_tokens(p)]
         if not 2 <= len(parts) <= 3:
             return reply
+        generic_tail = re.compile(
+            r"^(?:y\s+)?(?:me\s+|nos\s+|pueden\s+)?(?:asesor\w*|ayud\w*|orient\w*|atienden|hacen|que\s+hago|verdad|cierto|no|si)$"
+        )
+        if any(len(content_tokens(p)) <= 1 and generic_tail.match(normalize(p)) for p in parts[1:]):
+            return reply
         blocks: list[str] = []
         sources: list[SourceRef] = []
+        seen_advisory = False
         for part in parts:
             partial = self._respond(part, [], depth=1)
             found = self._verified_blocks(partial)
             if found is None:
                 return reply
+            part_has_advisory = any(
+                (r := self.kb.get(s.id)) is not None and r.category == "asesoramiento" for s in partial.sources
+            )
+            if part_has_advisory and seen_advisory:
+                return reply
+            seen_advisory = seen_advisory or part_has_advisory
             for block in found:
                 if block not in blocks:
                     blocks.append(block)

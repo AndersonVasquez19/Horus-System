@@ -147,6 +147,8 @@ class KnowledgeRecord(BaseModel):
     schedule: str | None = Field(default=None, max_length=200)
     start_text: str | None = Field(default=None, max_length=60, description="Fecha de inicio en palabras (catálogo).")
     start_date: date | None = Field(default=None, description="Fecha de inicio ISO (catálogo) para ordenar.")
+    valid_until_text: str | None = Field(default=None, max_length=60, description="Fin de vigencia de la ficha en palabras.")
+    valid_until: date | None = Field(default=None, description="Fin de vigencia ISO de la ficha (catálogo).")
     syllabus: str | None = Field(default=None, max_length=1500, description="Temario limpio publicado (catálogo).")
     certification: str | None = Field(default=None, max_length=200)
     public_price: str | None = Field(

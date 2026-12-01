@@ -214,6 +214,8 @@ def to_records(catalog: PublicCatalog, now: datetime) -> tuple[list[KnowledgeRec
                 schedule=item.schedule_text if status == "verified" else None,
                 start_text=long_date(item.start_date) if status == "verified" and item.start_date else None,
                 start_date=item.start_date if status == "verified" and item.start_date else None,
+                valid_until_text=long_date(item.valid_until) if status == "verified" and item.valid_until else None,
+                valid_until=item.valid_until if status == "verified" and item.valid_until else None,
                 syllabus=extract_syllabus(item.details) if status == "verified" else None,
                 certification=(
                     certification_line(item.certification_text)

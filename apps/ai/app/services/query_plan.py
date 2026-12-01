@@ -122,7 +122,8 @@ _SCAFFOLD = re.compile(
     r"recomiendame|recomiendas|sugiereme|sugieres|dame|dime|decirme|hablame|hablarme|cuentame|contarme|mencioname|nombrame|indicame|explicame|pasame|ver|mostrar|muestra|muestrame|lista|listado|me|mas|info|informacion|detalle|detalles|detallada|detallado|completa|completo|compara|comparar|comparame|comparacion|diferencia|diferencias|entre|resumen|"
     r"trata|tratan|consiste|consisten|puedes|podrias|pueden|podrian|"
     r"ese|esa|esos|esas|este|estos|estas|ambos|todo|toda|todos|todas|"
-    r"dictan|dicta|dan|ensenan|ensena|opciones|porfa|porfavor|por|favor|realizan|y|o|con|el|la|los|las)\b"
+    r"dictan|dicta|dan|ensenan|ensena|opciones|porfa|porfavor|por|favor|realizan|y|o|con|el|la|los|las|"
+    r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b"
 )
 _BROAD_LEARNING = {
     "curso",

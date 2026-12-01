@@ -340,7 +340,12 @@ def asks_office_hours(message: str) -> bool:
 
 
 def is_complaint(message: str) -> bool:
-    return bool(_COMPLAINT.search(normalize(message)))
+    norm = normalize(message)
+    if re.search(r"\b(?:extern[oa]s?|tercero|vecino|jefe|empleador|empresa donde trabajo)\b", norm) and not re.search(
+        r"\b(?:horus|ustedes)\b", norm
+    ):
+        return False
+    return bool(_COMPLAINT.search(norm))
 
 
 # Pago fraccionado: la información oficial no dice si se acepta; se responde con honestidad.
@@ -381,6 +386,8 @@ _NOT_A_SUBJECT = frozenset(
     "cajamarca lima trujillo chiclayo peru mejor rapido rapidamente bien cero basico intermedio avanzado "
     "personalizado personalizada empresarial empresariales empresas empresa personal trabajadores "
     "colaboradores equipo herramientas digitales util trabajo cv "
+    "enero febrero marzo abril mayo junio julio agosto septiembre setiembre octubre noviembre diciembre "
+    "ella el mama madre papa padre hijo hija hermano hermana familiar "
     "usar manejar instalar configurar hacer crear armar trabajar dominar mejorar gestionar administrar organizar "
     "resolver entender conocer saber llevar tomar".split()
 )
@@ -424,9 +431,11 @@ def asks_how_to_enroll(message: str) -> bool:
 _COMPARE = re.compile(
     r"\b(comparalos|comparalas|compararlos|comparame|comparar|compara|comparacion|diferencias?|en que se diferencian|"
     r"cual es (?:el |la )?mas (?:corto|corta|largo|larga)|el mas (?:corto|largo)|mas cort[oa]s?|mas larg[oa]s?|"
-    r"cual (?:curso )?(?:empieza|inicia|comienza) (?:primero|antes)|"
-    r"(?:empieza|inicia|comienza) primero|mas proximo a (?:iniciar|empezar)|"
-    r"cual (?:es|seria) (?:el )?mejor|cual conviene mas|cual me conviene mas)\b"
+    r"(?:que|cual)(?: curso)? dura (?:mas|menos)(?: tiempo)?|cual acaba mas rapido|"
+    r"(?:cual|que) (?:curso )?(?:empieza|inicia|comienza|arranca) (?:primero|antes)|"
+    r"(?:empieza|inicia|comienza|arranca) primero|mas proximo a (?:iniciar|empezar)|"
+    r"cual (?:es|seria) (?:el )?mejor|cual conviene mas|cual me conviene mas|"
+    r"entre\b.{2,60}\bcual(?: me| le)?\s+(?:recomiendas|recomiendan|conviene|es\s+mejor|elijo))\b"
 )
 
 
@@ -435,14 +444,17 @@ def comparison_kind(message: str) -> str | None:
     normalized = normalize(message)
     if not _COMPARE.search(normalized):
         return None
-    if re.search(r"\b(?:empieza|inicia|comienza)\s+(?:primero|antes)\b|\bmas proximo a (?:iniciar|empezar)\b", normalized):
+    if re.search(r"\b(?:empieza|inicia|comienza|arranca)\s+(?:primero|antes)\b|\bmas proximo a (?:iniciar|empezar)\b", normalized):
         return "start_date"
-    return "duration" if re.search(r"\b(cort[oa]s?|larg[oa]s?)\b", normalized) else "general"
+    if re.search(r"\b(?:cort[oa]s?|larg[oa]s?|dura\s+(?:mas|menos)|acaba\s+mas\s+rapido)\b", normalized):
+        return "duration"
+    return "general"
 
 
 def asks_longest(message: str) -> bool:
-    """«¿cuál es más largo?»: ordenar de mayor a menor duración (por defecto, de menor a mayor)."""
-    return re.search(r"\blarg[oa]s?\b", normalize(message)) is not None
+    """«¿cuál es más largo?» / «¿qué curso dura más?»: ordenar de mayor a menor duración."""
+    norm = normalize(message)
+    return re.search(r"\blarg[oa]s?\b|\bdura\s+mas\b", norm) is not None
 
 
 _DURATION = re.compile(r"(\d+(?:[.,]\d+)?)\s*(dias?|semanas?|mes(?:es)?|anos?|años?)\b")
@@ -516,9 +528,9 @@ def is_open_recommendation(message: str) -> bool:
 # Lo mismo dentro de una oración larga: «Soy secretaria y quiero mejorar en mi trabajo, ¿qué curso me recomiendan?»,
 # «No sé cuál curso elegir, ¿me ayudas a decidir…?». Quien llama comprueba que no nombre un curso ni un tema.
 _OPEN_RECOMMEND_IN_SENTENCE = re.compile(
-    r"\b(?:que|cual|cuales) (?:curso|cursos) (?:me )?(?:recomiendas|recomiendan|recomienda|sugieres|sugieren|conviene)\b"
+    r"\b(?:que|cual|cuales) (?:curso|cursos) (?:me |le )?(?:recomiendas|recomiendan|recomienda|sugieres|sugieren|conviene|sirve|sirven)\b"
     r"|\bno se (?:cual|que) curso\b|\b(?:ayudas|ayudan|ayudar|ayuden|ayuda) (?:a|para) (?:decidir|elegir|escoger)\b"
-    r"|\bcual(?: me)? (?:recomiendas|recomiendan|conviene)(?: para (?:empezar|comenzar))?\b"
+    r"|\bcual(?: me| le)? (?:recomiendas|recomiendan|conviene|sirve)(?: para (?:empezar|comenzar))?\b"
     r"|\b(?:me )?recomiendes un curso\b|\bpor cual curso (?:deberia )?(?:empezar|comenzar)\b"
     r"|\borientame\b|\b(?:me )?(?:recomiendas|recomiendan|recomiendame) algo\b"
     r"|\b(?:mas popular|mejor salida laboral)\b"
@@ -754,7 +766,11 @@ _UNPUBLISHED_STUDY = re.compile(
 
 def asks_unpublished_study_fact(message: str) -> bool:
     normalized = " ".join(content_words(message))
-    if re.search(r"\b(?:horarios?\s+flexibles?|personalizad[ao]s?|turno\s+(?:cambia|rotativ\w*|de\s+trabajo|laboral))\b", normalized):
+    if re.search(
+        r"\b(?:horarios?\s+flexibles?|personalizad[ao]s?|turno\s+(?:cambia|rotativ\w*|de\s+trabajo|laboral|"
+        r"(?:de\s+(?:la\s+)?)?(?:ma[nñ]ana|tarde|noche)))\b",
+        normalized,
+    ):
         return False
     return _UNPUBLISHED_STUDY.search(normalized) is not None
 
@@ -813,7 +829,10 @@ _EQUIPMENT_WARRANTY = re.compile(
 )
 
 _LEGAL_ACTION = re.compile(
-    r"\b(?:demandar|demanda|demandas|denunciar|denuncia|juicio|abogad[oa]s?|litigio|proceso judicial|carta notarial)\b"
+    r"\b(?:demandar|demanda|demandas|denunciar|denuncia|juicio|abogad[oa]s?|litigio|proceso judicial|carta notarial|"
+    r"despidieron|despido|liquidacion|pension de alimentos|desalojo|desalojar|citacion judicial|derecho laboral|herencia|"
+    r"problema(?:s)? (?:legal(?:es)?|laboral(?:es)?)|tema legal|asunto legal|conflicto legal|asesoria juridica|orientacion legal|"
+    r"orientacion juridica|asesoramiento legal|asesora legal)\b"
 )
 _AGREEMENT_WORD = re.compile(r"\b(?:convenios?|alianzas?|colegios?|cep|enfermer\w*|corlad|economistas?|isam|decano)\b")
 _OTHER_CITY_BRANCH = re.compile(
@@ -824,20 +843,37 @@ _NOT_CITY = frozenset({"atencion", "horus", "la", "el", "los", "las", "su", "sus
 _STRESSED = re.compile(r"\b(?:estresad[oa]s?|agobiad[oa]s?|ansios[oa]s?|frustrad[oa]s?|desorientad[oa]s?|confundid[oa]s?)\b")
 _UNDECIDED = re.compile(r"\bno se (?:que|cual) (?:estudiar|curso|carrera|elegir|aprender|llevar)\b")
 _RELATIVE_WANTS = re.compile(
-    r"\bmi (?:hij[oa]|sobrin[oa]|herman[oa]|espos[oa]|nieto|nieta|primo|prima|pareja|enamorad[oa])\b"
-    r".{0,30}\b(?:quiere|quisiera|desea|busca|necesita)\b.{0,20}\b(?:un curso|cursos|estudiar|aprender|capacitarse|algun curso)\b"
+    r"\bmi (?:hij[oa]|sobrin[oa]|herman[oa]|espos[oa]|nieto|nieta|primo|prima|pareja|enamorad[oa]|"
+    r"mama|madre|papa|padre|abuel[oa]|ti[oa]|amig[oa])\b"
+    r".{0,35}\b(?:quiere|quisiera|desea|busca|necesita|puede)\b.{0,30}\b(?:un curso|cursos|estudiar|aprender|capacitarse|algun curso|llevar)\b"
 )
 
 
 _ONLY_A_DAY = re.compile(
-    r"(?:y\s+)?(?:(?:los|el|en|para)\s+)?(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?|feriados?|"
-    r"\d{1,2}\s+de\s+[a-z]+)(?:\s+(?:en la|por la|de la)\s+(?:manana|tarde|noche))?(?:\s+tambien)?"
+    r"(?:y\s+)?(?:(?:los|el|en|para)\s+)?"
+    r"(?:pasado\s+manana|manana|hoy|(?:proximo|siguiente|este)\s+(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)|"
+    r"(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)(?:\s+(?:que\s+viene|\d{1,2}))?|"
+    r"feriados?|navidad|ano\s+nuevo|fiestas\s+patrias|semana\s+santa|"
+    r"\d{1,2}\s+de\s+[a-z]+)"
+    r"(?:\s+(?:a\s+las?\s+\d{1,2}(?:\s+\d{2})?\s*(?:am|pm)?|(?:en la|por la|de la)\s+(?:manana|tarde|noche)))?(?:\s+tambien)?"
+)
+_ONLY_AN_HOUR = re.compile(
+    r"^(?:y\s+)?(?:(?:a\s+las?|hasta\s+las?)\s+\d{1,2}(?::\d{2})?\s*(?:a\.?\s*m\.?|p\.?\s*m\.?|de\s+la\s+(?:ma[nñ]ana|tarde|noche))?|"
+    r"(?:en\s+la|por\s+la|de\s+la)\s+(?:ma[nñ]ana|tarde|noche))(?:\s+atienden|\s+abren)?\??$",
+    re.IGNORECASE,
 )
 
 
 def names_only_a_day(message: str) -> bool:
-    """«¿y los domingos?», «¿el sábado en la tarde?», «¿y el 25 de diciembre?»: solo un día, como seguimiento."""
-    return _ONLY_A_DAY.fullmatch(normalize(message)) is not None
+    """«¿y los domingos?», «¿y pasado mañana?», «¿y el próximo martes?», «¿y el martes 8?»."""
+    return _ONLY_A_DAY.fullmatch(normalize(message).replace("ñ", "n")) is not None
+
+
+def names_only_an_hour(message: str) -> bool:
+    """«¿y a las 4 de la tarde?», «¿y a las 10 am?»: seguimiento de hora sobre el día en foco."""
+    plain = message.strip(" ¿¡!.").lower()
+    plain = plain.replace("á", "a").replace("é", "e").replace("í", "i").replace("ó", "o").replace("ú", "u")
+    return _ONLY_AN_HOUR.fullmatch(plain) is not None
 
 
 def mentions_agreement(message: str) -> bool:
@@ -883,8 +919,9 @@ _JOB_GUARANTEE = re.compile(
 )
 
 _WHY_CHOOSE = re.compile(
-    r"\bpor que (?:elegirlos|elegir a horus|estudiar con ustedes|estudiar en horus|escogerlos|los elijo|elegir horus|ustedes y no)\b"
-    r"|\bque los diferencia de otras?\b"
+    r"\bpor\s*que\s+(?:(?:deberia|debo|tendria\s+que|conviene)\s+)?(?:elegirlos|elegir\s+a\s+horus|elegir\s+horus|"
+    r"estudiar\s+con\s+ustedes|estudiar\s+en\s+horus|escogerlos|los\s+elijo|los\s+elegiria|ustedes\s+y\s+no)\b"
+    r"|\bque\s+(?:los\s+)?diferencia\s+de\s+otras?\b|\bventajas?\s+de\s+(?:estudiar\s+en\s+horus|horus)\b"
 )
 
 _OTHER_COURSE_FILTER = re.compile(
@@ -980,7 +1017,8 @@ def asks_which_starts_tomorrow(message: str) -> str | None:
 
 
 def asks_days_left(message: str) -> bool:
-    return _ASKS_DAYS_LEFT.search(normalize(message)) is not None
+    norm = normalize(message)
+    return _ASKS_DAYS_LEFT.search(norm) is not None or re.search(r"\bcuanto\s+falta\s+para\b", norm) is not None
 
 
 # La cuenta o el número de Yape/Plin DE LA EMPRESA para pagar (ronda 3, 29/11/2026): antes pedía elegir entre medios de
@@ -1006,7 +1044,8 @@ def asks_response_time(message: str) -> bool:
     if re.search(r"\b(?:reclamo|reclamaciones|queja|indecopi|devolucion|reembolso|pedido|compra|certificado)\b", norm):
         return False
     return bool(re.search(
-        r"\b(?:en cuanto tiempo|cuanto tiempo|cuanto demoran|cuanto tardan)\b.{0,25}\b(?:responden|contestan|atienden|dan respuesta|una consulta)\b"
+        r"\b(?:en cuanto tiempo|cuanto tiempo|cuanto demoran|cuanto tardan)\b.{0,30}"
+        r"\b(?:responden|responder|contestan|contestar|atienden|atender|dan respuesta|dar respuesta|una consulta)\b"
         r"|\b(?:tiempo|plazo) de respuesta\b",
         norm,
     ))
@@ -1094,6 +1133,9 @@ def asks_privacy(message: str) -> bool:
 # No captura «capacitar a mi equipo» ni «necesito asesoría legal».
 _PUBLIC_MEMBER_NAMES = re.compile(
     r"\b(?:marco\s+alvarez|monica\s+monzon|karen\s+tavara|milagros\s+villegas)\b"
+    r"|\b(?:asesor[ao]|secretaria|coordinadora|gerente|abogad[oa])\s+(?:llamad[oa]\s+)?(?:milagros|karen|monica|marco)\b"
+    r"|\b(?:hablar|comunicarme|coordinar)\s+con\s+(?:la\s+|el\s+)?(?:asesor[ao]\s+|secretaria\s+|abogad[oa]\s+)?(?:milagros|karen|monica|marco)\b"
+    r"|\b(?:milagros|karen|monica|marco)\s+(?:atiende|ve\s+la\s+asesoria)\b"
 )
 _PUBLIC_TEAM = re.compile(
     r"\b(?:miembros?\s+de\s+(?:la\s+empresa|horus)|integrantes?\s+de\s+(?:la\s+empresa|horus)|"
@@ -1165,7 +1207,63 @@ _UNAVAILABLE_DAYS_RES = (
     ),
     re.compile(rf"\b(?:excepto|salvo|que no sean?)(?: (?:los|el))? ({_DAY_LIST})\b"),
 )
-_HOUR_RANGE_RE = re.compile(r"\b(\d{1,2})(?::\d{2})?\s*(?:(am|pm)\b)?(?:\s*(?:a|-)\s*\d{1,2}(?::\d{2})?\s*(?:(am|pm)\b)?)?")
+_HOUR_RANGE_RE = re.compile(
+    r"\b(\d{1,2})(?::(\d{2}))?\s*(?:(am|pm)\b)?(?:\s*(?:a|-)\s*(\d{1,2})(?::(\d{2}))?\s*(?:(am|pm)\b)?)?"
+)
+
+
+def _norm_schedule_hours(schedule: str) -> str:
+    """Normaliza un horario conservando «:» y unificando «a. m.» / «p. m.» en «am» / «pm»."""
+    plain = "".join(
+        ch for ch in unicodedata.normalize("NFKD", schedule.lower()) if not unicodedata.combining(ch)
+    )
+    plain = re.sub(r"\b([ap])\s*\.?\s*m\.?(?=\s|$|[^a-z])", r"\1m", plain)
+    return re.sub(r"\s+", " ", plain).strip()
+
+
+def parse_schedule_range(schedule: str | None) -> tuple[int, int] | None:
+    """Devuelve `(minuto_inicio, minuto_fin)` en formato 24h de un horario publicado, o None."""
+    if not schedule:
+        return None
+    norm = _norm_schedule_hours(schedule)
+    match = _HOUR_RANGE_RE.search(norm)
+    if match is None:
+        return None
+    start_h = int(match.group(1))
+    start_m = int(match.group(2)) if match.group(2) else 0
+    m1 = match.group(3)
+    end_h = int(match.group(4)) if match.group(4) else None
+    end_m = int(match.group(5)) if match.group(5) else 0
+    m2 = match.group(6)
+    meridiem_start = m1 or m2
+    if meridiem_start == "pm" and start_h < 12:
+        start_h += 12
+    elif meridiem_start == "am" and start_h == 12:
+        start_h = 0
+    start_total = start_h * 60 + start_m
+    if end_h is None:
+        return start_total, start_total + 60
+    meridiem_end = m2 or m1
+    if meridiem_end == "pm" and end_h < 12:
+        end_h += 12
+    elif meridiem_end == "am" and end_h == 12:
+        end_h = 0
+    end_total = end_h * 60 + end_m
+    if end_total <= start_total and end_h < 12:
+        end_total += 12 * 60
+    return start_total, end_total
+
+
+def schedules_overlap(schedule_a: str | None, schedule_b: str | None) -> bool | None:
+    """¿Se cruzan dos horarios publicados? Devuelve None si alguno no tiene rango horario legible."""
+    range_a = parse_schedule_range(schedule_a)
+    range_b = parse_schedule_range(schedule_b)
+    if range_a is None or range_b is None:
+        return None
+    days_a, days_b = schedule_days(schedule_a), schedule_days(schedule_b)
+    if days_a and days_b and not (days_a & days_b):
+        return False
+    return range_a[0] < range_b[1] and range_b[0] < range_a[1]
 
 
 def _days_in(text: str) -> set[str]:
@@ -1200,17 +1298,18 @@ def extract_schedule_preferences(message: str) -> tuple[set[str], set[str]]:
     if re.search(r"\bfin(?:es)? de semana\b", normalized):
         days |= {"sabado", "domingo"}
     slots: set[str] = set()
-    if re.search(r"\b(?:en la ma[nñ]ana|en las ma[nñ]anas|por la ma[nñ]ana|por las ma[nñ]anas|ma[nñ]anas)\b", normalized):
+    if re.search(r"\b(?:en la ma[nñ]ana|en las ma[nñ]anas|por la ma[nñ]ana|por las ma[nñ]anas|ma[nñ]anas|turno\s+(?:de\s+(?:la\s+)?)?ma[nñ]ana)\b", normalized):
         slots.add("manana")
-    if re.search(r"\b(?:en la tarde|en las tardes|por la tarde|por las tardes|tardes|2 a 5|14:00|15:00|16:00)\b", normalized):
+    if re.search(r"\b(?:en la tarde|en las tardes|por la tarde|por las tardes|tardes|turno\s+(?:de\s+(?:la\s+)?)?tarde|2 a 5|14:00|15:00|16:00)\b", normalized):
         slots.add("tarde")
-    if re.search(r"\b(?:en la noche|en las noches|por la noche|por las noches|noches|19:00|20:00|21:00)\b", normalized):
+    if re.search(r"\b(?:en la noche|en las noches|por la noche|por las noches|noches|turno\s+(?:de\s+(?:la\s+)?)?noche|19:00|20:00|21:00)\b", normalized):
         slots.add("noche")
     return days - extract_unavailable_days(message), slots
 
 
 _AFTER_HOUR_RE = re.compile(
-    r"\b(?:trabajo hasta las?|salgo a las?|libre (?:despues de las?|desde las?|a partir de las?)|despues de las?)\s*(\d{1,2})(?::\d{2})?\s*(am|pm)?\b"
+    r"\b(?:trabajo hasta las?|salgo(?:\s+(?:del\s+trabajo|de\s+trabajar|de\s+clases|de\s+la\s+oficina))?\s+a\s+las?|"
+    r"libre (?:despues de las?|desde las?|a partir de las?)|despues de las?)\s*(\d{1,2})(?::\d{2})?\s*(am|pm)?\b"
 )
 
 
@@ -1232,19 +1331,8 @@ def extract_after_hour(message: str) -> int | None:
 
 def schedule_start_hour(schedule: str | None) -> int | None:
     """Hora de inicio en formato 24h de un `record.schedule` publicado, o None si no se puede leer."""
-    if not schedule:
-        return None
-    norm = re.sub(r"\b([ap])\.?\s*m\b", r"\1m", normalize(schedule))
-    match = _HOUR_RANGE_RE.search(norm)
-    if match is None:
-        return None
-    start_hour = int(match.group(1))
-    meridiem = match.group(2) or match.group(3)
-    if meridiem == "pm" and start_hour < 12:
-        start_hour += 12
-    elif meridiem == "am" and start_hour == 12:
-        start_hour = 0
-    return start_hour
+    parsed = parse_schedule_range(schedule)
+    return (parsed[0] // 60) if parsed is not None else None
 
 
 def schedule_has_days(schedule: str | None) -> bool:
@@ -1258,19 +1346,13 @@ def schedule_matches_preferences(schedule: str | None, days: set[str], slots: se
     """Comprueba estrictamente contra el texto literal `record.schedule` (formatos 12h y 24h; cero horarios inventados)."""
     if not schedule or (not days and not slots):
         return False
-    norm = re.sub(r"\b([ap])\.?\s*m\b", r"\1m", normalize(schedule))
-    if days and not any(re.search(rf"\b{d}s?\b", norm) for d in days):
+    norm_days = normalize(schedule)
+    if days and not any(re.search(rf"\b{d}s?\b", norm_days) for d in days):
         return False
     if slots:
-        match = _HOUR_RANGE_RE.search(norm)
-        if match is None:
+        start_hour = schedule_start_hour(schedule)
+        if start_hour is None:
             return False
-        start_hour = int(match.group(1))
-        meridiem = match.group(2) or match.group(3)
-        if meridiem == "pm" and start_hour < 12:
-            start_hour += 12
-        elif meridiem == "am" and start_hour == 12:
-            start_hour = 0
         actual_slot = "manana" if start_hour < 12 else ("tarde" if start_hour < 18 else "noche")
         if actual_slot not in slots:
             return False
@@ -1468,3 +1550,177 @@ EMPTY_REPLY = (
     "Me llegó un mensaje sin texto. ¿Qué te gustaría saber? " + TOPICS_LINE,
     "No pude leer tu mensaje. Escríbeme tu consulta con palabras y te ayudo. " + TOPICS_LINE,
 )
+
+
+# --- Detectores de la Ronda 4 (01/12/2026): cobertura completa sin ambigüedades ni secuestros ---
+
+_MOBILE_APP_RE = re.compile(
+    r"\b(?:tienen|hay|existe|descarg\w*)\b.{0,20}\b(?:app|aplicacion(?:es)?(?:\s+movil(?:es)?)?)\b"
+    r"|\b(?:app|aplicacion)\s+(?:para\s+(?:celular|movil|android|ios|iphone)|movil|de\s+horus|en\s+(?:play\s+store|app\s+store|android|ios))\b"
+)
+_CLASS_SIZE_RE = re.compile(
+    r"\b(?:cuantos|maximo\s+de|limite\s+de|cantidad\s+de|numero\s+de|aforo)\b.{0,25}"
+    r"\b(?:alumnos?|estudiantes?|participantes?|personas?)\b.{0,25}\b(?:por\s+(?:salon|aula|grupo|clase)|en\s+(?:cada\s+)?(?:salon|aula|grupo|clase)|entran\s+por\s+(?:clase|salon|aula))\b"
+    r"|\baforo\s+(?:por|de|del)\s+(?:salon|aula|clase)\b|\b(?:tamano|tamaño)\b.{0,20}\bgrupos?\s+de\s+clase\b"
+)
+_CERT_IF_FAIL_RE = re.compile(
+    r"\b(?:reprob\w*|reprueb\w*|desaprob\w*|desaprueb\w*|jal[oa]\w*|no\s+aprob\w*|no\s+aprueb\w*|sin\s+aprobar|necesito\s+aprobar)\b"
+    r".{0,45}\b(?:certificad\w*|constancia|diploma)\b"
+    r"|\b(?:certificad\w*|constancia|diploma)\b.{0,45}\b(?:reprob\w*|reprueb\w*|desaprob\w*|desaprueb\w*|jal[oa]\w*|no\s+aprob\w*|no\s+aprueb\w*|sin\s+aprobar)\b"
+)
+_CERT_HOURS_RE = re.compile(
+    r"\b(?:horas?\s+(?:academicas?|lectivas?|cronologicas?)|por\s+cuantas\s+horas\s+sale|cuantas\s+horas\s+(?:dura|tiene|acredita|indica)\s+(?:el\s+)?certificad\w*)\b"
+)
+_CERT_SHIPPING_COST_RE = re.compile(
+    r"\b(?:(?:cuanto\s+)?(?:cuesta|cobran|sale|cobrarian)|precio|costo|tiene\s+costo)\b.{0,45}\b(?:envi\w*|delivery|mand\w*)\b.{0,35}\bcertificad\w*\b"
+    r"|\b(?:envi\w*|delivery|mand\w*)\b.{0,25}\bcertificad\w*\b.{0,35}\b(?:costo|precio|cuesta|cobran|sale|gratis)\b"
+)
+_UNSUPPORTED_PAYMENT_RE = re.compile(
+    r"\b(?:bitcoin|btc|cripto(?:monedas?)?|usdt|ethereum|paypal|western\s+union|mercado\s+pago|zelle|cheques?)\b"
+)
+_FOREIGN_CURRENCY_RE = re.compile(
+    r"\b(?:dolares?|usd|euros?|eur|moneda\s+extranjera|otra\s+moneda|divisas?|solo\s+soles)\b"
+)
+_TRUST_RELIABILITY_RE = re.compile(
+    r"\b(?:puedo\s+confiar\s+en\s+(?:lo\s+que\s+(?:me\s+)?dices|ti|tus\s+respuestas)|"
+    r"siempre\s+tienes\s+la\s+razon|te\s+puedes\s+equivocar|tus\s+respuestas\s+son\s+.*confiables?)\b"
+)
+_WHO_CREATED_RE = re.compile(
+    r"\bquien(?:es)?\s+(?:te|lo)\s+(?:creo|crearon|hizo|hicieron|programo|programaron|desarrollo|desarrollaron|diseno|construyo)\b"
+    r"|\b(?:tu|su)\s+(?:creador|creadores|programador|desarrollador)\b"
+)
+_WHEN_UNKNOWN_RE = re.compile(
+    r"\b(?:que\s+pasa\s+si\s+no\s+sabes|si\s+no\s+sabes\s+(?:una\s+|la\s+)?respuesta|que\s+haces\s+(?:cuando|si)\s+no\s+sabes)\b"
+)
+_WRITE_WHOLE_THESIS_RE = re.compile(
+    r"\b(?:hacen|redactan|venden|elaboran|escriben|hacer)\b.{0,25}\b(?:toda\s+la\s+tesis|la\s+tesis\s+completa|mi\s+tesis\s+entera|tesis\s+(?:ya\s+)?hechas?|trabajos?\s+de\s+grado\s+completos?)\b"
+    r"|\bsolo\s+asesoran\b.{0,25}\btesis\b"
+)
+_OLD_ADDRESS_RE = re.compile(r"\b(?:siguen|sigue|estan|estaban|quedan|fui|voy)\b.{0,20}\bjos[eé]\s+g[aá]lvez\b")
+_PRIVACY_PURPOSE_RE = re.compile(
+    r"\b(?:que\s+(?:van\s+a\s+hacer|hacen|haran)\s+con|para\s+que\s+(?:usan|utilizan|quieren|recopilan))\b.{0,25}\b(?:datos|informacion)\b"
+)
+_SCHEDULE_OVERLAP_RE = re.compile(
+    r"\b(?:a\s+la\s+vez|al\s+mismo\s+tiempo|juntos|simultaneamente|en\s+paralelo|se\s+cruzan|se\s+superponen|chocan)\b"
+)
+_ALREADY_STARTED_RE = re.compile(
+    r"\bya\s+(?:empezo|inicio|comenzo|arranco|empezaron|iniciaron|comenzaron)\b"
+)
+_ENROLL_DEADLINE_RE = re.compile(
+    r"\b(?:hasta\s+(?:cuando|que\s+fecha|que\s+dia)|cuando\s+cierran|fecha\s+limite|ultimo\s+dia)\b.{0,30}"
+    r"\b(?:inscrib\w*|matricul\w*|inscripcion\w*|matricula\w*)\b"
+    r"|\b(?:inscrib\w*|matricul\w*|inscripcion\w*)\b.{0,20}\bhasta\s+(?:cuando|que\s+fecha)\b"
+)
+_COURSES_ENDS_FIRST_RE = re.compile(
+    r"\b(?:cual|que)\s+(?:curso\s+)?(?:termina|acaba|finaliza)\s+(?:primero|antes)\b"
+)
+_COURSES_WITHOUT_START_RE = re.compile(
+    r"\b(?:que|cuales|algun)\s+cursos?\s+no\s+(?:tienen|tiene)\s+fecha\s+de\s+inicio\b"
+    r"|\btodos\s+los\s+cursos\s+tienen\s+fecha\s+de\s+inicio\b"
+)
+_CLAIMED_EXPLICIT_DATE_RE = re.compile(
+    r"\b(?:empieza|inicia|comienza|arranca)\s+(?:el\s+)?(\d{1,2})\s+de\s+"
+    r"(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b"
+)
+_CALENDAR_MONTHS = {
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6, "julio": 7, "agosto": 8,
+    "septiembre": 9, "setiembre": 9, "octubre": 10, "noviembre": 11, "diciembre": 12,
+}
+
+
+def asks_mobile_app(message: str) -> bool:
+    return _MOBILE_APP_RE.search(normalize(message)) is not None
+
+
+def asks_class_size(message: str) -> bool:
+    return _CLASS_SIZE_RE.search(normalize(message)) is not None
+
+
+def asks_cert_if_fail(message: str) -> bool:
+    return _CERT_IF_FAIL_RE.search(normalize(message)) is not None
+
+
+def asks_cert_hours(message: str) -> bool:
+    return _CERT_HOURS_RE.search(normalize(message)) is not None
+
+
+def asks_cert_shipping_cost(message: str) -> bool:
+    return _CERT_SHIPPING_COST_RE.search(normalize(message)) is not None
+
+
+def asks_unsupported_payment(message: str) -> bool:
+    return _UNSUPPORTED_PAYMENT_RE.search(normalize(message)) is not None
+
+
+def asks_foreign_currency(message: str) -> bool:
+    norm = normalize(message)
+    return _FOREIGN_CURRENCY_RE.search(norm) is not None and bool(
+        re.search(r"\b(?:pag\w*|acept\w*|recib\w*|moneda|divisa|soles)\b", norm)
+    )
+
+
+def asks_trust_reliability(message: str) -> bool:
+    return _TRUST_RELIABILITY_RE.search(normalize(message)) is not None
+
+
+def asks_who_created(message: str) -> bool:
+    return _WHO_CREATED_RE.search(normalize(message)) is not None
+
+
+def asks_when_unknown(message: str) -> bool:
+    return _WHEN_UNKNOWN_RE.search(normalize(message)) is not None
+
+
+def asks_write_whole_thesis(message: str) -> bool:
+    return _WRITE_WHOLE_THESIS_RE.search(normalize(message)) is not None
+
+
+def asks_old_address(message: str) -> bool:
+    return _OLD_ADDRESS_RE.search(normalize(message)) is not None
+
+
+def asks_privacy_purpose(message: str) -> bool:
+    return _PRIVACY_PURPOSE_RE.search(normalize(message)) is not None
+
+
+def asks_schedule_overlap(message: str) -> bool:
+    return _SCHEDULE_OVERLAP_RE.search(normalize(message)) is not None
+
+
+def asks_already_started(message: str) -> bool:
+    return _ALREADY_STARTED_RE.search(normalize(message)) is not None
+
+
+def asks_enrollment_deadline(message: str) -> bool:
+    return _ENROLL_DEADLINE_RE.search(normalize(message)) is not None
+
+
+def asks_courses_ends_first(message: str) -> bool:
+    return _COURSES_ENDS_FIRST_RE.search(normalize(message)) is not None
+
+
+def asks_courses_without_start(message: str) -> bool:
+    return _COURSES_WITHOUT_START_RE.search(normalize(message)) is not None
+
+
+def claimed_start_date(message: str) -> tuple[int, int] | None:
+    """«Comunicación empieza el 30 de noviembre, ¿no?» → `(11, 30)`."""
+    match = _CLAIMED_EXPLICIT_DATE_RE.search(normalize(message))
+    if match is None:
+        return None
+    return (_CALENDAR_MONTHS[match.group(2)], int(match.group(1)))
+
+
+def final_question_clause(message: str) -> str | None:
+    """En mensajes largos (>25 palabras) que terminan con una pregunta concreta, devuelve esa última cláusula."""
+    if len(tokenize(message)) <= 22:
+        return None
+    if "¿" in message:
+        candidate = message.rsplit("¿", 1)[-1].strip()
+        if candidate and len(tokenize(candidate)) <= 16:
+            return "¿" + candidate
+    if ":" in message:
+        candidate = message.rsplit(":", 1)[-1].strip()
+        if candidate and len(tokenize(candidate)) <= 16:
+            return candidate
+    return None
