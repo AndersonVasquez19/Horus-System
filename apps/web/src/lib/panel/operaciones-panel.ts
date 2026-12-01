@@ -170,7 +170,6 @@ export const OPERACIONES: readonly Operacion[] = [
 
   // Estudiantes
   { metodo: 'GET', patron: new RegExp(`^academico/estudiantes/${ID}$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/notas$`), campos: ['texto'] },
   { metodo: 'POST', patron: /^academico\/estudiantes\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'eliminados', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^academico\/estudiantes\/pdf$/, consulta: ['busqueda', 'estado', 'eliminados', 'sort'], archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/estudiantes/${ID}/historial/pdf$`), archivo: ['application/pdf'] },

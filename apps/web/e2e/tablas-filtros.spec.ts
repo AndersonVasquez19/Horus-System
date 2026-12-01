@@ -48,7 +48,7 @@ test.describe('Tabla de estudiantes en móvil', () => {
     test.skip(!esMovil(info), 'Comprobación propia de la vista móvil.');
     await abrir(page, '/admin/academico/estudiantes');
     const primeraFila = page.getByRole('row').nth(1);
-    await expect(primeraFila.getByRole('link', { name: 'Ver', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(primeraFila.getByRole('link', { name: /^Ver al estudiante / })).toBeInViewport({ ratio: 1 });
     await capturar(page, info, 'tabla-movil');
   });
 });

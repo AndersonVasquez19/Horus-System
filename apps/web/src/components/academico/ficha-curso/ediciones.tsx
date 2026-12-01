@@ -4,8 +4,7 @@ import { Insignia, colorEstado } from '@/components/shared/ui/insignia';
 import { Tabla } from '@/components/shared/ui/tabla';
 import type { ConvocatoriaResumen } from '@/features/academico/tipos';
 import { etiqueta, fecha, numero } from '@/lib/panel/formato';
-import { BloqueFicha, VacioFicha } from './bloque';
-import { CLASE_ENLACE_BOTON } from './estudiantes';
+import { BloqueFicha, CLASE_ENLACE_BOTON, VacioFicha } from '@/components/shared/ficha/bloque';
 
 /** Pestaña «Ediciones»: las más recientes del curso, cada una con enlace a su ficha. */
 export function EdicionesCurso({ cursoId, ediciones, total }: { cursoId: number; ediciones: ConvocatoriaResumen[]; total: number }) {

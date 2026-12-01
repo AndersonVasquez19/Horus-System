@@ -7,7 +7,8 @@ migraciones de producción (ver «Migraciones nuevas»).
 
 ## Decisiones del propietario
 
-1. **Seguimiento 360°:** se retira la línea de tiempo. Las notas internas quedan como tarjeta propia; no se borran datos.
+1. **Seguimiento 360°:** se retira la línea de tiempo. Las notas internas quedaron como tarjeta propia y después se retiraron
+   también (ver «Ficha del estudiante en un modal»); no se borran datos.
 2. **Módulos nuevos:** importación de estudiantes desde Excel, estados automáticos de ediciones y Reportes con fechas y tipos nuevos.
 3. **Unicidad de matrícula:** se mantiene por curso (sin cambiar el índice).
 4. **Certificados:** emisión estricta, con excepción de administrador y motivo.
@@ -133,6 +134,21 @@ Publicación web e Historial. Los permisos no cambian.
   información adicional y la autorización; el formulario se agrupa en cuatro bloques (`ficha-publica/`).
 - El historial por bloques también se aplica en la ficha del estudiante.
 - La pestaña Publicación web vuelve a leer los datos si el curso cambia estando abierta.
+
+## Ficha del estudiante en un modal
+
+La ficha usa el mismo modal que Cursos (`/admin/academico/estudiantes?ver=<id>`; la dirección antigua redirige). Cada fila
+del listado deja solo «Ver». Arriba, fijos: nombre, DNI, estado, Matricular, WhatsApp, Historial PDF, Editar y, en «Más»,
+Eliminar; debajo, las pestañas Resumen, Matrículas, Certificados e Historial, con los permisos de antes. Las piezas comunes
+viven en `components/shared/ficha/` y `lib/panel/ficha-modal.ts`.
+
+- El espacio en blanco venía de poner Matrículas en la misma fila que los datos personales. En celular, fecha, estado y cobro
+  pasan debajo del curso.
+- Resumen marca «Revisar» un teléfono o una fecha de nacimiento que las reglas actuales no aceptan (mismas reglas de
+  `esquemaEstudiante`), con «Corregir». No cambia datos por su cuenta.
+- **Notas internas retiradas** (decisión del propietario): pantalla, rutas `estudiantes/{id}/notas`, controlador, servicio,
+  modelo y contrato. La migración, la tabla `notas_estudiante`, sus datos y la etiqueta del historial de actividad se
+  conservan. Cubierto por `NotasEstudianteRetiradasTest`. Sin migraciones nuevas.
 
 ## Límites de la evidencia
 

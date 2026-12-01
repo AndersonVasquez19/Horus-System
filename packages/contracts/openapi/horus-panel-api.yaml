@@ -1283,36 +1283,6 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /academico/estudiantes/{estudiante}/notas:
-    get:
-      tags: [academico]
-      summary: "Notas internas de seguimiento del estudiante, la más reciente primero (la línea de tiempo 360° se retiró el 30/11/2026)"
-      description: "Permiso: `estudiantes.ver`. Cada nota trae `identificador`, `texto`, `creado` y `autor`."
-      x-estado: vigente
-      parameters:
-        - { name: estudiante, in: path, required: true, schema: { type: integer } }
-        - { $ref: '#/components/parameters/Pagina' }
-        - { $ref: '#/components/parameters/PorPagina' }
-      responses:
-        '200': { $ref: '#/components/responses/Listado' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-    post:
-      tags: [academico]
-      summary: "Agrega una nota interna de seguimiento (solo se agrega; no se edita ni se borra)"
-      description: "Permiso: `estudiantes.crear|estudiantes.editar`. Cuerpo: `texto` (3 a 500 caracteres, sin etiquetas HTML). La auditoría no guarda el texto."
-      x-estado: vigente
-      parameters:
-        - { name: estudiante, in: path, required: true, schema: { type: integer } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '201': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
   /academico/pagos/caja-diaria/cierres:
     get:
       tags: [academico]

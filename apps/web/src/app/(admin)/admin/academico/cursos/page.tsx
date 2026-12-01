@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { BotonNuevoCurso, MenuFilaCurso } from '@/components/academico/acciones-curso';
-import { ContenidoFichaCurso, EsqueletoFichaCurso } from '@/components/academico/ficha-curso/contenido';
-import { ModalFichaCurso } from '@/components/academico/ficha-curso/modal';
+import { ContenidoFichaCurso } from '@/components/academico/ficha-curso/contenido';
+import { EsqueletoFichaModal, ModalFicha } from '@/components/shared/ficha/modal';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Casilla } from '@/components/shared/ui/casilla';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
@@ -53,13 +53,13 @@ async function FichaDeLaDireccion({ searchParams }: { searchParams: Promise<Para
     : rutaFichaCurso(ver, consulta(parametros, PARAMETROS), { pestana: pestana === 'publicacion' ? 'publicacion' : undefined, preparar });
 
   return (
-    <ModalFichaCurso ver={ver === '' ? null : ver}>
+    <ModalFicha ver={ver === '' ? null : ver} titulo="Ficha del curso" listado={RUTA}>
       {ver === '' ? null : (
-        <Suspense key={ver} fallback={<EsqueletoFichaCurso />}>
+        <Suspense key={ver} fallback={<EsqueletoFichaModal etiqueta="Cargando el curso" />}>
           <ContenidoFichaCurso id={ver} volverA={volverA} pestanaInicial={pestana === 'publicacion' ? 'publicacion' : undefined} prepararFicha={preparar} />
         </Suspense>
       )}
-    </ModalFichaCurso>
+    </ModalFicha>
   );
 }
 

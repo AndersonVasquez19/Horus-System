@@ -14,7 +14,7 @@ import { MenuFila } from '@/components/shared/ui/menu-fila';
 import type { CursoDetalle } from '@/features/academico/tipos';
 import { rutaFichaCurso } from '@/lib/panel/ficha-curso';
 import { copiarAlPortapapeles, mensajeFichaCurso } from '@/lib/panel/whatsapp-plantillas';
-import { IconoVer } from './ficha-curso/icono-ver';
+import { IconoVer } from '@/components/shared/ficha/icono-ver';
 import { FormularioCurso } from './formulario-curso';
 
 const RUTA_CATALOGO_PUBLICO = '/educacion/cursos#catalogo-cursos';

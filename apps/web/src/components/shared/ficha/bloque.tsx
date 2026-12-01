@@ -1,7 +1,12 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+/** Para un enlace que debe verse como un botón secundario. */
+export const CLASE_ENLACE_BOTON =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-4 py-2.5 text-sm font-semibold text-panel-text outline-offset-2 transition hover:bg-academico-50 focus-visible:outline-2 focus-visible:outline-academico-700';
+
 /*
- * Piezas comunes de las pestañas de la ficha del curso: todas se leen igual (título y explicación a la izquierda, acciones a
+ * Piezas comunes de las pestañas de las fichas en modal (curso y estudiante): todas se leen igual (título y explicación a la izquierda, acciones a
  * la derecha y el contenido debajo, con el mismo aire).
  */
 
@@ -29,6 +34,20 @@ export function BloqueFicha({ id, titulo, descripcion, insignia, acciones, child
       </div>
       {children ? <div className={`border-t border-panel-border empty:hidden ${sinRelleno ? '' : 'space-y-4 p-5 sm:p-6'}`}>{children}</div> : null}
     </section>
+  );
+}
+
+/** Una cifra destacada del resumen de una ficha. */
+export function CifraFicha({ icono: Icono, termino, valor, children }: { icono: LucideIcon; termino: string; valor: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-panel-border bg-panel-surface p-4 shadow-sm sm:p-5">
+      <p className="flex items-center gap-2 text-sm text-panel-muted">
+        <Icono className="h-4 w-4 shrink-0 text-academico-700" aria-hidden="true" />
+        {termino}
+      </p>
+      <p className="mt-2 break-words font-heading text-xl font-semibold tabular-nums text-panel-text sm:text-2xl">{valor}</p>
+      {children}
+    </div>
   );
 }
 

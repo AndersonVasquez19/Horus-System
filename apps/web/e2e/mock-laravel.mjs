@@ -261,6 +261,28 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
   if (ruta === 'academico/estudiantes' && req.method === 'GET') return enviar(res, 200, listado(ESTUDIANTES, consulta, ['dni', 'nombres', 'apellidos']));
   if (ruta === 'academico/matriculas' && req.method === 'GET') return enviar(res, 200, listado(MATRICULAS, consulta, []));
   if (ruta === 'academico/cursos' && req.method === 'GET') return enviar(res, 200, listado(CURSOS, consulta, ['codigo', 'nombre']));
+  // Ficha de un estudiante (modal del listado). El 1 trae datos antiguos que hoy no se aceptarían; los demás, válidos.
+  const fichaEstudiante = /^academico\/estudiantes\/(\d+)$/.exec(ruta);
+  if (fichaEstudiante && req.method === 'GET') {
+    const estudiante = ESTUDIANTES.find((e) => e.id === Number(fichaEstudiante[1]));
+    if (!estudiante) return enviar(res, 404, { message: 'El estudiante no existe.', code: 'no_encontrado' });
+    const antiguo = estudiante.id === 1;
+    return enviar(res, 200, {
+      data: {
+        ...estudiante, estado: 'activo', eliminado: false, email: 'persona@ejemplo.test',
+        telefono: antiguo ? '93812883' : '987654321', fecha_nacimiento: antiguo ? '2026-11-23' : '1998-05-14', direccion: null,
+        actualizado_en: AHORA,
+        historial: [{ id: 1, accion: 'estudiante_creado', fecha: AHORA, usuario: 'Administrador de prueba', campos: [], estado_anterior: null, estado_nuevo: null }],
+        matriculas: [
+          { id: 1, curso: { id: 5, codigo: 'CUR-005', nombre: 'Gestión de pequeños negocios', enlace_grupo_whatsapp: null }, convocatoria: null, estado: 'pagada', fecha: '2026-11-25', estado_cobro: 'pagada', monto_total: '390.00', pagado: '390.00', saldo: '0.00' },
+          { id: 2, curso: { id: 1, codigo: 'CUR-001', nombre: 'Curso de prueba 1', enlace_grupo_whatsapp: null }, convocatoria: { identificador: '11111111-1111-4111-8111-111111111111', codigo: 'CNV-2026-0001' }, estado: 'pendiente', fecha: '2026-11-10', estado_cobro: 'parcial', monto_total: '250.00', pagado: '100.00', saldo: '150.00' },
+        ],
+      },
+    });
+  }
+  if (ruta === 'academico/certificados' && req.method === 'GET' && consulta.get('estudiante_id')) {
+    return enviar(res, 200, { data: [], meta: { total: 0, pagina: 1, por_pagina: 20, paginas: 1, orden: '-emitido_en', filtros: {} } });
+  }
   // Ficha de un curso (modal del listado) y sus ediciones.
   const fichaCurso = /^academico\/cursos\/(\d+)$/.exec(ruta);
   if (fichaCurso && req.method === 'GET') {

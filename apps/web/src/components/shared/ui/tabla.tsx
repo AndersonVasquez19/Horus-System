@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 
 export type ColumnaTabla =
   | string
-  | { texto: string; oculta?: boolean; derecha?: boolean; orden?: string };
+  | { texto: string; oculta?: boolean; derecha?: boolean; orden?: string; /** Clases de la cabecera, p. ej. para ocultarla en el celular. */ clase?: string };
 
 interface TablaProps {
   /** Descripción para lectores de pantalla (p. ej. «Estudiantes (42)»). */
@@ -64,7 +64,7 @@ export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden,
           <thead className="border-b border-panel-border bg-panel-bg text-sm font-semibold text-panel-muted">
             <tr>
               {columnas.map((columna) => {
-                const { texto, oculta = false, derecha = false, orden } = typeof columna === 'string' ? { texto: columna } : columna;
+                const { texto, oculta = false, derecha = false, orden, clase = '' } = typeof columna === 'string' ? { texto: columna } : columna;
                 const ordenable = orden !== undefined && rutaOrden !== undefined && !oculta;
                 const esActiva = ordenable && campoActivo === orden;
                 const ariaSort = ordenable ? (esActiva ? (descActivo ? 'descending' : 'ascending') : 'none') : undefined;
@@ -72,7 +72,7 @@ export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden,
                 const IconoOrden = !esActiva ? ArrowUpDown : descActivo ? ArrowDown : ArrowUp;
 
                 return (
-                  <th key={texto} scope="col" aria-sort={ariaSort} className={`px-4 py-3 font-semibold ${derecha ? 'text-right' : ''}`}>
+                  <th key={texto} scope="col" aria-sort={ariaSort} className={`px-4 py-3 font-semibold ${derecha ? 'text-right' : ''} ${clase}`}>
                     {oculta ? (
                       <span className="sr-only">{texto}</span>
                     ) : ordenable && rutaOrden ? (

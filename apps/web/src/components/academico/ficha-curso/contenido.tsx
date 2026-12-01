@@ -10,22 +10,12 @@ import { Pestanas, type ElementoPestana } from '@/components/shared/ui/pestanas'
 import type { ConvocatoriaResumen, CursoDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { etiqueta } from '@/lib/panel/formato';
-import { BloqueFicha } from './bloque';
+import { BloqueFicha } from '@/components/shared/ficha/bloque';
 import { EdicionesCurso } from './ediciones';
 import { EstudiantesCurso } from './estudiantes';
 import { ResumenCurso } from './resumen';
 
 const EDICIONES_EN_FICHA = 20;
-
-export function EsqueletoFichaCurso() {
-  return (
-    <div className="space-y-4" aria-busy="true" aria-label="Cargando el curso">
-      <div className="h-14 animate-pulse rounded-lg bg-panel-bg" />
-      <div className="h-10 animate-pulse rounded-lg bg-panel-bg" />
-      <div className="h-64 animate-pulse rounded-lg bg-panel-bg" />
-    </div>
-  );
-}
 
 /** Todo lo de un curso, ordenado: cabecera, acciones y una pestaña por tema. Se pinta dentro del modal. */
 export async function ContenidoFichaCurso({

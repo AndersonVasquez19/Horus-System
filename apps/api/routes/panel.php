@@ -277,11 +277,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('estudiantes/pdf', [Academico\EstudianteController::class, 'exportarPdf'])
             ->middleware('throttle:admin-export')->name('estudiantes.pdf');
         Route::get('estudiantes/{estudiante}', [Academico\EstudianteController::class, 'show'])->whereNumber('estudiante')->name('estudiantes.show');
-        // Notas internas de seguimiento (la vista 360° se retiró el 30/11/2026; los datos se conservan).
-        Route::get('estudiantes/{estudiante}/notas', [Academico\NotaEstudianteController::class, 'index'])->whereNumber('estudiante')
-            ->name('estudiantes.notas.index');
-        Route::post('estudiantes/{estudiante}/notas', [Academico\NotaEstudianteController::class, 'store'])->whereNumber('estudiante')
-            ->middleware('throttle:admin-write')->name('estudiantes.notas');
         Route::post('estudiantes/{estudiante}/historial/pdf', [Academico\EstudianteController::class, 'historialPdf'])
             ->whereNumber('estudiante')->middleware('throttle:admin-export')->name('estudiantes.historial.pdf');
         Route::middleware('throttle:admin-write')->group(function (): void {

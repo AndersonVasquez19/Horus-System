@@ -186,7 +186,7 @@ Se retiró la API de edición de fichas (`/api/panel/v1/servicios/*`), los permi
 
 ## Retiro de Cobranza y Riesgo de deserción (27/11/2026)
 
-Se retiraron ambas secciones del panel y su API; **Pagos** queda como única sección de dinero (el aviso diario de deuda vencida pasa a Pagos y la pestaña de Reportes se llama «Pagos»). No se borraron datos: `seguimientos_cobranza` se conserva como histórico (la ficha 360° que lo mostraba se retiró el 30/11/2026; las notas internas del estudiante siguen en su ficha). Detalle: [`docs/retiro-cobranza-riesgo.md`](docs/retiro-cobranza-riesgo.md). No reintroducirlas sin decisión expresa del propietario.
+Se retiraron ambas secciones del panel y su API; **Pagos** queda como única sección de dinero (el aviso diario de deuda vencida pasa a Pagos y la pestaña de Reportes se llama «Pagos»). No se borraron datos: `seguimientos_cobranza` se conserva como histórico (la ficha 360° que lo mostraba se retiró el 30/11/2026; las notas internas del estudiante se retiraron después, conservando sus datos). Detalle: [`docs/retiro-cobranza-riesgo.md`](docs/retiro-cobranza-riesgo.md). No reintroducirlas sin decisión expresa del propietario.
 
 ## Retiro de sesiones, asistencia y calificaciones (27/11/2026)
 
@@ -202,4 +202,4 @@ Por decisión del propietario, la sección **Reclamaciones** no se muestra en el
 
 ## Auditoría de las secciones académicas (30/11/2026)
 
-El propietario autorizó revisar y completar Matrículas, Certificados, Estudiantes, Cursos, Ediciones y Reportes (backend y panel de `apps/web`). Vigente desde entonces: Seguimiento 360° retirado (se conservan las notas internas); certificados solo con cobro saldado, salvo excepción de administrador con motivo; estados automáticos de ediciones **apagados por defecto** (`EDICIONES_ESTADOS_AUTO_ENABLED`); la ficha pública solo recibe sugerencias. Las migraciones `000106` y `000107` no se han aplicado a ninguna base real. Detalle y pendientes: [`docs/auditoria-secciones-academicas-2026-11.md`](docs/auditoria-secciones-academicas-2026-11.md). Esta autorización no se extiende a otras secciones ni a commits o despliegues.
+El propietario autorizó revisar y completar Matrículas, Certificados, Estudiantes, Cursos, Ediciones y Reportes (backend y panel de `apps/web`). Vigente desde entonces: Seguimiento 360° retirado y, por decisión posterior, también las notas internas del estudiante (pantalla y API; la tabla `notas_estudiante` y sus datos se conservan); certificados solo con cobro saldado, salvo excepción de administrador con motivo; estados automáticos de ediciones **apagados por defecto** (`EDICIONES_ESTADOS_AUTO_ENABLED`); la ficha pública solo recibe sugerencias. Las migraciones `000106` y `000107` no se han aplicado a ninguna base real. Detalle y pendientes: [`docs/auditoria-secciones-academicas-2026-11.md`](docs/auditoria-secciones-academicas-2026-11.md). Esta autorización no se extiende a otras secciones ni a commits o despliegues.

@@ -1,9 +1,11 @@
 import Link from 'next/link';
-import { Eye, UserPlus } from 'lucide-react';
 import { Suspense } from 'react';
 import { BotonNuevoEstudiante } from '@/components/academico/acciones-estudiante';
+import { ContenidoFichaEstudiante } from '@/components/academico/ficha-estudiante/contenido';
 import { BotonImportarEstudiantes } from '@/components/academico/importar-estudiantes';
 import { BotonCopiarDato, CeldaCorreo, CeldaTelefono, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
+import { IconoVer } from '@/components/shared/ficha/icono-ver';
+import { EsqueletoFichaModal, ModalFicha } from '@/components/shared/ficha/modal';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { Casilla } from '@/components/shared/ui/casilla';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
@@ -15,6 +17,7 @@ import { EsqueletoListado, Tabla } from '@/components/shared/ui/tabla';
 import type { EstudianteResumen } from '@/features/academico/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeEstudiante } from '@/lib/panel/contacto';
+import { rutaFichaEstudiante } from '@/lib/panel/ficha-estudiante';
 import { ETIQUETAS, etiqueta, fecha } from '@/lib/panel/formato';
 
 export const metadata = { title: 'Estudiantes · Gestión académica' };
@@ -41,7 +44,27 @@ export default function EstudiantesPage({ searchParams }: { searchParams: Promis
       <Suspense fallback={<EsqueletoListado etiqueta="Cargando estudiantes" />}>
         <ListadoEstudiantes searchParams={searchParams} />
       </Suspense>
+      <Suspense fallback={null}>
+        <FichaDeLaDireccion searchParams={searchParams} />
+      </Suspense>
     </>
+  );
+}
+
+/** El modal de la ficha, abierto por `?ver=<id>`. Va aparte del listado: abrirlo no cambia lo que se ve detrás. */
+async function FichaDeLaDireccion({ searchParams }: { searchParams: Promise<Parametros> }) {
+  const parametros = await searchParams;
+  const ver = parametro(parametros, 'ver').slice(0, 20);
+  const volverA = ver === '' ? RUTA : rutaFichaEstudiante(ver, consulta(parametros, PARAMETROS));
+
+  return (
+    <ModalFicha ver={ver === '' ? null : ver} titulo="Ficha del estudiante" listado={RUTA}>
+      {ver === '' ? null : (
+        <Suspense key={ver} fallback={<EsqueletoFichaModal etiqueta="Cargando el estudiante" />}>
+          <ContenidoFichaEstudiante id={ver} volverA={volverA} />
+        </Suspense>
+      )}
+    </ModalFicha>
   );
 }
 
@@ -112,7 +135,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
             return (
               <tr key={estudiante.id} className="hover:bg-academico-50/50">
                 <td className="px-4 py-3">
-                  <Link href={`${RUTA}/${estudiante.id}`} className="font-semibold text-panel-text hover:text-academico-800 hover:underline">
+                  <Link href={rutaFichaEstudiante(estudiante.id, cadena)} scroll={false} className="font-semibold text-panel-text hover:text-academico-800 hover:underline">
                     {estudiante.apellidos}, {estudiante.nombres}
                   </Link>
                 </td>
@@ -136,17 +159,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <div className="inline-flex items-center justify-end gap-1.5">
-                    <EnlaceAccionFila href={`${RUTA}/${estudiante.id}`} etiqueta="Ver" icono={<Eye className="h-3.5 w-3.5" aria-hidden="true" />} />
-                    {!estudiante.eliminado && estudiante.estado === 'activo' ? (
-                      <EnlaceAccionFila
-                        href={`/admin/academico/matriculas/nueva?estudiante_id=${estudiante.id}`}
-                        etiqueta="Matricular"
-                        tono="primario"
-                        icono={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
-                      />
-                    ) : null}
-                  </div>
+                  <EnlaceAccionFila href={rutaFichaEstudiante(estudiante.id, cadena)} etiqueta="Ver" nombre={`Ver al estudiante ${estudiante.dni}`} icono={<IconoVer />} sinDesplazar />
                 </td>
               </tr>
             );

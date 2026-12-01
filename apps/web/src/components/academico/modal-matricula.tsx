@@ -109,13 +109,9 @@ export function BotonMatricularEstudiante({ estudianteId }: { estudianteId: numb
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setAbierto(true)}
-        className="inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-semibold text-academico-800 hover:bg-academico-50"
-      >
-        <UserPlus className="h-4 w-4" aria-hidden="true" /> Matricular
-      </button>
+      <Boton icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
+        Matricular
+      </Boton>
       <ModalNuevaMatricula abierto={abierto} onCerrar={() => setAbierto(false)} estudianteInicialId={String(estudianteId)} />
     </>
   );

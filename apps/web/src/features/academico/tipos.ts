@@ -382,15 +382,6 @@ export interface CertificadoResumen {
   correo_error?: string | null;
 }
 
-// ---- Notas internas del estudiante (la vista 360° se retiró el 30/11/2026) ----
-
-export interface NotaInternaEstudiante {
-  identificador: string;
-  texto: string;
-  creado: string | null;
-  autor: string | null;
-}
-
 /** Vista previa o resultado de la importación de estudiantes desde Excel (`huella` solo en la vista previa). */
 export interface ImportacionEstudiantes {
   huella?: string;

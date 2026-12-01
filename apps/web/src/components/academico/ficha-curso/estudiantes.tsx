@@ -5,10 +5,7 @@ import { Insignia, colorEstado } from '@/components/shared/ui/insignia';
 import { Tabla } from '@/components/shared/ui/tabla';
 import type { CursoDetalle } from '@/features/academico/tipos';
 import { etiqueta, fecha, numero } from '@/lib/panel/formato';
-import { BloqueFicha, VacioFicha } from './bloque';
-
-export const CLASE_ENLACE_BOTON =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-4 py-2.5 text-sm font-semibold text-panel-text outline-offset-2 transition hover:bg-academico-50 focus-visible:outline-2 focus-visible:outline-academico-700';
+import { BloqueFicha, CLASE_ENLACE_BOTON, VacioFicha } from '@/components/shared/ficha/bloque';
 
 /** Pestaña «Estudiantes»: matrículas vigentes del curso y su descarga. */
 export function EstudiantesCurso({ curso }: { curso: CursoDetalle }) {

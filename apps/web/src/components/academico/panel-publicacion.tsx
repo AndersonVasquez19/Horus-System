@@ -15,7 +15,7 @@ import { fecha, hoyLima } from '@/lib/panel/formato';
 import { vigenciaDe, type RespuestaPublicacion } from './ficha-publica/comun';
 import { FormularioFicha } from './ficha-publica/formulario';
 import { VistaFichaPublica } from './ficha-publica/vista';
-import { BloqueFicha, VacioFicha } from './ficha-curso/bloque';
+import { BloqueFicha, VacioFicha } from '@/components/shared/ficha/bloque';
 
 const suscribirVacio = () => () => {};
 

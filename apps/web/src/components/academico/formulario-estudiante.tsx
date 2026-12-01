@@ -13,6 +13,7 @@ import { Campo, CampoSeleccion } from '@/components/shared/ui/campo';
 import type { EstudianteDetalle, PersonaDni } from '@/features/academico/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import { cuerpoEstudiante, esquemaEstudiante, type DatosEstudiante } from '@/lib/panel/esquemas';
+import { rutaFichaEstudiante } from '@/lib/panel/ficha-estudiante';
 import { ETIQUETAS } from '@/lib/panel/formato';
 
 interface FormularioEstudianteProps {
@@ -126,9 +127,9 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           {avisoDni}
           {registrado ? (
             <span className="mt-2 flex flex-wrap gap-3">
-              <Link href={`/admin/academico/estudiantes/${registrado.id}`} className="font-semibold underline">Ver ficha</Link>
+              <Link href={rutaFichaEstudiante(registrado.id)} onClick={onCancelar} className="font-semibold underline">Ver ficha</Link>
               {registrado.activo ? (
-                <Link href={`/admin/academico/matriculas/nueva?estudiante_id=${registrado.id}`} className="font-semibold underline">Matricularlo</Link>
+                <Link href={`/admin/academico/matriculas/nueva?estudiante_id=${registrado.id}`} onClick={onCancelar} className="font-semibold underline">Matricularlo</Link>
               ) : null}
             </span>
           ) : null}
