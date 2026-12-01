@@ -139,8 +139,8 @@ export const OPERACIONES: readonly Operacion[] = [
 
 
 
-  // Caja del administrador: matrícula + abono/pago + comprobante (obligatorio Yape/Plin, opcional otros)
-  { metodo: 'POST', patron: /^academico\/matriculas\/con-pago$/, multipart: ['estudiante_id', 'convocatoria', 'curso_id', 'metodo', 'monto', 'fecha_pago', 'referencia', '_clave'], pdf: true },
+  // Caja del administrador: matrícula + pago parcial o completo + comprobante (obligatorio Yape/Plin, opcional otros)
+  { metodo: 'POST', patron: /^academico\/matriculas\/con-pago$/, multipart: ['estudiante_id', 'convocatoria', 'curso_id', 'metodo', 'monto', 'fecha_pago', 'referencia', 'fecha_matricula', 'observaciones', '_clave'], pdf: true },
 
   // Finanzas (solo PEN y métodos activos): la clave de idempotencia viaja como `_clave` y Laravel la convierte en cabecera
   { metodo: 'GET', patron: /^academico\/pagos\/metodos$/ },

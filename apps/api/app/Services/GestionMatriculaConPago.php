@@ -39,7 +39,7 @@ class GestionMatriculaConPago
     ) {}
 
     /**
-     * @param  array{estudiante_id: int, convocatoria?: ?string, curso_id?: ?int, metodo?: ?string, fecha_pago: string, monto?: mixed, referencia?: ?string}  $datos
+     * @param  array{estudiante_id: int, convocatoria?: ?string, curso_id?: ?int, metodo?: ?string, fecha_pago: string, monto?: mixed, referencia?: ?string, fecha_matricula?: ?string, observaciones?: ?string}  $datos
      * @return array{0: Matricula, 1: ObligacionPago, 2: bool} matrícula, obligación y si se creó ahora (false = repetición idempotente)
      */
     public function registrar(Request $request, array $datos, ?UploadedFile $imagen, ?string $clave): array
@@ -74,6 +74,15 @@ class GestionMatriculaConPago
             throw ValidationException::withMessages(['curso_id' => 'Selecciona un curso o una edición.']);
         }
 
+        // Sin fecha, la matrícula es de hoy. Con fecha, rige el mismo tope de la matrícula sin pago: el fin de la edición.
+        $fechaMatricula = ($datos['fecha_matricula'] ?? null) ?: null;
+        if ($fechaMatricula !== null && $convocatoria !== null && $fechaMatricula > $convocatoria->fecha_fin->toDateString()) {
+            throw ValidationException::withMessages([
+                'fecha_matricula' => 'La fecha de matrícula no puede ser posterior al fin de la edición ('.$convocatoria->fecha_fin->format('d/m/Y').').',
+            ]);
+        }
+        $observaciones = trim((string) ($datos['observaciones'] ?? '')) ?: null;
+
         $metodo = strtolower(trim((string) ($datos['metodo'] ?? 'yape'))) ?: 'yape';
         $precioCurso = GestionPagos::leer($curso->precio);
         $montoAbono = isset($datos['monto']) && $datos['monto'] !== ''
@@ -82,7 +91,7 @@ class GestionMatriculaConPago
 
         $montoObligacion = $precioCurso > 0 ? max($precioCurso, $montoAbono) : $montoAbono;
         if ($precioCurso > 0 && $montoAbono > $precioCurso) {
-            throw ValidationException::withMessages(['monto' => 'El abono no puede superar el precio del curso (S/ '.GestionPagos::formato($precioCurso).').']);
+            throw ValidationException::withMessages(['monto' => 'El pago no puede superar el precio del curso (S/ '.GestionPagos::formato($precioCurso).').']);
         }
 
         $referencia = isset($datos['referencia']) ? (trim((string) $datos['referencia']) ?: null) : null;
@@ -111,15 +120,15 @@ class GestionMatriculaConPago
         }
 
         try {
-            return DB::transaction(function () use ($request, $datos, $clave, $convocatoria, $curso, $metodo, $montoAbono, $montoObligacion, $referencia, $guardado, $actor): array {
+            return DB::transaction(function () use ($request, $datos, $clave, $convocatoria, $curso, $metodo, $montoAbono, $montoObligacion, $referencia, $guardado, $actor, $fechaMatricula, $observaciones): array {
                 $matricula = $this->matriculas->crear([
                     'estudiante_id' => (int) $datos['estudiante_id'],
                     'curso_id' => $curso->id,
                     'convocatoria' => $convocatoria?->identificador,
-                    'fecha_matricula' => CarbonImmutable::now('America/Lima')->toDateString(),
+                    'fecha_matricula' => $fechaMatricula ?? CarbonImmutable::now('America/Lima')->toDateString(),
                     'estado' => 'pendiente',
                     'monto_pagado' => 0,
-                    'observaciones' => null,
+                    'observaciones' => $observaciones,
                 ], AuditoriaAcademica::actorDe($request));
 
                 $prefijo = $convocatoria !== null ? 'Matrícula '.$convocatoria->codigo.' · ' : 'Matrícula '.$curso->codigo.' · ';

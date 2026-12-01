@@ -29,7 +29,7 @@
         $bannerTexto = match (true) {
             $esCancelado => 'CANCELADO AL 100 %',
             $esAnulada => 'OBLIGACIÓN ANULADA',
-            $esParcial => 'ABONO PARCIAL · SALDO PENDIENTE: '.\App\Support\ConfiguracionSistema::monto($detalle['saldo']),
+            $esParcial => 'PAGO PARCIAL · SALDO PENDIENTE: '.\App\Support\ConfiguracionSistema::monto($detalle['saldo']),
             default => 'PENDIENTE DE PAGO · SALDO: '.\App\Support\ConfiguracionSistema::monto($detalle['saldo']),
         };
         $cuotasPendientes = collect($detalle['cuotas'] ?? [])->filter(fn ($c) => ((float) ($c['saldo'] ?? 0)) > 0)->values();

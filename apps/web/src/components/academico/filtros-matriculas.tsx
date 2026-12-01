@@ -33,8 +33,8 @@ interface FiltrosMatriculasProps {
 
 const ESTADOS_COBRO: Record<string, string> = {
   con_saldo: 'Con saldo pendiente',
-  pendiente: 'Pendiente (sin abonos)',
-  parcial: 'Abono parcial',
+  pendiente: 'Pendiente (sin pagos)',
+  parcial: 'Pago parcial',
   pagada: 'Pagado',
   anulada: 'Cobro anulado',
   sin_obligacion: 'Sin cobro',

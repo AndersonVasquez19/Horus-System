@@ -223,7 +223,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
                             <span className="text-xs tabular-nums text-panel-muted">
                               {Number.parseFloat(String(matricula.monto_pagado ?? '0')) > 0
                                 ? `Abonó ${moneda(matricula.monto_pagado)}`
-                                : 'Sin abonos'}
+                                : 'Sin pagos'}
                             </span>
                           </>
                         ) : (

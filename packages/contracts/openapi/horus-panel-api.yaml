@@ -1385,6 +1385,8 @@ paths:
                 monto: { type: string, description: "Opcional: por defecto, el precio del curso (PEN)" }
                 fecha_pago: { type: string, format: date }
                 referencia: { type: [string, 'null'], maxLength: 80 }
+                fecha_matricula: { type: string, format: date, description: "Opcional: por defecto, hoy (Lima). No futura ni posterior al fin de la edición" }
+                observaciones: { type: [string, 'null'], maxLength: 2000 }
                 imagen: { type: string, format: binary, description: "Captura del comprobante de Yape (JPG, PNG o WebP, hasta 3 MB)" }
       responses:
         '200': { $ref: '#/components/responses/Recurso' }

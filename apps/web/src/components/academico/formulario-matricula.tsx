@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCircle2, CircleDollarSign, Clock, Users } from 'lucide-react';
+import { CheckCircle2, CircleDollarSign, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
@@ -22,15 +22,9 @@ const METODOS_CAPTURA_OBLIGATORIA = new Set(['yape', 'plin']);
 
 const MODALIDADES_COBRO = [
   {
-    valor: 'pendiente',
-    titulo: 'Dejar pendiente',
-    detalle: 'Genera la deuda total en Pagos y deudores.',
-    icono: Clock,
-  },
-  {
     valor: 'parcial',
-    titulo: 'Abono parcial',
-    detalle: 'Registra un adelanto y deja el saldo pendiente.',
+    titulo: 'Pago parcial',
+    detalle: 'Registra una parte ahora y deja el saldo pendiente.',
     icono: CircleDollarSign,
   },
   {
@@ -92,7 +86,8 @@ export function FormularioMatricula({
   const [cursoInfo, setCursoInfo] = useState<{ precio: number | null; cuposDisponibles: number | null; cuposMaximos: number | null } | null>(null);
   const [cursoCargadoId, setCursoCargadoId] = useState<number | null>(null);
   const [fechaMatricula, setFechaMatricula] = useState(matricula?.fecha ?? hoy);
-  const [estado, setEstado] = useState<string>(matricula?.estado ?? 'pendiente');
+  // En el registro es la modalidad de cobro. Parte en «Pago parcial»: como exige escribir un monto, no se cobra por descuido.
+  const [estado, setEstado] = useState<string>(matricula?.estado ?? 'parcial');
   const [motivo, setMotivo] = useState('');
   const [observaciones, setObservaciones] = useState(matricula?.observaciones ?? '');
   const [error, setError] = useState<ErrorPanel | null>(null);
@@ -103,7 +98,7 @@ export function FormularioMatricula({
   const [convocatorias, setConvocatorias] = useState<ConvocatoriaResumen[]>([]);
   const [convocatoria, setConvocatoria] = useState('');
 
-  // Campos de pago cuando en Nueva matrícula se elige «Abono parcial» o «Pago completo».
+  // Campos de pago de una matrícula nueva («Pago parcial» o «Pago completo»).
   const [metodosPago, setMetodosPago] = useState<{ codigo: string; nombre: string }[]>([
     { codigo: 'yape', nombre: 'Yape' },
     { codigo: 'plin', nombre: 'Plin' },
@@ -177,7 +172,9 @@ export function FormularioMatricula({
     };
   }, [matricula, cursoId, ejecutar, convocatoriaInicial]);
 
-  const registraPagoAhora = !matricula && puedeConPago && (estado === 'parcial' || estado === 'pagada');
+  // Un curso de S/ 0 no tiene qué cobrar: se registra sin pago (la ruta con pago rechaza importes en cero).
+  const cursoSinCosto = !matricula && cursoId !== undefined && !cargandoCurso && cursoInfo !== null && cursoInfo.precio === null;
+  const registraPagoAhora = !matricula && puedeConPago && !cursoSinCosto;
   const referenciaLimpia = referenciaPago.trim();
   const alertaReferenciaVisible =
     registraPagoAhora && referenciaLimpia.length >= 3 && alertaReferencia?.referencia === referenciaLimpia
@@ -227,10 +224,10 @@ export function FormularioMatricula({
   const requiereMotivoAnulacion = Boolean(matricula) && estado === 'anulada' && matricula?.estado !== 'anulada';
   const capturaObligatoria = METODOS_CAPTURA_OBLIGATORIA.has(metodoPago);
 
-  const abonoNumerico = Number.parseFloat(montoPago.replace(',', '.'));
+  const pagoNumerico = Number.parseFloat(montoPago.replace(',', '.'));
   const saldoRestanteEstimado =
-    estado === 'parcial' && precioCurso !== null && Number.isFinite(abonoNumerico) && abonoNumerico > 0
-      ? Math.max(0, precioCurso - abonoNumerico)
+    estado === 'parcial' && precioCurso !== null && Number.isFinite(pagoNumerico) && pagoNumerico > 0
+      ? Math.max(0, precioCurso - pagoNumerico)
       : null;
 
   const estadosEdicion: Record<string, string> = ((): Record<string, string> => {
@@ -272,16 +269,20 @@ export function FormularioMatricula({
         });
         return;
       }
+      if (fechaMatricula === '') {
+        setError({ code: 'validacion', message: 'Completa los campos obligatorios.', errors: { fecha_matricula: ['La fecha de matrícula es obligatoria.'] } });
+        return;
+      }
       if (estado === 'parcial') {
-        if (!Number.isFinite(abonoNumerico) || abonoNumerico <= 0) {
-          setError({ code: 'validacion', message: 'Indica el monto del abono inicial.', errors: { monto: ['Indica un abono mayor a 0.'] } });
+        if (!Number.isFinite(pagoNumerico) || pagoNumerico <= 0) {
+          setError({ code: 'validacion', message: 'Indica el monto del pago parcial.', errors: { monto: ['Indica un monto mayor a 0.'] } });
           return;
         }
-        if (precioCurso !== null && abonoNumerico >= precioCurso) {
+        if (precioCurso !== null && pagoNumerico >= precioCurso) {
           setError({
             code: 'validacion',
             message: 'Si el monto cubre el total del curso, selecciona «Pago completo».',
-            errors: { monto: [`Para un abono parcial ingresa menos de ${moneda(precioCurso.toFixed(2))}.`] },
+            errors: { monto: [`Para un pago parcial ingresa menos de ${moneda(precioCurso.toFixed(2))}.`] },
           });
           return;
         }
@@ -317,6 +318,8 @@ export function FormularioMatricula({
         formulario.append('monto', montoPago.trim().replace(',', '.'));
       }
       formulario.append('fecha_pago', fechaPago);
+      formulario.append('fecha_matricula', fechaMatricula);
+      if (observaciones.trim() !== '') formulario.append('observaciones', observaciones.trim());
       if (referenciaPago.trim() !== '') formulario.append('referencia', referenciaPago.trim());
       formulario.append('_clave', claveIdempotencia.current);
       if (captura !== null) formulario.append('imagen', captura);
@@ -337,7 +340,8 @@ export function FormularioMatricula({
       curso_id: curso ? String(curso.id) : null,
       ...(matricula ? {} : { convocatoria: convocatoria === '' || cursoId === undefined ? null : convocatoria, crear_obligacion: true }),
       fecha_matricula: fechaMatricula || null,
-      estado,
+      // Sin cobro en este paso (sin permisos de pago o curso de S/ 0), la matrícula nueva nace pendiente.
+      estado: matricula ? estado : 'pendiente',
       ...(requiereMotivoAnulacion ? { motivo: motivo.trim() } : {}),
       observaciones: observaciones.trim() === '' ? null : observaciones.trim(),
     };
@@ -464,16 +468,14 @@ export function FormularioMatricula({
             />
           ) : null}
 
-          {!registraPagoAhora ? (
-            <Campo
-              etiqueta="Fecha de matrícula"
-              type="date"
-              value={fechaMatricula}
-              onChange={(e) => setFechaMatricula(e.target.value)}
-              error={err('fecha_matricula')}
-              required
-            />
-          ) : null}
+          <Campo
+            etiqueta="Fecha de matrícula"
+            type="date"
+            value={fechaMatricula}
+            onChange={(e) => setFechaMatricula(e.target.value)}
+            error={err('fecha_matricula')}
+            required
+          />
 
           {matricula ? (
             <>
@@ -492,16 +494,20 @@ export function FormularioMatricula({
       </div>
 
       {/* Bloque 2: Modalidad de cobro inicial (creación con permisos de pago) */}
-      {!matricula && puedeConPago ? (
+      {cursoSinCosto && puedeConPago ? (
+        <Alerta tipo="aviso">Este curso no tiene precio definido, así que la matrícula se registra sin cobro. Para cobrar al matricular, primero ponle precio al curso.</Alerta>
+      ) : null}
+
+      {registraPagoAhora ? (
         <div className="space-y-4 border-t border-panel-border pt-5">
           <div>
             <p id={idGrupoCobro} className="text-sm font-semibold text-panel-text">
               Situación de cobro inicial
             </p>
-            <p className="mt-0.5 text-xs text-panel-muted">Elige si la matrícula queda con deuda pendiente o si el estudiante paga ahora.</p>
+            <p className="mt-0.5 text-xs text-panel-muted">Elige si el estudiante paga ahora una parte o el total del curso.</p>
           </div>
 
-          <div role="radiogroup" aria-labelledby={idGrupoCobro} className="grid gap-2.5 sm:grid-cols-3">
+          <div role="radiogroup" aria-labelledby={idGrupoCobro} className="grid gap-2.5 sm:grid-cols-2">
             {MODALIDADES_COBRO.map((opcion) => {
               const Icono = opcion.icono;
               const activa = estado === opcion.valor;
@@ -535,8 +541,7 @@ export function FormularioMatricula({
             })}
           </div>
 
-          {registraPagoAhora ? (
-            <div className="space-y-4 rounded-lg border border-panel-border bg-panel-bg/50 p-4">
+          <div className="space-y-4 rounded-lg border border-panel-border bg-panel-bg/50 p-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <CampoSeleccion
                   etiqueta="Método de pago"
@@ -559,7 +564,7 @@ export function FormularioMatricula({
                 />
                 {estado === 'parcial' ? (
                   <Campo
-                    etiqueta="Monto del abono (S/)"
+                    etiqueta="Monto del pago parcial (S/)"
                     inputMode="decimal"
                     value={montoPago}
                     onChange={(e) => setMontoPago(e.target.value)}
@@ -568,7 +573,7 @@ export function FormularioMatricula({
                     ayuda={
                       saldoRestanteEstimado !== null
                         ? `Saldo pendiente: ${moneda(saldoRestanteEstimado.toFixed(2))}`
-                        : 'Indica cuánto está abonando ahora.'
+                        : 'Indica cuánto está pagando ahora.'
                     }
                     required
                   />
@@ -606,14 +611,7 @@ export function FormularioMatricula({
                     : 'Opcional para efectivo, transferencia o depósito. JPG, PNG, WebP o PDF de hasta 3 MB.'
                 }
               />
-
-              {observaciones.trim() !== '' ? (
-                <p className="text-xs text-panel-muted">
-                  Las observaciones se agregan desde Editar una vez creada la matrícula con pago.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          </div>
         </div>
       ) : null}
 
@@ -635,19 +633,17 @@ export function FormularioMatricula({
       ) : null}
 
       {/* Observaciones (modo estándar y edición) */}
-      {!registraPagoAhora ? (
-        <div className={matricula ? 'border-t border-panel-border pt-4' : ''}>
-          <CampoArea
-            etiqueta="Observaciones (opcional)"
-            rows={2}
-            maxLength={2000}
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value)}
-            error={err('observaciones')}
-            placeholder="Notas internas de seguimiento, horarios o acuerdo de pago"
-          />
-        </div>
-      ) : null}
+      <div className={matricula ? 'border-t border-panel-border pt-4' : ''}>
+        <CampoArea
+          etiqueta="Observaciones (opcional)"
+          rows={2}
+          maxLength={2000}
+          value={observaciones}
+          onChange={(e) => setObservaciones(e.target.value)}
+          error={err('observaciones')}
+          placeholder="Notas de seguimiento, horarios o acuerdo de pago"
+        />
+      </div>
 
       <div className="pie-acciones">
         <Boton

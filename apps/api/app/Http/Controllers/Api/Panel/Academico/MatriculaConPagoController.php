@@ -51,6 +51,8 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
             'monto' => ['nullable'],
             'fecha_pago' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.\App\Support\HoraLocal::hoy()],
             'referencia' => ['nullable', 'string', 'max:80', 'not_regex:/[<>]/u'],
+            'fecha_matricula' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:'.\App\Support\HoraLocal::hoy()],
+            'observaciones' => ['nullable', 'string', 'max:2000'],
             'imagen' => $reglasImagen,
         ], [
             'estudiante_id.required' => 'Selecciona el estudiante.',
@@ -63,6 +65,10 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
             'fecha_pago.required' => 'Indica la fecha del pago.',
             'fecha_pago.date_format' => 'La fecha debe tener el formato AAAA-MM-DD.',
             'fecha_pago.before_or_equal' => 'La fecha de pago no puede ser futura.',
+            'fecha_matricula.date_format' => 'La fecha de matrícula no es válida.',
+            'fecha_matricula.after_or_equal' => 'La fecha de matrícula no puede ser anterior a 2020.',
+            'fecha_matricula.before_or_equal' => 'La fecha de matrícula no puede ser futura.',
+            'observaciones.max' => 'Las observaciones no pueden superar los 2000 caracteres.',
             'imagen.required' => 'Adjunta la captura del comprobante (obligatoria para Yape y Plin).',
             'imagen.mimes' => 'Sube una captura en JPG, PNG o WebP, o un PDF.',
             'imagen.mimetypes' => 'Sube una captura en JPG, PNG o WebP, o un PDF.',
@@ -75,7 +81,7 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
             ? 'Esta matrícula con pago ya estaba registrada.'
             : ($matricula->estado === 'pagada'
                 ? 'La matrícula se registró con pago completo confirmado.'
-                : 'La matrícula se registró con abono inicial y saldo pendiente.');
+                : 'La matrícula se registró con pago parcial y saldo pendiente.');
 
         return response()->json([
             'message' => $mensaje,

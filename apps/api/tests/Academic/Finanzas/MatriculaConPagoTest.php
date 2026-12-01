@@ -78,6 +78,41 @@ it('matricula, cobra, adjunta la captura y confirma en un solo paso, con el prec
         ->and(json_encode(AuditLog::all()->map->only(['action', 'changes'])->all()))->not->toContain('OP-998877');
 });
 
+it('guarda la fecha de matrícula y las observaciones; sin ellas la matrícula es de hoy y sin notas', function (): void {
+    [$c, $e] = cpEscenario();
+    $admin = $this->usuarioConRol('admin');
+    $hoy = now('America/Lima');
+    $ayer = $hoy->copy()->subDay()->toDateString();
+
+    cpEnviar($this, $admin, cpDatos($c, $e, ['fecha_matricula' => $ayer, 'observaciones' => '  Paga el saldo el viernes.  ']))->assertCreated();
+    expect(substr((string) Matricula::first()->getRawOriginal('fecha_matricula'), 0, 10))->toBe($ayer)
+        ->and(Matricula::first()->observaciones)->toBe('Paga el saldo el viernes.');
+
+    [$otra, $segundo] = cpEscenario(dni: '90000002');
+    cpEnviar($this, $admin, cpDatos($otra, $segundo, ['referencia' => 'OP-2', 'imagen' => UploadedFile::fake()->image('yape-2.png', 320, 520)]), 'clave-caja-0002', conImagen: false)->assertCreated();
+    $nueva = Matricula::query()->orderByDesc('id')->firstOrFail();
+    expect(substr((string) $nueva->getRawOriginal('fecha_matricula'), 0, 10))->toBe($hoy->toDateString())
+        ->and($nueva->observaciones)->toBeNull();
+});
+
+it('rechaza una fecha de matrícula futura o posterior al fin de la edición, sin crear nada', function (): void {
+    [$c, $e] = cpEscenario();
+    $admin = $this->usuarioConRol('admin');
+    $hoy = now('America/Lima');
+
+    cpEnviar($this, $admin, cpDatos($c, $e, ['fecha_matricula' => $hoy->copy()->addDay()->toDateString()]), 'clave-caja-0001')
+        ->assertStatus(422)->assertJsonValidationErrors('fecha_matricula');
+
+    $c->fecha_inicio = $hoy->copy()->subDays(20)->toDateString();
+    $c->fecha_fin = $hoy->copy()->subDays(10)->toDateString();
+    $c->save();
+    cpEnviar($this, $admin, cpDatos($c, $e, ['fecha_matricula' => $hoy->toDateString()]), 'clave-caja-0002')
+        ->assertStatus(422)->assertJsonValidationErrors('fecha_matricula');
+
+    expect(Matricula::count())->toBe(0)->and(TransaccionPago::count())->toBe(0)
+        ->and(Storage::disk('local')->allFiles('comprobantes'))->toHaveCount(0);
+});
+
 it('acepta un importe distinto al precio y lo valida', function (): void {
     [$c, $e] = cpEscenario();
     $admin = $this->usuarioConRol('admin');
