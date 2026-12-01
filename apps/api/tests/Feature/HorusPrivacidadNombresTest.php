@@ -184,7 +184,33 @@ class HorusPrivacidadNombresTest extends TestCase
             'mi tarjeta visa 4111 1111 1111 1111', 'Soy María, ¿atienden mañana?', 'Mi nombre es Juan y quiero información de los cursos',
             'Fui a José Gálvez Pérez y no estaba', 'mi hijo Kevin de 10 años quiere un curso', 'mi edad es 16',
             'mi api key es sk-abcdefghijklmnop', 'mi contraseña es Huatay2026!', 'token: abcdef123456',
-            'tengo 15 años', 'José Gálvez quiere un curso', 'Mi hijo de 10 años quiere un curso, ¿cuál le recomiendan?',
+            'José Gálvez quiere un curso', '¿Tienen una asesora llamada Milagros Alva Coronado?', 'Soy Milagros, ¿atienden mañana?',
+        ] as $m) {
+            yield $m => [$m];
+        }
+    }
+
+    /** Ronda 4 (01/12/2026): edad sola sin nombre (autorizada por el propietario), miembros públicos por rol y vocabulario legítimo. */
+    #[DataProvider('permitidasRonda4')]
+    public function test_consultas_legitimas_de_ronda_4_pasan_sin_bloqueo(string $mensaje): void
+    {
+        $this->assertNull(app(\App\Support\FiltroPrivacidadChat::class)->motivoBloqueo($mensaje), $mensaje);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function permitidasRonda4(): iterable
+    {
+        foreach ([
+            'Tengo 20 años, ¿qué curso me recomiendan?',
+            'Mi hijo de 10 años quiere un curso, ¿cuál le recomiendan?',
+            'Mi hijo tiene 10 años, ¿qué curso le recomiendan?',
+            'Tengo 15 años, ¿puedo llevar un curso?',
+            '¿Tienen una asesora llamada Milagros?',
+            '¿Puedo hablar con Milagros?',
+            '¿La abogada Karen atiende hoy?',
+            'Me despidieron injustamente, ¿me asesoran?',
+            '¿Aceptan dólares americanos?',
+            '¿Puedo pagar con Bitcoin o PayPal?',
         ] as $m) {
             yield $m => [$m];
         }

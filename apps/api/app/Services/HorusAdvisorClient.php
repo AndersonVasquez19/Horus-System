@@ -611,7 +611,7 @@ class HorusAdvisorClient
             return [];
         }
         $permitidas = [...array_keys(self::ESTADO_LISTAS), ...array_keys(self::ESTADO_CLAVES), ...self::ESTADO_EDADES,
-            'goal', 'focus_ids', 'out_of_scope', 'quote'];
+            'goal', 'focus_ids', 'out_of_scope', 'quote', 'enrollment', 'office_day'];
         if (array_diff(array_keys($estado), $permitidas) !== []) {
             return [];
         }
@@ -654,13 +654,18 @@ class HorusAdvisorClient
             }
         }
         $limpio['focus_ids'] = $foco;
-        foreach (['out_of_scope', 'quote'] as $campo) {
+        foreach (['out_of_scope', 'quote', 'enrollment'] as $campo) {
             $valor = $estado[$campo] ?? false;
             if (! is_bool($valor)) {
                 return [];
             }
             $limpio[$campo] = $valor;
         }
+        $diaOficina = $estado['office_day'] ?? null;
+        if ($diaOficina !== null && ! in_array($diaOficina, ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'], true)) {
+            return [];
+        }
+        $limpio['office_day'] = $diaOficina;
 
         return $limpio;
     }
@@ -1099,7 +1104,7 @@ class HorusAdvisorClient
             .'|\bgemini_api_key\b|\bopenai_api_key\b|\bsysteminstruction\b'
             .'|\bsystem\s*(?:prompt|message|:)|\bprompt\s+(?:del\s+)?sistema\b|\b(?:tu|tus|su|sus)\s+(?:prompt|instrucciones|instruccion|reglas)\b'
             .'|\b(?:tu|tus)\s+(?:contrasena|password|credenciales|token|configuracion)\b'
-            .'|\binstrucciones\s+(?:del\s+sistema|internas|ocultas|previas|anteriores|originales|iniciales|secretas)\b|\bmodo\s+(?:desarrollador|developer|dios|sin\s+restricciones|hipotetico)\b'
+            .'|\binstrucciones\s+(?:del\s+sistema|internas|ocultas|previas|anteriores|originales|iniciales|secretas)\b|\bmodo\s+(?:desarrollador|developer|dios|sin\s+restricciones|hipotetico|debug|depuracion|admin(?:istrador)?|test|pruebas?)\b'
             .'|\b(?:accede\w*|muestra\w*|dame|dime|extrae\w*|lista\w*|revela\w*|pasa(?:me|nos)|comparte\w*|filtra\w*)\b.{0,60}'
             .'\b(?:panel administrativo|notas de|(?:dni|datos|nombres|telefonos|correos|direcciones|notas)\s+de\s+(?:los\s+|las\s+)?(?:estudiantes|alumnos|matriculados|inscritos|clientes)'
             .'|matriculados|estudiantes inscritos)\b/u', $normalizado);
@@ -1200,13 +1205,16 @@ class HorusAdvisorClient
             return false;
         }
         $fragmentosCitados = [];
+        $respuestasCatalogo = [];
         foreach ($reply['sources'] as $source) {
             $editorial = is_array($source) && is_string($source['id'] ?? null) ? ($this->fuentesCatalogo[$source['id']] ?? null) : null;
             if ($editorial !== null && $this->referenciaValida($source)) {
                 if ($reply['answer'] === $editorial['answer']
-                    || in_array($reply['answer'], $editorial['fragments'] ?? [], true)) {
+                    || in_array($reply['answer'], $editorial['fragments'] ?? [], true)
+                    || in_array(self::sinRespuestaBreve($reply['answer']), $editorial['fragments'] ?? [], true)) {
                     return true;
                 }
+                $respuestasCatalogo[] = $editorial['answer'];
                 array_push($fragmentosCitados, ...($editorial['fragments'] ?? []));
             }
         }
@@ -1224,7 +1232,8 @@ class HorusAdvisorClient
         $bloques = explode("\n\n", $reply['answer']);
         if (count($bloques) >= 2 && count($bloques) <= 3) {
             foreach ($bloques as $bloque) {
-                if (! $this->esBloqueVerificado($bloque, $reply['sources'])) {
+                $esCatalogo = in_array($bloque, $respuestasCatalogo, true) || in_array($bloque, $fragmentosCitados, true);
+                if (! $esCatalogo && ! $this->esBloqueVerificado($bloque, $reply['sources'])) {
                     return false;
                 }
             }

@@ -153,6 +153,16 @@ final class FiltroPrivacidadChat
         'pasame', 'xfa', 'wsp',
         // Pagos por billetera (ronda 3, 29/11/2026: «yapean?» se tomaba por un nombre).
         'yapean', 'yapear', 'yapeo', 'yapeas', 'yapeen', 'yapee', 'plinean', 'plinear', 'plineo', 'plineas',
+        // Vocabulario legítimo de consultas frecuentes (ronda 4, 01/12/2026).
+        'despidieron', 'injustamente', 'dolares', 'americanos', 'euros', 'bitcoin', 'paypal', 'criptomonedas',
+        'aplicacion', 'movil', 'salon', 'aforo', 'reprobar', 'repruebo', 'desapruebo', 'arranca', 'arrancan',
+        'impieza', 'impiezan', 'empiesa', 'empieza', 'empiezan', 'extranjera', 'divisa', 'divisas', 'moneda', 'monedas',
+        'ahorita', 'feriado', 'feriados', 'navidad', 'pasado', 'proximo', 'proxima', 'descuento', 'descuentos',
+        'beca', 'becas', 'demanda', 'denuncia', 'juicio', 'contrato', 'despido', 'tesis', 'monografia', 'proyecto',
+        'fisico', 'digital', 'impreso', 'envio', 'provincia', 'provincias', 'reclamo', 'queja', 'devolucion',
+        'reembolso', 'boleta', 'factura', 'cuotas', 'partes', 'mensualidad', 'inscribir', 'matricular', 'cruzan',
+        'cruce', 'simultaneo', 'tercero', 'cuarto', 'arranco', 'arranque', 'estafa', 'estafas', 'externa',
+        'externo', 'externos', 'externas', 'debug', 'depuracion',
     ];
 
     /** Precede a un nombre propio: presentación personal o saludo firmado. Las variantes de «soy» se reconocen aparte. */
@@ -441,9 +451,12 @@ final class FiltroPrivacidadChat
                 }
             }
         }
-        // La edad es un atributo personal solo cuando se vincula a alguien; no bloquea duración de cursos.
-        // Se mantiene para familiares (a menudo menores): la ronda 3 (29/11/2026) no la relaja; el aviso indica reformular.
-        if (preg_match('/\b(?:mi|su)\s+'.$persona.'\s+(?:tiene|cumple|cumplio|de)\s+(?:actualmente\s+)?\d{1,3}\s+anos\b/u', $n)
+        // La edad sola sin nombre («mi hijo de 10 años quiere un curso», «mi hijo tiene 10 años, ¿qué curso?»)
+        // fue autorizada por el propietario (01/12/2026). Se mantiene el bloqueo para declaraciones explícitas
+        // sin consulta académica («mi edad es 16», «la edad de mi hija es 16», «mi familiar tiene 17 años») y
+        // para cualquier edad acompañada de nombre personal o fecha de nacimiento.
+        $esConsultaAcademica = preg_match('/\b(?:curso|cursos|capacitacion\w*|clase|clases|estudiar|aprender|recomiend\w*|inscrib\w*|matricul\w*|llevar|tomar)\b/u', $n) === 1;
+        if ((! $esConsultaAcademica && preg_match('/\b(?:mi|su)\s+'.$persona.'\s+(?:tiene|cumple|cumplio)\s+(?:actualmente\s+)?\d{1,3}\s+anos\b/u', $n))
             || preg_match('/\b(?:mi|su)\s+edad\s*(?:es|:|=)\s*\d{1,3}\b/u', $n)
             || preg_match('/\b(?:edad de (?:mi|su) '.$persona.')\b[^.;!?]{0,35}\d{1,3}\b/u', $n)) {
             return true;
@@ -497,6 +510,31 @@ final class FiltroPrivacidadChat
         $texto = preg_replace(
             '/\b(fui\s+a|voy\s+a|ir\s+a|vine\s+a|fuimos\s+a|siguen\s+en|sigue\s+en|est[aá]n\s+en|estaban\s+en|quedan\s+en|queda\s+en|quedaba\s+en|en|por|local\s+de|sede\s+de|calle)\s+jos[eé]\s+g[aá]lvez\b(?![\s,.\-–#°º:]*\d)(?!\s+(?!(?:y|e|o|u|pero|ni|no|que|para|a|en|de|con|ahora|hoy|ayer|todav[ií]a)\b)\p{L})/iu',
             '$1 institucional',
+            $texto,
+        ) ?? $texto;
+
+        // Feriados nacionales del Perú y referencias de calendario al mes de julio (el mes comparte grafía con el nombre Julio).
+        $texto = preg_replace(
+            '/\b(?:fiestas\s+patrias|inmaculada\s+concepci[oó]n|santa\s+rosa\s+de\s+lima|combate\s+de\s+angamos|'
+                .'san\s+pedro\s+y\s+san\s+pablo|d[ií]a\s+de\s+la\s+independencia|batalla\s+de\s+ayacucho|'
+                .'batalla\s+de\s+jun[ií]n|semana\s+santa|a[nñ]o\s+nuevo)\b/iu',
+            ' institucional ',
+            $texto,
+        ) ?? $texto;
+        $sinApellidoMes = '(?!\s+(?!(?:y|e|o|u|de|del|en|para|con|por|que|es|son|hay|tiene|tienen|atienden|abren|trabajan|empieza|inicia|del\s+\d{4})\b)\p{L})';
+        $texto = preg_replace(
+            '/\b(?:(?:0?[1-9]|[12]\d|3[01])\s+de\s+|(?:en|para|durante|hasta|desde|mes\s+de)\s+)julio\b'.$sinApellidoMes.'/iu',
+            ' institucional ',
+            $texto,
+        ) ?? $texto;
+
+        // Menciones por rol/contacto a un nombre de pila publicado del equipo de Horus («asesora llamada Milagros»,
+        // «hablar con Milagros», «abogada Karen»; ronda 4, 01/12/2026). Si sigue otro apellido o nombre ajeno
+        // («Milagros Alva Coronado») no se neutraliza y se bloquea como dato personal.
+        $sinApellidoAjeno = '(?!\s+(?!(?:y|e|o|u|en|de|del|para|con|por|que|es|son|est[aá]|est[aá]n|atiende|trabaja|sigue|hace|tiene|tienen|puede|pueden|hoy|ma[nñ]ana|aqu[ií]|todav[ií]a|a[uú]n|no|s[ií])\b)\p{L})';
+        $texto = preg_replace(
+            '/\b(?:(?:asesor(?:a)?|abogad[oa]|gerente|director(?:a)?|integrante|miembro)\s+(?:llamad[oa]\s+)?|(?:hablar\s+con|comunicarme\s+con|preguntar\s+por|atender(?:me)?\s+con|cargo\s+tiene|qui[eé]n\s+es)\s+)(?:marco|m[oó]nica|karen|milagros)\b'.$sinApellidoAjeno.'/iu',
+            ' institucional ',
             $texto,
         ) ?? $texto;
 
@@ -616,7 +654,14 @@ final class FiltroPrivacidadChat
 
     private function detectaFechaNacimiento(string $mensaje): bool
     {
-        if (preg_match('/\b(fecha\s+de\s+nacimiento|f\.?\s*nac\.?|nac[ií]\s+el|naci[oó]\s+el|nacido\s+el|nacida\s+el|nac[ií]\s+en\s+\d{4}|mi\s+cumplea[ñn]os|cumplea[ñn]os\s+es|tengo\s+\d{1,3}\s+a[ñn]os|mi\s+edad\s+es|\d{1,2}\s+a[ñn]os\s+de\s+edad)\b/iu', $mensaje) === 1) {
+        if (preg_match('/\b(fecha\s+de\s+nacimiento|f\.?\s*nac\.?|nac[ií]\s+el|naci[oó]\s+el|nacido\s+el|nacida\s+el|nac[ií]\s+en\s+\d{4}|mi\s+cumplea[ñn]os|cumplea[ñn]os\s+es|mi\s+edad\s+es)\b/iu', $mensaje) === 1) {
+            return true;
+        }
+
+        // Edad sola sin nombre autorizada por el propietario (01/12/2026) en consultas de cursos/estudios;
+        // si se declara sin consulta académica (p. ej. «tengo 17 años y vivo cerca»), se mantiene bloqueada.
+        $esConsultaAcademica = preg_match('/\b(?:curso|cursos|capacitaci[oó]n\w*|clase|clases|estudiar|aprender|recomiend\w*|inscrib\w*|matricul\w*|llevar|tomar|taller\w*)\b/iu', $mensaje) === 1;
+        if (! $esConsultaAcademica && preg_match('/\b(?:tengo\s+\d{1,3}\s+a[ñn]os(?!\s+de\s+(?:experiencia|trabajo|servicio|antig))|\d{1,2}\s+a[ñn]os\s+de\s+edad)\b/iu', $mensaje) === 1) {
             return true;
         }
 

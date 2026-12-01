@@ -2162,7 +2162,8 @@
         ],
         "focus_age": 0,
         "out_of_scope": false,
-        "quote": false
+        "quote": false,
+        "enrollment": true
       },
       "suggestions": []
     }
@@ -2210,7 +2211,8 @@
         ],
         "focus_age": 0,
         "out_of_scope": false,
-        "quote": false
+        "quote": false,
+        "enrollment": true
       },
       "suggestions": []
     }
@@ -2258,7 +2260,8 @@
         ],
         "focus_age": 0,
         "out_of_scope": false,
-        "quote": false
+        "quote": false,
+        "enrollment": true
       },
       "suggestions": []
     }
@@ -4812,9 +4815,9 @@
   {
     "query": "¿Cuál es su teléfono y dónde están?",
     "reply": {
-      "answer": "Puedes comunicarte con Horus Group por teléfono o WhatsApp al +51 972 021 374, por correo a horusgroupcajamarca@gmail.com o con el formulario de contacto de la web (asuntos: educación, asesoramiento, capacitaciones, cursos u otro).\n\nLa sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nPuedes comunicarte con Horus Group por teléfono o WhatsApp al +51 972 021 374, por correo a horusgroupcajamarca@gmail.com o con el formulario de contacto de la web (asuntos: educación, asesoramiento, capacitaciones, cursos u otro).",
       "intent": "contact_info",
-      "match_level": "media",
+      "match_level": "alta",
       "needs_clarification": false,
       "clarification_question": null,
       "abstained": false,
@@ -4823,26 +4826,18 @@
       "general_guidance": null,
       "sources": [
         {
-          "id": "contacto_canales",
-          "title": "Canales de contacto",
+          "id": "ubicacion_sede",
+          "title": "Ubicación de la sede",
           "url_path": "/contactos"
         },
         {
-          "id": "ubicacion_sede",
-          "title": "Ubicación de la sede",
+          "id": "contacto_canales",
+          "title": "Canales de contacto",
           "url_path": "/contactos"
         }
       ],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [],
-        "level": null,
-        "modality": null,
-        "focus_ids": [],
-        "topic_changed": false,
-        "referential": false
-      },
+      "context": null,
       "state": {
         "topics": [],
         "objectives": [],
@@ -4853,8 +4848,8 @@
         "profile_age": null,
         "cue_age": null,
         "focus_ids": [
-          "contacto_canales",
-          "ubicacion_sede"
+          "ubicacion_sede",
+          "contacto_canales"
         ],
         "focus_age": 0,
         "out_of_scope": false,

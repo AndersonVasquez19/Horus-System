@@ -129,11 +129,30 @@ class FuentesCatalogoAdvisor
                 if (! empty($item['schedule_text'])) {
                     $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: el horario es '.$item['schedule_text'].'.';
                 }
-                // Frases de seguimiento de Python (chat_engine._attribute_line), carácter por carácter.
+                // Frases de seguimiento de Python (chat_engine._attribute_line y _course_claims), carácter por carácter.
+                if (! empty($item['valid_until'])) {
+                    $vigenteHasta = self::fechaLarga((string) $item['valid_until']);
+                    $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: la ficha está vigente hasta el '.$vigenteHasta.'.';
+                }
                 if ($inicio !== null) {
-                    $fuentes[$id]['fragments'][] = empty($item['schedule_text'])
+                    $lineaInicio = empty($item['schedule_text'])
                         ? '«'.$item['title'].'»: inicia el '.$inicio.'.'
                         : '«'.$item['title'].'»: inicia el '.$inicio.'; el horario es '.$item['schedule_text'].'.';
+                    $fuentes[$id]['fragments'][] = $lineaInicio;
+                    $fuentes[$id]['fragments'][] = 'No, todavía no ha iniciado. '.$lineaInicio;
+                    $fuentes[$id]['fragments'][] = 'Sí, ya inició. '.$lineaInicio;
+                    $hoyLima = Carbon::now('America/Lima')->startOfDay();
+                    $inicioDia = Carbon::createFromFormat('!Y-m-d', substr((string) $item['start_date'], 0, 10), 'America/Lima');
+                    if ($inicioDia !== null) {
+                        $dias = (int) $hoyLima->diffInDays($inicioDia->startOfDay(), false);
+                        if ($dias > 1) {
+                            $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: inicia el '.$inicio.' (faltan '.$dias.' días).';
+                        } elseif ($dias === 1) {
+                            $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: inicia el '.$inicio.' (falta 1 día).';
+                        } elseif ($dias === 0) {
+                            $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: inicia el '.$inicio.' (inicia hoy).';
+                        }
+                    }
                 } elseif (empty($item['schedule_text'])) {
                     $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: las fechas y horarios los confirma un asesor.';
                 } else {

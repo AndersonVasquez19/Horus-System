@@ -475,9 +475,9 @@
       "query": "cuál es mejor, redes u ofimática?",
       "state": null,
       "reply": {
-        "answer": "«Ofimática para oficinas»: es virtual.\n«Ofimática para oficinas»: dura 8 semanas.\n«Ofimática para oficinas»: inicia el 5 de diciembre de 2026; el horario es sábados de 9 a 12.\n«Redes para principiantes»: es presencial.\n«Redes para principiantes»: dura 4 semanas.\n«Redes para principiantes»: inicia el 5 de diciembre de 2026; el horario es lunes de 6 a 8 pm.",
+        "answer": "Depende de tu objetivo, modalidad y horario disponibles; elige el que mejor se adapte a lo que buscas:\n«Ofimática para oficinas»: es virtual.\n«Ofimática para oficinas»: dura 8 semanas.\n«Ofimática para oficinas»: inicia el 5 de diciembre de 2026; el horario es sábados de 9 a 12.\n«Redes para principiantes»: es presencial.\n«Redes para principiantes»: dura 4 semanas.\n«Redes para principiantes»: inicia el 5 de diciembre de 2026; el horario es lunes de 6 a 8 pm.",
         "intent": "followup_attribute",
-        "match_level": "media",
+        "match_level": "alta",
         "needs_clarification": false,
         "clarification_question": null,
         "abstained": false,
@@ -1550,9 +1550,9 @@
       "query": "el curso empieza este mes?",
       "state": null,
       "reply": {
-        "answer": "«Ofimática para oficinas»: inicia el 5 de diciembre de 2026; el horario es sábados de 9 a 12.\n«Redes para principiantes»: inicia el 5 de diciembre de 2026; el horario es lunes de 6 a 8 pm.\n«Comunicacion»: el horario es 2 pm a 5pm; la fecha de inicio la confirma un asesor.",
+        "answer": "«Ofimática para oficinas»: inicia el 5 de diciembre de 2026; el horario es sábados de 9 a 12.\n«Redes para principiantes»: inicia el 5 de diciembre de 2026; el horario es lunes de 6 a 8 pm.",
         "intent": "followup_attribute",
-        "match_level": "media",
+        "match_level": "alta",
         "needs_clarification": false,
         "clarification_question": null,
         "abstained": false,
@@ -1569,38 +1569,22 @@
             "id": "cat_curso_publicacion_8",
             "title": "Redes para principiantes",
             "url_path": "/educacion/cursos"
-          },
-          {
-            "id": "cat_curso_publicacion_9",
-            "title": "Comunicacion",
-            "url_path": "/educacion/cursos"
           }
         ],
         "mode": "lexical",
-        "context": {
-          "turns_considered": 0,
-          "topics": [
-            "cursos"
-          ],
-          "level": null,
-          "modality": null,
-          "focus_ids": [],
-          "topic_changed": false,
-          "referential": false
-        },
+        "context": null,
         "state": {
-          "topics": [
-            "cursos"
-          ],
+          "topics": [],
           "objectives": [],
           "level": "desconocido",
           "modality": "cualquiera",
           "audience": "desconocido",
           "goal": "unknown",
-          "profile_age": 0,
+          "profile_age": null,
           "cue_age": null,
           "focus_ids": [
-            "cat_listado_formacion"
+            "cat_curso_publicacion_7",
+            "cat_curso_publicacion_8"
           ],
           "focus_age": 0,
           "out_of_scope": false,
@@ -2405,7 +2389,8 @@
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "enrollment": true
         },
         "suggestions": []
       }
@@ -2454,7 +2439,8 @@
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "enrollment": true
         },
         "suggestions": []
       }
@@ -2503,7 +2489,8 @@
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "enrollment": true
         },
         "suggestions": []
       }
