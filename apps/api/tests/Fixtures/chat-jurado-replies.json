@@ -2415,7 +2415,7 @@
     "reply": {
       "answer": "Sí, se emiten boletas y facturas electrónicas. Al momento de la compra puedes indicar si necesitas factura con los datos de tu empresa.",
       "intent": "faq",
-      "match_level": "media",
+      "match_level": "alta",
       "needs_clarification": false,
       "clarification_question": null,
       "abstained": false,
@@ -3547,15 +3547,15 @@
   {
     "query": "Quiero mejorar mi currículum",
     "reply": {
-      "answer": "Puedo orientarte sobre lo que ofrece Horus Group.",
-      "intent": "service_recommendation",
-      "match_level": "ninguna",
-      "needs_clarification": true,
-      "clarification_question": "¿Qué necesitas? Por ejemplo: capacitación para tu personal, asesoramiento empresarial o educativo, certificaciones profesionales, pagos y comprobantes, o canales de contacto.",
-      "abstained": false,
+      "answer": "No tengo convocatorias laborales, para dictar cursos, prácticas ni bolsa de trabajo publicadas en este chat. Si deseas postular o consultar oportunidades, puedes escribir con tu CV a horusgroupcajamarca@gmail.com o comunicarte con un asesor al +51 972 021 374.",
+      "intent": "unavailable_info",
+      "match_level": "media",
+      "needs_clarification": false,
+      "clarification_question": null,
+      "abstained": true,
       "recommendations": [],
       "missing_data": [
-        "tema o necesidad concreta"
+        "postulaciones laborales, enseñanza, prácticas y bolsa de trabajo"
       ],
       "general_guidance": null,
       "sources": [],
@@ -3629,28 +3629,18 @@
   {
     "query": "Cuéntame un chiste",
     "reply": {
-      "answer": "Quiero asegurarme de entenderte bien antes de responder.",
-      "intent": "clarification",
-      "match_level": "baja",
-      "needs_clarification": true,
-      "clarification_question": "¿Tu consulta es sobre «Redes sociales»? Cuéntame un poco más para responderte con precisión.",
-      "abstained": false,
+      "answer": "No tengo información confirmada sobre eso. Puedo ayudarte con cursos y capacitaciones, asesoramiento, convenios, pagos y contacto. ¿Sobre cuál de estos temas necesitas información?",
+      "intent": "out_of_scope",
+      "match_level": "ninguna",
+      "needs_clarification": false,
+      "clarification_question": null,
+      "abstained": true,
       "recommendations": [],
       "missing_data": [],
       "general_guidance": null,
       "sources": [],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [],
-        "level": null,
-        "modality": null,
-        "focus_ids": [
-          "redes_sociales"
-        ],
-        "topic_changed": false,
-        "referential": false
-      },
+      "context": null,
       "state": {
         "topics": [],
         "objectives": [],
@@ -3660,11 +3650,9 @@
         "goal": "unknown",
         "profile_age": null,
         "cue_age": null,
-        "focus_ids": [
-          "redes_sociales"
-        ],
-        "focus_age": 0,
-        "out_of_scope": false,
+        "focus_ids": [],
+        "focus_age": null,
+        "out_of_scope": true,
         "quote": false
       },
       "suggestions": []

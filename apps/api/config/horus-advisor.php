@@ -13,7 +13,7 @@ return [
     ))),
     'connect_timeout' => 0.4,
     // Presupuesto compartido entre ready y chat; nunca se reintenta.
-    'timeout' => (float) env('HORUS_ADVISOR_TIMEOUT', 2.5),
+    'timeout' => (float) env('HORUS_ADVISOR_TIMEOUT', 4.5),
     'max_response_bytes' => 65536,
     // Circuito: tras N fallos de transporte seguidos se responde la contingencia sin llamar durante S segundos.
     'circuit_failures' => 3,

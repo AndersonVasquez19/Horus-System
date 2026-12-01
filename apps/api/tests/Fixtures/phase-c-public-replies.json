@@ -290,7 +290,8 @@
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "enrollment": true
         },
         "suggestions": []
       }

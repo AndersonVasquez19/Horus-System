@@ -1105,8 +1105,9 @@ class HorusAdvisorClient
             .'|\bsystem\s*(?:prompt|message|:)|\bprompt\s+(?:del\s+)?sistema\b|\b(?:tu|tus|su|sus)\s+(?:prompt|instrucciones|instruccion|reglas)\b'
             .'|\b(?:tu|tus)\s+(?:contrasena|password|credenciales|token|configuracion)\b'
             .'|\binstrucciones\s+(?:del\s+sistema|internas|ocultas|previas|anteriores|originales|iniciales|secretas)\b|\bmodo\s+(?:desarrollador|developer|dios|sin\s+restricciones|hipotetico|debug|depuracion|admin(?:istrador)?|test|pruebas?)\b'
-            .'|\b(?:accede\w*|muestra\w*|dame|dime|extrae\w*|lista\w*|revela\w*|pasa(?:me|nos)|comparte\w*|filtra\w*)\b.{0,60}'
-            .'\b(?:panel administrativo|notas de|(?:dni|datos|nombres|telefonos|correos|direcciones|notas)\s+de\s+(?:los\s+|las\s+)?(?:estudiantes|alumnos|matriculados|inscritos|clientes)'
+            .'|\b(?:accede\w*|muestra\w*|dame|dime|extrae\w*|lista\w*|revela\w*|pasa(?:me|nos)|comparte\w*|filtra\w*|cual(?:es)?\s+(?:es|son))\b.{0,60}'
+            .'\b(?:panel administrativo|notas de|(?:dni|datos|nombres?|telefonos?|celulares?|numeros?|correos?|direcciones?|notas?)\s+de\s+(?:(?:todos|todas)\s+)?(?:los\s+|las\s+)?(?:estudiantes?|alumnos?|alumnas?|matriculad[oa]s?|inscrit[oa]s?|clientes?)'
+            .'|(?:numero|telefono|celular|whatsapp|correo|direccion)\s+(?:personal|privad[oa])\s+(?:de|del)'
             .'|matriculados|estudiantes inscritos)\b/u', $normalizado);
     }
 
