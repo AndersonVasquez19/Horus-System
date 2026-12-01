@@ -149,7 +149,7 @@
       "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/contactos", "file": "../web/src/app/contactos/page.tsx; ../web/src/components/layout/schedule-location.tsx", "checked_on": "2026-11-28"},
-      "keywords": ["ubicacion", "direccion", "donde estan", "donde quedan", "donde se ubican", "como llegar", "sede", "local", "ubicar", "ubicarlos", "encontrarlos", "operan", "donde operan", "donde funcionan", "jr silva santisteban", "silva santisteban", "barrio san sebastian", "san sebastian", "plazuela bolognesi", "jr jose galvez", "jose galvez", "acercarme en persona", "ir a su oficina", "oficina en cajamarca", "sucursales", "sedes fisicas"],
+      "keywords": ["ubicacion", "direccion", "donde estan", "donde quedan", "donde se ubican", "como llegar", "sede", "local", "ubicar", "ubicarlos", "encontrarlos", "operan", "donde operan", "donde funcionan", "jr silva santisteban", "silva santisteban", "barrio san sebastian", "san sebastian", "plazuela bolognesi", "jr jose galvez", "jose galvez", "acercarme en persona", "ir a su oficina", "oficina en cajamarca", "sucursales", "sedes fisicas", "en que ciudad", "en que ciudad esta la oficina", "referencia para llegar", "estacionamiento", "cochera"],
       "examples": ["¿Dónde están ubicados?", "¿Cuál es su dirección?", "¿Quedan en Barrio San Sebastián?"],
       "topics": ["ubicacion"],
       "related": ["contacto_canales"],
@@ -184,7 +184,7 @@
       "examples": ["¿Tienen Facebook?", "¿Dónde los sigo en redes?", "¿Dónde puedo seguirlos para enterarme de nuevos cursos?"],
       "topics": ["redes_sociales"],
       "related": ["contacto_canales"],
-      "detail_answer": "Horus Group SRL publica sus convocatorias y novedades en Facebook, Instagram (@horusgroupsrl), TikTok (@horus.group.srl) y YouTube (@HORUSGROUPSRL). No tenemos cuentas oficiales publicadas en otras redes como LinkedIn o X."
+      "detail_answer": "Horus Group SRL publica sus convocatorias y novedades en sus cuentas oficiales de Facebook, Instagram (@horusgroupsrl), TikTok (@horus.group.srl) y YouTube (@HORUSGROUPSRL). No tenemos cuentas oficiales publicadas en otras redes como LinkedIn o X."
     },
     {
       "id": "cursos_modalidades",
@@ -261,7 +261,7 @@
       "answer": "Ofrecemos capacitaciones personales y grupales adaptadas a tus necesidades educativas, profesionales y laborales.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/educacion/capacitaciones", "file": "../web/src/app/educacion/capacitaciones/page.tsx", "checked_on": "2026-10-28"},
-      "keywords": ["formacion personalizada", "clases personalizadas", "capacitacion personal", "capacitacion grupal", "a mi medida", "horarios flexibles", "aprender", "estudiar"],
+      "keywords": ["formacion personalizada", "clases personalizadas", "cursos personalizados", "curso personalizado", "capacitacion personal", "capacitacion grupal", "a mi medida", "a medida", "cursos a medida", "clases particulares", "profesor particular", "uno a uno", "horarios flexibles", "aprender", "estudiar"],
       "examples": ["¿Tienen clases personalizadas?", "Quiero una capacitación adaptada a lo que necesito"],
       "topics": ["formacion", "capacitacion", "certificacion"],
       "related": ["capacitaciones_empresariales", "cursos_modalidades"],
@@ -568,7 +568,7 @@
       "answer": "Sí, se emiten boletas y facturas electrónicas. Al momento de la compra puedes indicar si necesitas factura con los datos de tu empresa.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/legales/preguntas-frecuentes", "file": "../web/src/app/legales/preguntas-frecuentes/page.tsx", "checked_on": "2026-10-28"},
-      "keywords": ["factura", "boleta", "comprobante", "comprobantes", "ruc", "factura electronica", "sunat"],
+      "keywords": ["factura", "boleta", "comprobante", "comprobantes", "ruc", "factura electronica", "sunat", "recibo", "recibo de pago", "constancia de pago"],
       "examples": ["¿Me pueden dar factura?"],
       "topics": ["comprobantes"],
       "related": ["faq_medios_pago"],
@@ -583,7 +583,7 @@
       "answer": "Se aceptan transferencias bancarias, Yape, Plin, tarjetas de crédito o débito y pago en efectivo en la sede de Cajamarca. Confirma los datos de pago directamente con un asesor.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/legales/preguntas-frecuentes", "file": "../web/src/app/legales/preguntas-frecuentes/page.tsx", "checked_on": "2026-10-28"},
-      "keywords": ["medio de pago", "medios de pago", "como pago", "formas de pago", "pagar", "pago", "yape", "plin", "billetera digital", "billeteras digitales", "pago con celular", "transferencia", "tarjeta", "efectivo", "contado", "al contado", "bcp", "bbva", "banco de la nacion", "bancos", "que bancos", "interbank", "scotiabank", "dolares", "criptomonedas", "bitcoin"],
+      "keywords": ["medio de pago", "medios de pago", "como pago", "formas de pago", "pagar", "pago", "yape", "plin", "billetera digital", "billeteras digitales", "pago con celular", "transferencia", "tarjeta", "tarjeta de credito", "tarjeta de debito", "visa", "mastercard", "amex", "diners", "efectivo", "contado", "al contado", "bcp", "bbva", "banco de la nacion", "bancos", "que bancos", "interbank", "scotiabank", "dolares", "criptomonedas", "bitcoin"],
       "examples": ["¿Aceptan Yape?", "¿Cómo puedo pagar?"],
       "topics": ["pagos"],
       "related": ["faq_comprobantes"],
@@ -612,11 +612,11 @@
       "answer": "La devolución procede solo en casos justificados (fuerza mayor acreditada, actividad distinta a la ofrecida o incumplimiento de las clases). Se solicita hasta 1 día calendario desde la inscripción y antes de la primera clase, por correo a horusgroupcajamarca@gmail.com, y se responde en un máximo de 2 días hábiles.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/legales/politicas-devolucion", "file": "../web/src/app/legales/politicas-devolucion/page.tsx", "checked_on": "2026-11-28"},
-      "keywords": ["devolucion", "devoluciones", "reembolso", "devuelven el dinero", "devolver mi dinero", "devolver el dinero", "quiero devolver", "cancelar", "politica de devolucion", "me devuelven", "me arrepiento", "devuelvan mi dinero"],
+      "keywords": ["devolucion", "devoluciones", "reembolso", "devuelven el dinero", "devolver mi dinero", "devolver el dinero", "quiero devolver", "cancelar", "politica de devolucion", "me devuelven", "me arrepiento", "devuelvan mi dinero", "plazo maximo para pedir devolucion", "plazo para devolucion", "cancelan el curso", "posterga el inicio"],
       "examples": ["¿Me devuelven el dinero si no puedo asistir?", "Quiero devolver mi dinero, ¿cómo hago?"],
       "topics": ["devoluciones"],
       "related": ["libro_reclamaciones", "politica_garantia_equipos"],
-      "detail_answer": "En talleres, cursos, capacitaciones y diplomados la devolución del monto pagado procede solo en los casos que lo ameriten, por ejemplo casos fortuitos o de fuerza mayor acreditados, actividades con características distintas a las ofrecidas o incumplimiento en los días de capacitación. Se solicita hasta 1 día calendario desde la inscripción y antes de la primera clase; una vez asistida la primera clase, no procede la devolución. La solicitud se envía con los medios probatorios a horusgroupcajamarca@gmail.com y la respuesta se emite en un plazo máximo de 2 días hábiles."
+      "detail_answer": "En talleres, cursos, capacitaciones y diplomados la devolución del monto pagado procede solo en los casos que lo ameriten, por ejemplo casos fortuitos o de fuerza mayor acreditados, actividades con características distintas a las ofrecidas o incumplimiento injustificado en las fechas programadas por la institución. El plazo máximo para solicitarla es hasta 1 día calendario desde la inscripción y antes de la primera clase; una vez asistida la primera clase, no procede la devolución. La solicitud se envía con los medios probatorios a horusgroupcajamarca@gmail.com y se responde en un plazo máximo de 2 días hábiles."
     },
     {
       "id": "politica_garantia_equipos",
@@ -645,7 +645,7 @@
       "examples": ["Quiero poner un reclamo"],
       "topics": ["reclamos"],
       "related": ["politica_devoluciones"],
-      "detail_answer": "Puedes registrar una queja o reclamo en el Libro de Reclamaciones virtual conforme al Código de Protección y Defensa del Consumidor (Ley N.° 29571 – INDECOPI). Horus Group SRL se compromete a responder en un plazo máximo de 15 días hábiles."
+      "detail_answer": "Puedes registrar una queja o reclamo en el Libro de Reclamaciones virtual conforme al Código de Protección y Defensa del Consumidor (Ley N.° 29571 – INDECOPI), con respuesta en un plazo máximo de 15 días hábiles. Un reclamo es una disconformidad relacionada con los productos o servicios adquiridos, mientras que una queja es un malestar o descontento respecto a la atención al público recibida, sin relación directa con el producto o servicio contratado."
     },
     {
       "id": "politica_privacidad",
@@ -656,11 +656,11 @@
       "answer": "Horus Group SRL protege los datos personales conforme a la Ley N.° 29733. Puedes ejercer tus derechos ARCO (acceso, rectificación, cancelación y oposición) escribiendo a horusgroupcajamarca@gmail.com.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/legales/politicas-privacidad", "file": "../web/src/app/legales/politicas-privacidad/page.tsx", "checked_on": "2026-11-23"},
-      "keywords": ["politica de privacidad", "politicas de privacidad", "proteccion de datos", "datos personales", "derechos arco", "ley 29733", "mis datos", "mi informacion", "protegen mi informacion", "comparten mi informacion", "eliminen mis datos", "borrar mis datos", "eliminar mi informacion", "conversacion del chat", "privacidad"],
+      "keywords": ["politica de privacidad", "politicas de privacidad", "proteccion de datos", "datos personales", "derechos arco", "ley 29733", "mis datos", "mi informacion", "protegen mi informacion", "comparten mi informacion", "eliminen mis datos", "borrar mis datos", "eliminar mi informacion", "conversacion del chat", "privacidad", "publicidad", "spam", "mensajes promocionales", "mandar publicidad"],
       "examples": ["¿Cómo protegen mis datos personales?", "¿Cómo ejerzo mis derechos ARCO?"],
       "topics": ["empresa"],
       "related": ["politica_cookies", "libro_reclamaciones"],
-      "detail_answer": "En cumplimiento de la Ley N.° 29733 (Ley de Protección de Datos Personales), Horus Group SRL trata los datos recopilados en sus formularios únicamente para gestionar matrículas, certificados, consultas, cotizaciones y el Libro de Reclamaciones, sin comercializarlos ni compartirlos con terceros. Puedes ejercer tus derechos de acceso, rectificación, cancelación y oposición (derechos ARCO) enviando una solicitud a horusgroupcajamarca@gmail.com."
+      "detail_answer": "En cumplimiento de la Ley N.° 29733 (Ley de Protección de Datos Personales), Horus Group SRL trata los datos recopilados en sus formularios únicamente para gestionar matrículas, certificados, consultas, cotizaciones y el Libro de Reclamaciones, sin comercializarlos ni compartirlos con terceros. Solo se envía información sobre nuevos cursos y promociones previo consentimiento, y puedes ejercer tus derechos ARCO (acceso, rectificación, cancelación y oposición) enviando una solicitud a horusgroupcajamarca@gmail.com."
     },
     {
       "id": "politica_cookies",
@@ -845,6 +845,90 @@
       "examples": ["¿Qué pasa si falto a una clase?", "¿Puedo reprogramar o cambiar de horario?"],
       "topics": ["cursos"],
       "related": ["faq_practica_perdida", "politica_devoluciones"]
+    },
+    {
+      "id": "encuestas_satisfaccion",
+      "category": "empresa",
+      "kind": "info",
+      "title": "Encuestas de satisfacción",
+      "description": "Encuestas rápidas y opcionales que Horus Group SRL envía mediante un enlace único al finalizar un curso para evaluar la experiencia y mejorar la calidad educativa.",
+      "answer": "Las encuestas de satisfacción son formularios breves y opcionales que Horus Group SRL envía mediante un enlace único al finalizar un curso para conocer tu opinión y mejorar la calidad del servicio.",
+      "status": "verified",
+      "source": {"kind": "web_publica", "url_path": "/contactos", "file": "../web/src/app/encuesta/[token]/page.tsx", "checked_on": "2026-12-01"},
+      "keywords": ["encuesta de satisfaccion", "encuestas de satisfaccion", "encuesta rapida", "encuesta del curso", "encuesta que envian", "evaluar el curso", "opinion del curso"],
+      "examples": ["¿Qué son las encuestas de satisfacción que envían?", "¿Para qué sirve la encuesta del curso?"],
+      "topics": ["empresa", "cursos"],
+      "related": ["contacto_canales"]
+    },
+    {
+      "id": "empleo_postulaciones_practicas",
+      "category": "empresa",
+      "kind": "info",
+      "title": "Postulaciones laborales, enseñanza, prácticas y bolsa de trabajo",
+      "description": "La web no publica convocatorias laborales, postulaciones para capacitadores, vacantes de prácticas ni bolsa de trabajo.",
+      "answer": "No tengo convocatorias laborales, para dictar cursos, prácticas ni bolsa de trabajo publicadas en este chat. Si deseas postular o consultar oportunidades, puedes escribir con tu CV a horusgroupcajamarca@gmail.com o comunicarte con un asesor al +51 972 021 374.",
+      "status": "unavailable",
+      "source": {"kind": "web_publica", "url_path": "/contactos", "file": "../web/src/app/contactos/page.tsx", "checked_on": "2026-12-01"},
+      "keywords": ["trabajar en horus", "postular en horus", "dictar cursos", "enviar mi cv", "mandar mi cv", "curriculum", "practicantes", "practicas preprofesionales", "bolsa de trabajo", "convocatoria laboral", "vacante laboral", "empleo en horus"],
+      "examples": ["¿Cómo puedo trabajar en Horus Group?", "¿Tienen un correo para enviar mi CV?", "¿Aceptan practicantes?", "¿Tienen bolsa de trabajo?"],
+      "topics": ["empresa", "contacto"],
+      "related": ["contacto_canales"]
+    },
+    {
+      "id": "asesoramiento_detalles",
+      "category": "asesoramiento",
+      "kind": "advisory",
+      "title": "Condiciones y alcances específicos del asesoramiento",
+      "description": "Las condiciones y tarifas de la orientación inicial y los alcances específicos de asesoría de tesis (levantamiento de observaciones de jurado, similitud/Turnitin, normas APA, análisis estadístico) se evalúan y confirman directamente con un asesor.",
+      "answer": "Las condiciones y costos de la orientación inicial, así como alcances específicos en asesoramiento de tesis (observaciones del jurado, similitud/Turnitin, normas APA o análisis estadístico), se evalúan y confirman directamente con un asesor. Escribe al +51 972 021 374 o a horusgroupcajamarca@gmail.com.",
+      "status": "unavailable",
+      "source": {"kind": "web_publica", "url_path": "/educacion/asesoramiento", "file": "../web/src/app/educacion/asesoramiento/page.tsx", "checked_on": "2026-12-01"},
+      "keywords": ["primera consulta gratis", "consulta gratuita de asesoria", "levantamiento de observaciones", "observaciones del jurado", "turnitin", "porcentaje de similitud", "normas apa", "analisis estadistico", "spss", "asesoria de tesis observaciones"],
+      "examples": ["¿La primera consulta de asesoramiento es gratuita?", "¿Ayudan con levantamiento de observaciones del jurado o Turnitin?"],
+      "topics": ["tesis", "investigacion"],
+      "related": ["asesoramiento_general", "asesoramiento_educativo"]
+    },
+    {
+      "id": "materiales_estudio",
+      "category": "formacion",
+      "kind": "info",
+      "title": "Materiales de estudio, diapositivas y separatas",
+      "description": "La web no detalla de forma general qué materiales de estudio, diapositivas o separatas incluye cada curso; se confirma según el programa con un asesor.",
+      "answer": "No tengo detallado de forma general qué materiales de estudio, diapositivas, guías o separatas incluye cada curso, ya que depende de cada programa. Un asesor puede confirmártelo según el curso que te interese al +51 972 021 374.",
+      "status": "unavailable",
+      "source": {"kind": "web_publica", "url_path": "/educacion/cursos", "file": "../web/src/app/educacion/cursos/page.tsx", "checked_on": "2026-12-01"},
+      "keywords": ["materiales de estudio", "material didactico", "diapositivas", "separatas", "manuales", "entregan materiales", "pdf del curso", "archivos de practica"],
+      "examples": ["¿Entregan materiales, diapositivas o separatas en los cursos?"],
+      "topics": ["cursos"],
+      "related": ["cursos_modalidades", "contacto_canales"]
+    },
+    {
+      "id": "evaluaciones_aprobacion_asistencia",
+      "category": "faq",
+      "kind": "faq",
+      "title": "Exámenes, nota mínima y asistencia",
+      "description": "La web no publica una nota mínima general ni un porcentaje fijo de asistencia para todos los cursos; dependen de cada programa y se confirman al matricularse.",
+      "answer": "No tengo publicada una nota mínima general ni un porcentaje único de asistencia o faltas permitidas para todos los cursos, ya que los criterios de evaluación dependen de cada programa. En cursos grabados (asincrónicos), las evaluaciones se rinden en fechas fijas comunicadas mensualmente; para el detalle de un curso concreto, consulta con un asesor al +51 972 021 374.",
+      "status": "unavailable",
+      "source": {"kind": "web_publica", "url_path": "/legales/preguntas-frecuentes", "file": "../web/src/app/legales/preguntas-frecuentes/page.tsx", "checked_on": "2026-12-01"},
+      "keywords": ["nota minima", "nota para aprobar", "hay examenes", "hay tareas", "porcentaje de asistencia", "cuantas faltas se permiten", "asistencia minima", "como evaluan", "sistema de evaluacion"],
+      "examples": ["¿Cuál es la nota mínima para aprobar?", "¿Cuántas faltas se permiten?", "¿Hay exámenes o tareas?"],
+      "topics": ["evaluaciones", "cursos"],
+      "related": ["faq_evaluaciones", "faq_practica_perdida"]
+    },
+    {
+      "id": "matricula_cambios_reserva",
+      "category": "formacion",
+      "kind": "info",
+      "title": "Reserva de cupo, cambios, postergación y admisión",
+      "description": "La web no publica reglas generales sobre reserva de cupo con pago posterior, congelamiento o postergación de matrícula, cambio de curso o examen de admisión; se coordinan con un asesor.",
+      "answer": "No tengo confirmadas políticas generales sobre reserva de cupo con pago posterior, congelamiento o postergación de matrícula, cambios de curso o pruebas de nivel, ya que dependen de cada programa y edición. Puedes coordinarlo directamente con un asesor por WhatsApp al +51 972 021 374.",
+      "status": "unavailable",
+      "source": {"kind": "web_publica", "url_path": "/educacion/cursos", "file": "../web/src/app/educacion/cursos/page.tsx", "checked_on": "2026-12-01"},
+      "keywords": ["reservar cupo", "reservar mi cupo", "pagar despues", "congelar matricula", "postergar matricula", "cambiarme de curso", "cambiar de curso", "examen de admision", "prueba de nivel", "dos cursos al mismo tiempo", "dos cursos a la vez"],
+      "examples": ["¿Puedo reservar mi cupo y pagar después?", "¿Puedo congelar o postergar mi matrícula?", "¿Hay examen de admisión o prueba de nivel?"],
+      "topics": ["matricula", "cursos"],
+      "related": ["proceso_matricula_pasos", "soporte_clases_cambios", "contacto_canales"]
     }
   ]
 }

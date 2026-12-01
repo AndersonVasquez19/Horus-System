@@ -27,6 +27,7 @@ from collections import OrderedDict, deque
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import dataclass, replace
+from typing import Literal
 
 import httpx
 from pydantic import SecretStr
@@ -292,16 +293,22 @@ class GeminiSelector:
         *,
         fallback_model: str | None = None,
         grounded: bool = False,
-        total_timeout_seconds: float = 2.0,
+        mode: Literal["gemini_first", "selective"] = "selective",
+        full_context: bool = True,
+        max_sources: int = 60,
+        total_timeout_seconds: float = 3.8,
         cooldown_seconds: int = 120,
-        max_rpm: int = 12,
-        cache_ttl_seconds: int = 600,
-        cache_max_entries: int = 256,
+        max_rpm: int = 15,
+        cache_ttl_seconds: int = 900,
+        cache_max_entries: int = 512,
     ) -> None:
         self._key = key
         self.model = model
         self.fallback_model = fallback_model if fallback_model and fallback_model != model else None
         self.grounded = grounded
+        self.mode: Literal["gemini_first", "selective"] = mode
+        self.full_context = full_context
+        self.max_sources = max(10, min(120, max_sources))
         self._total_timeout = max(0.8, total_timeout_seconds)
         self._cooldown_seconds = max(0, cooldown_seconds)
         self._max_rpm = max(1, max_rpm)
@@ -359,6 +366,9 @@ class GeminiSelector:
             settings.gemini_model,
             fallback_model=settings.gemini_fallback_model,
             grounded=settings.gemini_grounded_enabled,
+            mode=settings.gemini_mode,
+            full_context=settings.gemini_full_context,
+            max_sources=settings.gemini_max_sources,
             total_timeout_seconds=settings.gemini_total_timeout_seconds,
             cooldown_seconds=settings.gemini_cooldown_seconds,
             max_rpm=settings.gemini_max_rpm,
@@ -379,6 +389,8 @@ class GeminiSelector:
                 "model": self.model,
                 "fallback_model": self.fallback_model,
                 "grounded": self.grounded,
+                "mode": self.mode,
+                "full_context": self.full_context,
                 "prompt_version": PROMPT_VERSION,
                 "cache_entries": len(self._cache),
                 "active_cooldowns_seconds": active_cooldowns,
@@ -600,11 +612,12 @@ class GeminiSelector:
         focus_titles: list[str] | None = None,
         profile_summary: dict[str, object] | None = None,
         suggested_recommendations: list[dict[str, object]] | None = None,
+        unavailable_topics: tuple[str, ...] | list[str] | None = None,
         catalog_version: str | None = None,
         contact: PublicContact | None = None,
     ) -> GroundedAnswer | None:
         """Redacta una respuesta estrictamente anclada a fuentes verificadas, con caché, cooldown y paridad Laravel."""
-        verified = [r for r in records if r.status == "verified"][:10]
+        verified = [r for r in records if r.status == "verified"][: self.max_sources]
         if not verified or not message.strip():
             return None
         contact = contact or _DEFAULT_CONTACT
@@ -643,7 +656,7 @@ class GeminiSelector:
 
         fuentes_payload = []
         for r in verified:
-            info_text = sanitize_untrusted_catalog_text((r.detail_answer or r.answer)[:700])
+            info_text = sanitize_untrusted_catalog_text((r.detail_answer or r.answer)[:900])
             item: dict[str, object] = {
                 "id": r.id,
                 "titulo": sanitize_untrusted_catalog_text(r.title)[:140],
@@ -667,9 +680,9 @@ class GeminiSelector:
             "type": "object",
             "properties": {
                 "answer": {"type": "string"},
-                "source_ids": {"type": "array", "items": {"type": "string", "enum": sorted(valid_ids)}},
+                "source_ids": {"type": "array", "maxItems": 5, "items": {"type": "string", "enum": sorted(valid_ids)}},
                 "recommended_ids": (
-                    {"type": "array", "items": {"type": "string", "enum": sorted(course_ids)}}
+                    {"type": "array", "maxItems": 5, "items": {"type": "string", "enum": sorted(course_ids)}}
                     if course_ids
                     else {"type": "array", "items": {"type": "string"}, "maxItems": 0}
                 ),
@@ -680,7 +693,11 @@ class GeminiSelector:
             "additionalProperties": False,
         }
 
-        system_text = build_grounded_system_prompt(contact, include_examples=True)
+        system_text = build_grounded_system_prompt(
+            contact,
+            unavailable_topics=unavailable_topics,
+            include_examples=True,
+        )
 
         user_payload: dict[str, object] = {
             "consulta": message[:1000],
@@ -707,7 +724,7 @@ class GeminiSelector:
 
             gen_config: dict[str, object] = {
                 "temperature": 0.0,
-                "maxOutputTokens": 450,
+                "maxOutputTokens": 600,
                 "responseMimeType": "application/json",
                 "responseJsonSchema": schema,
             }
@@ -723,7 +740,7 @@ class GeminiSelector:
                 self._grounded_client,
                 model_name,
                 payload,
-                max_bytes=32768,
+                max_bytes=49152,
                 deadline_seconds=max(0.1, remaining),
             )
             if result is None:
@@ -762,12 +779,12 @@ class GeminiSelector:
                 return None
 
             answer = strip_accidental_markdown(answer)
-            clean_recs = tuple(dict.fromkeys(r for r in recommended_ids if isinstance(r, str) and r in course_id_set))
+            clean_recs = tuple(dict.fromkeys(r for r in recommended_ids if isinstance(r, str) and r in course_id_set))[:5]
             clean_sources = tuple(
                 dict.fromkeys(
                     [s for s in source_ids if isinstance(s, str) and s in by_id] + list(clean_recs)
                 )
-            )
+            )[:5]
             reason = _grounded_text_rejection(answer, contact)
             if reason is not None:
                 self._inc("rejected_guardrail")

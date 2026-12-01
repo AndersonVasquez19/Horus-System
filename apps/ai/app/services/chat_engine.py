@@ -481,8 +481,142 @@ class AdvisorEngine:
             drafts = self.gemini is not None and self.gemini.grounded
             presentation = glue.IDENTITY_REPLY_GENERATIVE if drafts else glue.IDENTITY_REPLY
             return self._reply(answer=presentation, intent="capabilities", match_level="alta")
-        if glue.is_math(text) or glue.is_creative_request(text):
+        if glue.is_math(text) or glue.is_creative_request(text) or glue.is_explicit_off_topic(text):
             return self._off_topic(text)
+        if glue.asks_send_dni_in_chat(text):
+            priv = self.kb.get("politica_privacidad")
+            sources = [self._source(priv)] if (priv is not None and priv.status == "verified") else []
+            return self._reply(
+                answer=(
+                    f"No compartas tu DNI ni información personal en este chat. Para coordinar tu matrícula o consulta "
+                    f"de forma segura, escribe por WhatsApp a un asesor al {self.contact.phone}."
+                ),
+                intent="policy",
+                match_level="alta",
+                sources=sources,
+            )
+        if glue.asks_empleo_cv(text) and (rec := self.kb.get("empleo_postulaciones_practicas")) is not None:
+            return self._reply(
+                answer=rec.answer,
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_satisfaction_survey(text) and (reply := self._verified_answer("encuestas_satisfaccion")) is not None:
+            return reply
+        if glue.asks_queja_vs_reclamo(text) and (rec := self.kb.get("libro_reclamaciones")) is not None and rec.status == "verified":
+            return self._reply(
+                answer=rec.detail_answer or rec.answer,
+                intent=CATEGORY_INTENTS[rec.category],
+                match_level="alta",
+                sources=[self._source(rec)],
+            )
+        if glue.asks_horus_cancels_course(text) and (rec := self.kb.get("politica_devoluciones")) is not None and rec.status == "verified":
+            return self._reply(
+                answer=rec.detail_answer or rec.answer,
+                intent=CATEGORY_INTENTS[rec.category],
+                match_level="alta",
+                sources=[self._source(rec)],
+            )
+        if glue.asks_privacy_spam(text) and (rec := self.kb.get("politica_privacidad")) is not None and rec.status == "verified":
+            return self._reply(
+                answer=rec.detail_answer or rec.answer,
+                intent=CATEGORY_INTENTS[rec.category],
+                match_level="alta",
+                sources=[self._source(rec)],
+            )
+        if glue.asks_inhouse_or_new_agreement(text) and (reply := self._verified_answer("convenios_propuesta_inhouse")) is not None:
+            return reply
+        if glue.asks_unlisted_agreement(text) and (conv := self.kb.get("convenios_resumen")) is not None and conv.status == "verified":
+            return self._reply(
+                answer=(
+                    "Horus Group SRL es una empresa privada independiente y esa institución no figura en nuestros "
+                    f"convenios publicados.\n\n{conv.answer}"
+                ),
+                intent=CATEGORY_INTENTS[conv.category],
+                match_level="alta",
+                sources=[self._source(conv)],
+            )
+        if glue.asks_personalized_training(text) and (reply := self._verified_answer("formacion_personalizada")) is not None:
+            return reply
+        if glue.asks_advisory_details(text) and (rec := self.kb.get("asesoramiento_detalles")) is not None:
+            general = self.kb.get("asesoramiento_general")
+            sources = []
+            answer = rec.answer
+            if general is not None and general.status == "verified":
+                sources.append(self._source(general))
+                answer = f"{rec.answer} Ante una consulta, el equipo brinda orientación en un plazo máximo de 48 horas hábiles."
+            return self._reply(
+                answer=answer,
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+                sources=sources,
+            )
+        if glue.asks_study_materials(text) and (rec := self.kb.get("materiales_estudio")) is not None:
+            return self._reply(
+                answer=rec.answer,
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_eval_grade_attendance(text) and (rec := self.kb.get("evaluaciones_aprobacion_asistencia")) is not None:
+            return self._reply(
+                answer=rec.answer,
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_enrollment_changes(text) and (rec := self.kb.get("matricula_cambios_reserva")) is not None:
+            return self._reply(
+                answer=rec.answer,
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_cert_expiry(text):
+            return self._reply(
+                answer=(
+                    f"No tengo confirmada una fecha de vencimiento general para los certificados de los cursos. "
+                    f"Un asesor puede confirmarte el detalle según el programa al {self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_cert_credits_or_endorser(text):
+            conv = self.kb.get("convenios_resumen")
+            sources = [self._source(conv)] if (conv is not None and conv.status == "verified") else []
+            return self._reply(
+                answer=(
+                    "No figura publicado aval del Ministerio de Educación, universidades ni créditos universitarios. "
+                    "Horus Group SRL emite los certificados y, en los programas bajo convenio con colegios profesionales, "
+                    f"llevan la firma del decano. Puedes confirmar el respaldo de cada curso al {self.contact.phone}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+                sources=sources,
+            )
+        if glue.asks_cert_name_fix_or_constancia(text):
+            return self._reply(
+                answer=(
+                    "No tengo publicado un procedimiento automático para corregir nombres en certificados ni para emitir "
+                    f"constancias de matrícula o estudios. Coordínalo directamente con un asesor por WhatsApp al "
+                    f"{self.contact.phone} o en {self.contact.email}."
+                ),
+                intent="unavailable_info",
+                match_level="alta",
+                abstained=True,
+            )
+        if glue.asks_city_or_parking(text) and (reply := self._verified_answer("ubicacion_sede")) is not None:
+            norm_msg = normalize(text)
+            if re.search(r"\b(?:estacionamiento|cochera|parqueo|plaza\s+de\s+armas|referencia)\b", norm_msg):
+                reply.answer = (
+                    "No tengo información publicada sobre estacionamiento ni distancias exactas a puntos de referencia. "
+                    + reply.answer
+                )
+            return reply
         if glue.asks_mobile_app(text):
             return self._reply(
                 answer=(
@@ -2503,13 +2637,28 @@ class AdvisorEngine:
         return []
 
     def _should_use_grounded_gemini(self, message: str, reply: AdvisorReply, profile: Profile) -> bool:
-        """Invoca Gemini grounded solo cuando agrega valor real (ahorra cuota y latencia en consultas exactas)."""
+        """Decide si invocar Gemini grounded según `gemini.mode` (`gemini_first` o `selective`)."""
         if self._safety(message) is not None or self._rules(message) is not None:
             return False
-        # Una afirmación contrastada con la ficha o una consulta determinista de _about() ya tiene respuesta fija:
-        # Gemini no debe secuestrarla por contener una coma o un signo de pregunta (#239, #254, #302).
+        # Una afirmación contrastada con la ficha (fechas, duraciones, cruces) ya tiene cálculo exacto.
         if self._course_claims(message) is not None:
             return False
+        if self.gemini is not None and self.gemini.mode == "gemini_first":
+            # Fast-paths deterministas que no deben delegarse a un LLM: cortesía pura, horario en vivo/feriados,
+            # transparencia del asistente y tarjetas públicas del equipo (Laravel activa `miembros: true`).
+            if glue.classify(message) in {"ack", "laugh", "empty", "rude", "time", "english", "foreign"}:
+                return False
+            if evaluate_office_hours_query(message) is not None:
+                return False
+            if (
+                glue.is_identity_question(message)
+                or glue.is_data_sharing_question(message)
+                or glue.asks_trust_reliability(message)
+                or glue.asks_when_unknown(message)
+                or glue.asks_public_team(message)
+            ):
+                return False
+            return True
         about_reply = self._about(message)
         if about_reply is not None:
             parts_multi = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
@@ -2565,18 +2714,28 @@ class AdvisorEngine:
         return summary
 
     def _grounded_context_records(self, message: str, state: ConversationState | None) -> list[KnowledgeRecord]:
-        """Reúne hasta 10 fichas verificadas relevantes + cursos vigentes para grounding sin alucinaciones."""
+        """Reúne las fichas verificadas para grounding: base completa en `full_context`, o top-10 en modo acotado."""
+        full_context = self.gemini is not None and self.gemini.full_context
+        limit = self.gemini.max_sources if (self.gemini is not None and full_context) else 10
         ordered: list[KnowledgeRecord] = []
         seen: set[str] = set()
 
         def add(record: KnowledgeRecord | None) -> None:
-            if record is not None and record.status == "verified" and record.id not in seen and len(ordered) < 10:
+            if record is not None and record.status == "verified" and record.id not in seen and len(ordered) < limit:
                 seen.add(record.id)
                 ordered.append(record)
 
         if state is not None:
             for fid in state.focus_ids:
                 add(self.kb.get(fid))
+        if full_context:
+            for course in self._published_courses():
+                add(course)
+            for record in self.kb.records:
+                if record.status == "verified" and record.source.kind != "catalogo_laravel":
+                    add(record)
+            return ordered
+
         for course in self._published_courses()[:4]:
             add(course)
         for part in SEVERAL_QUESTIONS.split(message):
@@ -2617,6 +2776,9 @@ class AdvisorEngine:
             catalog_version = (
                 self.kb.catalog.catalog.catalog_version if self.kb.catalog is not None else None
             )
+            unavailable_topics = tuple(
+                r.title for r in self.kb.records if r.status == "unavailable"
+            )[:15]
             grounded = self.gemini.respond(
                 message,
                 records,
@@ -2624,6 +2786,7 @@ class AdvisorEngine:
                 focus_titles=focus_titles,
                 profile_summary=self._profile_summary(profile) or None,
                 suggested_recommendations=pre_recs or None,
+                unavailable_topics=unavailable_topics or None,
                 catalog_version=catalog_version,
                 contact=self.contact,
             )
@@ -2635,7 +2798,11 @@ class AdvisorEngine:
             for r in rec_records:
                 if all(c.id != r.id for c in cited_records):
                     cited_records.append(r)
-            match_level: MatchLevel = "ninguna" if grounded.intent == "out_of_scope" else "media"
+            match_level: MatchLevel = (
+                "ninguna"
+                if grounded.intent == "out_of_scope"
+                else ("alta" if not grounded.abstained and cited_records else "media")
+            )
             out = self._reply(
                 answer=grounded.answer,
                 intent=grounded.intent,
@@ -2712,6 +2879,10 @@ class AdvisorEngine:
         if reply.answer != record.answer or record.stable_id is not None or record.id == "cat_listado_formacion":
             return reply
         specific = set(content_tokens(message)) - set(content_tokens(record.title + " " + record.answer))
+        if record.id in {"redes_sociales", "politica_devoluciones", "libro_reclamaciones", "politica_privacidad", "ubicacion_sede"}:
+            if specific & set(content_tokens(record.detail_answer)):
+                return reply.model_copy(update={"answer": record.detail_answer})
+            return reply
         sentences = [s.strip() for s in split_sentences(record.detail_answer) if 10 <= len(s.strip()) <= 600]
         # «Más información en la página…» solo remite a otra parte: como respuesta única no dice nada.
         sentences = [s for s in sentences if not s.startswith(("Más información", "Puedes conocer más"))]

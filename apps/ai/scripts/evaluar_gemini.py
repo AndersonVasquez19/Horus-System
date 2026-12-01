@@ -71,13 +71,14 @@ def crear_selector(real: bool) -> modulo_gemini.GeminiSelector:
         return modulo_gemini.GeminiSelector(
             SecretStr("clave-ficticia-sin-red"), "gemini-3.1-flash-lite",
             httpx.MockTransport(lambda _: httpx.Response(500)),
-            grounded=True, cooldown_seconds=0, max_rpm=1000, cache_ttl_seconds=0,
+            grounded=True, mode="gemini_first", cooldown_seconds=0, max_rpm=1000, cache_ttl_seconds=0,
         )
     ajustes = Settings()
     if not (ajustes.gemini_api_key and ajustes.gemini_api_key.get_secret_value().strip()):
         raise SystemExit("No hay clave de Gemini disponible. Revisa el permiso del ejecutor seguro (--permitir=gemini).")
     return modulo_gemini.GeminiSelector(
         ajustes.gemini_api_key, ajustes.gemini_model, fallback_model=ajustes.gemini_fallback_model, grounded=True,
+        mode=ajustes.gemini_mode, full_context=ajustes.gemini_full_context, max_sources=ajustes.gemini_max_sources,
         total_timeout_seconds=ajustes.gemini_total_timeout_seconds, cooldown_seconds=ajustes.gemini_cooldown_seconds,
         max_rpm=120, cache_ttl_seconds=0,
     )

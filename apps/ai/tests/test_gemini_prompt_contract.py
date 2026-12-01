@@ -206,7 +206,7 @@ def test_el_prompt_pide_las_cantidades_como_estan_en_la_ficha() -> None:
     assert "si está en cifras, usa cifras" in reglas
     for invitacion in ("escritos en palabras", "«dos»", "«tres»", "«cinco»"):
         assert invitacion not in _prompt()
-    assert PROMPT_VERSION.endswith(".v5")
+    assert PROMPT_VERSION.endswith(".v6")
 
 
 def test_el_prompt_pide_no_repetir_los_dias_del_visitante() -> None:

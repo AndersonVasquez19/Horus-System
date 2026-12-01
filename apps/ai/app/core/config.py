@@ -6,6 +6,7 @@ import ipaddress
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -68,9 +69,23 @@ class Settings(BaseSettings):
         default=True,
         validation_alias=AliasChoices("GEMINI_GROUNDED_ENABLED", "gemini_grounded_enabled"),
     )
-    # Debe caber en el presupuesto de Laravel (HORUS_ADVISOR_TIMEOUT, 2,5 s), que incluye /ready y el motor local.
+    gemini_mode: Literal["gemini_first", "selective"] = Field(
+        default="gemini_first",
+        validation_alias=AliasChoices("GEMINI_MODE", "gemini_mode"),
+    )
+    gemini_full_context: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("GEMINI_FULL_CONTEXT", "gemini_full_context"),
+    )
+    gemini_max_sources: int = Field(
+        default=60,
+        ge=10,
+        le=120,
+        validation_alias=AliasChoices("GEMINI_MAX_SOURCES", "gemini_max_sources"),
+    )
+    # Debe caber en el presupuesto de Laravel (HORUS_ADVISOR_TIMEOUT, 4,5 s), que incluye /ready y el motor local.
     gemini_total_timeout_seconds: float = Field(
-        default=2.0,
+        default=3.8,
         gt=0.5,
         le=10.0,
         validation_alias=AliasChoices("GEMINI_TOTAL_TIMEOUT_SECONDS", "gemini_total_timeout_seconds"),
@@ -82,19 +97,19 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("GEMINI_COOLDOWN_SECONDS", "gemini_cooldown_seconds"),
     )
     gemini_max_rpm: int = Field(
-        default=12,
+        default=15,
         ge=1,
         le=120,
         validation_alias=AliasChoices("GEMINI_MAX_RPM", "gemini_max_rpm"),
     )
     gemini_cache_ttl_seconds: int = Field(
-        default=600,
+        default=900,
         ge=0,
         le=3600,
         validation_alias=AliasChoices("GEMINI_CACHE_TTL_SECONDS", "gemini_cache_ttl_seconds"),
     )
     gemini_cache_max_entries: int = Field(
-        default=256,
+        default=512,
         ge=0,
         le=2048,
         validation_alias=AliasChoices("GEMINI_CACHE_MAX_ENTRIES", "gemini_cache_max_entries"),

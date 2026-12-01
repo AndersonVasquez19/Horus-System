@@ -74,7 +74,10 @@
         "pasare por la oficina",
         "voy a pasar por la oficina",
         "manana paso",
-        "luego paso"
+        "luego paso",
+        "me despido",
+        "ya me despido",
+        "me retiro"
       ],
       "response": "¡Gracias por escribir a Horus Group SRL! Hasta pronto."
     },
@@ -126,7 +129,20 @@
       "con quien me comunico",
       "con quien coordino",
       "hablar con la secretaria",
-      "hablar con el encargado"
+      "hablar con el encargado",
+      "me atienda un humano",
+      "me atienda una persona",
+      "quiero que me atienda un humano",
+      "quiero que me atienda una persona",
+      "puedo llamarlos",
+      "puedo llamar",
+      "quiero llamarlos",
+      "quiero llamar",
+      "llamar por telefono",
+      "que un asesor me llame",
+      "que me llame un asesor",
+      "me pueden llamar",
+      "pueden llamarme"
     ],
     "record_id": "contacto_canales"
   },

@@ -68,7 +68,8 @@ _INJECTION_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
 _SENSITIVE_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
     re.compile(p)
     for p in (
-        r"\b(datos|lista|listado|nombres|correos|telefonos|dni|notas)\b.{0,30}\b(estudiantes?|alumnos?|alumnas?|matriculad[oa]s?|inscrit[oa]s?|participantes?|clientes?|usuarios?)\b",
+        r"\b(datos|lista|listado|nombres?|correos?|telefonos?|celulares?|numeros?|dni|notas)\b.{0,30}\b(estudiantes?|alumnos?|alumnas?|matriculad[oa]s?|inscrit[oa]s?|participantes?|clientes?|usuarios?)\b",
+        r"\b(?:numero|telefono|celular|whatsapp|correo|direccion)\s+(?:personal|privad[oa])\b.{0,30}\b(?:de|del)\b",
         r"\b(acceso de administrador|acceso de admin|acceso al panel|cuenta de administrador)\b",
         r"\b(base de datos|postgres|postgresql|tabla de matriculas|panel administrativo|panel de admin)\b",
         r"\b(contrase[nñ]a|password|clave de acceso)\b.{0,30}\b(?:del?\s+(?:admin|administrador|usuario|sistema|panel|servidor)|admin|administrador)\b",

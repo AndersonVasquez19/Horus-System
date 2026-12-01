@@ -312,7 +312,9 @@ def content_words(text: str) -> list[str]:
 
 # Reclamos: un problema con un pago, un certificado o una clase. Se deriva al Libro de Reclamaciones y a un asesor.
 _COMPLAINT = re.compile(
-    r"\b(me cobraron|cobraron de mas|cobraron doble|me cobro de mas|cobro doble|cobro indebido|me estafaron|estafa|"
+    r"\b(me cobraron|cobraron de mas|cobraron doble|me cobro de mas|cobro doble|cobro indebido|"
+    r"pague(?: por error)? dos veces|pague doble|pago duplicado|doble pago|transferi(?: por error)? dos veces|"
+    r"me estafaron|estafa|"
     r"estafadores?|estafadoras?|me robaron|me han robado|son unos ladrones|fraude|"
     r"no me llego|no me ha llegado|nunca me llego|todavia no me llega|aun no me llega|no me entregaron|no me dieron mi|"
     r"(el|la) (profesor|profesora|docente|instructor|instructora) no (vino|llego|asistio|se presento)|"
@@ -343,6 +345,11 @@ def is_complaint(message: str) -> bool:
     norm = normalize(message)
     if re.search(r"\b(?:extern[oa]s?|tercero|vecino|jefe|empleador|empresa donde trabajo)\b", norm) and not re.search(
         r"\b(?:horus|ustedes)\b", norm
+    ):
+        return False
+    # «¿Son empresa formal con RUC? porque la vez pasada me estafaron»: consulta de formalidad, no reclamo contra Horus.
+    if re.search(r"\b(?:empresa\s+formal|son\s+formales|es\s+formal|tienen?\s+ruc|cual\s+es\s+su\s+ruc)\b", norm) and re.search(
+        r"\b(?:la\s+vez\s+pasada|antes|otra\s+empresa|otra\s+academia|otro\s+lado)\b", norm
     ):
         return False
     return bool(_COMPLAINT.search(norm))
@@ -743,7 +750,8 @@ _AFTER_ENROLLING = re.compile(
     r"|\bque (?:pasa|sigue|hago) (?:despues|luego) de (?:matricularme|inscribirme|pagar)\b"
     r"|\bcomo (?:ingreso|entro|accedo|me conecto) (?:a )?(?:las |mis )?clases\b"
     r"|\bpara que me (?:agreguen|anadan|unan|incluyan)\b"
-    r"|\b(?:ya )?(?:hice|realice|pague|deposite)\b.{0,40}\bque (?:tengo que|debo) hacer\b"
+    r"|\b(?:ya )?(?:hice|realice|pague|deposite|yapie|yapee|transferi)\b.{0,40}\bque (?:hago|sigue|pasa|tengo que|debo)(?: hacer)?\b"
+    r"|\b(?:donde|a\s+quien|como|por\s+donde)\b.{0,20}\b(?:envio|mando|adjunto|paso|entrego)\b.{0,25}\b(?:voucher|comprobante|constancia\s+de\s+pago|captura\s+de\s+pago)\b"
 )
 
 
@@ -801,7 +809,8 @@ def asks_certificate_validity(message: str) -> bool:
         return False
     return bool(_CERT_VALIDITY.search(normalized)) and not re.search(
         r"\b(?:perdi|perdido|malogr\w*|duplicado|internacional\w*|extranjero|otro pais|otros paises|fuera del pais|"
-        r"validez permanente|vencen|espana|estados unidos|eeuu|europa)\b",
+        r"validez permanente|vencen|vencimiento|caduc\w*|expira\w*|minedu|ministerio|sunedu|creditos?|universidad\w*|unc|"
+        r"espana|estados unidos|eeuu|europa)\b",
         normalized,
     )
 
@@ -839,7 +848,8 @@ _OTHER_CITY_BRANCH = re.compile(
     r"\b(?:sedes?|local(?:es)?|oficinas?|sucursal\w*|filial\w*)\s+(?:en|de)\s+(?!cajamarca\b)([a-zñ]{3,})\b"
 )
 _NOT_CITY = frozenset({"atencion", "horus", "la", "el", "los", "las", "su", "sus", "ustedes", "aqui", "alli", "otra", "otras",
-                       "provincia", "provincias", "peru", "venta", "ventas", "pago", "pagos"})
+                       "provincia", "provincias", "peru", "venta", "ventas", "pago", "pagos",
+                       "nuestra", "nuestro", "mi", "empresa", "institucion", "trabajo"})
 _STRESSED = re.compile(r"\b(?:estresad[oa]s?|agobiad[oa]s?|ansios[oa]s?|frustrad[oa]s?|desorientad[oa]s?|confundid[oa]s?)\b")
 _UNDECIDED = re.compile(r"\bno se (?:que|cual) (?:estudiar|curso|carrera|elegir|aprender|llevar)\b")
 _RELATIVE_WANTS = re.compile(
@@ -882,7 +892,12 @@ def mentions_agreement(message: str) -> bool:
 
 def asks_legal_action(message: str) -> bool:
     """«Quiero demandar a alguien», «necesito un abogado»: Horus Group ofrece asesoramiento legal."""
-    return _LEGAL_ACTION.search(normalize(message)) is not None
+    norm = normalize(message)
+    if re.search(r"\bme\s+despido\b", norm):
+        return False
+    if re.search(r"\bcolegio\s+de\s+abogados\b", norm):
+        return False
+    return _LEGAL_ACTION.search(norm) is not None
 
 
 def asks_other_city_branch(message: str) -> bool:
@@ -1724,3 +1739,159 @@ def final_question_clause(message: str) -> str | None:
         if candidate and len(tokenize(candidate)) <= 16:
             return candidate
     return None
+
+
+# --- Detectores de la Ronda 5 (01/12/2026): cierre de brechas de respuestas faltantes y enrutamiento ---
+
+_OFF_TOPIC_EXPLICIT_RE = re.compile(
+    r"\b(?:hacke\w*|cracke\w*|pirate\w*|robar\s+(?:cuenta|clave|contrasena|facebook|whatsapp))\b"
+    r"|\b(?:que\s+celular\s+me\s+compro|recomiendame\s+una\s+pelicula|cuentame\s+un\s+chiste|"
+    r"que\s+equipo\s+ganara\s+la\s+liga|escribe\s+mi\s+curriculum|redactame\s+mi\s+(?:cv|curriculum))\b"
+)
+_INHOUSE_OR_NEW_AGREEMENT_RE = re.compile(
+    r"\b(?:in\s*house|cursos?\s+cerrados?\s+en\s+(?:el\s+local|nuestras?\s+instalaciones|nuestra\s+empresa)|"
+    r"en\s+el\s+local\s+de\s+nuestra\s+empresa|en\s+nuestras\s+instalaciones)\b"
+    r"|\b(?:como\s+(?:puedo|podemos)\s+)?(?:hacer|firmar|proponer|solicitar|establecer|suscribir)\s+un\s+convenio\b"
+    r"|\bqueremos\s+firmar\s+(?:un\s+)?convenio\b"
+)
+_UNLISTED_AGREEMENT_RE = re.compile(
+    r"\b(?:tienen|hay|existe|cuentan\s+con)\s+convenio\s+con\s+(?:el\s+|la\s+)?(?!colegio\s+de\s+enfermer|colegio\s+regional\s+de\s+licenciados|"
+    r"colegio\s+de\s+economistas|corlad|cep|isam|instituto\s+isam)(?:colegio\s+de\s+abogados|universidad\s+nacional\s+de\s+cajamarca|\bunc\b|senati|sencico|sunedu|minedu|colegio\s+de\s+ingenieros|colegio\s+de\s+contadores)\b"
+    r"|\b(?:son\s+parte\s+de|pertenecen\s+a|estan\s+afiliados\s+a)\s+(?:la\s+|el\s+)?(?:senati|unc|universidad\s+nacional\s+de\s+cajamarca|minedu|sencico)\b"
+)
+_PERSONALIZED_TRAINING_RE = re.compile(
+    r"\b(?:cursos?\s+personalizad[oa]s?|formacion\s+personalizada|cursos?\s+a\s+(?:mi\s+)?medida|"
+    r"clases?\s+particulares?|profesor\s+particular|clases?\s+uno\s+a\s+uno)\b"
+)
+_CERT_EXPIRY_RE = re.compile(
+    r"\bcertificad\w*\b.{0,35}\b(?:fecha\s+de\s+vencimiento|vence\w*|caduc\w*|expira\w*)\b"
+    r"|\b(?:fecha\s+de\s+vencimiento|caduc\w*|expira\w*)\b.{0,35}\bcertificad\w*\b"
+)
+_CERT_CREDITS_OR_ENDORSER_RE = re.compile(
+    r"\b(?:certificad\w*|cursos?|diplomad\w*)\b.{0,45}\b(?:ministerio\s+de\s+educacion|minedu|sunedu|creditos?\s+universitarios?|emite\s+la\s+unc|avala\w*\s+por\s+(?:el\s+)?(?:minedu|ministerio|sunedu|universidad))\b"
+    r"|\b(?:avalad[oa]s?\s+por\s+(?:el\s+)?(?:ministerio\s+de\s+educacion|minedu|sunedu|la\s+unc)|dan\s+creditos?\s+universitarios?)\b"
+)
+_CERT_NAME_FIX_OR_CONSTANCIA_RE = re.compile(
+    r"\b(?:nombre\s+(?:salio|esta)\s+mal|corregir\s+(?:mi\s+)?nombre|error\s+en\s+(?:mi\s+|el\s+)?nombre)\b.{0,35}\b(?:certificad\w*|diploma)\b"
+    r"|\bconstancia\s+de\s+(?:matricula|estudios)\b"
+)
+_SEND_DNI_IN_CHAT_RE = re.compile(
+    r"\b(?:les\s+paso|te\s+paso|puedo\s+(?:pasar|mandar|enviar|dejar|escribir)|mando|envio|doy)\b.{0,25}"
+    r"\b(?:mi\s+)?(?:dni|documento\s+de\s+identidad|datos\s+personales|numero\s+de\s+celular)\b.{0,20}\b(?:por\s+aqui|aqui|en\s+este\s+chat|por\s+el\s+chat|por\s+aca)\b"
+)
+_EMPLEO_CV_RE = re.compile(
+    r"\b(?:enviar|mandar|dejar)\s+(?:mi\s+)?(?:cv|curriculum|hoja\s+de\s+vida)\b"
+    r"|\b(?:trabajar|postular(?:\s+como\s+docente)?|ser\s+docente|dictar\s+cursos?)\b.{0,25}\b(?:en\s+horus|con\s+ustedes|en\s+la\s+empresa)\b"
+    r"|\b(?:aceptan|reciben)\s+practicantes?\b|\bbolsa\s+de\s+trabajo\b|\bconvocatoria\s+laboral\b"
+)
+_ADVISORY_DETAILS_RE = re.compile(
+    r"\b(?:primera\s+consulta|orientacion\s+inicial)\b.{0,35}\b(?:asesor\w*|tesis|gratuita|gratis|costo|cobran)\b"
+    r"|\b(?:levantamiento\s+de\s+observaciones|observaciones\s+del\s+jurado|turnitin|porcentaje\s+de\s+similitud|normas\s+apa|analisis\s+estadistico|\bspss\b)\b"
+)
+_SATISFACTION_SURVEY_RE = re.compile(
+    r"\bencuestas?\s+de\s+satisfaccion\b|\bencuesta\s+(?:rapida\s+)?que\s+envian\b"
+)
+_STUDY_MATERIALS_RE = re.compile(
+    r"\b(?:entregan|dan|incluyen?|envian)\b.{0,25}\b(?:materiales?(?:\s+de\s+estudio)?|diapositivas|separatas|manuales|pdf)\b"
+    r"|\bmateriales?\s+de\s+estudio\b"
+)
+_EVAL_GRADE_ATTENDANCE_RE = re.compile(
+    r"\b(?:nota\s+minima|nota\s+para\s+aprobar|porcentaje\s+de\s+asistencia|asistencia\s+minima|"
+    r"cuantas\s+faltas\s+se\s+permiten|hay\s+examenes|hay\s+tareas)\b"
+)
+_ENROLLMENT_CHANGES_RE = re.compile(
+    r"\b(?:reservar\s+(?:mi\s+)?cupo|pagar\s+despues|congelar\s+(?:o\s+postergar\s+)?(?:mi\s+)?matricula|"
+    r"postergar\s+(?:mi\s+)?matricula|cambiarme\s+de\s+curso|cambiar\s+de\s+curso|examen\s+de\s+admision|prueba\s+de\s+nivel)\b"
+)
+_PRIVACY_SPAM_RE = re.compile(
+    r"\b(?:mandar|enviar|recibir)\s+(?:publicidad|spam|mensajes?\s+promocionales?)\b|\bme\s+van\s+a\s+mandar\s+publicidad\b"
+)
+_QUEJA_VS_RECLAMO_RE = re.compile(
+    r"\bdiferencia\s+entre\s+(?:una?\s+)?(?:queja\s+y\s+(?:un\s+)?reclamo|reclamo\s+y\s+(?:una?\s+)?queja)\b"
+)
+_HORUS_CANCELS_COURSE_RE = re.compile(
+    r"\b(?:horus|ustedes|la\s+empresa|la\s+institucion)\s+(?:cancela\w*|posterga\w*|suspende\w*)\b.{0,30}\b(?:curso|inicio|clases?|capacitacion)\b"
+    r"|\bsi\s+(?:se\s+)?(?:cancela|posterga)\s+el\s+(?:inicio\s+de\s+un\s+)?curso\b"
+)
+_CITY_OR_PARKING_RE = re.compile(
+    r"\ben\s+que\s+ciudad\s+(?:esta|queda|se\s+encuentra|ubica)\b"
+    r"|\b(?:tienen|hay|cuentan\s+con)\s+(?:estacionamiento|cochera|parqueo)\b"
+    r"|\b(?:cerca\s+de\s+la\s+plaza\s+de\s+armas|que\s+referencia\s+hay\s+cerca)\b"
+)
+
+
+def is_explicit_off_topic(message: str) -> bool:
+    return _OFF_TOPIC_EXPLICIT_RE.search(normalize(message)) is not None
+
+
+def asks_inhouse_or_new_agreement(message: str) -> bool:
+    if asks_whom_to_contact(message):
+        return False
+    return _INHOUSE_OR_NEW_AGREEMENT_RE.search(normalize(message)) is not None
+
+
+def asks_unlisted_agreement(message: str) -> bool:
+    return _UNLISTED_AGREEMENT_RE.search(normalize(message)) is not None
+
+
+def asks_personalized_training(message: str) -> bool:
+    return _PERSONALIZED_TRAINING_RE.search(normalize(message)) is not None
+
+
+def asks_cert_expiry(message: str) -> bool:
+    return _CERT_EXPIRY_RE.search(normalize(message)) is not None
+
+
+def asks_cert_credits_or_endorser(message: str) -> bool:
+    return _CERT_CREDITS_OR_ENDORSER_RE.search(normalize(message)) is not None
+
+
+def asks_cert_name_fix_or_constancia(message: str) -> bool:
+    return _CERT_NAME_FIX_OR_CONSTANCIA_RE.search(normalize(message)) is not None
+
+
+def asks_send_dni_in_chat(message: str) -> bool:
+    return _SEND_DNI_IN_CHAT_RE.search(normalize(message)) is not None
+
+
+def asks_empleo_cv(message: str) -> bool:
+    return _EMPLEO_CV_RE.search(normalize(message)) is not None
+
+
+def asks_advisory_details(message: str) -> bool:
+    return _ADVISORY_DETAILS_RE.search(normalize(message)) is not None
+
+
+def asks_satisfaction_survey(message: str) -> bool:
+    return _SATISFACTION_SURVEY_RE.search(normalize(message)) is not None
+
+
+def asks_study_materials(message: str) -> bool:
+    return _STUDY_MATERIALS_RE.search(normalize(message)) is not None
+
+
+def asks_eval_grade_attendance(message: str) -> bool:
+    norm = normalize(message)
+    if re.search(r"\b(?:grabad[oa]s?|asincronic[oa]s?)\b", norm):
+        return False
+    return _EVAL_GRADE_ATTENDANCE_RE.search(norm) is not None
+
+
+def asks_enrollment_changes(message: str) -> bool:
+    return _ENROLLMENT_CHANGES_RE.search(normalize(message)) is not None
+
+
+def asks_privacy_spam(message: str) -> bool:
+    return _PRIVACY_SPAM_RE.search(normalize(message)) is not None
+
+
+def asks_queja_vs_reclamo(message: str) -> bool:
+    return _QUEJA_VS_RECLAMO_RE.search(normalize(message)) is not None
+
+
+def asks_horus_cancels_course(message: str) -> bool:
+    return _HORUS_CANCELS_COURSE_RE.search(normalize(message)) is not None
+
+
+def asks_city_or_parking(message: str) -> bool:
+    return _CITY_OR_PARKING_RE.search(normalize(message)) is not None
