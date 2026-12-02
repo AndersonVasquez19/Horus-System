@@ -2675,6 +2675,12 @@ class AdvisorEngine:
                 return False
         if reply.intent == "followup_attribute" and reply.match_level == "alta" and not reply.abstained:
             return False
+        # Comparación de cursos y ficha directa de un curso nombrado: el motor local ya da todos los cursos y campos exactos.
+        if not reply.abstained and not reply.needs_clarification:
+            if glue.comparison_kind(message) is not None and reply.sources:
+                return False
+            if len(reply.sources) == 1 and self._course_by_title(self.corrected(message), set()) is not None:
+                return False
         parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
         parts = [p for p in parts if p and content_tokens(p)]
         if len(parts) >= 2 and len(reply.sources) < len(parts):

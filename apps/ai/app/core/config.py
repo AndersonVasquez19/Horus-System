@@ -70,7 +70,7 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("GEMINI_GROUNDED_ENABLED", "gemini_grounded_enabled"),
     )
     gemini_mode: Literal["gemini_first", "selective"] = Field(
-        default="gemini_first",
+        default="selective",
         validation_alias=AliasChoices("GEMINI_MODE", "gemini_mode"),
     )
     gemini_full_context: bool = Field(

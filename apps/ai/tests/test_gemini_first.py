@@ -16,9 +16,9 @@ from tests.test_phase_c import make_engine
 from tests.test_ronda2_jurado import CATALOGO_RONDA2, KEY_TEST, _gemini_json_response
 
 
-def test_settings_defaults_son_gemini_first_y_capa_gratuita() -> None:
+def test_settings_defaults_son_selective_con_contexto_completo() -> None:
     s = Settings(_env_file=None, gemini_api_key=SecretStr(KEY_TEST))
-    assert s.gemini_mode == "gemini_first"
+    assert s.gemini_mode == "selective"
     assert s.gemini_full_context is True
     assert s.gemini_max_sources == 60
     assert s.gemini_total_timeout_seconds == 3.8
@@ -28,14 +28,45 @@ def test_settings_defaults_son_gemini_first_y_capa_gratuita() -> None:
 
     selector = GeminiSelector.from_settings(s)
     assert selector is not None
-    assert selector.mode == "gemini_first"
+    assert selector.mode == "selective"
     assert selector.full_context is True
     assert selector.max_sources == 60
     snap = selector.metrics_snapshot()
-    assert snap["mode"] == "gemini_first"
+    assert snap["mode"] == "selective"
     assert snap["full_context"] is True
     assert snap["prompt_version"] == PROMPT_VERSION
     selector.close()
+
+
+def test_selective_por_defecto_no_secuestra_detalles_ni_comparacion_de_cursos() -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        return httpx.Response(500)
+
+    selector = GeminiSelector(
+        SecretStr(KEY_TEST),
+        "gemini-3.5-flash-lite",
+        httpx.MockTransport(handler),
+        grounded=True,
+        mode="selective",
+        full_context=True,
+    )
+    engine = AdvisorEngine(make_engine(CATALOGO_RONDA2).kb, gemini=selector)
+
+    det = engine.chat("Dame los detalles del curso de Matemática")
+    assert calls == []
+    assert det.generator is None
+    assert "Matemática" in det.answer
+    assert "virtual" in det.answer.lower()
+
+    comp = engine.chat("Compara los cursos que tienen")
+    assert calls == []
+    assert comp.generator is None
+    assert "Comunicación" in comp.answer
+    assert "Matemática" in comp.answer
+    assert "Ciencias Sociales" in comp.answer
 
 
 @pytest.mark.parametrize(
