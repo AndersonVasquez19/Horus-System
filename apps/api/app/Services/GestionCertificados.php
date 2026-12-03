@@ -240,7 +240,7 @@ class GestionCertificados
             'valido' => $certificado->estado === EstadoCertificado::Emitido,
             'estado' => $certificado->estado->value,
             'codigo' => $certificado->codigo,
-            'curso' => $certificado->curso?->nombre ?? 'Curso institucional',
+            'curso' => $certificado->curso->nombre ?? 'Curso institucional',
             'fecha_emision' => HoraLocal::formato($certificado->emitido_en, 'Y-m-d'),
             'titular_abreviado' => $certificado->titularAbreviado(),
         ];

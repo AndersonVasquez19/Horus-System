@@ -29,7 +29,6 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Estudiantes del panel académico. Mismos permisos, Form Requests y reglas que Admin\EstudianteController:
@@ -78,7 +77,7 @@ final class EstudianteController extends Controller implements HasMiddleware
         );
     }
 
-    public function exportar(Request $request): StreamedResponse|BinaryFileResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         [$query, $filtros] = $this->consultaFiltrada($request);
         $filas = $query->cursor()->map(fn (Estudiante $e): array => [
@@ -111,14 +110,14 @@ final class EstudianteController extends Controller implements HasMiddleware
         $totalReal = (clone $query)->count();
         $estudiantes = $query->limit(ExportacionPdfListado::MAX_FILAS)->get();
 
-        $filas = $estudiantes->map(fn (Estudiante $e): array => [
+        $filas = array_values($estudiantes->map(fn (Estudiante $e): array => [
             $e->dni,
             trim($e->apellidos.', '.$e->nombres),
             $e->email ?? '—',
             $e->telefono ?? '—',
             ucfirst((string) $e->estado),
             $e->created_at?->format('d/m/Y') ?? '—',
-        ])->all();
+        ])->all());
 
         $activos = $estudiantes->where('estado', 'activo')->count();
 

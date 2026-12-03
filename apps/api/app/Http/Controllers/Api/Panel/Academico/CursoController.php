@@ -30,7 +30,6 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Cursos del panel académico (lectura). Mismos filtros y permisos que el listado Blade (`cursos.ver`).
@@ -91,7 +90,7 @@ final class CursoController extends Controller implements HasMiddleware
         return Listado::responder(Listado::paginar($query, $request), fn (Curso $curso): array => self::resumen($curso), $orden, $filtros);
     }
 
-    public function exportar(Request $request): StreamedResponse|BinaryFileResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         [$query, $filtros] = $this->consultaFiltrada($request);
         $filas = $query->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (Curso $c): array => [
@@ -125,7 +124,7 @@ final class CursoController extends Controller implements HasMiddleware
         $totalReal = (clone $query)->count();
         $cursos = $query->limit(ExportacionPdfListado::MAX_FILAS)->get();
 
-        $filas = $cursos->map(fn (Curso $c): array => [
+        $filas = array_values($cursos->map(fn (Curso $c): array => [
             $c->codigo,
             $c->nombre,
             ucfirst((string) $c->categoria),
@@ -134,7 +133,7 @@ final class CursoController extends Controller implements HasMiddleware
             ConfiguracionSistema::monto($c->precio),
             $c->publicacion?->publicada === true ? 'Publicado' : 'Privado',
             ucfirst((string) $c->estado),
-        ])->all();
+        ])->all());
 
         $activos = $cursos->where('estado', 'activo')->count();
         $publicados = $cursos->filter(fn (Curso $c): bool => $c->publicacion?->publicada === true)->count();
@@ -179,11 +178,11 @@ final class CursoController extends Controller implements HasMiddleware
             ->get();
 
         $filas = $matriculas->map(fn (Matricula $m): array => [
-            $m->estudiante?->dni ?? '—',
+            $m->estudiante->dni ?? '—',
             $m->estudiante !== null ? trim($m->estudiante->apellidos.', '.$m->estudiante->nombres) : '—',
-            $m->convocatoria?->codigo ?? '—',
-            $m->estudiante?->telefono ?? '—',
-            $m->estudiante?->email ?? '—',
+            $m->convocatoria->codigo ?? '—',
+            $m->estudiante->telefono ?? '—',
+            $m->estudiante->email ?? '—',
             $m->fecha_matricula->format('d/m/Y'),
             ucfirst((string) $m->estado),
             $mostrarMontos ? (float) GestionPagos::formato(self::pagadoConfirmadoCentimos($m)) : '—',
@@ -221,20 +220,20 @@ final class CursoController extends Controller implements HasMiddleware
         $matriculas = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
         $totalCentimos = 0;
 
-        $filas = $matriculas->map(function (Matricula $m) use ($mostrarMontos, &$totalCentimos): array {
+        $filas = array_values($matriculas->map(function (Matricula $m) use ($mostrarMontos, &$totalCentimos): array {
             $pagado = $mostrarMontos ? self::pagadoConfirmadoCentimos($m) : 0;
             $totalCentimos += $pagado;
 
             return [
-                $m->estudiante?->dni ?? '—',
+                $m->estudiante->dni ?? '—',
                 $m->estudiante !== null ? trim($m->estudiante->apellidos.', '.$m->estudiante->nombres) : '—',
-                $m->convocatoria?->codigo ?? '—',
-                $m->estudiante?->telefono ?? '—',
+                $m->convocatoria->codigo ?? '—',
+                $m->estudiante->telefono ?? '—',
                 $m->fecha_matricula->format('d/m/Y'),
                 ucfirst((string) $m->estado),
                 $mostrarMontos ? ConfiguracionSistema::monto(GestionPagos::formato($pagado)) : '—',
             ];
-        })->all();
+        })->all());
 
         $totalTexto = ConfiguracionSistema::monto(GestionPagos::formato($totalCentimos));
 

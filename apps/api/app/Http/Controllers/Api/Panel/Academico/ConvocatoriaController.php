@@ -30,7 +30,6 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -80,7 +79,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         return response()->json($contenido);
     }
 
-    public function exportar(Request $request): StreamedResponse|BinaryFileResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         [$consulta, $filtros] = $this->consultaFiltrada($request);
         // Una fila más que el máximo para que ExportacionListado detecte y avise el truncamiento.
@@ -115,7 +114,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         $totalReal = (clone $consulta)->count();
         $ediciones = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
 
-        $filas = $ediciones->map(fn (Convocatoria $c): array => [
+        $filas = array_values($ediciones->map(fn (Convocatoria $c): array => [
             $c->codigo,
             $c->curso !== null ? $c->curso->nombre : ($c->nombre ?: $c->codigo),
             ucfirst((string) $c->modalidad),
@@ -123,7 +122,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             $c->fecha_fin->format('d/m/Y'),
             ($c->cupos_maximos - $c->cupos_disponibles).' / '.$c->cupos_maximos,
             ucfirst(str_replace('_', ' ', (string) $c->estado)),
-        ])->all();
+        ])->all());
 
         $abiertas = $ediciones->whereIn('estado', ['abierta', 'en_curso'])->count();
 
@@ -162,10 +161,10 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         $mostrarMontos = $request->user()?->can('pagos.ver') === true;
 
         $filas = $matriculas->map(fn (Matricula $m): array => [
-            $m->estudiante?->dni ?? '—',
+            $m->estudiante->dni ?? '—',
             $m->estudiante !== null ? trim($m->estudiante->apellidos.', '.$m->estudiante->nombres) : '—',
-            $m->estudiante?->telefono ?? '—',
-            $m->estudiante?->email ?? '—',
+            $m->estudiante->telefono ?? '—',
+            $m->estudiante->email ?? '—',
             $m->fecha_matricula->format('d/m/Y'),
             ucfirst((string) $m->estado),
             $mostrarMontos ? Entrada::decimal($m->monto_pagado) : '—',

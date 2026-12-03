@@ -128,7 +128,7 @@ final class BusquedaAcademica
             $grupos['certificados'] = $q->latest('emitido_en')->limit(self::POR_GRUPO)->get()->map(fn (Certificado $c): array => [
                 'codigo' => $c->codigo,
                 'texto' => $c->codigo.' · '.($c->estudiante ? trim($c->estudiante->nombres.' '.$c->estudiante->apellidos) : 'Estudiante'),
-                'detalle' => ($c->curso?->nombre ?? 'Curso').' · '.$c->estado->etiqueta(),
+                'detalle' => ($c->curso->nombre ?? 'Curso').' · '.$c->estado->etiqueta(),
             ])->all();
         }
 

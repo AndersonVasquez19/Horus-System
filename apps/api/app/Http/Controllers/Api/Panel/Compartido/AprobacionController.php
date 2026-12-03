@@ -24,7 +24,6 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Aprobaciones internas para los dos paneles. Toda escritura pasa por {@see GestionAprobaciones} (transacción, bloqueo de
@@ -35,8 +34,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class AprobacionController extends Controller implements HasMiddleware
 {
-    private const LIMITE_EXPORTACION = 5000;
-
     private const CABECERAS = ['Cache-Control' => 'no-store, private'];
 
     public function __construct(private readonly GestionAprobaciones $gestion) {}
@@ -68,7 +65,7 @@ final class AprobacionController extends Controller implements HasMiddleware
         )->withHeaders(self::CABECERAS);
     }
 
-    public function exportar(Request $request): StreamedResponse|BinaryFileResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         [$consulta, $filtros] = $this->consultaFiltrada($request);
         $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (AprobacionInterna $a): array => [

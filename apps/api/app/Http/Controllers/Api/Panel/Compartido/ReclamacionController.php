@@ -30,7 +30,6 @@ use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
@@ -66,7 +65,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
         ];
     }
 
-    public function exportar(Request $request): StreamedResponse|BinaryFileResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         $filtros = ConsultaReclamaciones::validar($request);
         $consulta = Reclamacion::query();
@@ -106,7 +105,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
         $totalReal = (clone $consulta)->count();
         $items = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
 
-        $filas = $items->map(fn (Reclamacion $r): array => [
+        $filas = array_values($items->map(fn (Reclamacion $r): array => [
             $r->numero,
             ucfirst((string) $r->tipo),
             trim($r->nombres.' '.$r->apellidos),
@@ -114,7 +113,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
             $r->fecha_limite->format('d/m/Y'),
             $r->suspension_desde !== null ? 'Sí' : 'No',
             ucfirst((string) $r->estado),
-        ])->all();
+        ])->all());
 
         $pendientes = $items->where('estado', 'abierto')->count();
 

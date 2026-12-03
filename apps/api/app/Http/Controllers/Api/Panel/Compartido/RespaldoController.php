@@ -103,7 +103,7 @@ class RespaldoController extends Controller implements HasMiddleware
             return [
                 'clave' => $tabla,
                 'etiqueta' => self::ETIQUETAS[$tabla],
-                'grupo' => self::GRUPOS[$tabla] ?? 'administracion',
+                'grupo' => self::GRUPOS[$tabla],
                 'registros' => $registros,
             ];
         }, self::TABLAS);
@@ -121,7 +121,7 @@ class RespaldoController extends Controller implements HasMiddleware
                 return [
                     'id' => $log->id,
                     'fecha_local' => HoraLocal::formato($log->created_at),
-                    'usuario' => $log->user?->name ?? 'Sistema',
+                    'usuario' => $log->user->name ?? 'Sistema',
                     'tablas' => $tablas,
                 ];
             })

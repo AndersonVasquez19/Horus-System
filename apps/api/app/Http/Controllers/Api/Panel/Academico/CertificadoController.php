@@ -89,10 +89,10 @@ final class CertificadoController extends Controller implements HasMiddleware
 
         $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (Certificado $c): array => [
             $c->codigo,
-            $c->estudiante?->dni ?? '—',
+            $c->estudiante->dni ?? '—',
             $c->estudiante !== null ? trim($c->estudiante->apellidos.', '.$c->estudiante->nombres) : '—',
-            $c->curso?->nombre ?? '—',
-            $c->convocatoria?->codigo ?? '—',
+            $c->curso->nombre ?? '—',
+            $c->convocatoria->codigo ?? '—',
             $c->estado->etiqueta(),
             $c->emitido_en->timezone('America/Lima')->format('d/m/Y'),
             $c->correo_enviado_at !== null ? 'Sí' : 'No',
@@ -119,15 +119,15 @@ final class CertificadoController extends Controller implements HasMiddleware
         $totalReal = (clone $consulta)->count();
         $items = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
 
-        $filas = $items->map(fn (Certificado $c): array => [
+        $filas = array_values($items->map(fn (Certificado $c): array => [
             $c->codigo,
-            $c->estudiante?->dni ?? '—',
+            $c->estudiante->dni ?? '—',
             $c->estudiante !== null ? trim($c->estudiante->apellidos.', '.$c->estudiante->nombres) : '—',
-            $c->curso?->nombre ?? '—',
-            $c->convocatoria?->codigo ?? '—',
+            $c->curso->nombre ?? '—',
+            $c->convocatoria->codigo ?? '—',
             $c->emitido_en->timezone('America/Lima')->format('d/m/Y'),
             $c->estado->etiqueta(),
-        ])->all();
+        ])->all());
 
         $emitidos = $items->filter(fn (Certificado $c): bool => $c->estado === EstadoCertificado::Emitido)->count();
         $anulados = $items->filter(fn (Certificado $c): bool => $c->estado === EstadoCertificado::Anulado)->count();
@@ -359,13 +359,13 @@ final class CertificadoController extends Controller implements HasMiddleware
             'matricula_id' => $c->matricula_id,
             'estudiante' => [
                 'id' => $c->estudiante?->id,
-                'dni' => $c->estudiante?->dni ?? '',
+                'dni' => $c->estudiante->dni ?? '',
                 'nombre' => $c->estudiante ? trim($c->estudiante->nombres.' '.$c->estudiante->apellidos) : 'No registrado',
             ],
             'curso' => [
                 'id' => $c->curso?->id,
-                'codigo' => $c->curso?->codigo ?? '',
-                'nombre' => $c->curso?->nombre ?? '',
+                'codigo' => $c->curso->codigo ?? '',
+                'nombre' => $c->curso->nombre ?? '',
                 'duracion_horas' => $c->curso?->duracion_horas,
             ],
             'edicion' => $c->convocatoria ? [

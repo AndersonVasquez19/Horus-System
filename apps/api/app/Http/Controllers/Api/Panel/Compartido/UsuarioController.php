@@ -23,7 +23,6 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Carbon;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Usuarios del sistema para los dos paneles. Toda escritura pasa por `GestionUsuarios`, la misma implementación del
@@ -34,8 +33,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class UsuarioController extends Controller implements HasMiddleware
 {
-    private const LIMITE_EXPORTACION = 5000;
-
     private const ORDENABLES = ['nombre' => 'name', 'email' => 'email', 'creado' => 'created_at'];
 
     public function __construct(private readonly GestionUsuarios $gestion) {}
@@ -65,7 +62,7 @@ final class UsuarioController extends Controller implements HasMiddleware
         );
     }
 
-    public function exportar(Request $request): StreamedResponse|BinaryFileResponse
+    public function exportar(Request $request): BinaryFileResponse
     {
         [$consulta, $filtros] = $this->consultaFiltrada($request);
         $filas = $consulta->limit(ExportacionListado::MAX_FILAS + 1)->get()->map(fn (User $u): array => [

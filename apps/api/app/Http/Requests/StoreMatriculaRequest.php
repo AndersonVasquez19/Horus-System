@@ -9,6 +9,7 @@ use App\Models\Matricula;
 use App\Rules\TextoSeguro;
 use App\Support\Entrada;
 use App\Support\HoraLocal;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
@@ -65,8 +66,9 @@ class StoreMatriculaRequest extends FormRequest
                 $cursoId = Entrada::entero($this->input('curso_id'));
 
                 $estudiante = Estudiante::query()->find($estudianteId);
-                if ($estudiante !== null && $estudiante->fecha_nacimiento !== null
-                    && $estudiante->fecha_nacimiento->toDateString() > StoreEstudianteRequest::FECHA_NACIMIENTO_MAXIMA) {
+                $nacimiento = $estudiante?->getAttribute('fecha_nacimiento');
+                if ($nacimiento instanceof CarbonInterface
+                    && $nacimiento->toDateString() > StoreEstudianteRequest::FECHA_NACIMIENTO_MAXIMA) {
                     $validator->errors()->add('estudiante_id', 'No se permite matricular a estudiantes nacidos después del año 2010.');
 
                     return;

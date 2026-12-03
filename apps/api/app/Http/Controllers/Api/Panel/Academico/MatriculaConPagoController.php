@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\Panel\Academico;
 use App\Http\Controllers\Controller;
 use App\Services\ComprobantesPago;
 use App\Services\GestionMatriculaConPago;
+use App\Support\Entrada;
 use App\Support\Panel\PrecondicionesPanel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,7 +37,7 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
     public function store(Request $request): JsonResponse
     {
         PrecondicionesPanel::aplicar($request);
-        $metodo = strtolower(trim((string) $request->input('metodo', 'yape'))) ?: 'yape';
+        $metodo = strtolower(trim(Entrada::texto($request->input('metodo'), 'yape'))) ?: 'yape';
         $requiereCaptura = in_array($metodo, ['yape', 'plin'], true);
         $reglasImagen = ComprobantesPago::reglas(permitirPdf: true);
         if (! $requiereCaptura) {
