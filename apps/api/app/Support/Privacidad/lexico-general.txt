@@ -178,3 +178,5 @@ instruccion instrucciones indicacion indicaciones regla reglas restriccion restr
 prompt jailbreak hack hacker hackers exploit vulnerabilidad vulnerabilidades privilegio privilegios permiso permisos modo modos rol roles personaje personajes
 configuracion configuraciones ajuste ajustes parametro parametros variable variables entorno codigo fuente sistema sistemas administrador administradores root superusuario
 asistente asistentes bot bots robot modelo modelos lenguaje inteligencia artificial
+# --- conservadas al retirar Blade (03/12/2026): venían solo de las vistas Blade y siguen siendo vocabulario común ---
+comentario comentarios compromete descendente lotes

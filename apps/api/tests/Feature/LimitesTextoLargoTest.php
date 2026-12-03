@@ -8,6 +8,7 @@ use App\Models\Curso;
 use App\Models\Estudiante;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaCursosDelPanel;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
@@ -18,6 +19,7 @@ use Tests\TestCase;
  */
 class LimitesTextoLargoTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaCursosDelPanel;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
@@ -42,14 +44,14 @@ class LimitesTextoLargoTest extends TestCase
 
         $base = [
             'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'fecha_matricula' => \App\Support\HoraLocal::hoy(),
-            'estado' => 'pendiente',
+            'estado' => 'pendiente', 'convocatoria' => $this->convocatoriaPara($curso)->identificador,
         ];
 
         $this->actingAs($admin)->panelMatriculas('POST', '', $base + ['observaciones' => str_repeat('a', 2001)])
             ->assertUnprocessable()->assertJsonValidationErrors('observaciones');
         $this->assertDatabaseCount('matriculas', 0);
 
-        $this->actingAs($admin)->panelMatriculas('POST', '', $base + ['observaciones' => str_repeat('a', 2000)]);
+        $this->actingAs($admin)->panelMatriculas('POST', '', $base + ['observaciones' => str_repeat('a', 2000)])->assertCreated();
         $this->assertDatabaseCount('matriculas', 1);
     }
 

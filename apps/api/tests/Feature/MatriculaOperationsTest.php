@@ -15,11 +15,13 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
 class MatriculaOperationsTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
 
@@ -271,7 +273,9 @@ class MatriculaOperationsTest extends TestCase
         }
         $other = $duplicate ? $student : Estudiante::create(['dni' => '71000002', 'nombres' => 'Luis', 'apellidos' => 'Prueba', 'estado' => 'activo']);
         $course->refresh()->update(['cupos_maximos' => 1, 'cupos_disponibles' => 1]);
-        $this->panelMatriculas('POST', '', $this->data($other, $course, 'pendiente'))->assertCreated();
+        // Una matrícula histórica (sin convocatoria) ocupa el último cupo del curso: las altas nuevas ya no descuentan del
+        // curso, pero reactivar o restaurar una histórica sí, y eso es lo que se prueba aquí.
+        $this->historicalOccupant($other, $course);
         $response = $restore
             ? $this->panelMatriculas('POST', $enrollment->id.'/restaurar')
             : $this->panelMatriculas('PUT', (string) $enrollment->id, $this->data($student, $course, 'pendiente'));
@@ -360,11 +364,12 @@ class MatriculaOperationsTest extends TestCase
             ($deleted === 'student' ? $student : $target)->delete();
         }
         $before = DB::table('matriculas')->where('id', $enrollment->id)->first();
+        $convocatoria = $operation === 'create' ? $this->convocatoriaPara($target, 2) : null;
         $sourceSeats = $source->fresh()->cupos_disponibles;
         $targetSeats = $target->fresh()->cupos_disponibles;
         $this->actingAs($this->adminUser());
         $response = $operation === 'create'
-            ? $this->panelMatriculas('POST', '', $this->data($student, $target, 'pendiente'))
+            ? $this->panelMatriculas('POST', '', $this->data($student, $target, 'pendiente') + ['convocatoria' => $convocatoria->identificador])
             : $this->panelMatriculas('PUT', (string) $enrollment->id, $this->data($student, $target, 'pendiente'));
         if ($studentState === 'activo' && $courseState === 'activo' && $deleted === null) {
             $operation === 'create' ? $response->assertCreated() : $response->assertOk();
@@ -373,6 +378,9 @@ class MatriculaOperationsTest extends TestCase
             $this->assertEquals($before, DB::table('matriculas')->where('id', $enrollment->id)->first());
             $this->assertSame($sourceSeats, $source->fresh()->cupos_disponibles);
             $this->assertSame($targetSeats, $target->fresh()->cupos_disponibles);
+            if ($convocatoria !== null) {
+                $this->assertSame(2, $convocatoria->fresh()->cupos_disponibles);
+            }
         }
         $this->assertSeats($source);
         $this->assertSeats($target);
@@ -441,16 +449,19 @@ class MatriculaOperationsTest extends TestCase
         [$student, $course, $enrollment] = $this->enrollment('anulada');
         $course->update(['cupos_maximos' => 1, 'cupos_disponibles' => 1]);
         $this->actingAs($this->adminUser())->panelMatriculas('DELETE', (string) $enrollment->id, ['motivo' => 'Eliminar historial'])->assertOk();
-        $this->panelMatriculas('POST', '', $this->data($student, $course, 'pendiente'))->assertCreated();
+        $convocatoria = $this->convocatoriaPara($course, 1);
+        $this->panelMatriculas('POST', '', $this->data($student, $course, 'pendiente') + ['convocatoria' => $convocatoria->identificador])->assertCreated();
         $student->delete();
         $course->delete();
         $notifications = DB::table('matricula_notifications')->count();
+        $courseSeats = $course->fresh()->cupos_disponibles;
         $this->panelMatriculas('POST', $enrollment->id.'/restaurar')->assertOk();
         $this->assertNotSoftDeleted($enrollment);
         $this->assertSame('anulada', $enrollment->fresh()->estado);
         $this->assertSoftDeleted($student);
         $this->assertSoftDeleted($course);
-        $this->assertSame(0, $course->fresh()->cupos_disponibles);
+        $this->assertSame($courseSeats, $course->fresh()->cupos_disponibles);
+        $this->assertSame(0, $convocatoria->fresh()->cupos_disponibles);
         $this->assertSeats($course);
         $this->assertDatabaseCount('matricula_notifications', $notifications);
         Http::assertNothingSent();
@@ -460,9 +471,11 @@ class MatriculaOperationsTest extends TestCase
     {
         [$student, $course] = $this->enrollment('pagada');
         $course->update(['cupos_maximos' => 1, 'cupos_disponibles' => 0]);
-        $this->actingAs($this->adminUser())->panelMatriculas('POST', '', $this->data($student, $course, 'anulada'))->assertCreated();
+        $agotada = $this->convocatoriaPara($course, 0, maximo: 1);
+        $this->actingAs($this->adminUser())->panelMatriculas('POST', '', $this->data($student, $course, 'anulada') + ['convocatoria' => $agotada->identificador])->assertCreated();
         $this->assertSame(1, Matricula::where('estado', 'anulada')->count());
         $this->assertSame(0, $course->fresh()->cupos_disponibles);
+        $this->assertSame(0, $agotada->fresh()->cupos_disponibles);
         $this->assertSeats($course);
     }
 
@@ -562,10 +575,20 @@ class MatriculaOperationsTest extends TestCase
         return ['estudiante_id' => $student->id, 'curso_id' => $course->id, 'fecha_matricula' => '2026-10-28', 'estado' => $state];
     }
 
+    /** Matrícula histórica vigente, sin convocatoria, que ocupa un cupo del curso (como las anteriores al 03/12/2026). */
+    private function historicalOccupant(Estudiante $student, Curso $course): Matricula
+    {
+        $enrollment = Matricula::create($this->data($student, $course, 'pendiente'));
+        $course->decrement('cupos_disponibles');
+
+        return $enrollment;
+    }
+
+    /** El cupo del curso solo lo ocupan las matrículas vigentes sin convocatoria; las demás ocupan el de su convocatoria. */
     private function assertSeats(Curso $course): void
     {
         $course->refresh();
-        $occupied = Matricula::where('curso_id', $course->id)->where('estado', '!=', 'anulada')->count();
+        $occupied = Matricula::where('curso_id', $course->id)->where('estado', '!=', 'anulada')->whereNull('convocatoria_id')->count();
         $this->assertSame($course->cupos_maximos - $occupied, $course->cupos_disponibles);
     }
 }

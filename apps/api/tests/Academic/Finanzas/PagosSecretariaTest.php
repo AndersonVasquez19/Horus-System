@@ -9,6 +9,8 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
+require_once __DIR__.'/ayudantes-pagos.php';
+
 /*
  * Pagos, decisión del propietario (20/11/2026): secretaría y coordinación suben los comprobantes (`pagos.ver` + `pagos.registrar`);
  * confirmar, reversar, planificar y exportar siguen solo en admin. El coordinador los recibe también para conservar el tope de

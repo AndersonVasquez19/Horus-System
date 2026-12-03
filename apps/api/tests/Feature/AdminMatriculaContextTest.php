@@ -8,11 +8,13 @@ use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
 class AdminMatriculaContextTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
 
@@ -24,18 +26,21 @@ class AdminMatriculaContextTest extends TestCase
     public function test_registrar_con_el_contexto_elegido_ocupa_un_solo_cupo(): void
     {
         [$estudiante, $curso] = $this->records();
+        $convocatoria = $this->convocatoriaPara($curso, 2);
         $this->actingAs($this->adminUser());
 
         $this->assertDatabaseCount('matriculas', 0);
-        $this->assertSame(2, $curso->fresh()->cupos_disponibles);
+        $this->assertSame(2, $convocatoria->fresh()->cupos_disponibles);
 
         $this->panelMatriculas('POST', '', [
-            'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id,
+            'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'convocatoria' => $convocatoria->identificador,
             'fecha_matricula' => '2026-10-28', 'estado' => 'pendiente',
         ])->assertCreated();
 
+        // El único cupo ocupado es el de la convocatoria; el del curso no cambia.
         $this->assertDatabaseCount('matriculas', 1);
-        $this->assertSame(1, $curso->fresh()->cupos_disponibles);
+        $this->assertSame(1, $convocatoria->fresh()->cupos_disponibles);
+        $this->assertSame(2, $curso->fresh()->cupos_disponibles);
     }
 
     public function test_el_personal_de_solo_lectura_no_puede_registrar_ni_pedir_opciones_de_alta(): void

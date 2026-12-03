@@ -42,7 +42,7 @@ Entorno Windows: PowerShell, ejecutando desde `apps/api` (`cd apps/api`). Existe
 | Servidor Laravel | `php artisan serve` |
 | Interfaz web (Next.js) | Desde la raíz: `npm run web:dev` / `npm run web:build`; Laravel no sirve interfaz |
 | Prueba PHP acotada | `php artisan test --filter=NombreTest` |
-| Suite PHP completa | `php artisan test --compact` |
+| Suite PHP completa | `php artisan test --parallel --compact` (unos 4 min; en serie, `php artisan test --compact`, unos 15). Desde la raíz: `npm run api:test`. Cada archivo de prueba debe poder correr solo: los ayudantes Pest compartidos van en un archivo que no termine en `Test.php`, cargado con `require_once` |
 | Análisis estático | `vendor/bin/phpstan analyse` (nivel 9, sin baseline, sobre `app/`, `routes/`, `database/` y los archivos de arranque indicados en `phpstan.neon.dist`; `database/migrations` se excluye porque son migraciones ya aplicadas. Para entradas sin tipo usa `App\Support\Entrada`, no casts sueltos) |
 | Estilo | `vendor/bin/pint --test <archivos propios>` |
 | Diff limpio | `git diff --check` |
@@ -72,10 +72,11 @@ Entorno Windows: PowerShell, ejecutando desde `apps/api` (`cd apps/api`). Existe
 
 - Estados de matrícula: `pendiente`, `pagada`, `anulada`. Ocupa cupo una matrícula no eliminada en `pendiente` o `pagada`. Estudiantes, cursos y matrículas usan `SoftDeletes` con rutas de `restaurar` (y `anular` en matrículas).
 - Una matrícula vigente por estudiante y curso (índice `matriculas_vigente_unica`); se rematricula solo si las previas están anuladas o eliminadas lógicamente.
+- **Convocatoria obligatoria (03/12/2026):** toda matrícula nueva exige una convocatoria abierta (`abierta`/`en_curso`) del mismo curso y ocupa el cupo **de la convocatoria**, no del curso; en una edición la convocatoria está prohibida. Las matrículas históricas sin convocatoria siguen ocupando, liberando y recuperando el cupo del curso al anular, reactivar o restaurar. En pruebas, `Tests\Support\CreaConvocatorias`.
 - **Elegibilidad por operación** (matriz completa en `docs/sprint-08-reglas-matriculas.md`): crear vigente, reactivar `anulada`→vigente, trasladar una vigente y restaurar una vigente eliminada exigen estudiante y curso `activo` y no eliminados, sin duplicado y con cupo, **releídos bajo bloqueo**. Las operaciones históricas (crear anulada, corregir sin nueva ocupación, trasladar una anulada, restaurar una anulada) conservan sus excepciones documentadas; no las restrinjas sin decisión funcional.
 - Pasar a `anulada` por `PUT` exige también `matriculas.anular`, evaluado sobre el estado releído bajo bloqueo. Repetir una anulación no devuelve cupo dos veces.
 - **Protocolo de bloqueo** (`lockForUpdate()`, siempre en transacción): cursos afectados ordenados por id → estudiantes afectados ordenados por id → matrícula. Los contadores de cupo solo cambian después de comprobar permisos, relaciones, duplicado y cupo; una excepción posterior revierte todo. SQLite ignora `lockForUpdate()`: la suite habitual **no mide concurrencia** (`docs/postgresql-l2.2-c-integridad.md`).
-- Límites numéricos de cursos: precio ≤ `99999999.99`; duración y cupos ≤ `2147483647` (rango de `decimal(10,2)` y entero de PostgreSQL), en creación y edición.
+- Límites de cursos (03/12/2026), en creación y edición: precio ≤ `99999999.99` (rango de `decimal(10,2)`); duración ≤ `StoreCursoRequest::DURACION_HORAS_MAXIMA` (2000 h); cupos ≤ `academico.cupos_maximos` (10, también por convocatoria); descripción de 10 a 5000 caracteres.
 - Revisa estas reglas antes de alterar escrituras, exportaciones o estadísticas. Cambios de comportamiento en matrículas requieren actualizar `tests/Feature/MatriculaOperationsTest.php` y la documentación del sprint.
 
 ### Bienvenida de matrícula (Resend)
@@ -137,7 +138,7 @@ Entorno Windows: PowerShell, ejecutando desde `apps/api` (`cd apps/api`). Existe
 | Cambio | Comprobación mínima |
 | --- | --- |
 | PHP acotado | `php artisan test --filter=<Clase>` |
-| Transversal, permisos, matrículas, auth o antes de afirmar estabilidad | `php artisan test --compact` |
+| Transversal, permisos, matrículas, auth o antes de afirmar estabilidad | `php artisan test --parallel --compact` |
 | `app/Support`, `app/Services` | Lo anterior y `vendor/bin/phpstan analyse` |
 | Migraciones o permisos | Prueba en SQLite en memoria de instalación nueva **y** de base ya sembrada; no aplicar a PostgreSQL real |
 | Documentación | Contrasta cada afirmación con rutas, código o pruebas |

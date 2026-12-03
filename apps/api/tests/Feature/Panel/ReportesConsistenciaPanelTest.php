@@ -13,12 +13,12 @@ use App\Models\ObligacionPago;
 use App\Models\TransaccionPago;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\MigracionesPorPrueba;
 use Tests\TestCase;
 
 /**
@@ -32,7 +32,7 @@ use Tests\TestCase;
  */
 class ReportesConsistenciaPanelTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigracionesPorPrueba;
 
     private const TOKEN = 'token-de-servicio-del-bff-para-pruebas-0123456789';
 

@@ -13,7 +13,6 @@ use App\Support\SafeSpreadsheet;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -22,6 +21,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\MigracionesPorPrueba;
 use Tests\Support\LlamaReportesDelPanel;
 use Tests\TestCase;
 
@@ -35,8 +35,8 @@ use Tests\TestCase;
  */
 class ReportExcelExportTest extends TestCase
 {
-    use DatabaseMigrations;
     use LlamaReportesDelPanel;
+    use MigracionesPorPrueba;
 
     protected function setUp(): void
     {
@@ -174,7 +174,7 @@ class ReportExcelExportTest extends TestCase
 
         $sheet = $this->exportedSheet();
 
-        $this->assertSame(['DNI', 'Estudiante', 'Curso', 'Edición', 'Fecha', 'Estado', 'Monto pagado'], $sheet->rangeToArray('A6:G6')[0]);
+        $this->assertSame(['DNI', 'Estudiante', 'Curso', 'Convocatoria', 'Fecha', 'Estado', 'Monto pagado'], $sheet->rangeToArray('A6:G6')[0]);
 
         $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('A7')->getDataType());
         $this->assertSame('01234567', $sheet->getCell('A7')->getValue());

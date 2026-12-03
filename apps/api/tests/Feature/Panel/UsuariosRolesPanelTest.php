@@ -317,8 +317,11 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         $id = $this->como($admin, 'POST', 'roles', ['name' => 'apoyo', 'permissions' => ['cursos.ver']])
             ->assertCreated()->assertJsonPath('data.tipo', 'personalizado')->assertJsonPath('data.permisos', ['cursos.ver'])->json('data.id');
 
-        $this->como($admin, 'PUT', "roles/{$id}", ['name' => 'apoyo2', 'permissions' => ['cursos.ver', 'estudiantes.ver']])
-            ->assertOk()->assertJsonPath('data.nombre', 'apoyo2');
+        // Desde el 03/12/2026 el nombre de un rol solo admite letras, espacios, guiones y guion bajo (NombreRol).
+        $this->como($admin, 'PUT', "roles/{$id}", ['name' => 'apoyo2', 'permissions' => ['cursos.ver']])
+            ->assertUnprocessable()->assertJsonValidationErrors('name');
+        $this->como($admin, 'PUT', "roles/{$id}", ['name' => 'apoyo-dos', 'permissions' => ['cursos.ver', 'estudiantes.ver']])
+            ->assertOk()->assertJsonPath('data.nombre', 'apoyo-dos');
 
         $this->como($admin, 'DELETE', "roles/{$id}")->assertOk();
 

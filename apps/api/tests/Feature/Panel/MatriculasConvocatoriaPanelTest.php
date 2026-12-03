@@ -92,17 +92,19 @@ final class MatriculasConvocatoriaPanelTest extends PanelApiTestCase
         $this->como($admin, 'GET', 'matriculas')->assertJsonPath('data.0.convocatoria.codigo', $convocatoria->codigo);
     }
 
-    public function test_sin_convocatoria_sigue_descontando_del_curso(): void
+    public function test_sin_convocatoria_se_rechaza_sin_tocar_cupos(): void
     {
+        // Desde el 03/12/2026 la convocatoria es obligatoria en las matrículas nuevas: ya no se descuenta del curso.
         $admin = $this->usuarioConRol('admin', 'admin@horus.test');
         $convocatoria = $this->convocatoria();
 
         $this->como($admin, 'POST', 'matriculas', $this->datos(null))
-            ->assertCreated()
-            ->assertJsonPath('data.convocatoria', null);
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['convocatoria' => 'Debes seleccionar una convocatoria abierta con cupos disponibles.']);
 
-        $this->assertSame(4, $this->cuposCurso());
+        $this->assertSame(5, $this->cuposCurso());
         $this->assertSame(2, $this->cuposConvocatoria($convocatoria));
+        $this->assertSame(0, Matricula::query()->count());
     }
 
     public function test_una_convocatoria_invalida_agotada_o_cerrada_se_rechaza_sin_escribir(): void

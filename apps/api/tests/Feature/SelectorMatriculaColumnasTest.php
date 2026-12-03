@@ -8,6 +8,7 @@ use App\Models\Curso;
 use App\Models\Estudiante;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
@@ -17,6 +18,7 @@ use Tests\TestCase;
  */
 class SelectorMatriculaColumnasTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
 
@@ -34,10 +36,17 @@ class SelectorMatriculaColumnasTest extends TestCase
             'dni' => '70007777', 'nombres' => 'Lucia', 'apellidos' => 'Selector', 'estado' => 'activo',
             'email' => 'lucia.selector@example.test',
         ]);
-        Curso::create([
+        $curso = Curso::create([
             'codigo' => 'COD-SEL-1', 'nombre' => 'Curso Selector', 'descripcion' => 'Descripcion privada del curso',
             'categoria' => 'tecnologia', 'duracion_horas' => 10, 'precio' => 10, 'modalidad' => 'virtual',
             'horario' => 'x', 'cupos_disponibles' => 3, 'cupos_maximos' => 5, 'estado' => 'activo',
+        ]);
+        // Para matricular, el selector solo ofrece cursos con una convocatoria abierta y con cupos (03/12/2026).
+        $this->convocatoriaPara($curso, 3);
+        Curso::create([
+            'codigo' => 'COD-SEL-2', 'nombre' => 'Curso Sin Convocatoria', 'descripcion' => 'Sin convocatoria abierta',
+            'categoria' => 'tecnologia', 'duracion_horas' => 10, 'precio' => 20, 'modalidad' => 'virtual',
+            'horario' => 'x', 'cupos_disponibles' => 5, 'cupos_maximos' => 5, 'estado' => 'activo',
         ]);
         $admin = $this->adminUser();
 
@@ -56,7 +65,7 @@ class SelectorMatriculaColumnasTest extends TestCase
 
         $cursos = $this->panelMatriculas('GET', 'opciones/cursos', ['contexto' => 'crear'])->assertOk();
         $cursos->assertExactJson(['data' => [
-            ['id' => Curso::query()->value('id'), 'texto' => 'COD-SEL-1 · Curso Selector (3 cupos)', 'precio' => '10.00', 'eliminado' => false],
+            ['id' => $curso->id, 'texto' => 'COD-SEL-1 · Curso Selector', 'precio' => '10.00', 'eliminado' => false],
         ]]);
         $this->assertStringNotContainsString('Descripcion privada del curso', $cursos->getContent());
     }

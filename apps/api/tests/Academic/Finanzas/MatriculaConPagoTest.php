@@ -3,55 +3,21 @@
 declare(strict_types=1);
 
 use App\Models\AuditLog;
-use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
 use App\Models\ObligacionPago;
 use App\Models\TransaccionPago;
-use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 /*
  * Horus Academic, caja del administrador: «Matricular con pago» (matrícula + obligación + pago Yape + captura + confirmación, atómico).
  * SQLite en memoria: los disparadores de inmutabilidad, el CHECK y el bloqueo de filas son de PostgreSQL y NO se prueban aquí.
  */
 
-/** @return array{0: Convocatoria, 1: Estudiante} edición abierta de un curso de S/ 250.00 y un estudiante activo */
-function cpEscenario(int $cupos = 20, string $dni = '90000001'): array
-{
-    static $n = 0;
-    $n++;
-    $curso = Curso::create(['codigo' => 'CPG-'.$n, 'nombre' => 'Curso de Excel '.$n, 'descripcion' => 'x', 'categoria' => 'tecnologia', 'duracion_horas' => 30,
-        'precio' => 250, 'modalidad' => 'virtual', 'horario' => 'Lun', 'cupos_maximos' => 50, 'cupos_disponibles' => 50, 'estado' => 'activo']);
-    $c = new Convocatoria(['nombre' => null, 'modalidad' => 'virtual', 'fecha_inicio' => now()->addDay()->toDateString(), 'fecha_fin' => now()->addDays(40)->toDateString(), 'cupos_maximos' => 20]);
-    $c->identificador = (string) Str::uuid();
-    $c->codigo = 'CNV-2026-3'.str_pad((string) $n, 3, '0', STR_PAD_LEFT);
-    $c->curso_id = $curso->id;
-    $c->estado = 'abierta';
-    $c->cupos_disponibles = $cupos;
-    $c->revision = 1;
-    $c->save();
-
-    return [$c, Estudiante::create(['dni' => $dni, 'nombres' => 'Ana', 'apellidos' => 'Quispe', 'estado' => 'activo'])];
-}
-
-/** Envía el formulario multipart como lo hace el BFF. */
-function cpEnviar(object $t, ?User $usuario, array $datos, ?string $clave = 'clave-caja-0001', bool $conImagen = true)
-{
-    $cuerpo = $datos + ($conImagen ? ['imagen' => UploadedFile::fake()->image('yape.png', 300, 500)] : []);
-    $cabeceras = ['X-Horus-Web-Token' => 'token-de-servicio-del-bff-para-pruebas-0123456789', 'Accept' => 'application/json'] + ($clave === null ? [] : ['Idempotency-Key' => $clave]);
-
-    return (fn () => ($usuario === null ? $this : $this->actingAs($usuario))->post('/api/panel/v1/academico/matriculas/con-pago', $cuerpo, $cabeceras))->call($t);
-}
-
-function cpDatos(Convocatoria $c, Estudiante $e, array $extra = []): array
-{
-    return ['estudiante_id' => $e->id, 'convocatoria' => $c->identificador, 'fecha_pago' => now('America/Lima')->toDateString(), 'referencia' => 'OP-998877', ...$extra];
-}
+require_once __DIR__.'/ayudantes-pagos.php';
 
 beforeEach(function (): void {
     Storage::fake('local');

@@ -87,7 +87,7 @@ test('un curso con ediciones abiertas no se inactiva ni se archiva', function ()
     $curso = f3Curso('F3-CUR');
     $edicion = f3Edicion($curso, 'abierta', '2026-12-10', '2027-01-10');
     $datos = [
-        'codigo' => 'F3-CUR', 'nombre' => 'Curso F3-CUR', 'descripcion' => 'x', 'categoria' => 'tecnologia', 'duracion_horas' => 20,
+        'codigo' => 'F3-CUR', 'nombre' => 'Curso F3-CUR', 'descripcion' => 'Descripción del curso F3', 'categoria' => 'tecnologia', 'duracion_horas' => 20,
         'precio' => '100.00', 'modalidad' => 'virtual', 'horario' => 'Lun', 'cupos_maximos' => 10,
     ];
 

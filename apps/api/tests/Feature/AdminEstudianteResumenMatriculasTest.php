@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Tests\Concerns\MigracionesPorPrueba;
 use Tests\Support\LlamaEstudiantesDelPanel;
 use Tests\TestCase;
 
@@ -19,8 +19,8 @@ use Tests\TestCase;
  */
 class AdminEstudianteResumenMatriculasTest extends TestCase
 {
-    use DatabaseMigrations;
     use LlamaEstudiantesDelPanel;
+    use MigracionesPorPrueba;
 
     protected function setUp(): void
     {

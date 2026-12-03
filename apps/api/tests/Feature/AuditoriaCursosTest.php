@@ -39,7 +39,7 @@ class AuditoriaCursosTest extends TestCase
 
     private const HORARIO = 'HORARIO-MARCA-7731';
 
-    private const DURACION = 7731;
+    private const DURACION = 1773;
 
     protected function setUp(): void
     {
@@ -187,7 +187,7 @@ class AuditoriaCursosTest extends TestCase
                 'categoria' => 'salud',
                 'modalidad' => 'presencial',
                 'estado' => 'archivado',
-                'duracion_horas' => 8842,
+                'duracion_horas' => 1884,
             ]))
             ->assertOk()
             ->assertJsonPath('message', 'Los datos del curso se actualizaron correctamente.');
@@ -206,7 +206,7 @@ class AuditoriaCursosTest extends TestCase
         );
         $this->assertSame(['precio' => '250.00', 'cupos_maximos' => 10, 'cupos_disponibles' => 10], $cambios['antes']);
         $this->assertSame(['precio' => '300.00', 'cupos_maximos' => 8, 'cupos_disponibles' => 8], $cambios['despues']);
-        $this->assertSinMarcadores($log, ['salud', 'presencial', 'archivado', '8842', 'tecnologia', 'virtual']);
+        $this->assertSinMarcadores($log, ['salud', 'presencial', 'archivado', '1884', 'tecnologia', 'virtual']);
         $this->assertDatabaseHas('cursos', ['id' => $curso->id, 'cupos_maximos' => 8, 'cupos_disponibles' => 8]);
     }
 

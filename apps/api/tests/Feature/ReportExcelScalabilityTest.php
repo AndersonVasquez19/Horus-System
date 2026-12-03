@@ -10,13 +10,13 @@ use App\Models\Estudiante;
 use App\Models\Matricula;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\FilesystemAdapter;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Settings;
 use RuntimeException;
+use Tests\Concerns\MigracionesPorPrueba;
 use Tests\Support\LlamaReportesDelPanel;
 use Tests\TestCase;
 
@@ -26,8 +26,8 @@ use Tests\TestCase;
  */
 class ReportExcelScalabilityTest extends TestCase
 {
-    use DatabaseMigrations;
     use LlamaReportesDelPanel;
+    use MigracionesPorPrueba;
 
     protected function setUp(): void
     {

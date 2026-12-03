@@ -60,7 +60,9 @@ class AsistenteEstadoConversacionalTest extends TestCase
         $this->assertCount(2, $this->enviados);
         $this->assertArrayNotHasKey('state', $this->enviados[0]);
         $this->assertSame([], $this->enviados[1]['history']);
-        $this->assertEquals($this->respuesta['state'], $this->enviados[1]['state']);
+        // PHP reenvía el estado normalizado: los campos cerrados que Horus AI omitió viajan con su valor por defecto
+        // (ronda 4, 01/12/2026: `enrollment` booleano y `office_day` de una lista fija de días; nunca texto libre).
+        $this->assertEquals($this->respuesta['state'] + ['enrollment' => false, 'office_day' => null], $this->enviados[1]['state']);
         // Con estado, Horus AI resuelve el seguimiento: el mensaje viaja tal cual, sin reescribirlo en PHP.
         $this->assertSame('¿cuánto dura?', $this->enviados[1]['message']);
     }

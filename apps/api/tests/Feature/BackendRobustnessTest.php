@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Requests\StoreCursoRequest;
 use App\Http\Requests\StoreMatriculaRequest;
 use App\Http\Requests\UpdateMatriculaRequest;
+use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
@@ -16,15 +18,19 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaCursosDelPanel;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
 class BackendRobustnessTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaCursosDelPanel;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
+
+    private Convocatoria $convocatoria;
 
     protected function setUp(): void
     {
@@ -55,12 +61,13 @@ class BackendRobustnessTest extends TestCase
             $change === 'deleted' ? $model->delete() : $model->update(['estado' => $change]);
         });
 
-        $this->panelMatriculas('POST', '', $data)
+        $this->panelMatriculas('POST', '', $this->alta($data))
             ->assertUnprocessable()->assertJsonValidationErrors($parent.'_id');
 
         $this->assertDatabaseCount('matriculas', 0);
         $this->assertDatabaseCount('matricula_notifications', 0);
         $this->assertSame(2, $course->fresh()->cupos_disponibles);
+        $this->assertSame(2, $this->convocatoria->fresh()->cupos_disponibles);
         Http::assertNothingSent();
     }
 
@@ -128,6 +135,9 @@ class BackendRobustnessTest extends TestCase
         yield 'price exponent' => ['precio', '1e100'];
         yield 'duration' => ['duracion_horas', '2147483648'];
         yield 'capacity' => ['cupos_maximos', '2147483648'];
+        // Topes de negocio vigentes: 2000 horas (StoreCursoRequest::DURACION_HORAS_MAXIMA) y 10 cupos (academico.cupos_maximos).
+        yield 'duration over business limit' => ['duracion_horas', '2001'];
+        yield 'capacity over business limit' => ['cupos_maximos', '11'];
     }
 
     #[DataProvider('oversizedCourseNumbers')]
@@ -150,7 +160,7 @@ class BackendRobustnessTest extends TestCase
     {
         [, $course] = $this->fixtures();
         $data = $course->only(['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'cupos_maximos', 'estado']);
-        $data = array_replace($data, ['codigo' => 'LIMIT', 'precio' => '99999999.99', 'duracion_horas' => 2147483647, 'cupos_maximos' => 10]);
+        $data = array_replace($data, ['codigo' => 'LIMIT', 'precio' => '99999999.99', 'duracion_horas' => StoreCursoRequest::DURACION_HORAS_MAXIMA, 'cupos_maximos' => 10]);
         $this->actingAs($this->adminUser())->panelCursos('POST', '', $data)->assertCreated();
         $created = Curso::where('codigo', 'LIMIT')->sole();
         $this->assertSame('99999999.99', $created->precio);
@@ -164,27 +174,30 @@ class BackendRobustnessTest extends TestCase
     {
         [, $course, $data] = $this->fixtures();
         $this->actingAs($this->adminUser());
-        $this->app->afterResolving(StoreMatriculaRequest::class, function (StoreMatriculaRequest $request) use ($course): void {
-            $this->enroll($request->validated(), $course);
+        $this->app->afterResolving(StoreMatriculaRequest::class, function (StoreMatriculaRequest $request): void {
+            $this->enrollInConvocatoria($request->validated());
         });
-        $this->panelMatriculas('POST', '', $data)->assertUnprocessable()->assertJsonValidationErrors('estudiante_id');
+        $this->panelMatriculas('POST', '', $this->alta($data))->assertUnprocessable()->assertJsonValidationErrors('estudiante_id');
         $this->assertDatabaseCount('matriculas', 1);
         $this->assertDatabaseCount('matricula_notifications', 1);
-        $this->assertSame(1, $course->fresh()->cupos_disponibles);
+        // Solo la matrícula concurrente ocupó cupo (de la convocatoria); el del curso no cambia.
+        $this->assertSame(1, $this->convocatoria->fresh()->cupos_disponibles);
+        $this->assertSame(2, $course->fresh()->cupos_disponibles);
     }
 
     public function test_last_seat_taken_after_validation_is_rejected(): void
     {
         [, $course, $data] = $this->fixtures();
-        $course->update(['cupos_maximos' => 1, 'cupos_disponibles' => 1]);
+        $this->convocatoria = $this->convocatoriaPara($course, 1);
         $other = Estudiante::create(['dni' => '70000002', 'nombres' => 'Otra', 'apellidos' => 'Persona', 'estado' => 'activo']);
         $this->actingAs($this->adminUser());
-        $this->app->afterResolving(StoreMatriculaRequest::class, function (StoreMatriculaRequest $request) use ($course, $other): void {
-            $this->enroll(array_replace($request->validated(), ['estudiante_id' => $other->id]), $course);
+        $this->app->afterResolving(StoreMatriculaRequest::class, function (StoreMatriculaRequest $request) use ($other): void {
+            $this->enrollInConvocatoria(array_replace($request->validated(), ['estudiante_id' => $other->id]));
         });
-        $this->panelMatriculas('POST', '', $data)->assertUnprocessable()->assertJsonValidationErrors('curso_id');
+        $this->panelMatriculas('POST', '', $this->alta($data))->assertUnprocessable()->assertJsonValidationErrors('convocatoria');
         $this->assertDatabaseCount('matriculas', 1);
-        $this->assertSame(0, $course->fresh()->cupos_disponibles);
+        $this->assertSame(0, $this->convocatoria->fresh()->cupos_disponibles);
+        $this->assertSame(2, $course->fresh()->cupos_disponibles);
     }
 
     public function test_creation_failure_rolls_back_enrollment_seat_and_notification(): void
@@ -195,7 +208,7 @@ class BackendRobustnessTest extends TestCase
             throw new RuntimeException('simulated persistence failure');
         });
         try {
-            $this->panelMatriculas('POST', '', $data);
+            $this->panelMatriculas('POST', '', $this->alta($data));
             $this->fail('Expected persistence failure');
         } catch (RuntimeException $exception) {
             $this->assertSame('simulated persistence failure', $exception->getMessage());
@@ -203,6 +216,7 @@ class BackendRobustnessTest extends TestCase
         $this->assertDatabaseCount('matriculas', 0);
         $this->assertDatabaseCount('matricula_notifications', 0);
         $this->assertSame(2, $course->fresh()->cupos_disponibles);
+        $this->assertSame(2, $this->convocatoria->fresh()->cupos_disponibles);
         Http::assertNothingSent();
     }
 
@@ -267,13 +281,32 @@ class BackendRobustnessTest extends TestCase
     {
         $student = Estudiante::create(['dni' => '70000001', 'nombres' => 'Ana', 'apellidos' => 'Prueba', 'estado' => 'activo']);
         $course = Curso::create([
-            'codigo' => 'ROBUST', 'nombre' => 'Curso ficticio', 'descripcion' => 'Prueba',
+            'codigo' => 'ROBUST', 'nombre' => 'Curso ficticio', 'descripcion' => 'Prueba de robustez',
             'categoria' => 'tecnologia', 'duracion_horas' => 20, 'precio' => 100,
             'modalidad' => 'virtual', 'horario' => 'Prueba', 'cupos_maximos' => 2,
             'cupos_disponibles' => 2, 'estado' => 'activo',
         ]);
 
+        $this->convocatoria = $this->convocatoriaPara($course, 2);
+
         return [$student, $course, ['estudiante_id' => $student->id, 'curso_id' => $course->id, 'fecha_matricula' => '2026-10-28', 'estado' => 'pendiente']];
+    }
+
+    /** Datos de alta (POST): la convocatoria es obligatoria desde el 03/12/2026; en las ediciones (PUT) está prohibida. */
+    private function alta(array $data): array
+    {
+        return $data + ['convocatoria' => $this->convocatoria->identificador];
+    }
+
+    /** Matrícula concurrente simulada con convocatoria: ocupa el cupo de ella, como el servicio. */
+    private function enrollInConvocatoria(array $data): Matricula
+    {
+        return DB::transaction(function () use ($data): Matricula {
+            unset($data['convocatoria']);
+            $this->convocatoria->decrement('cupos_disponibles');
+
+            return Matricula::create($data + ['convocatoria_id' => $this->convocatoria->id]);
+        });
     }
 
     private function enroll(array $data, Curso $course): Matricula

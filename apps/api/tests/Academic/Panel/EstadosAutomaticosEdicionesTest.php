@@ -79,6 +79,6 @@ test('el listado avisa y filtra las ediciones que requieren atención', function
 
     expect(array_column($datos, 'codigo'))->toEqualCanonicalizing([$vencida->codigo, $sinInscritos->codigo]);
     $porCodigo = array_column($datos, 'avisos', 'codigo');
-    expect($porCodigo[$vencida->codigo])->toBe(['El periodo terminó y la edición sigue sin cerrar.'])
+    expect($porCodigo[$vencida->codigo])->toBe(['El periodo terminó y la convocatoria sigue sin cerrar.'])
         ->and($porCodigo[$sinInscritos->codigo])->toBe(['Sin matriculados y empieza en 7 días o menos.']);
 });

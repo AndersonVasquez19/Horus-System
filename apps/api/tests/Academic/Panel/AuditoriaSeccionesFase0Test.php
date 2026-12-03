@@ -72,7 +72,7 @@ test('A3: un curso con muchas matrículas en ediciones se puede editar y su cupo
     Matricula::create(['estudiante_id' => estudianteFase0(99)->id, 'curso_id' => $curso->id, 'fecha_matricula' => '2026-11-10', 'estado' => 'pendiente']);
 
     $datos = [
-        'codigo' => 'A3-CUR', 'nombre' => 'Curso editado', 'descripcion' => 'Desc', 'categoria' => 'tecnologia',
+        'codigo' => 'A3-CUR', 'nombre' => 'Curso editado', 'descripcion' => 'Descripción del curso editado', 'categoria' => 'tecnologia',
         'duracion_horas' => 24, 'precio' => '300.00', 'modalidad' => 'virtual', 'horario' => 'Lun 19:00',
         'cupos_maximos' => 6, 'estado' => 'activo',
     ];

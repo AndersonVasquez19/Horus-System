@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
@@ -31,6 +32,7 @@ use Tests\TestCase;
  */
 class AuditoriaMatriculasTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
 
@@ -53,11 +55,14 @@ class AuditoriaMatriculasTest extends TestCase
     {
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(2);
+        $convocatoria = $this->convocatoriaPara($curso, 2);
         $antes = $this->cupos($curso);
         $notificaciones = MatriculaNotification::count();
 
         $this->actingAs($admin)
-            ->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente', ['observaciones' => self::PRIVADO]))
+            ->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente', [
+                'observaciones' => self::PRIVADO, 'convocatoria' => $convocatoria->identificador,
+            ]))
             ->assertCreated();
 
         $matricula = Matricula::sole();
@@ -70,13 +75,16 @@ class AuditoriaMatriculasTest extends TestCase
         $this->assertSame([
             'estudiante_id' => $estudiante->id,
             'curso_id' => $curso->id,
+            'convocatoria_id' => $convocatoria->id,
             'fecha_matricula' => '2026-10-28',
             'estado' => 'pendiente',
             'monto_pagado' => '0.00',
         ], $registro->changes['valores']);
         $this->assertContains('observaciones', $registro->changes['campos']);
         $this->assertNoHayDatosPrivados();
-        $this->assertEfecto($registro, $antes);
+        // «ocupa»: el cupo sale de la convocatoria (uno menos) y el del curso no cambia.
+        $this->assertSame($antes, $this->cupos($curso));
+        $this->assertSame(1, $convocatoria->fresh()->cupos_disponibles);
         $this->assertSame(1, MatriculaNotification::count() - $notificaciones);
         $this->assertSame(1, AuditLog::count());
     }
@@ -94,7 +102,7 @@ class AuditoriaMatriculasTest extends TestCase
         [$estudiante, $curso] = $this->escenario(2);
         $antes = $this->cupos($curso);
 
-        $this->actingAs($admin)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'anulada'))->assertCreated();
+        $this->actingAs($admin)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'anulada'))->assertCreated();
 
         $registro = $this->unicoEvento('matricula_creada');
         $this->assertSame('ninguno', $registro->changes['efecto_cupo']);
@@ -108,7 +116,7 @@ class AuditoriaMatriculasTest extends TestCase
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(2);
 
-        $respuesta = $this->actingAs($admin)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente'));
+        $respuesta = $this->actingAs($admin)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente'));
 
         $respuesta->assertCreated();
         $respuesta->assertJsonPath('message', 'La matrícula se registró correctamente.');
@@ -119,11 +127,13 @@ class AuditoriaMatriculasTest extends TestCase
     {
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(2);
+        $convocatoria = $this->convocatoriaPara($curso, 2);
 
         $respuesta = $this->actingAs($admin)
-            ->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente', [
+            ->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente', [
                 'estudiante_id' => (string) $estudiante->id,
                 'curso_id' => (string) $curso->id,
+                'convocatoria' => $convocatoria->identificador,
             ]));
 
         $respuesta->assertCreated();
@@ -132,7 +142,8 @@ class AuditoriaMatriculasTest extends TestCase
         $valores = $this->unicoEvento('matricula_creada')->changes['valores'];
         $this->assertSame($estudiante->id, $valores['estudiante_id']);
         $this->assertSame($curso->id, $valores['curso_id']);
-        $this->assertSame(1, $curso->fresh()->cupos_maximos - $curso->fresh()->cupos_disponibles);
+        $this->assertSame(1, $convocatoria->fresh()->cupos_maximos - $convocatoria->fresh()->cupos_disponibles);
+        $this->assertSame(2, $curso->fresh()->cupos_disponibles);
     }
 
     /** Ningún aviso externo sale antes del commit: la intención es solo una fila en la misma transacción. */
@@ -143,7 +154,7 @@ class AuditoriaMatriculasTest extends TestCase
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(2);
 
-        $this->actingAs($admin)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente'))->assertCreated();
+        $this->actingAs($admin)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente'))->assertCreated();
 
         Bus::assertNothingDispatched();
         Http::assertNothingSent();
@@ -160,8 +171,8 @@ class AuditoriaMatriculasTest extends TestCase
         [$estudiante, $curso] = $this->escenario(3);
         $otro = Estudiante::create(['dni' => '71000002', 'nombres' => 'Luis', 'apellidos' => 'Otro', 'estado' => 'activo']);
 
-        $this->actingAs($primero)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente'))->assertCreated();
-        $this->actingAs($segundo)->panelMatriculas('POST', '', $this->datos($otro, $curso, 'pendiente'))->assertCreated();
+        $this->actingAs($primero)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente'))->assertCreated();
+        $this->actingAs($segundo)->panelMatriculas('POST', '', $this->alta($otro, $curso, 'pendiente'))->assertCreated();
 
         $this->assertSame(
             [$primero->id, $segundo->id],
@@ -176,7 +187,7 @@ class AuditoriaMatriculasTest extends TestCase
         [$estudiante, $curso] = $this->escenario(2);
 
         $this->actingAs($admin)
-            ->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente', [
+            ->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente', [
                 'dni' => '99999999', 'password' => 'SECRETO-1', 'remember_token' => 'TOKEN-SECRETO', 'campo_interno' => 'X-INTERNO',
             ]))
             ->assertCreated();
@@ -193,12 +204,13 @@ class AuditoriaMatriculasTest extends TestCase
     {
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(2);
+        $convocatoria = $this->convocatoriaPara($curso, 2);
         $antes = $this->cupos($curso);
         $this->fallarAuditoria();
         $this->withoutExceptionHandling();
 
         try {
-            $this->actingAs($admin)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente'));
+            $this->actingAs($admin)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente'));
             $this->fail('Se esperaba el fallo simulado de auditoría.');
         } catch (RuntimeException $error) {
             $this->assertSame('Fallo de auditoría simulado', $error->getMessage());
@@ -206,6 +218,7 @@ class AuditoriaMatriculasTest extends TestCase
 
         $this->assertSame(0, Matricula::count());
         $this->assertSame($antes, $this->cupos($curso));
+        $this->assertSame(2, $convocatoria->fresh()->cupos_disponibles);
         $this->assertSame(0, MatriculaNotification::count());
         $this->assertSame(0, AuditLog::count());
     }
@@ -220,7 +233,7 @@ class AuditoriaMatriculasTest extends TestCase
         $secretaria->assignRole('secretaria');
         [$estudiante, $curso] = $this->escenario(2);
 
-        $this->actingAs($secretaria)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente'))->assertForbidden();
+        $this->actingAs($secretaria)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente'))->assertForbidden();
 
         $this->assertSame(0, Matricula::count());
         $this->assertSame(0, AuditLog::count());
@@ -232,19 +245,26 @@ class AuditoriaMatriculasTest extends TestCase
     {
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(1);
+        // El cupo de una matrícula nueva sale de su convocatoria: «sin cupo» es una convocatoria agotada.
+        $convocatoria = $this->convocatoriaPara($curso, $condicion === 'sin cupo' ? 0 : 1, maximo: 1);
         match ($condicion) {
             'estudiante inactivo' => $estudiante->update(['estado' => 'inactivo']),
             'curso archivado' => $curso->update(['estado' => 'archivado']),
-            'sin cupo' => $curso->update(['cupos_disponibles' => 0]),
+            'sin cupo' => null,
             'duplicado' => $this->matriculaVigente($estudiante, $curso),
             default => null,
         };
         $antes = $this->cupos($curso);
         $matriculas = Matricula::count();
 
-        $this->actingAs($admin)->panelMatriculas('POST', '', $this->datos($estudiante, $curso, 'pendiente'))->assertUnprocessable();
+        $cuposConvocatoria = $convocatoria->fresh()->cupos_disponibles;
+
+        $this->actingAs($admin)->panelMatriculas('POST', '', $this->alta($estudiante, $curso, 'pendiente', [
+            'convocatoria' => $convocatoria->identificador,
+        ]))->assertUnprocessable();
 
         $this->assertSame($antes, $this->cupos($curso));
+        $this->assertSame($cuposConvocatoria, $convocatoria->fresh()->cupos_disponibles);
         $this->assertSame($matriculas, Matricula::count());
         $this->assertSame(0, AuditLog::count());
     }
@@ -502,8 +522,8 @@ class AuditoriaMatriculasTest extends TestCase
         $this->assertSame(0, AuditLog::count());
     }
 
-    /** D10-a: una fecha con hora de la misma fecha no es un cambio real. */
-    public function test_update_con_fecha_con_hora_de_la_misma_fecha_no_audita(): void
+    /** D10-a: una fecha con hora se rechaza (desde el 03/12/2026 la fecha es estrictamente Y-m-d) sin cambiar ni auditar nada. */
+    public function test_update_con_fecha_con_hora_se_rechaza_y_no_audita(): void
     {
         $admin = $this->adminUser();
         [$estudiante, $curso] = $this->escenario(2);
@@ -511,7 +531,7 @@ class AuditoriaMatriculasTest extends TestCase
 
         $this->actingAs($admin)->panelMatriculas('PUT', (string) $matricula->id, $this->datos($estudiante, $curso, 'pendiente', [
             'fecha_matricula' => '2026-10-28 10:30:00',
-        ]))->assertOk();
+        ]))->assertUnprocessable()->assertJsonValidationErrors('fecha_matricula');
 
         $this->assertSame('2026-10-28', $matricula->fresh()->fecha_matricula->toDateString());
         $this->assertSame(0, AuditLog::count());
@@ -1084,6 +1104,12 @@ class AuditoriaMatriculasTest extends TestCase
      * @param  array<string, mixed>  $extra
      * @return array<string, mixed>
      */
+    /** Datos de alta (POST): como datos() y con una convocatoria abierta del curso, obligatoria desde el 03/12/2026. */
+    private function alta(Estudiante $estudiante, Curso $curso, string $estado, array $extra = []): array
+    {
+        return $this->datos($estudiante, $curso, $estado, $extra + ['convocatoria' => $this->convocatoriaAbiertaDe($curso)]);
+    }
+
     private function datos(Estudiante $estudiante, Curso $curso, string $estado, array $extra = []): array
     {
         return $extra + [

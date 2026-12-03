@@ -69,7 +69,7 @@ test('reportes soporta el de pagos (cobranza), permisos de origen y pdf completo
     try {
         $hoja = IOFactory::load($rutaXlsx)->getActiveSheet();
         expect($hoja->getHighestDataRow())->toBe(8)
-            ->and($hoja->rangeToArray('A6:I6')[0])->toBe(['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Total', 'Cobrado', 'Saldo', 'Estado'])
+            ->and($hoja->rangeToArray('A6:I6')[0])->toBe(['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Convocatoria', 'Total', 'Cobrado', 'Saldo', 'Estado'])
             ->and($hoja->getCell('A7')->getValue())->toBe($m->id)
             ->and($hoja->getCell('B7')->getValue())->toBe('73000001')
             ->and($hoja->getCell('E7')->getValue())->toBe('CNV-REP-01')

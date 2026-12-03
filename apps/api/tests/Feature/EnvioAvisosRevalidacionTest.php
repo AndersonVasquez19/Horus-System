@@ -6,8 +6,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\EnvioAvisosExternosService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\MigracionesPorPrueba;
 use Tests\TestCase;
 
 /**
@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class EnvioAvisosRevalidacionTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigracionesPorPrueba;
 
     public function test_aviso_whatsapp_encolado_se_revalida_al_enviar(): void
     {

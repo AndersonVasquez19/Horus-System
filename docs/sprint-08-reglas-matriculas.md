@@ -2,6 +2,14 @@
 
 28 de octubre de 2026. Alcance exclusivo: escrituras administrativas de matrícula, pruebas SQLite en memoria y documentación. Sin commits, push, despliegue, cambios de infraestructura, credenciales, `.env.example`, stashes, Resend ni los módulos Docentes, Sesiones y Certificados. PostgreSQL S7 continúa suspendido.
 
+## Actualización del 03/12/2026
+
+Convocatoria obligatoria en las altas (commit `6fc15a55`): `StoreMatriculaRequest` exige `convocatoria` y el cupo de una matrícula
+nueva sale de su convocatoria, no del curso. La matriz de elegibilidad y el protocolo de bloqueo no cambian; las matrículas
+históricas sin convocatoria conservan el cupo del curso al anular, reactivar o restaurar. Las pruebas se adaptaron sin relajar
+ninguna regla (`MatriculaOperationsTest`, `AuditoriaMatriculasTest`, `BackendRobustnessTest`, `AdminMatriculaTest`); el invariante
+de cupo del curso cuenta ahora solo las matrículas vigentes sin convocatoria.
+
 ## Actualización del 30/11/2026
 
 Reglas añadidas en la auditoría de las secciones académicas ([detalle](auditoria-secciones-academicas-2026-11.md)); no cambian la

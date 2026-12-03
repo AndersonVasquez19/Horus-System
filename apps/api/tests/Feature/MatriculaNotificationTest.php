@@ -11,7 +11,6 @@ use App\Models\MatriculaNotification;
 use App\Models\User;
 use App\Services\MatriculaNotificationService;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Bus;
@@ -21,13 +20,16 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
+use Tests\Concerns\MigracionesPorPrueba;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
 class MatriculaNotificationTest extends TestCase
 {
-    use DatabaseMigrations;
+    use CreaConvocatorias;
     use LlamaMatriculasDelPanel;
+    use MigracionesPorPrueba;
 
     protected function setUp(): void
     {
@@ -85,8 +87,10 @@ class MatriculaNotificationTest extends TestCase
         MatriculaNotification::query()->delete();
         $data = ['estudiante_id' => $seed->estudiante_id, 'curso_id' => $seed->curso_id,
             'estado' => 'pendiente', 'fecha_matricula' => \App\Support\HoraLocal::hoy(), 'monto_pagado' => null];
-        $this->actingAs($this->adminUser())->panelMatriculas('POST', '', $data);
-        $this->panelMatriculas('POST', '', $data)->assertUnprocessable()->assertJsonValidationErrors('estudiante_id');
+        // Alta con convocatoria (obligatoria desde el 03/12/2026); la edición no la admite, por eso $data no la lleva.
+        $alta = $data + ['convocatoria' => $this->convocatoriaAbiertaDe(Curso::query()->findOrFail($seed->curso_id))];
+        $this->actingAs($this->adminUser())->panelMatriculas('POST', '', $alta)->assertCreated();
+        $this->panelMatriculas('POST', '', $alta)->assertUnprocessable()->assertJsonValidationErrors('estudiante_id');
         $matricula = Matricula::sole();
         $this->panelMatriculas('PUT', (string) $matricula->id, [...$data, 'estado' => 'pagada']);
         $this->assertDatabaseCount('matricula_notifications', 1);

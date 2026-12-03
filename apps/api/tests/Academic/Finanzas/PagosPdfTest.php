@@ -6,6 +6,8 @@ use App\Models\ComprobantePago;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
+require_once __DIR__.'/ayudantes-pagos.php';
+
 /*
  * Comprobantes en PDF. Un PDF no se puede volver a codificar como una imagen: se acepta tal cual o se rechaza, con una revisión de
  * MEJOR ESFUERZO (acciones, scripts, archivos incrustados, cifrado y objetos comprimidos que no se pueden leer), y se sirve SOLO como

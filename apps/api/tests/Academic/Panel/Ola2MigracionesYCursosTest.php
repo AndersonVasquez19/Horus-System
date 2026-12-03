@@ -89,13 +89,13 @@ test('enlace_grupo_whatsapp se valida, se expone en el panel y nunca entra en la
     $enlace = 'https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv';
 
     $this->panelComo($admin, 'POST', 'academico/cursos', [
-        'codigo' => 'CUR-WA-BAD', 'nombre' => 'Curso WA', 'descripcion' => 'Desc', 'categoria' => 'tecnologia',
+        'codigo' => 'CUR-WA-BAD', 'nombre' => 'Curso WA', 'descripcion' => 'Descripción del curso WA', 'categoria' => 'tecnologia',
         'duracion_horas' => 12, 'precio' => '150.00', 'modalidad' => 'virtual', 'horario' => 'Mar 19:00',
         'cupos_maximos' => 8, 'estado' => 'activo', 'enlace_grupo_whatsapp' => 'https://zoom.us/j/12345',
     ])->assertUnprocessable()->assertJsonValidationErrors(['enlace_grupo_whatsapp']);
 
     $creado = $this->panelComo($admin, 'POST', 'academico/cursos', [
-        'codigo' => 'CUR-WA-OK', 'nombre' => 'Curso WA', 'descripcion' => 'Desc', 'categoria' => 'tecnologia',
+        'codigo' => 'CUR-WA-OK', 'nombre' => 'Curso WA', 'descripcion' => 'Descripción del curso WA', 'categoria' => 'tecnologia',
         'duracion_horas' => 12, 'precio' => '150.00', 'modalidad' => 'virtual', 'horario' => 'Mar 19:00',
         'cupos_maximos' => 8, 'estado' => 'activo', 'enlace_grupo_whatsapp' => $enlace,
     ])->assertCreated();

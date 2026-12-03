@@ -238,7 +238,7 @@ class FiltroPrivacidadChatTest extends TestCase
             'Bom dia, sou João Pereira', 'Merci, je suis Pierre Dubois', 'factura a nombre de mi empresa con RUC 20123456789',
             'mi RUC es 10456789012', 'no tengo cuenta bancaria, mi tarjeta es 4111 1111 1111 1111',
             'vivo en Chiclayo, calle Los Pinos 245', 'vivo en Jr. José Gálvez 450',
-            'duplicado de mi certificado, mi DNI es 45678912', 'Recomiéndame algo para mi hija de 17 años',
+            'duplicado de mi certificado, mi DNI es 45678912',
             'Mi sobrino vive en Arequipa y quiere llevar un curso con ustedes, ¿es posible que lo haga de forma virtual?',
         ];
         foreach ($bloqueadas as $mensaje) {

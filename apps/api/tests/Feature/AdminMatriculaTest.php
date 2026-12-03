@@ -7,48 +7,69 @@ use App\Models\Estudiante;
 use App\Models\Matricula;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\CreaConvocatorias;
 use Tests\Support\LlamaMatriculasDelPanel;
 use Tests\TestCase;
 
 class AdminMatriculaTest extends TestCase
 {
+    use CreaConvocatorias;
     use LlamaMatriculasDelPanel;
     use RefreshDatabase;
 
-    public function test_store_decrements_course_seats_and_rejects_active_duplicates(): void
+    public function test_store_decrements_convocatoria_seats_and_rejects_active_duplicates(): void
     {
         $curso = $this->makeCourse(['cupos_maximos' => 2, 'cupos_disponibles' => 2]);
+        $convocatoria = $this->convocatoriaPara($curso, 2);
         $estudiante = $this->makeStudent('70123456');
+        $datos = $this->matriculaData($estudiante, $curso, ['convocatoria' => $convocatoria->identificador]);
 
         $this->actingAs($this->adminUser())
-            ->panelMatriculas('POST', '', $this->matriculaData($estudiante, $curso))
+            ->panelMatriculas('POST', '', $datos)
             ->assertCreated()
             ->assertJsonStructure(['message']);
 
-        $this->assertDatabaseHas('cursos', [
-            'id' => $curso->id,
-            'cupos_disponibles' => 1,
-        ]);
+        // El cupo sale de la convocatoria; el del curso no cambia.
+        $this->assertSame(1, $convocatoria->fresh()->cupos_disponibles);
+        $this->assertSame(2, $curso->fresh()->cupos_disponibles);
 
-        $this->panelMatriculas('POST', '', $this->matriculaData($estudiante, $curso))
+        $this->panelMatriculas('POST', '', $datos)
             ->assertUnprocessable()->assertJsonValidationErrors([
                 'estudiante_id' => 'El estudiante ya está matriculado en este curso.',
             ]);
 
-        $this->assertSame(1, $curso->fresh()->cupos_disponibles);
+        $this->assertSame(1, $convocatoria->fresh()->cupos_disponibles);
         $this->assertSame(1, Matricula::count());
     }
 
-    public function test_store_rejects_courses_without_available_seats(): void
+    public function test_store_requires_a_convocatoria(): void
     {
-        $curso = $this->makeCourse(['cupos_maximos' => 1, 'cupos_disponibles' => 0]);
+        $curso = $this->makeCourse();
         $estudiante = $this->makeStudent('70123456');
 
         $this->actingAs($this->adminUser())
             ->panelMatriculas('POST', '', $this->matriculaData($estudiante, $curso))
             ->assertUnprocessable()->assertJsonValidationErrors([
-                'curso_id' => 'El curso no tiene cupos disponibles.',
+                'convocatoria' => 'Debes seleccionar una convocatoria abierta con cupos disponibles.',
             ]);
+
+        $this->assertSame(5, $curso->fresh()->cupos_disponibles);
+        $this->assertSame(0, Matricula::count());
+    }
+
+    public function test_store_rejects_convocatorias_without_available_seats(): void
+    {
+        $curso = $this->makeCourse(['cupos_maximos' => 1, 'cupos_disponibles' => 1]);
+        $convocatoria = $this->convocatoriaPara($curso, 0, maximo: 1);
+        $estudiante = $this->makeStudent('70123456');
+
+        $this->actingAs($this->adminUser())
+            ->panelMatriculas('POST', '', $this->matriculaData($estudiante, $curso, ['convocatoria' => $convocatoria->identificador]))
+            ->assertUnprocessable()->assertJsonValidationErrors([
+                'convocatoria' => 'La convocatoria no tiene cupos disponibles.',
+            ]);
+
+        $this->assertSame(0, $convocatoria->fresh()->cupos_disponibles);
 
         $this->assertSame(0, Matricula::count());
     }

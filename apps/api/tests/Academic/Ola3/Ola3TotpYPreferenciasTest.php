@@ -125,7 +125,8 @@ test('preferencias de notificación validan consentimiento WhatsApp y persisten 
 
     $this->panelComo($coord->fresh(), 'GET', 'compartido/perfil')
         ->assertOk()
-        ->assertJsonPath('data.telefono', '+51 987 654 321')
+        // El teléfono se guarda normalizado (TelefonoPeru::normalizar): 9 dígitos, sin prefijo ni espacios.
+        ->assertJsonPath('data.telefono', '987654321')
         ->assertJsonPath('data.preferencias_notificacion.email', true)
         ->assertJsonPath('data.preferencias_notificacion.recordatorio_sesiones', false);
 });

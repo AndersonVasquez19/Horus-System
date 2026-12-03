@@ -10,6 +10,9 @@ use App\Models\MetodoPago;
 use App\Models\ObligacionPago;
 use App\Models\TransaccionPago;
 use Illuminate\Support\Str;
+use Tests\Support\CreaConvocatorias;
+
+uses(CreaConvocatorias::class);
 
 test('rechaza monto_pagado o estado pagada manuales al crear y editar matrícula', function (): void {
     $admin = $this->usuarioConRol('admin');
@@ -21,14 +24,15 @@ test('rechaza monto_pagado o estado pagada manuales al crear y editar matrícula
     $estudiante = Estudiante::create([
         'dni' => '72000001', 'nombres' => 'Carla', 'apellidos' => 'Vega', 'estado' => 'activo',
     ]);
+    $convocatoria = $this->convocatoriaPara($curso, 5)->identificador;
 
     $this->panelComo($admin, 'POST', 'academico/matriculas', [
-        'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id,
+        'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'convocatoria' => $convocatoria,
         'fecha_matricula' => '2026-11-19', 'estado' => 'pagada', 'monto_pagado' => '180.00',
     ])->assertUnprocessable()->assertJsonValidationErrors(['estado', 'monto_pagado']);
 
     $id = (int) $this->panelComo($admin, 'POST', 'academico/matriculas', [
-        'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id,
+        'estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'convocatoria' => $convocatoria,
         'fecha_matricula' => '2026-11-19', 'estado' => 'pendiente',
     ])->assertCreated()->json('data.id');
 

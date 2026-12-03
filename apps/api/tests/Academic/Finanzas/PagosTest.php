@@ -3,10 +3,6 @@
 declare(strict_types=1);
 
 use App\Models\AuditLog;
-use App\Models\Convocatoria;
-use App\Models\Curso;
-use App\Models\Estudiante;
-use App\Models\Matricula;
 use App\Models\ObligacionPago;
 use App\Models\TransaccionPago;
 use App\Models\User;
@@ -30,62 +26,7 @@ beforeEach(function (): void {
     config(['panel.aprobacion_reverso_umbral' => 0]);
 });
 
-function pagoMatricula(string $dni = '60000001'): Matricula
-{
-    static $n = 0;
-    $n++;
-    $curso = Curso::create(['codigo' => 'PAG-'.$n, 'nombre' => 'Curso '.$n, 'descripcion' => 'x', 'categoria' => 'tecnologia', 'duracion_horas' => 10,
-        'precio' => 100, 'modalidad' => 'virtual', 'horario' => 'Lun', 'cupos_maximos' => 50, 'cupos_disponibles' => 50, 'estado' => 'activo']);
-    $c = new Convocatoria(['nombre' => null, 'modalidad' => 'virtual', 'fecha_inicio' => now()->subDay()->toDateString(), 'fecha_fin' => now()->addDays(30)->toDateString(), 'cupos_maximos' => 40]);
-    $c->identificador = (string) Str::uuid();
-    $c->codigo = 'CNV-2026-6'.str_pad((string) $n, 3, '0', STR_PAD_LEFT);
-    $c->curso_id = $curso->id;
-    $c->estado = 'en_curso';
-    $c->cupos_disponibles = 40;
-    $c->revision = 1;
-    $c->save();
-    $e = Estudiante::create(['dni' => $dni, 'nombres' => 'Ana', 'apellidos' => 'Quispe', 'estado' => 'activo']);
-
-    return Matricula::create(['estudiante_id' => $e->id, 'curso_id' => $curso->id, 'convocatoria_id' => $c->id, 'fecha_matricula' => now()->toDateString(), 'estado' => 'pendiente', 'monto_pagado' => 0]);
-}
-
-function pagoObligacion(object $t, $usuario, Matricula $m, string $plan = 'completo', string $total = '300.00', array $cuotas = []): string
-{
-    $r = (fn () => $this->panelComo($usuario, 'POST', "academico/matriculas/{$m->id}/obligacion", ['concepto' => 'Matrícula y mensualidades', 'plan' => $plan, 'monto_total' => $total, ...($cuotas ? ['cuotas' => $cuotas] : [])]))->call($t);
-    $r->assertCreated();
-
-    return $r->json('data.identificador');
-}
-
-function pagoRegistrar(object $t, $usuario, string $obligacion, string $monto, string $clave, array $extra = [])
-{
-    $metodoDefecto = ($extra['confirmar'] ?? false) === true ? 'efectivo' : 'yape';
-
-    return (fn () => $this->panelComo($usuario, 'POST', "academico/pagos/obligaciones/{$obligacion}/pagos", ['metodo' => $metodoDefecto, 'monto' => $monto, 'fecha_pago' => now('America/Lima')->toDateString(), 'referencia' => 'OP-12345', ...$extra], ['Idempotency-Key' => $clave]))->call($t);
-}
-
-/** Adjunta una captura de comprobante (multipart, como lo hace el BFF) y devuelve la respuesta. */
-function pagoComprobante(object $t, $usuario, string $tx, ?UploadedFile $archivo = null)
-{
-    return (fn () => $this->actingAs($usuario)->post('/api/panel/v1/academico/pagos/transacciones/'.$tx.'/comprobante',
-        ['imagen' => $archivo ?? UploadedFile::fake()->image('captura.png', 300, 400)],
-        ['X-Horus-Web-Token' => self::TOKEN_BFF, 'Accept' => 'application/json']))->call($t);
-}
-
-/**
- * Persona con permisos de pagos concedidos A MANO (los roles coordinador y secretaria ya no los traen: solo admin). Modela una
- * delegación explícita del administrador.
- *
- * @param  list<string>  $permisos
- */
-function pagoOperador(object $t, string $email, array $permisos): User
-{
-    (fn () => $this->seed(RolesAndPermissionsSeeder::class))->call($t);
-    $u = User::factory()->create(['email' => $email]);
-    $u->givePermissionTo(['panel.academico.acceder', ...$permisos]);
-
-    return $u;
-}
+require_once __DIR__.'/ayudantes-pagos.php';
 
 it('solo admin lleva todos los permisos de pagos: secretaría y coordinación solo ven y registran', function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -459,12 +400,6 @@ it('exporta obligaciones respetando los filtros y expone cabeceras de límite', 
         }
     }
 });
-
-/** Registra un pago directamente sobre la matrícula (sin obligación previa). */
-function pagoDeMatricula(object $t, $usuario, int $matricula, string $monto, string $clave, array $extra = [])
-{
-    return (fn () => $this->panelComo($usuario, 'POST', "academico/matriculas/{$matricula}/pagos", ['metodo' => 'yape', 'monto' => $monto, 'fecha_pago' => now('America/Lima')->toDateString(), 'referencia' => 'OP-77001', ...$extra], ['Idempotency-Key' => $clave]))->call($t);
-}
 
 it('crea la obligación sola al registrar el primer pago de una matrícula, con el precio del curso', function (): void {
     $m = pagoMatricula();

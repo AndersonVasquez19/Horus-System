@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Services\EnvioAvisosExternosService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Http;
+use Tests\Concerns\MigracionesPorPrueba;
 use Tests\TestCase;
 
 /**
@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class EnvioAvisosExternosTest extends TestCase
 {
-    use DatabaseMigrations;
+    use MigracionesPorPrueba;
 
     protected function setUp(): void
     {
