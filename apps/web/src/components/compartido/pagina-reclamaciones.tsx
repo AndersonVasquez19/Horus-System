@@ -1,20 +1,19 @@
 import Link from 'next/link';
-import { Eye, Printer } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { Suspense } from 'react';
-import { BotonCopiarDato, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/shared/ui/estados';
-import { CampoBusqueda, FiltrosListado, SelectorFiltro, SelectorPorPagina, claseControl, parametro } from '@/components/shared/ui/filtros-listado';
-import { Insignia, type ColorInsignia } from '@/components/shared/ui/insignia';
+import { CampoBusqueda, CampoFecha, FiltrosListado, SelectorFiltro, SelectorPorPagina, parametro } from '@/components/shared/ui/filtros-listado';
+import { type ColorInsignia } from '@/components/shared/ui/insignia';
 import { Paginacion, type MetaListado } from '@/components/shared/ui/paginacion';
-import { EsqueletoListado, Tabla } from '@/components/shared/ui/tabla';
+import { EsqueletoListado } from '@/components/shared/ui/tabla';
 import type { TonoUi } from '@/components/shared/ui/boton';
 import type { ReclamacionFila } from '@/features/notificaciones/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
-import { fecha, hoyLima } from '@/lib/panel/formato';
-import { AsignacionLoteReclamaciones } from './lote-reclamaciones';
+import { hoyLima } from '@/lib/panel/formato';
 import { MensajesContacto } from './pagina-mensajes-contacto';
+import { TablaReclamaciones } from './tabla-reclamaciones';
 import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 
 type Parametros = Record<string, string | string[] | undefined>;
@@ -33,23 +32,20 @@ interface MetaBandeja extends MetaListado {
   metricas: { total: number; quejas: number; reclamos: number; abiertos: number };
   plazos?: { vencidas: number; vencen_hoy: number; por_vencer: number };
   responsables?: { id: number; name: string }[];
+  codigo_libro?: string;
 }
 
-function diasCalendario(desdeIso: string, hastaIso: string): number {
-  const [a1, m1, d1] = desdeIso.split('-').map(Number);
-  const [a2, m2, d2] = hastaIso.split('-').map(Number);
-  if (!a1 || !m1 || !d1 || !a2 || !m2 || !d2) return 0;
-  return Math.round((Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000);
-}
-
-function semaforoPlazo(fila: ReclamacionFila, hoy: string): { texto: string; color: ColorInsignia } | null {
-  if (fila.estado !== 'abierto') return null;
-  if (fila.plazo_suspendido) return { texto: 'Plazo suspendido', color: 'ambar' };
-  const dias = diasCalendario(hoy, fila.fecha_limite);
-  if (dias < 0) return { texto: `Vencida hace ${Math.abs(dias)} d`, color: 'rojo' };
-  if (dias === 0) return { texto: 'Vence hoy', color: 'rojo' };
-  if (dias <= 3) return { texto: `Vence en ${dias} d`, color: 'ambar' };
-  return { texto: `${dias} d restantes`, color: 'verde' };
+function urlCombinada(ruta: string, actuales: Record<string, string>, cambios: Record<string, string | null>): string {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(actuales)) {
+    if (k !== 'page' && v !== '') params.set(k, v);
+  }
+  for (const [k, v] of Object.entries(cambios)) {
+    if (v === null || v === '') params.delete(k);
+    else params.set(k, v);
+  }
+  const q = params.toString();
+  return q ? `${ruta}?${q}` : ruta;
 }
 
 /** Bandeja del Libro de Reclamaciones. La monta cada panel bajo `/admin/<panel>/reclamaciones`. */
@@ -72,8 +68,14 @@ export function PaginaReclamaciones({ tono, searchParams }: { tono: TonoUi; sear
     <>
       <EncabezadoPagina
         titulo="Libro de reclamaciones"
-        descripcion="Quejas y reclamos recibidos, con su plazo legal de respuesta, y los mensajes enviados desde «Contáctanos». Contienen datos personales: úsalos solo para atender el caso."
+        descripcion="Bandeja de atención de quejas y reclamos (D.S. N.º 011-2011-PCM) y mensajes de «Contáctanos»."
         migas={[{ etiqueta: 'Inicio', href: `/admin/${tono}` }, { etiqueta: 'Reclamaciones' }]}
+        acciones={
+          <span className="inline-flex items-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-3 py-2 text-xs font-medium text-panel-text shadow-sm">
+            <BookOpen className="h-4 w-4 text-academico-700" aria-hidden="true" />
+            <span>Libro Virtual · <strong className="font-mono">LRV-HORUS-2026-001</strong></span>
+          </span>
+        }
       />
       <Suspense fallback={<EsqueletoListado etiqueta="Cargando las reclamaciones" />}>
         <Bandeja tono={tono} searchParams={searchParams} />
@@ -90,12 +92,11 @@ async function Bandeja({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
   const ruta = `/admin/${tono}/reclamaciones`;
   const parametros = await searchParams;
   const vista = parametro(parametros, 'vista') === 'mensajes' ? 'mensajes' : 'reclamaciones';
-  // Cuántos mensajes de contacto esperan respuesta (para la pestaña); si falla, la pestaña sale sin número.
   const nuevos = await consultarPanel<{ meta: { nuevos?: number } }>('compartido/reclamaciones-mensajes?estado=nuevo&per_page=1', `${ruta}?vista=mensajes`);
   const pendientes = nuevos.estado === 'ok' ? (nuevos.datos.meta.nuevos ?? 0) : 0;
   const pestanas = (
     <nav aria-label="Vistas" className="inline-flex flex-wrap gap-1 rounded-xl border border-panel-border bg-panel-surface p-1 shadow-sm">
-      {([['reclamaciones', 'Reclamaciones', ruta], ['mensajes', pendientes > 0 ? `Mensajes de contacto (${pendientes} nuevos)` : 'Mensajes de contacto', `${ruta}?vista=mensajes`]] as const).map(([clave, texto, href]) => (
+      {([['reclamaciones', 'Libro de reclamaciones', ruta], ['mensajes', pendientes > 0 ? `Mensajes de contacto (${pendientes} nuevos)` : 'Mensajes de contacto', `${ruta}?vista=mensajes`]] as const).map(([clave, texto, href]) => (
         <Link
           key={clave}
           href={href}
@@ -128,9 +129,7 @@ async function Bandeja({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
   const actuales = Object.fromEntries(
     PARAMETROS.filter((nombre) => nombre !== 'page' && parametro(parametros, nombre) !== '').map((nombre) => [nombre, parametro(parametros, nombre)]),
   );
-  const actualesOrden = Object.fromEntries(
-    Object.entries(actuales).filter(([clave]) => clave !== 'sort'),
-  );
+  const actualesOrden = Object.fromEntries(Object.entries(actuales).filter(([clave]) => clave !== 'sort'));
   const hayFiltros = Object.keys(meta.filtros).length > 0;
   const opcionesResponsable: Record<string, string> = {
     mio: 'Mis casos',
@@ -138,43 +137,63 @@ async function Bandeja({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
     ...Object.fromEntries((meta.responsables ?? []).map((r) => [String(r.id), r.name])),
   };
   const hoy = hoyLima();
-  const plazos = meta.plazos;
-  const hayAlertasPlazo = plazos && (plazos.vencidas > 0 || plazos.vencen_hoy > 0 || plazos.por_vencer > 0);
+  const plazos = meta.plazos ?? { vencidas: 0, vencen_hoy: 0, por_vencer: 0 };
+  const urgentes = plazos.vencidas + plazos.vencen_hoy;
 
   return (
     <div className="space-y-4">
-      {pestanas}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {([['Total', meta.metricas.total], ['Abiertas', meta.metricas.abiertos], ['Reclamos', meta.metricas.reclamos], ['Quejas', meta.metricas.quejas]] as const).map(([titulo, valor]) => (
-          <div key={titulo} className="rounded-xl border border-panel-border bg-panel-surface p-4 shadow-sm">
-            <dt className="text-xs text-panel-muted">{titulo}</dt>
-            <dd className="font-heading text-2xl font-semibold text-panel-text">{valor}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {pestanas}
+        <BotonExportarListado
+          ruta="compartido/reclamaciones/exportar"
+          rutaPdf="compartido/reclamaciones/pdf"
+          filtros={consulta(parametros, ['busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'])}
+          permiso="reclamaciones.ver"
+        />
+      </div>
 
-      {hayAlertasPlazo ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm" role="region" aria-label="Alertas de plazos">
-          <span className="font-medium text-amber-950">Plazos por atender:</span>
-          {plazos.vencidas > 0 ? (
-            <Link href={`${ruta}?plazo=vencidas`} className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-900 hover:bg-red-200">
-              Vencidas ({plazos.vencidas})
-            </Link>
-          ) : null}
-          {plazos.vencen_hoy > 0 ? (
-            <Link href={`${ruta}?plazo=vencen_hoy`} className="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-900 hover:bg-red-200">
-              Vencen hoy ({plazos.vencen_hoy})
-            </Link>
-          ) : null}
-          {plazos.por_vencer > 0 ? (
-            <Link href={`${ruta}?plazo=por_vencer`} className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-200">
-              Por vencer ({plazos.por_vencer})
-            </Link>
-          ) : null}
-        </div>
-      ) : null}
+      {/* KPIs combinables como filtros directos */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Link
+          href={urlCombinada(ruta, actuales, { estado: parametro(parametros, 'estado') === 'abierto' ? null : 'abierto' })}
+          className={`rounded-xl border p-4 shadow-sm transition ${parametro(parametros, 'estado') === 'abierto' ? 'border-academico-700 bg-academico-50/50' : 'border-panel-border bg-panel-surface hover:bg-panel-bg'}`}
+        >
+          <p className="text-xs text-panel-muted">Abiertas</p>
+          <p className="font-heading text-2xl font-semibold text-panel-text">{meta.metricas.abiertos}</p>
+          <p className="mt-0.5 text-[11px] text-panel-muted">De {meta.metricas.total} totales ({meta.metricas.reclamos} reclamos · {meta.metricas.quejas} quejas)</p>
+        </Link>
 
-      <FiltrosListado tono={tono} ruta={ruta} hayFiltros={hayFiltros}>
+        <Link
+          href={urlCombinada(ruta, actuales, { plazo: parametro(parametros, 'plazo') === 'vencidas' ? null : 'vencidas' })}
+          className={`rounded-xl border p-4 shadow-sm transition ${parametro(parametros, 'plazo') === 'vencidas' ? 'border-red-500 bg-red-50/70' : 'border-panel-border bg-panel-surface hover:bg-panel-bg'}`}
+        >
+          <p className="text-xs text-panel-muted">Vencidas / Vencen hoy</p>
+          <p className={`font-heading text-2xl font-semibold ${urgentes > 0 ? 'text-estado-error' : 'text-panel-text'}`}>{urgentes}</p>
+          <p className="mt-0.5 text-[11px] text-panel-muted">{plazos.vencidas} vencidas · {plazos.vencen_hoy} hoy</p>
+        </Link>
+
+        <Link
+          href={urlCombinada(ruta, actuales, { plazo: parametro(parametros, 'plazo') === 'por_vencer' ? null : 'por_vencer' })}
+          className={`rounded-xl border p-4 shadow-sm transition ${parametro(parametros, 'plazo') === 'por_vencer' ? 'border-amber-500 bg-amber-50/70' : 'border-panel-border bg-panel-surface hover:bg-panel-bg'}`}
+        >
+          <p className="text-xs text-panel-muted">Por vencer (≤ 3 días)</p>
+          <p className={`font-heading text-2xl font-semibold ${plazos.por_vencer > 0 ? 'text-amber-700' : 'text-panel-text'}`}>{plazos.por_vencer}</p>
+          <p className="mt-0.5 text-[11px] text-panel-muted">Atención prioritaria</p>
+        </Link>
+
+        <Link
+          href={urlCombinada(ruta, actuales, { responsable: parametro(parametros, 'responsable') === 'sin_asignar' ? null : 'sin_asignar' })}
+          className={`rounded-xl border p-4 shadow-sm transition ${parametro(parametros, 'responsable') === 'sin_asignar' ? 'border-academico-700 bg-academico-50/50' : 'border-panel-border bg-panel-surface hover:bg-panel-bg'}`}
+        >
+          <p className="text-xs text-panel-muted">Filtro rápido</p>
+          <p className="font-heading text-lg font-semibold text-academico-700">
+            {parametro(parametros, 'responsable') === 'sin_asignar' ? 'Mostrando sin asignar' : 'Ver sin asignar'}
+          </p>
+          <p className="mt-0.5 text-[11px] text-panel-muted">O usa «Mis casos» en el filtro</p>
+        </Link>
+      </div>
+
+      <FiltrosListado tono={tono} ruta={ruta} hayFiltros={hayFiltros} ocultos={sort !== '' ? { sort } : undefined}>
         <CampoBusqueda tono={tono} nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="N.º o nombre del consumidor" />
         <SelectorFiltro tono={tono} nombre="tipo" etiqueta="Tipo" valor={parametro(parametros, 'tipo')} opciones={{ reclamo: 'Reclamo', queja: 'Queja' }} />
         <SelectorFiltro
@@ -187,100 +206,29 @@ async function Bandeja({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
         <SelectorFiltro tono={tono} nombre="canal" etiqueta="Canal" valor={parametro(parametros, 'canal')} opciones={CANALES_RECLAMACION} />
         <SelectorFiltro tono={tono} nombre="responsable" etiqueta="Responsable" valor={parametro(parametros, 'responsable')} opciones={opcionesResponsable} />
         <SelectorFiltro tono={tono} nombre="plazo" etiqueta="Plazo" valor={parametro(parametros, 'plazo')} opciones={PLAZOS_RECLAMACION} />
-        {(['desde', 'hasta'] as const).map((nombre) => (
-          <div key={nombre}>
-            <label htmlFor={nombre} className="mb-1 block text-xs font-medium text-panel-muted">{nombre === 'desde' ? 'Desde' : 'Hasta'}</label>
-            <input id={nombre} name={nombre} type="date" defaultValue={parametro(parametros, nombre)} className={claseControl(tono)} />
-          </div>
-        ))}
+        <CampoFecha tono={tono} nombre="desde" etiqueta="Desde" valor={parametro(parametros, 'desde')} max={parametro(parametros, 'hasta') || undefined} />
+        <CampoFecha tono={tono} nombre="hasta" etiqueta="Hasta" valor={parametro(parametros, 'hasta')} min={parametro(parametros, 'desde') || undefined} />
         <SelectorPorPagina tono={tono} valor={parametro(parametros, 'per_page')} />
       </FiltrosListado>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Link
-            href={`${ruta}?responsable=mio`}
-            className={`rounded-full border px-3 py-1 font-semibold transition ${parametro(parametros, 'responsable') === 'mio' ? 'border-panel-text bg-panel-text text-white' : 'border-panel-border bg-panel-surface text-panel-text hover:bg-panel-bg'}`}
-          >
-            Mis casos
-          </Link>
-          <Link
-            href={`${ruta}?responsable=sin_asignar`}
-            className={`rounded-full border px-3 py-1 font-semibold transition ${parametro(parametros, 'responsable') === 'sin_asignar' ? 'border-panel-text bg-panel-text text-white' : 'border-panel-border bg-panel-surface text-panel-text hover:bg-panel-bg'}`}
-          >
-            Sin asignar
-          </Link>
-        </div>
-        <BotonExportarListado
-          ruta="compartido/reclamaciones/exportar"
-          rutaPdf="compartido/reclamaciones/pdf"
-          filtros={consulta(parametros, ['busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'])}
-          permiso="reclamaciones.ver"
-        />
-      </div>
-
-      <AsignacionLoteReclamaciones
-        casos={filas.filter((f) => f.estado === 'abierto').map((f) => ({ id: f.id, numero: f.numero, consumidor: f.consumidor }))}
-        responsables={meta.responsables ?? []}
-        tono={tono}
-      />
 
       {filas.length === 0 ? (
         hayFiltros ? (
           <EstadoSinResultados titulo="Ninguna reclamación coincide con los filtros" texto="Prueba con otros criterios o limpia los filtros." />
         ) : (
-          <EstadoVacio titulo="Todavía no hay reclamaciones" texto="Las quejas y reclamos del libro aparecerán aquí." />
+          <EstadoVacio titulo="Todavía no hay reclamaciones" texto="Las quejas y reclamos del libro virtual aparecerán aquí." />
         )
       ) : (
-        <Tabla accionesFijas
-          titulo={`Reclamaciones (${meta.total})`}
-          columnas={[
-            { texto: 'N.º', orden: 'numero' },
-            'Consumidor',
-            'Tipo',
-            'Estado',
-            { texto: 'Recibida (Lima)', orden: 'recibida' },
-            { texto: 'Fecha límite', orden: 'limite' },
-            { texto: 'Acciones', oculta: true, derecha: true },
-          ]}
-          ordenActual={sort || '-recibida'}
-          rutaOrden={ruta}
+        <TablaReclamaciones
+          filas={filas}
+          total={meta.total}
+          hoy={hoy}
+          ruta={ruta}
+          tono={tono}
+          sort={sort}
           parametrosOrden={actualesOrden}
+          responsables={meta.responsables ?? []}
           pie={<Paginacion meta={meta} ruta={ruta} parametros={actuales} />}
-        >
-          {filas.map((fila) => {
-            const estado = ESTADOS_RECLAMACION[fila.estado] ?? { texto: fila.estado, color: 'gris' as const };
-            const semaforo = semaforoPlazo(fila, hoy);
-            return (
-              <tr key={fila.id}>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
-                  <div className="inline-flex items-center gap-1.5">
-                    <Link href={`${ruta}/${fila.id}`} className="font-semibold text-panel-text hover:underline">{fila.numero}</Link>
-                    <BotonCopiarDato valor={fila.numero} etiqueta={`Copiar expediente ${fila.numero}`} />
-                  </div>
-                </td>
-                <td className="px-4 py-3 text-panel-text">{fila.consumidor}</td>
-                <td className="px-4 py-3"><Insignia color={fila.tipo === 'reclamo' ? 'azul' : 'gris'}>{fila.tipo === 'reclamo' ? 'Reclamo' : 'Queja'}</Insignia></td>
-                <td className="px-4 py-3"><Insignia color={estado.color}>{estado.texto}</Insignia></td>
-                <td className="whitespace-nowrap px-4 py-3 text-panel-muted">{fila.recibida_local}</td>
-                <td className="whitespace-nowrap px-4 py-3 text-panel-muted">
-                  <span>{fecha(fila.fecha_limite)}</span>
-                  {semaforo ? (
-                    <div className="mt-1">
-                      <Insignia color={semaforo.color}>{semaforo.texto}</Insignia>
-                    </div>
-                  ) : null}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <div className="inline-flex items-center justify-end gap-1.5">
-                    <EnlaceAccionFila href={`${ruta}/${fila.id}`} etiqueta="Ver" tono="primario" icono={<Eye className="h-3.5 w-3.5" aria-hidden="true" />} />
-                    <EnlaceAccionFila href={`${ruta}/${fila.id}/hoja`} etiqueta="Hoja" icono={<Printer className="h-3.5 w-3.5" aria-hidden="true" />} />
-                  </div>
-                </td>
-              </tr>
-            );
-          })}
-        </Tabla>
+        />
       )}
     </div>
   );

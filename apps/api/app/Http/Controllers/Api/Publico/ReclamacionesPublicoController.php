@@ -34,6 +34,11 @@ final class ReclamacionesPublicoController extends Controller
     public function formulario(): JsonResponse
     {
         $habilitado = Reclamaciones::habilitado();
+        $textoConfig = static function (string $clave): ?string {
+            $valor = config('reclamaciones.proveedor.'.$clave);
+
+            return is_string($valor) && trim($valor) !== '' ? trim($valor) : null;
+        };
 
         return response()->json([
             'habilitado' => $habilitado,
@@ -42,6 +47,10 @@ final class ReclamacionesPublicoController extends Controller
             'correo_activo' => $habilitado && Reclamaciones::envioHabilitado(),
             'plazo_dias_habiles' => Entrada::entero(config('reclamaciones.plazo_dias_habiles', 15)),
             'honeypot' => Entrada::texto(config('reclamaciones.antispam.honeypot', 'sitio_web')),
+            'codigo_libro' => $textoConfig('codigo_libro') ?? 'LRV-HORUS-2026-001',
+            'razon_social' => $textoConfig('razon_social'),
+            'ruc' => $textoConfig('ruc'),
+            'direccion' => $textoConfig('direccion'),
         ])->header('Cache-Control', 'no-store, private');
     }
 

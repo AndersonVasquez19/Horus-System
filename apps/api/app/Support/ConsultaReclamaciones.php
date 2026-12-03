@@ -33,7 +33,7 @@ final class ConsultaReclamaciones
             'tipo' => ['nullable', 'string', Rule::in(['queja', 'reclamo'])],
             'estado' => ['nullable', 'string', Rule::in(['abierto', 'respondido', 'concluido_por_acuerdo'])],
             'desde' => ['nullable', 'date_format:Y-m-d'],
-            'hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'hasta' => ['nullable', 'date_format:Y-m-d', ...($request->filled('desde') && is_string($request->input('desde')) ? ['after_or_equal:desde'] : [])],
             'canal' => ['nullable', 'string', Rule::in(['web', 'respaldo'])],
             'responsable' => ['nullable', 'string', 'regex:/\A(sin_asignar|mio|[1-9][0-9]{0,17})\z/'],
             'plazo' => ['nullable', 'string', Rule::in(['vencidas', 'vencen_hoy', 'por_vencer'])],

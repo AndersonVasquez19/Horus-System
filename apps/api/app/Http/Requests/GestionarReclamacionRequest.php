@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Rules\TextoSeguro;
 use App\Services\GestionReclamaciones;
 use App\Support\Entrada;
+use App\Support\HoraLocal;
 use App\Support\Reclamaciones;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -55,21 +57,29 @@ class GestionarReclamacionRequest extends FormRequest
         $base = ['operacion' => ['required', Rule::in(array_keys(self::PERMISOS))]];
         $confirmacion = $this->enviaCorreoReal() ? ['confirmar_envio' => ['accepted']] : [];
 
+        $hoy = HoraLocal::hoy();
+
         return $base + $confirmacion + match (Entrada::texto($this->input('operacion'))) {
             'responsable' => ['responsable_id' => ['present', 'nullable', 'integer', 'min:1']],
             'tipo' => ['tipo' => ['required', Rule::in(['reclamo', 'queja'])]],
             'nota' => ['nota' => ['required', 'string', 'max:2000']],
-            'propuesta' => ['asunto' => ['required', 'string', 'max:200'], 'cuerpo' => ['required', 'string', 'max:10000']],
-            'rechazo' => ['fecha_recepcion' => ['required', 'date_format:Y-m-d'], 'nota' => ['nullable', 'string', 'max:2000']],
+            'propuesta' => [
+                'asunto' => ['required', 'string', 'max:200', new TextoSeguro],
+                'cuerpo' => ['required', 'string', 'max:10000', new TextoSeguro(multilinea: true)],
+            ],
+            'rechazo' => [
+                'fecha_recepcion' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:'.$hoy],
+                'nota' => ['nullable', 'string', 'max:2000', new TextoSeguro(multilinea: true)],
+            ],
             'aceptacion' => [
-                'fecha_recepcion' => ['required', 'date_format:Y-m-d'],
+                'fecha_recepcion' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:'.$hoy],
                 'medio' => ['required', Rule::in(['correo', 'otro'])],
-                'constancia' => ['required', 'string', 'max:2000'],
+                'constancia' => ['required', 'string', 'max:2000', new TextoSeguro(multilinea: true)],
             ],
             'respuesta' => [
-                'respuesta' => ['required', 'string', 'max:10000'],
+                'respuesta' => ['required', 'string', 'max:10000', new TextoSeguro(multilinea: true)],
                 'canal' => ['required', Rule::in(['correo', 'carta'])],
-                'constancia' => ['required_if:canal,carta', 'nullable', 'string', 'max:255'],
+                'constancia' => ['required_if:canal,carta', 'nullable', 'string', 'max:255', new TextoSeguro],
             ],
             'reintento' => ['envio_id' => ['required', 'integer', 'min:1']],
             default => [],

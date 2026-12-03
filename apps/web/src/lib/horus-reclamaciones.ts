@@ -32,6 +32,10 @@ export interface FormularioLibro {
   correo_activo: boolean;
   plazo_dias_habiles: number;
   honeypot: string;
+  codigo_libro: string;
+  razon_social: string | null;
+  ruc: string | null;
+  direccion: string | null;
 }
 
 export interface ConfirmacionLibro {
@@ -74,6 +78,14 @@ export function filtrarCampos(entrada: Record<string, unknown>): Record<string, 
     if (typeof v !== 'boolean') return null;
     salida[campo] = v;
   }
+  for (const [clave, valor] of Object.entries(entrada)) {
+    if (/^[a-z_]{3,30}$/.test(clave) && !(clave in salida) && !(ENUMS[clave]) && !(BOOLEANOS as readonly string[]).includes(clave) && clave !== 'token_envio') {
+      if (typeof valor === 'string' && valor.length <= 200) {
+        salida[clave] = valor;
+      }
+      break;
+    }
+  }
   const token = entrada.token_envio;
   if (typeof token !== 'string' || !UUID.test(token)) return null;
   salida.token_envio = token;
@@ -111,6 +123,7 @@ export async function obtenerFormulario(visitante: string): Promise<ResultadoFor
     const marca = typeof f.marca === 'string' && f.marca.length <= 100 ? f.marca : null;
     const tokenEnvio = typeof f.token_envio === 'string' && UUID.test(f.token_envio) ? f.token_envio : null;
     const habilitado = f.habilitado && marca !== null && tokenEnvio !== null;
+    const textoOpcional = (v: unknown, max = 200) => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, max) : null);
     return {
       ok: true,
       data: {
@@ -120,6 +133,10 @@ export async function obtenerFormulario(visitante: string): Promise<ResultadoFor
         correo_activo: habilitado && f.correo_activo === true,
         plazo_dias_habiles: typeof f.plazo_dias_habiles === 'number' && f.plazo_dias_habiles > 0 && f.plazo_dias_habiles < 100 ? f.plazo_dias_habiles : 15,
         honeypot: typeof f.honeypot === 'string' && /^[a-z_]{3,30}$/.test(f.honeypot) ? f.honeypot : 'sitio_web',
+        codigo_libro: textoOpcional(f.codigo_libro, 60) ?? 'LRV-HORUS-2026-001',
+        razon_social: textoOpcional(f.razon_social, 160),
+        ruc: textoOpcional(f.ruc, 20),
+        direccion: textoOpcional(f.direccion, 255),
       },
     };
   } catch {

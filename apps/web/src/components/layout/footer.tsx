@@ -150,10 +150,15 @@ export function Footer() {
             {/* Libro de Reclamaciones Button */}
             <Link
               href="/legales/libro-reclamaciones"
-              className="group inline-flex items-center gap-3 rounded-2xl border border-gold/40 bg-gold/5 px-4 py-2.5 text-sm font-semibold text-stone-200 hover:bg-gold/15 hover:border-gold transition-all"
+              className="group flex items-center gap-3 rounded-2xl border border-gold/50 bg-gold/10 px-4 py-3 text-sm font-semibold text-white shadow-sm hover:bg-gold/20 hover:border-gold transition-all"
             >
-              <BookOpen className="h-4 w-4 text-gold group-hover:scale-110 transition-transform" />
-              <span>Libro de Reclamaciones</span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gold/20 text-gold group-hover:scale-105 transition-transform">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="flex flex-col leading-tight">
+                <span>Libro de Reclamaciones</span>
+                <span className="text-[11px] font-normal text-gold/90">Libro Virtual · LRV-HORUS-2026-001</span>
+              </span>
             </Link>
           </div>
         </div>

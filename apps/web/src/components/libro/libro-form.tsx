@@ -122,11 +122,25 @@ const CAMPOS_CONOCIDOS = new Set<string>([
   'bien_tipo', 'bien_descripcion', 'monto_bien', 'monto_no_aplica', 'detalle', 'pedido', 'acepta_privacidad',
 ]);
 
+interface ProveedorLibro {
+  codigoLibro: string;
+  razonSocial: string;
+  ruc: string;
+  direccion: string;
+}
+
+const PROVEEDOR_DEFECTO: ProveedorLibro = {
+  codigoLibro: 'LRV-HORUS-2026-001',
+  razonSocial: 'Horus Group S.R.L.',
+  ruc: 'Por configurar',
+  direccion: CONTACT_INFO.address,
+};
+
 type Credenciales =
-  | { estado: 'cargando' }
-  | { estado: 'error' }
-  | { estado: 'deshabilitado' }
-  | { estado: 'listo'; marca: string; token: string; correoActivo: boolean; plazo: number; honeypot: string };
+  | { estado: 'cargando'; proveedor: ProveedorLibro }
+  | { estado: 'error'; proveedor: ProveedorLibro }
+  | { estado: 'deshabilitado'; proveedor: ProveedorLibro }
+  | { estado: 'listo'; marca: string; token: string; correoActivo: boolean; plazo: number; honeypot: string; proveedor: ProveedorLibro };
 
 interface Confirmacion {
   numero: string;
@@ -135,7 +149,8 @@ interface Confirmacion {
   repetida: boolean;
   correoActivo: boolean;
   plazo: number;
-  datos: Pick<Datos, 'nombres' | 'apellidos' | 'tipo_documento' | 'numero_documento' | 'email' | 'telefono'>;
+  proveedor: ProveedorLibro;
+  datos: Pick<Datos, 'nombres' | 'apellidos' | 'tipo_documento' | 'numero_documento' | 'email' | 'telefono' | 'domicilio' | 'bien_tipo' | 'bien_descripcion' | 'monto_bien' | 'monto_no_aplica' | 'detalle' | 'pedido'>;
 }
 
 const input =
@@ -143,7 +158,11 @@ const input =
 const area = 'w-full rounded-xl border border-white/10 bg-[#071321] p-4 text-sm text-white placeholder:text-stone-500 focus:border-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 aria-[invalid=true]:border-red-400';
 
 function fechaLarga(iso: string): string {
-  const [a, m, d] = iso.split('-').map(Number);
+  const coincidencia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!coincidencia) return iso;
+  const a = Number(coincidencia[1]);
+  const m = Number(coincidencia[2]);
+  const d = Number(coincidencia[3]);
   return new Date(a, m - 1, d).toLocaleDateString('es-PE', { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
@@ -163,19 +182,25 @@ function Seccion({ numero, titulo, children }: { numero: number; titulo: string;
 async function pedirCredenciales(): Promise<Credenciales> {
   try {
     const r = await fetch('/api/reclamaciones', { cache: 'no-store', signal: AbortSignal.timeout(12_000) });
-    if (!r.ok) return { estado: 'error' };
+    if (!r.ok) return { estado: 'error', proveedor: PROVEEDOR_DEFECTO };
     const f = await r.json();
+    const proveedor: ProveedorLibro = {
+      codigoLibro: typeof f?.codigo_libro === 'string' && f.codigo_libro.trim() !== '' ? f.codigo_libro.trim() : PROVEEDOR_DEFECTO.codigoLibro,
+      razonSocial: typeof f?.razon_social === 'string' && f.razon_social.trim() !== '' ? f.razon_social.trim() : PROVEEDOR_DEFECTO.razonSocial,
+      ruc: typeof f?.ruc === 'string' && f.ruc.trim() !== '' ? f.ruc.trim() : PROVEEDOR_DEFECTO.ruc,
+      direccion: typeof f?.direccion === 'string' && f.direccion.trim() !== '' ? f.direccion.trim() : PROVEEDOR_DEFECTO.direccion,
+    };
     if (f?.habilitado === true && typeof f.marca === 'string' && typeof f.token_envio === 'string') {
-      return { estado: 'listo', marca: f.marca, token: f.token_envio, correoActivo: f.correo_activo === true, plazo: Number(f.plazo_dias_habiles) || 15, honeypot: String(f.honeypot ?? 'sitio_web') };
+      return { estado: 'listo', marca: f.marca, token: f.token_envio, correoActivo: f.correo_activo === true, plazo: Number(f.plazo_dias_habiles) || 15, honeypot: String(f.honeypot ?? 'sitio_web'), proveedor };
     }
-    return { estado: 'deshabilitado' };
+    return { estado: 'deshabilitado', proveedor };
   } catch {
-    return { estado: 'error' };
+    return { estado: 'error', proveedor: PROVEEDOR_DEFECTO };
   }
 }
 
 export function LibroForm() {
-  const [credenciales, setCredenciales] = useState<Credenciales>({ estado: 'cargando' });
+  const [credenciales, setCredenciales] = useState<Credenciales>({ estado: 'cargando', proveedor: PROVEEDOR_DEFECTO });
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null);
   const [aviso, setAviso] = useState<{ tipo: 'error' | 'info'; texto: string } | null>(null);
   const [trampa, setTrampa] = useState('');
@@ -292,7 +317,13 @@ export function LibroForm() {
         setConfirmacion({
           numero: cuerpoRespuesta.numero, tipo: cuerpoRespuesta.tipo, fechaLimite: cuerpoRespuesta.fecha_limite,
           repetida: cuerpoRespuesta.repetida === true, correoActivo: cuerpoRespuesta.correo_activo === true, plazo: credenciales.plazo,
-          datos: { nombres: d.nombres, apellidos: d.apellidos, tipo_documento: d.tipo_documento, numero_documento: d.numero_documento, email: d.email, telefono: normalizarTelefono(d.telefono) ?? d.telefono },
+          proveedor: credenciales.proveedor,
+          datos: {
+            nombres: d.nombres, apellidos: d.apellidos, tipo_documento: d.tipo_documento, numero_documento: d.numero_documento,
+            email: d.email, telefono: normalizarTelefono(d.telefono) ?? d.telefono, domicilio: d.domicilio,
+            bien_tipo: d.bien_tipo, bien_descripcion: d.bien_descripcion, monto_bien: d.monto_bien, monto_no_aplica: d.monto_no_aplica,
+            detalle: d.detalle, pedido: d.pedido,
+          },
         });
         requestAnimationFrame(() => confirmacionRef.current?.focus());
         return;
@@ -330,7 +361,7 @@ export function LibroForm() {
     setConfirmacion(null);
     setAviso(null);
     reset();
-    setCredenciales({ estado: 'cargando' });
+    setCredenciales({ estado: 'cargando', proveedor: credenciales.proveedor });
     void cargarCredenciales();
   };
 
@@ -338,39 +369,78 @@ export function LibroForm() {
     const c = confirmacion;
     return (
       <div ref={confirmacionRef} tabIndex={-1} role="status" className="rounded-3xl border border-emerald-500/30 bg-[#0A1929]/90 p-6 text-stone-200 shadow-2xl outline-none backdrop-blur-2xl sm:p-10">
-        <div className="mb-6 flex items-center gap-4 border-b border-white/10 pb-6">
-          <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
-            <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-400">
+              <CheckCircle2 className="h-8 w-8" aria-hidden="true" />
+            </div>
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                {c.repetida ? 'Esta hoja ya estaba registrada' : c.tipo === 'reclamo' ? 'Reclamo registrado' : 'Queja registrada'}
+              </span>
+              <h3 className="text-2xl font-extrabold text-white">
+                Hoja N.º <span className="text-gold">{c.numero}</span>
+              </h3>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gold/30 bg-gold/10 px-3.5 py-2 text-right text-xs">
+            <p className="font-semibold text-gold">Código del Libro Virtual</p>
+            <p className="font-mono font-bold text-white">{c.proveedor.codigoLibro}</p>
+          </div>
+        </div>
+
+        <div className="mb-6 grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs sm:grid-cols-3">
+          <div>
+            <p className="font-semibold uppercase text-stone-400">Razón social</p>
+            <p className="mt-0.5 font-medium text-white">{c.proveedor.razonSocial}</p>
           </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-              {c.repetida ? 'Esta hoja ya estaba registrada' : c.tipo === 'reclamo' ? 'Reclamo registrado' : 'Queja registrada'}
-            </span>
-            <h3 className="text-2xl font-extrabold text-white">
-              Número de registro: <span className="text-gold">{c.numero}</span>
-            </h3>
+            <p className="font-semibold uppercase text-stone-400">RUC</p>
+            <p className="mt-0.5 font-medium text-white">{c.proveedor.ruc}</p>
+          </div>
+          <div>
+            <p className="font-semibold uppercase text-stone-400">Establecimiento</p>
+            <p className="mt-0.5 font-medium text-white">{c.proveedor.direccion}</p>
           </div>
         </div>
 
         <div className="grid gap-6 text-sm sm:grid-cols-2">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase text-stone-400">Consumidor</p>
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase text-stone-400">Consumidor reclamante</p>
             <p className="font-bold text-white">{c.datos.nombres} {c.datos.apellidos}</p>
             <p className="text-stone-300">{c.datos.tipo_documento.toUpperCase()}: {c.datos.numero_documento}</p>
             <p className="text-stone-300">Correo: {c.datos.email}</p>
             <p className="text-stone-300">Teléfono: {c.datos.telefono}</p>
+            <p className="text-stone-300">Domicilio: {c.datos.domicilio}</p>
           </div>
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase text-stone-400">Registro</p>
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold uppercase text-stone-400">Registro y plazos</p>
             <p className="font-bold text-white">Tipo: {c.tipo === 'reclamo' ? 'Reclamo' : 'Queja'}</p>
+            {c.tipo === 'reclamo' ? (
+              <>
+                <p className="text-stone-300">Bien: {c.datos.bien_tipo === 'producto' ? 'Producto' : 'Servicio'} — {c.datos.bien_descripcion}</p>
+                <p className="text-stone-300">Monto: {c.datos.monto_no_aplica ? 'No aplica' : `S/ ${c.datos.monto_bien}`}</p>
+              </>
+            ) : null}
             <p className="font-semibold text-gold">Fecha límite de respuesta: {fechaLarga(c.fechaLimite)} ({c.plazo} días hábiles)</p>
+          </div>
+        </div>
+
+        <div className="mt-6 space-y-3 rounded-2xl border border-white/10 bg-[#071321]/70 p-4 text-xs leading-relaxed text-stone-300">
+          <div>
+            <p className="font-semibold uppercase text-stone-400">Detalle</p>
+            <p className="mt-1 whitespace-pre-wrap text-stone-200">{c.datos.detalle}</p>
+          </div>
+          <div>
+            <p className="font-semibold uppercase text-stone-400">Pedido del consumidor</p>
+            <p className="mt-1 whitespace-pre-wrap text-stone-200">{c.datos.pedido}</p>
           </div>
         </div>
 
         <div className="mt-6 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs leading-relaxed text-stone-300">
           <p className="font-semibold text-white">¿Qué sucede ahora?</p>
-          <p>Conserva este número para cualquier consulta sobre tu registro. Horus Group SRL responderá por escrito al correo que indicaste.</p>
-          <p>{c.correoActivo ? 'Te enviaremos una copia de tu hoja al correo consignado. Si no la ves, revisa la carpeta de correo no deseado.' : 'Por ahora no enviamos la copia automática por correo: imprime esta hoja o guarda el número de registro.'}</p>
+          <p>Conserva este número para cualquier consulta sobre tu registro. {c.proveedor.razonSocial} responderá por escrito al correo que indicaste.</p>
+          <p>{c.correoActivo ? 'Te enviaremos una copia oficial de tu hoja al correo consignado. Si no la ves, revisa la carpeta de correo no deseado.' : 'Por ahora no enviamos la copia automática por correo: imprime esta hoja o guarda el número de registro.'}</p>
         </div>
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6">
@@ -393,6 +463,29 @@ export function LibroForm() {
 
   return (
     <div className="space-y-10">
+      <div className="rounded-2xl border border-gold/30 bg-[#0A1929]/80 p-5 text-xs text-stone-300 shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 mb-3">
+          <span className="font-bold uppercase tracking-wider text-gold">Libro de Reclamaciones Virtual (D.S. N.º 011-2011-PCM)</span>
+          <span className="rounded-lg border border-gold/40 bg-gold/10 px-2.5 py-1 font-mono font-semibold text-gold">
+            Código: {credenciales.proveedor.codigoLibro}
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <span className="block text-[11px] uppercase text-stone-400">Razón social</span>
+            <span className="font-semibold text-white">{credenciales.proveedor.razonSocial}</span>
+          </div>
+          <div>
+            <span className="block text-[11px] uppercase text-stone-400">RUC</span>
+            <span className="font-semibold text-white">{credenciales.proveedor.ruc}</span>
+          </div>
+          <div>
+            <span className="block text-[11px] uppercase text-stone-400">Establecimiento</span>
+            <span className="font-semibold text-white">{credenciales.proveedor.direccion}</span>
+          </div>
+        </div>
+      </div>
+
       <fieldset className="grid gap-4 sm:grid-cols-2">
         <legend className="sr-only">Tipo de registro</legend>
         {(
@@ -426,7 +519,7 @@ export function LibroForm() {
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-2xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-stone-200">
           <AlertCircle className="h-5 w-5 flex-shrink-0 text-red-400" aria-hidden="true" />
           <p className="flex-1">No pudimos preparar el formulario. Inténtalo de nuevo o escríbenos por <a href={CONTACT_INFO.socials.whatsapp} className="font-semibold text-gold underline" target="_blank" rel="noopener noreferrer">WhatsApp</a>.</p>
-          <button type="button" onClick={() => { setCredenciales({ estado: 'cargando' }); void cargarCredenciales(); }} className="rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/10">Reintentar</button>
+          <button type="button" onClick={() => { setCredenciales({ estado: 'cargando', proveedor: credenciales.proveedor }); void cargarCredenciales(); }} className="rounded-full border border-white/20 px-4 py-1.5 text-xs font-semibold text-white hover:bg-white/10">Reintentar</button>
         </div>
       )}
 
@@ -521,7 +614,7 @@ export function LibroForm() {
               <div>
                 <label htmlFor="bien_tipo" className="mb-1 block text-xs font-semibold text-stone-300">Tipo de bien *</label>
                 <select id="bien_tipo" {...register('bien_tipo')} {...ariaCampo('bien_tipo')} className={input}>
-                  <option value="servicio">Servicio (cursos, soporte, cableado, cámaras)</option>
+                  <option value="servicio">Servicio (cursos, capacitaciones, asesoramiento)</option>
                   <option value="producto">Producto (equipos, materiales)</option>
                 </select>
                 {mensajeError('bien_tipo')}

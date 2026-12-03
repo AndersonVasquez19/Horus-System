@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, ChevronDown, PhoneCall } from 'lucide-react';
+import { Menu, X, ChevronDown, PhoneCall, BookOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CONTACT_INFO } from '@/data/contactos';
 import { TECNOLOGIAS_VISIBLES } from '@/lib/funciones';
@@ -285,6 +285,21 @@ export function Navbar() {
                 Contáctanos
               </Link>
             </li>
+
+            <li>
+              <Link
+                href="/legales/libro-reclamaciones"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition-all',
+                  isActive('/legales/libro-reclamaciones')
+                    ? 'border-gold bg-gold text-ink-dark shadow-gold'
+                    : 'border-gold/40 bg-gold/10 text-gold hover:border-gold hover:bg-gold/20'
+                )}
+              >
+                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Reclamaciones</span>
+              </Link>
+            </li>
           </ul>
 
           {/* Mobile Hamburger Toggle */}
@@ -396,6 +411,21 @@ export function Navbar() {
                   )}
                 >
                   Contáctanos
+                </Link>
+              </li>
+
+              <li>
+                <Link
+                  href="/legales/libro-reclamaciones"
+                  className={cn(
+                    'flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors',
+                    isActive('/legales/libro-reclamaciones')
+                      ? 'border-gold bg-gold/20 text-gold'
+                      : 'border-gold/30 bg-gold/10 text-gold hover:bg-gold/15'
+                  )}
+                >
+                  <BookOpen className="h-4 w-4" aria-hidden="true" />
+                  <span>Libro de Reclamaciones</span>
                 </Link>
               </li>
 

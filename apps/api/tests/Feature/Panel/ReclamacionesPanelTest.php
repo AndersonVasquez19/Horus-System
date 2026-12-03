@@ -125,7 +125,7 @@ final class ReclamacionesPanelTest extends PanelApiTestCase
             $this->assertStringNotContainsString($dato, $crudo);
         }
         $this->assertSame($r->identificador, $respuesta->json('data.0.id'));
-        $this->assertSame(['consumidor', 'estado', 'fecha_limite', 'id', 'numero', 'plazo_suspendido', 'recibida_local', 'tipo'], collect($respuesta->json('data.0'))->keys()->sort()->values()->all());
+        $this->assertSame(['consumidor', 'estado', 'fecha_limite', 'id', 'numero', 'plazo_suspendido', 'recibida_local', 'responsable', 'tipo'], collect($respuesta->json('data.0'))->keys()->sort()->values()->all());
     }
 
     public function test_la_constancia_de_la_bandeja_guarda_los_nombres_de_los_filtros_y_nunca_su_valor(): void

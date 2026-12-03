@@ -22,9 +22,11 @@ use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
 use App\Support\PresentacionReclamacion;
 use App\Support\Reclamaciones;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -57,7 +59,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:reclamaciones.ver', only: ['index', 'show', 'hoja', 'exportar', 'exportarPdf']),
+            new Middleware('permission:reclamaciones.ver', only: ['index', 'show', 'hoja', 'pdfIndividual', 'exportar', 'exportarPdf']),
             new Middleware('permission:reclamaciones.gestionar', only: ['asignarLote']),
             // Permiso fino por operación: GestionarReclamacionRequest::authorize() y el propio servicio.
             new Middleware('permission:reclamaciones.gestionar|reclamaciones.responder', only: ['gestionar']),
@@ -114,7 +116,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
             ucfirst((string) $r->estado),
         ])->all();
 
-        $pendientes = $items->whereIn('estado', ['recibida', 'en_revision', 'pendiente'])->count();
+        $pendientes = $items->where('estado', 'abierto')->count();
 
         return ExportacionPdfListado::responder(
             'reclamaciones',
@@ -140,7 +142,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         $filtros = ConsultaReclamaciones::validar($request);
-        $consulta = Reclamacion::query();
+        $consulta = Reclamacion::query()->with('responsable:id,name');
         ConsultaReclamaciones::aplicar($consulta, $filtros, (int) $this->usuario($request)->id);
         $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, '-recibida');
         $paginas = Listado::paginar($consulta, $request);
@@ -156,6 +158,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
                 'tipo' => $r->tipo,
                 'estado' => $r->estado,
                 'consumidor' => trim($r->nombres.' '.$r->apellidos),
+                'responsable' => $r->responsable?->name,
                 'recibida_local' => $this->local($r->recibida_at),
                 'fecha_limite' => $r->fecha_limite->format('Y-m-d'),
                 'plazo_suspendido' => $r->suspension_desde !== null,
@@ -168,6 +171,7 @@ final class ReclamacionController extends Controller implements HasMiddleware
         $datos['meta']['metricas'] = ConsultaReclamaciones::metricas();
         $datos['meta']['plazos'] = ConsultaReclamaciones::plazos();
         $datos['meta']['responsables'] = $this->operaciones->responsablesDisponibles();
+        $datos['meta']['codigo_libro'] = config('reclamaciones.proveedor.codigo_libro') ?: 'LRV-HORUS-2026-001';
 
         return response()->json($datos, 200, self::CABECERAS);
     }
@@ -220,6 +224,31 @@ final class ReclamacionController extends Controller implements HasMiddleware
             'respondida_local' => $r->respondida_at === null ? null : $r->respondida_at->copy()->timezone(self::ZONA)->format('d/m/Y H:i'),
             'impresa_local' => now(self::ZONA)->format('d/m/Y H:i'),
         ]], 200, self::CABECERAS);
+    }
+
+    /** PDF oficial de la Hoja de Reclamación individual (mismos permisos y auditoría de impresión). */
+    public function pdfIndividual(Request $request, Reclamacion $reclamacion): Response
+    {
+        $r = $this->gestion->imprimir($this->usuario($request), $reclamacion->identificador);
+        $recibidaLocal = $r->recibida_at === null ? '—' : $r->recibida_at->copy()->timezone(self::ZONA)->format('d/m/Y H:i');
+        $respondidaLocal = $r->respondida_at === null ? null : $r->respondida_at->copy()->timezone(self::ZONA)->format('d/m/Y H:i');
+        $impresaLocal = now(self::ZONA)->format('d/m/Y H:i');
+
+        $pdf = Pdf::loadView('pdf.hoja-reclamacion', [
+            'reclamacion' => $r,
+            'recibidaLocal' => $recibidaLocal,
+            'respondidaLocal' => $respondidaLocal,
+            'impresaLocal' => $impresaLocal,
+        ])->setPaper('a4');
+
+        $nombre = 'hoja-reclamacion-'.preg_replace('/[^A-Za-z0-9\-_]/', '-', $r->numero).'.pdf';
+
+        return response($pdf->output(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$nombre.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'no-store, private',
+        ]);
     }
 
     /** Un 409 del servicio (el caso ya no admite la operación) se devuelve con su mensaje fijo, sin datos personales. */
