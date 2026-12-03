@@ -113,7 +113,8 @@ function Conversaciones({ datos, meta, parametros }: { datos: Datos; meta?: Meta
   if (!conversaciones) return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
 
   const valor = (nombre: (typeof PARAMETROS)[number]) => parametro(parametros, nombre);
-  const hayFiltros = ['busqueda', 'etapa', 'intent', 'fuente', 'voto', 'canal', 'dias'].some((n) => parametro(parametros, n) !== '');
+  const diasValido = meta?.filtros?.dias ? String(meta.filtros.dias) : '';
+  const hayFiltros = Object.keys(meta?.filtros ?? {}).length > 0;
   const actuales = Object.fromEntries(
     PARAMETROS.filter((n) => n !== 'page' && valor(n) !== '').map((n) => [n, valor(n)]),
   );
@@ -152,8 +153,8 @@ function Conversaciones({ datos, meta, parametros }: { datos: Datos; meta?: Meta
         ) : null}
       </FiltrosListado>
 
-      {valor('dias') !== '' ? (
-        <p className="text-xs text-panel-muted">Mostrando los últimos {valor('dias')} días.</p>
+      {diasValido !== '' ? (
+        <p className="text-xs text-panel-muted">Mostrando los últimos {diasValido} días.</p>
       ) : null}
       <p className="text-xs text-panel-muted">
         Por privacidad no se guarda lo que escribe el visitante: verás el tema de su consulta y lo que respondió el asistente.

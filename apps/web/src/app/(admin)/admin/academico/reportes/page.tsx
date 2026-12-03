@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { BookOpen, ClipboardList, Users, Wallet } from 'lucide-react';
 import { Suspense } from 'react';
 import { AccionesReporte, type VistaPreviaReporte } from '@/components/academico/acciones-reporte';
+import { BotonExportarPagos } from '@/components/academico/paneles-pagos';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { Casilla } from '@/components/shared/ui/casilla';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/shared/ui/estados';
@@ -21,7 +22,7 @@ const FILTROS = ['tipo', 'busqueda', 'estado', 'curso_id', 'convocatoria', 'desd
 const TIPOS_REPORTE = {
   matriculas: 'Matrículas',
   cobranza: 'Pagos',
-  ediciones: 'Ediciones',
+  ediciones: 'Convocatorias',
   certificados: 'Certificados',
   estudiantes_sin_matricula: 'Sin matrícula',
 } as const;
@@ -229,7 +230,24 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
     const rutaBase = rutaDeTipo(tipo);
     return <>{encabezado()}<EstadoSinResultados titulo="Ese lote ya no existe" texto="Los resultados cambiaron." accion={<Link href={rutaBase} className="text-sm font-semibold text-academico-700 hover:underline">Ver el reporte desde el inicio</Link>} /></>;
   }
-  if (resultado.estado !== 'ok') return <>{encabezado()}<EstadoError texto="Inténtalo de nuevo en unos minutos." /></>;
+  if (resultado.estado !== 'ok') {
+    const rutaBase = rutaDeTipo(tipo);
+    const rangoInvertido = Boolean(parametro(parametros, 'desde') && parametro(parametros, 'hasta') && parametro(parametros, 'hasta') < parametro(parametros, 'desde'));
+    return (
+      <>
+        {encabezado()}
+        <EstadoError
+          titulo={rangoInvertido ? 'El rango de fechas no es válido' : undefined}
+          texto={rangoInvertido ? 'La fecha «hasta» debe ser igual o posterior a la fecha «desde».' : 'Inténtalo de nuevo en unos minutos.'}
+          accion={
+            <Link href={rutaBase} className="text-sm font-semibold text-academico-700 hover:underline">
+              Limpiar filtros y volver al reporte
+            </Link>
+          }
+        />
+      </>
+    );
+  }
 
   const datos = resultado.datos;
   const { meta, resumen } = datos;
@@ -294,11 +312,17 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
             ) : null}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <TarjetaKpi tono="academico" etiqueta="Obligaciones" valor={numero(Number(resumen.obligaciones ?? 0))} icono={<ClipboardList className="h-5 w-5" />} />
-            <TarjetaKpi tono="academico" etiqueta="Total facturado" valor={moneda(String(resumen.total_facturado ?? '0'))} icono={<Wallet className="h-5 w-5" />} />
-            <TarjetaKpi tono="academico" etiqueta="Cobrado neto" valor={moneda(String(resumen.cobrado ?? '0'))} icono={<Wallet className="h-5 w-5" />} />
-            <TarjetaKpi tono="academico" etiqueta="Saldo pendiente" valor={moneda(String(resumen.saldo_pendiente ?? '0'))} icono={<Wallet className="h-5 w-5" />} />
+          <div className="space-y-3">
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <TarjetaKpi tono="academico" etiqueta="Obligaciones" valor={numero(Number(resumen.obligaciones ?? 0))} icono={<ClipboardList className="h-5 w-5" />} />
+              <TarjetaKpi tono="academico" etiqueta="Total facturado" valor={moneda(String(resumen.total_facturado ?? '0'))} icono={<Wallet className="h-5 w-5" />} />
+              <TarjetaKpi tono="academico" etiqueta="Cobrado neto" valor={moneda(String(resumen.cobrado ?? '0'))} icono={<Wallet className="h-5 w-5" />} />
+              <TarjetaKpi tono="academico" etiqueta="Saldo pendiente" valor={moneda(String(resumen.saldo_pendiente ?? '0'))} icono={<Wallet className="h-5 w-5" />} />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-panel-border bg-panel-surface px-4 py-3 shadow-sm">
+              <p className="text-xs font-medium text-panel-muted">Caja diaria y exportaciones del libro de pagos</p>
+              <BotonExportarPagos filtros={consultaApi(parametros, false)} />
+            </div>
           </div>
         )}
 
@@ -310,7 +334,7 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
             tono="academico"
             nombre="busqueda"
             valor={parametro(parametros, 'busqueda')}
-            marcador={tipo === 'ediciones' ? 'Código o nombre de la edición' : tipo === 'estudiantes_sin_matricula' ? 'DNI, nombres o apellidos' : tipo === 'certificados' ? 'Código, estudiante o DNI' : 'Estudiante, DNI, curso o edición'}
+            marcador={tipo === 'ediciones' ? 'Código o nombre de la convocatoria' : tipo === 'estudiantes_sin_matricula' ? 'DNI, nombres o apellidos' : tipo === 'certificados' ? 'Código, estudiante o DNI' : 'Estudiante, DNI, curso o convocatoria'}
           />
           {tipo !== 'estudiantes_sin_matricula' ? (
             <>
@@ -325,7 +349,7 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
                 <SelectorFiltro
                   tono="academico"
                   nombre="convocatoria"
-                  etiqueta="Edición"
+                  etiqueta="Convocatoria"
                   valor={parametro(parametros, 'convocatoria')}
                   opciones={Object.fromEntries((meta.convocatorias ?? []).map((c) => [c.identificador, c.nombre ? `${c.codigo} — ${c.nombre}` : c.codigo]))}
                 />
@@ -333,10 +357,10 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
               <SelectorFiltro tono="academico" nombre="estado" etiqueta="Estado" valor={parametro(parametros, 'estado')} opciones={opcionesEstado} />
             </>
           ) : null}
-          <CampoFecha tono="academico" nombre="desde" etiqueta={`${ETIQUETA_FECHA[tipo]} desde`} valor={parametro(parametros, 'desde')} />
-          <CampoFecha tono="academico" nombre="hasta" etiqueta={`${ETIQUETA_FECHA[tipo]} hasta`} valor={parametro(parametros, 'hasta')} />
+          <CampoFecha tono="academico" nombre="desde" etiqueta={`${ETIQUETA_FECHA[tipo]} desde`} valor={parametro(parametros, 'desde')} max={parametro(parametros, 'hasta') || undefined} />
+          <CampoFecha tono="academico" nombre="hasta" etiqueta={`${ETIQUETA_FECHA[tipo]} hasta`} valor={parametro(parametros, 'hasta')} min={parametro(parametros, 'desde') || undefined} />
           {tipo === 'matriculas' ? (
-            <Casilla compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Eliminadas" className="pb-0.5" />
+            <Casilla key={`eliminados-${parametro(parametros, 'eliminados')}`} compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Eliminadas" className="pb-0.5" />
           ) : null}
         </FiltrosListado>
 
@@ -379,7 +403,7 @@ async function Reporte({ searchParams }: { searchParams: Promise<Parametros> }) 
             {(datos.data as unknown as FilaCobranza[]).map((fila) => (
               <tr key={fila.obligacion} className="hover:bg-academico-50/50">
                 <td className="px-4 py-3 font-medium">
-                  <Link href={`/admin/academico/pagos/${fila.obligacion}`} className="text-academico-700 hover:underline">#{fila.id}</Link>
+                  <Link href={`/admin/academico/matriculas/${fila.id}`} className="text-academico-700 hover:underline">#{fila.id}</Link>
                 </td>
                 <td className="px-4 py-3 text-panel-text">{fila.estudiante ?? '—'}</td>
                 <td className="px-4 py-3 text-panel-muted">{fila.curso ? `${fila.curso.codigo} · ${fila.curso.nombre}` : '—'}</td>

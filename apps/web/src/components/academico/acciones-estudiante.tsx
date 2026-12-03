@@ -1,16 +1,16 @@
 'use client';
 
-import { ArchiveRestore, FileText, MessageCircle, Pencil, UserMinus, UserPlus } from 'lucide-react';
+import { ArchiveRestore, BookPlus, FileText, Pencil, UserMinus, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
+import { BotonAccionFila, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
-import { MenuFila } from '@/components/shared/ui/menu-fila';
-import type { EstudianteDetalle } from '@/features/academico/tipos';
-import { mensajeEstudiante, urlWhatsApp } from '@/lib/panel/contacto';
+import { IconoVer } from '@/components/shared/ficha/icono-ver';
+import type { EstudianteDetalle, EstudianteResumen } from '@/features/academico/tipos';
 import { rutaFichaEstudiante } from '@/lib/panel/ficha-estudiante';
 import { FormularioEstudiante } from './formulario-estudiante';
 
@@ -68,48 +68,50 @@ function ModalEditarEstudiante({ estudiante, abierto, onCerrar }: { estudiante: 
   );
 }
 
-/** «Corregir» junto a un dato que hoy no se aceptaría: abre la edición. */
-export function BotonCorregirEstudiante({ estudiante, dato }: { estudiante: EstudianteDetalle; dato: string }) {
-  const puede = usePuede('estudiantes.editar');
-  const [abierto, setAbierto] = useState(false);
-  if (!puede || estudiante.eliminado) return null;
-
-  return (
-    <>
-      <button type="button" onClick={() => setAbierto(true)} aria-label={`Corregir ${dato}`} className="text-sm font-semibold text-academico-700 underline underline-offset-2">
-        Corregir
-      </button>
-      <ModalEditarEstudiante estudiante={estudiante} abierto={abierto} onCerrar={() => setAbierto(false)} />
-    </>
-  );
-}
-
-/**
- * Barra de la ficha del estudiante. A la izquierda lo del día a día (`children` y WhatsApp); a la derecha el historial y la
- * edición, con la eliminación apartada en «Más». Un estudiante eliminado solo se puede restaurar.
- */
-export function AccionesEstudiante({ estudiante, children }: { estudiante: EstudianteDetalle; children?: ReactNode }) {
+/** Menú de acciones por fila en el listado de Estudiantes (ver ficha, editar, matricular, historial PDF, eliminar/restaurar). */
+export function MenuFilaEstudiante({ estudiante, hrefFicha }: { estudiante: EstudianteResumen; hrefFicha: string }) {
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar, descargar } = useOperacionPanel();
   const puedeEditar = usePuede('estudiantes.editar');
   const puedeEliminar = usePuede('estudiantes.eliminar');
   const puedeRestaurar = usePuede('estudiantes.restaurar');
+  const puedeMatricular = usePuede('matriculas.crear');
   const puedeVerMatriculas = usePuede('matriculas.ver');
   const puedeExportarListas = usePuede('matriculas.exportar-listas');
-  const [editando, setEditando] = useState(false);
+
+  const [detalleEdicion, setDetalleEdicion] = useState<EstudianteDetalle | null>(null);
+  const [cargando, setCargando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [descargandoPdf, setDescargandoPdf] = useState(false);
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function abrirEdicion() {
+    setCargando(true);
+    const resultado = await ejecutar<{ data: EstudianteDetalle }>(`academico/estudiantes/${estudiante.id}`, 'GET');
+    setCargando(false);
+    if (!resultado.ok) {
+      mostrar('error', resultado.error.message);
+      return;
+    }
+    setDetalleEdicion(resultado.datos.data);
+  }
+
+  async function bajarHistorialPdf() {
+    setCargando(true);
+    const r = await descargar(`academico/estudiantes/${estudiante.id}/historial/pdf`);
+    setCargando(false);
+    mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Historial académico descargado en PDF.' : r.error.message);
+  }
 
   async function confirmar() {
     if (confirmacion === null) return;
     setOcupado(true);
     setError(null);
-    const resultado = confirmacion === 'desactivar'
-      ? await ejecutar<{ message: string }>(`academico/estudiantes/${estudiante.id}`, 'DELETE')
-      : await ejecutar<{ message: string }>(`academico/estudiantes/${estudiante.id}/restaurar`, 'POST');
+    const resultado =
+      confirmacion === 'desactivar'
+        ? await ejecutar<{ message: string }>(`academico/estudiantes/${estudiante.id}`, 'DELETE')
+        : await ejecutar<{ message: string }>(`academico/estudiantes/${estudiante.id}/restaurar`, 'POST');
     setOcupado(false);
 
     if (!resultado.ok) {
@@ -126,70 +128,62 @@ export function AccionesEstudiante({ estudiante, children }: { estudiante: Estud
     setError(null);
   };
 
-  const nombre = `${estudiante.nombres} ${estudiante.apellidos}`;
-  const whatsapp = urlWhatsApp(estudiante.telefono, mensajeEstudiante({ nombre }));
-  const historialPdf = puedeVerMatriculas && puedeExportarListas ? (
-    <Boton
-      variante="secundario"
-      icono={<FileText className="h-4 w-4" aria-hidden="true" />}
-      cargando={descargandoPdf}
-      onClick={async () => {
-        if (descargandoPdf) return;
-        setDescargandoPdf(true);
-        const r = await descargar(`academico/estudiantes/${estudiante.id}/historial/pdf`);
-        setDescargandoPdf(false);
-        mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Historial académico descargado en PDF.' : r.error.message);
-      }}
-    >
-      Historial PDF
-    </Boton>
-  ) : null;
-
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {estudiante.eliminado ? (
+      <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+        <EnlaceAccionFila href={hrefFicha} etiqueta="Ver" nombre={`Ver al estudiante ${estudiante.dni}`} icono={<IconoVer />} tono="primario" sinDesplazar />
+        {!estudiante.eliminado ? (
           <>
-            {puedeRestaurar ? (
-              <Boton variante="secundario" icono={<ArchiveRestore className="h-4 w-4" aria-hidden="true" />} onClick={() => setConfirmacion('restaurar')}>
-                Restaurar
-              </Boton>
+            {puedeEditar ? (
+              <BotonAccionFila
+                etiqueta={`Editar ${estudiante.dni}`}
+                icono={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                soloIcono
+                disabled={cargando}
+                onClick={() => void abrirEdicion()}
+              />
             ) : null}
-            {historialPdf}
-          </>
-        ) : (
-          <>
-            {children}
-            {whatsapp ? (
-              <a
-                href={whatsapp}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"
-              >
-                <MessageCircle className="h-4 w-4" aria-hidden="true" /> WhatsApp
-              </a>
+            {estudiante.estado === 'activo' && puedeMatricular ? (
+              <EnlaceAccionFila
+                href={`/admin/academico/matriculas/nueva?estudiante_id=${estudiante.id}`}
+                etiqueta={`Matricular a ${estudiante.dni}`}
+                icono={<BookPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+                soloIcono
+              />
             ) : null}
-            <div className="contents sm:ml-auto sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-              {historialPdf}
-              {puedeEditar ? (
-                <Boton variante="secundario" icono={<Pencil className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditando(true)}>
-                  Editar
-                </Boton>
-              ) : null}
-              {puedeEliminar ? (
-                <MenuFila
-                  etiqueta="Más acciones del estudiante"
-                  disparador={{ texto: 'Más' }}
-                  elementos={[{ tipo: 'accion', etiqueta: 'Eliminar estudiante', icono: UserMinus, peligro: true, onClick: () => setConfirmacion('desactivar') }]}
-                />
-              ) : null}
-            </div>
           </>
-        )}
+        ) : puedeRestaurar ? (
+          <BotonAccionFila
+            etiqueta={`Restaurar ${estudiante.dni}`}
+            icono={<ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />}
+            tono="verde"
+            soloIcono
+            onClick={() => setConfirmacion('restaurar')}
+          />
+        ) : null}
+        {puedeVerMatriculas && puedeExportarListas ? (
+          <BotonAccionFila
+            etiqueta={`Historial PDF de ${estudiante.dni}`}
+            icono={<FileText className="h-3.5 w-3.5" aria-hidden="true" />}
+            soloIcono
+            disabled={cargando}
+            onClick={() => void bajarHistorialPdf()}
+          />
+        ) : null}
+        {!estudiante.eliminado && puedeEliminar ? (
+          <BotonAccionFila
+            etiqueta={`Eliminar ${estudiante.dni}`}
+            icono={<UserMinus className="h-3.5 w-3.5" aria-hidden="true" />}
+            tono="peligro"
+            soloIcono
+            onClick={() => setConfirmacion('desactivar')}
+          />
+        ) : null}
       </div>
 
-      <ModalEditarEstudiante estudiante={estudiante} abierto={editando} onCerrar={() => setEditando(false)} />
+      {detalleEdicion ? (
+        <ModalEditarEstudiante estudiante={detalleEdicion} abierto onCerrar={() => setDetalleEdicion(null)} />
+      ) : null}
 
       <DialogoConfirmacion
         abierto={confirmacion !== null}

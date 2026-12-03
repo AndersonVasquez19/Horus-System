@@ -321,6 +321,8 @@ export interface ComprobanteFila {
   edicion: string | null;
   monto: string;
   metodo: string;
+  metodo_codigo?: string;
+  registrado_por_yo?: boolean;
   fecha_pago: string;
   referencia: string | null;
   estado: 'pendiente' | 'confirmada' | 'rechazada';
@@ -340,6 +342,8 @@ export interface TransaccionPagoVista {
   estado: 'pendiente' | 'confirmada' | 'rechazada';
   monto: string;
   metodo: string;
+  metodo_codigo?: string;
+  registrado_por_yo?: boolean;
   fecha_pago: string;
   referencia: string | null;
   motivo: string | null;

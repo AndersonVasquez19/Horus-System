@@ -43,6 +43,7 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
   const referencia = useRef<HTMLDialogElement>(null);
   const botonSeguirRef = useRef<HTMLButtonElement>(null);
   const fondoPulsado = useRef(false);
+  const cierresProgramaticos = useRef(0);
   const idTitulo = useId();
   const idDescripcion = useId();
   const [sucio, setSucio] = useState(false);
@@ -64,11 +65,17 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
       const destino = dialogo.querySelector<HTMLElement>('[data-foco-inicial]') ?? dialogo.querySelector<HTMLElement>(SELECTOR_PRIMER_CAMPO);
       destino?.focus();
     }
-    if (!abierto && dialogo.open) dialogo.close();
+    if (!abierto && dialogo.open) {
+      cierresProgramaticos.current += 1;
+      dialogo.close();
+    }
     // Al navegar, Next puede ocultar la página sin desmontarla (`cacheComponents`): un modal que siguiera abierto dentro de
     // ella dejaría inerte la página nueva. Se cierra al limpiar el efecto y se reabre si la página vuelve a mostrarse.
     return () => {
-      if (dialogo.open) dialogo.close();
+      if (dialogo.open) {
+        cierresProgramaticos.current += 1;
+        dialogo.close();
+      }
     };
   }, [abierto]);
 
@@ -97,7 +104,7 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
       }`;
   const clasePanel = esPanel
     ? 'flex h-dvh max-h-dvh flex-col'
-    : `flex max-h-[88dvh] flex-col ${ancho === '2xl' ? 'h-[88dvh]' : ''} ${esGrande ? 'max-sm:h-dvh max-sm:max-h-dvh' : ''}`;
+    : `flex max-h-[88dvh] flex-col ${esGrande ? 'max-sm:h-dvh max-sm:max-h-dvh' : ''}`;
 
   return (
     <dialog
@@ -108,9 +115,18 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
       onCancel={(evento) => {
         if (!esPropio(evento.target)) return;
         evento.preventDefault();
-        if (referencia.current?.querySelector('[role="combobox"][aria-expanded="true"]')) return;
+        if (referencia.current?.querySelector('[role="combobox"][aria-expanded="true"], [role="menu"]')) return;
         if (confirmandoDescarte) setConfirmandoDescarte(false);
         else intentarCerrar();
+      }}
+      onClose={(evento) => {
+        if (!esPropio(evento.target)) return;
+        if (cierresProgramaticos.current > 0) {
+          cierresProgramaticos.current -= 1;
+          return;
+        }
+        if (referencia.current?.open) return;
+        if (abierto && !bloqueado) onCerrar();
       }}
       onMouseDown={(evento) => {
         fondoPulsado.current = evento.target === evento.currentTarget;
@@ -121,7 +137,7 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
         fondoPulsado.current = false;
         if (sobreElFondo && !confirmandoDescarte) intentarCerrar();
       }}
-      className={`border-panel-border bg-panel-surface p-0 text-panel-text shadow-2xl backdrop:bg-slate-900/50 ${claseDialogo}`}
+      className={`border-panel-border bg-panel-surface p-0 text-left text-panel-text shadow-2xl backdrop:bg-slate-900/50 ${claseDialogo}`}
     >
       {abierto ? (
         <div className={clasePanel}>
@@ -154,10 +170,10 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
           <div
             data-cuerpo-dialogo
             onInput={(evento) => {
-              if (esPropio(evento.target)) setSucio(true);
+              if (esPropio(evento.target) && !(evento.target instanceof Element && evento.target.closest('[data-ignorar-sucio]'))) setSucio(true);
             }}
             onChange={(evento) => {
-              if (esPropio(evento.target)) setSucio(true);
+              if (esPropio(evento.target) && !(evento.target instanceof Element && evento.target.closest('[data-ignorar-sucio]'))) setSucio(true);
             }}
             className="min-h-0 flex-1 overflow-y-auto px-5 py-4"
           >

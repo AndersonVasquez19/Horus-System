@@ -7,7 +7,7 @@ import { BotonMatriculaMasiva } from '@/components/academico/matricula-masiva';
 import { BotonMatricularEnEdicion } from '@/components/academico/modal-matricula';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
-import { BotonesContacto, BotonesGrupoWhatsApp } from '@/components/shared/ui/acciones-contacto';
+import { BotonesContacto } from '@/components/shared/ui/acciones-contacto';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/shared/ui/estados';
 import { Insignia, colorEstado, type ColorInsignia } from '@/components/shared/ui/insignia';
@@ -18,8 +18,9 @@ import { TRANSICIONES_CONVOCATORIA, type CertificadoResumen, type ConvocatoriaDe
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
 import { etiqueta, fecha, moneda, COBRO } from '@/lib/panel/formato';
+import { obtenerSesion } from '@/lib/panel/sesion';
 
-export const metadata = { title: 'Edición · Gestión académica' };
+export const metadata = { title: 'Convocatoria · Gestión académica' };
 
 // Ver la nota de academico/cursos/[id]: la Navbar pública del layout raíz bloquea el prerender de rutas dinámicas.
 export const instant = false;
@@ -29,7 +30,7 @@ const ESTADOS_COBRO: Record<EstadoCobro, { texto: string; color: ColorInsignia }
 
 export default function ConvocatoriaDetallePage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<EsqueletoFicha etiqueta="Cargando la edición" />}>
+    <Suspense fallback={<EsqueletoFicha etiqueta="Cargando la convocatoria" />}>
       <Ficha params={params} />
     </Suspense>
   );
@@ -39,30 +40,35 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const volver = (
     <Link href={LISTADO} className="inline-flex items-center gap-1 text-sm font-semibold text-academico-700 hover:underline">
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a ediciones
+      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a convocatorias
     </Link>
   );
 
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return <EstadoSinResultados titulo="La edición no existe" accion={volver} />;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return <EstadoSinResultados titulo="La convocatoria no existe" accion={volver} />;
 
-  const resultado = await consultarPanel<{ data: ConvocatoriaDetalle }>(`academico/convocatorias/${id}`, `${LISTADO}/${id}`);
+  const [resultado, sesionRes] = await Promise.all([
+    consultarPanel<{ data: ConvocatoriaDetalle }>(`academico/convocatorias/${id}`, `${LISTADO}/${id}`),
+    obtenerSesion(),
+  ]);
   if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin/academico" />;
-  if (resultado.estado === 'no_encontrado') return <EstadoSinResultados titulo="La edición no existe" accion={volver} />;
+  if (resultado.estado === 'no_encontrado') return <EstadoSinResultados titulo="La convocatoria no existe" accion={volver} />;
   if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." accion={volver} />;
 
   const c = resultado.datos.data;
   const transiciones = TRANSICIONES_CONVOCATORIA[c.estado];
+  const admiteMatriculas = (c.estado === 'abierta' || c.estado === 'en_curso') && c.cupos.disponibles > 0;
+  const puedeVerCertificados = sesionRes.estado === 'autenticado' && sesionRes.sesion.permisos.includes('certificados.ver');
 
   return (
     <>
       <EncabezadoPagina
         titulo={c.nombre ?? c.codigo}
         descripcion={c.curso ? `${c.codigo} · ${c.curso.nombre}` : c.codigo}
-        migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Ediciones', href: LISTADO }, { etiqueta: c.codigo }]}
+        migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Convocatorias', href: LISTADO }, { etiqueta: c.codigo }]}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
-            <BotonMatricularEnEdicion cursoId={c.curso?.id ?? null} convocatoria={c.identificador} disponible={c.estado === 'abierta' || c.estado === 'en_curso'} />
-            <BotonMatriculaMasiva convocatoria={c.identificador} disponible={c.estado === 'abierta' || c.estado === 'en_curso'} />
+            <BotonMatricularEnEdicion cursoId={c.curso?.id ?? null} convocatoria={c.identificador} disponible={admiteMatriculas} />
+            <BotonMatriculaMasiva convocatoria={c.identificador} disponible={admiteMatriculas} />
             <AccionesConvocatoria convocatoria={c} transiciones={transiciones} />
           </div>
         }
@@ -75,7 +81,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
       ) : null}
 
       <Pestanas
-        etiquetaAria={`Secciones de la edición ${c.codigo}`}
+        etiquetaAria={`Secciones de la convocatoria ${c.codigo}`}
         elementos={[
           {
             id: 'resumen',
@@ -97,12 +103,6 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                       ['Registrada', fecha(c.creado_en)],
                     ]}
                   />
-                  {c.curso?.enlace_grupo_whatsapp ? (
-                    <div className="mt-4 border-t border-panel-border pt-3">
-                      <p className="mb-2 text-xs font-medium text-panel-muted">Grupo de WhatsApp del curso</p>
-                      <BotonesGrupoWhatsApp enlace={c.curso.enlace_grupo_whatsapp} />
-                    </div>
-                  ) : null}
                 </Seccion>
                 <div className="xl:col-span-2">
                   <Seccion id="titulo-horario" titulo="Horario" descripcion="Los bloques se guardan juntos; dos bloques del mismo día no pueden solaparse.">
@@ -122,7 +122,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                     <Seccion
                       id="titulo-matriculados"
                       titulo={`Matriculados (${c.matriculados.length})`}
-                      descripcion="Estudiantes inscritos en esta edición, estado de cobro y contacto rápido."
+                      descripcion="Estudiantes inscritos en esta convocatoria, estado de cobro y contacto rápido."
                       acciones={
                         <div className="flex flex-wrap items-center gap-2">
                           <BotonExportarListado
@@ -135,7 +135,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                       }
                     >
                       {c.matriculados.length === 0 ? (
-                        <p className="text-sm text-panel-muted">Todavía no hay estudiantes matriculados en esta edición.</p>
+                        <p className="text-sm text-panel-muted">Todavía no hay estudiantes matriculados en esta convocatoria.</p>
                       ) : (
                         <Tabla plana titulo={`Matriculados en ${c.codigo}`} columnas={['Estudiante', 'Matrícula', 'Cobro', 'Fecha', { texto: 'Contacto', derecha: true }]}>
                           {c.matriculados.map((m) => {
@@ -158,7 +158,7 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                                 </td>
                                 <td className="px-4 py-3 text-sm">
                                   {m.obligacion && estCobro ? (
-                                    <Link href={`/admin/academico/pagos/${m.obligacion.identificador}`} className="inline-flex flex-col gap-0.5 hover:underline">
+                                    <Link href={`/admin/academico/matriculas/${m.id}`} className="inline-flex flex-col gap-0.5 hover:underline">
                                       <span><Insignia color={estCobro.color}>{estCobro.texto}</Insignia></span>
                                       {Number.parseFloat(m.obligacion.saldo) > 0 ? (
                                         <span className="text-xs text-panel-muted">Saldo: {moneda(m.obligacion.saldo)}</span>
@@ -180,14 +180,12 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
                                           nombre: m.estudiante.nombre,
                                           curso: c.curso?.nombre ?? c.nombre ?? c.codigo,
                                           edicion: c.codigo,
-                                          enlaceGrupo: c.curso?.enlace_grupo_whatsapp,
                                         })}
-                                        asuntoCorreo={`Edición ${c.codigo}`}
+                                        asuntoCorreo={`Convocatoria ${c.codigo}`}
                                         cuerpoCorreo={mensajeBienvenida({
                                           nombre: m.estudiante.nombre,
                                           curso: c.curso?.nombre ?? c.nombre ?? c.codigo,
                                           edicion: c.codigo,
-                                          enlaceGrupo: c.curso?.enlace_grupo_whatsapp,
                                         })}
                                       />
                                     ) : '—'}
@@ -212,32 +210,36 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
               </Suspense>
             ),
           },
-          {
-            id: 'certificados',
-            etiqueta: 'Certificados',
-            contenido: (
-              <Suspense fallback={<div className="h-40 animate-pulse rounded-xl border border-panel-border bg-panel-surface" aria-busy="true" aria-label="Cargando certificados" />}>
-                <CertificadosDeLaEdicion convocatoria={c} />
-              </Suspense>
-            ),
-          },
+          ...(puedeVerCertificados
+            ? [
+                {
+                  id: 'certificados',
+                  etiqueta: 'Certificados',
+                  contenido: (
+                    <Suspense fallback={<div className="h-40 animate-pulse rounded-xl border border-panel-border bg-panel-surface" aria-busy="true" aria-label="Cargando certificados" />}>
+                      <CertificadosDeLaEdicion convocatoria={c} />
+                    </Suspense>
+                  ),
+                } satisfies ElementoPestana,
+              ]
+            : []),
         ]}
       />
     </>
   );
 }
 
-/** Lista de espera de la edición (`convocatorias.ver`; agregar y quitar, con `matriculas.crear`). */
+/** Lista de espera de la convocatoria (`convocatorias.ver`; agregar y quitar, con `matriculas.crear`). */
 async function ListaEsperaDeLaEdicion({ identificador }: { identificador: string }) {
   const resultado = await consultarPanel<{ data: ListaEsperaVista }>(`academico/convocatorias/${identificador}/lista-espera`, `${LISTADO}/${identificador}#espera`);
   return (
-    <Seccion id="titulo-espera" titulo="Lista de espera" descripcion="Personas que esperan un cupo, en orden de llegada. Solo se anota a alguien cuando la edición está llena.">
+    <Seccion id="titulo-espera" titulo="Lista de espera" descripcion="Personas que esperan un cupo, en orden de llegada. Solo se anota a alguien cuando la convocatoria está llena.">
       {resultado.estado === 'ok' ? <PanelListaEspera convocatoria={identificador} datos={resultado.datos.data} /> : <EstadoError texto="No se pudo cargar la lista de espera." />}
     </Seccion>
   );
 }
 
-/** Certificados emitidos de esta edición + emisión en lote (solo si el usuario tiene `certificados.ver`). */
+/** Certificados emitidos de esta convocatoria + emisión en lote (solo si el usuario tiene `certificados.ver`). */
 async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {
   const resultado = await consultarPanel<{ data: CertificadoResumen[]; meta: { total: number } }>(
     `academico/certificados?convocatoria=${encodeURIComponent(c.identificador)}&per_page=100`,
@@ -245,7 +247,7 @@ async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: Conv
   );
   if (resultado.estado === 'prohibido') return null;
   if (resultado.estado !== 'ok') {
-    return <EstadoError texto="No se pudieron cargar los certificados de esta edición." />;
+    return <EstadoError texto="No se pudieron cargar los certificados de esta convocatoria." />;
   }
 
   const lista = resultado.datos.data;
@@ -260,7 +262,7 @@ async function CertificadosDeLaEdicion({ convocatoria: c }: { convocatoria: Conv
     >
       {lista.length === 0 ? (
         <p className="text-sm text-panel-muted">
-          Todavía no se han emitido certificados para esta edición. Usa el botón superior para emitir en lote a los estudiantes elegibles.
+          Todavía no se han emitido certificados para esta convocatoria. Usa el botón superior para emitir en lote a los estudiantes elegibles.
         </p>
       ) : (
         <Tabla

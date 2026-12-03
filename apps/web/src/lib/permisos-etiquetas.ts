@@ -4,17 +4,19 @@
  * principal. Una clave sin traducción se muestra con un texto legible calculado, de modo que un permiso nuevo no rompe la pantalla.
  */
 
+import { RECLAMACIONES_EN_PANEL } from './funciones';
+
 const MODULOS: Record<string, { etiqueta: string; orden: number }> = {
-  panel: { etiqueta: 'Acceso a los paneles', orden: 0 },
+  panel: { etiqueta: 'Acceso al panel', orden: 0 },
   estudiantes: { etiqueta: 'Estudiantes', orden: 1 },
   cursos: { etiqueta: 'Cursos', orden: 2 },
-  convocatorias: { etiqueta: 'Ediciones de cursos', orden: 3 },
+  convocatorias: { etiqueta: 'Convocatorias de cursos', orden: 3 },
   matriculas: { etiqueta: 'Matrículas', orden: 4 },
   pagos: { etiqueta: 'Pagos', orden: 5 },
   certificados: { etiqueta: 'Certificados', orden: 10 },
   reportes: { etiqueta: 'Reportes', orden: 11 },
   aprobaciones: { etiqueta: 'Aprobaciones', orden: 12 },
-  reclamaciones: { etiqueta: 'Mensajes de contacto', orden: 13 },
+  reclamaciones: { etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', orden: 13 },
   usuarios: { etiqueta: 'Usuarios', orden: 15 },
   roles: { etiqueta: 'Roles y permisos', orden: 16 },
   auditoria: { etiqueta: 'Historial de actividad', orden: 17 },
@@ -33,7 +35,6 @@ const ACCIONES: Record<string, string> = {
   anular: 'Anular',
   exportar: 'Exportar',
   registrar: 'Registrar',
-  corregir: 'Corregir registros cerrados',
   confirmar: 'Confirmar o rechazar pagos',
   reversar: 'Reversar pagos',
   cerrar_caja: 'Cerrar la caja del día',
@@ -41,7 +42,6 @@ const ACCIONES: Record<string, string> = {
   gestionar: 'Gestionar',
   responder: 'Responder',
   cerrar: 'Cerrar',
-  cancelar: 'Cancelar',
   acceder: 'Entrar',
   'asignar-roles': 'Asignar roles',
   'exportar.excel': 'Exportar a Excel',
@@ -51,7 +51,7 @@ const ACCIONES: Record<string, string> = {
 /** Casos cuyo sentido depende del módulo y no se deduce de la acción. */
 const ESPECIALES: Record<string, string> = {
   'panel.academico.acceder': 'Entrar al panel de gestión académica',
-  'reclamaciones.gestionar': 'Atender mensajes de contacto',
+  'reclamaciones.gestionar': 'Gestionar reclamaciones y mensajes de contacto',
   'reclamaciones.responder': 'Responder reclamaciones',
   'aprobaciones.gestionar': 'Aprobar o rechazar solicitudes',
   'asistente.ver': 'Usar y revisar el asistente virtual',

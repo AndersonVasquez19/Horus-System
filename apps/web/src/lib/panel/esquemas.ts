@@ -2,33 +2,54 @@
  * Esquemas Zod de los formularios de entidad del panel (estudiante, curso, usuario, rol).
  *
  * Solo ayudan a la persona antes de enviar: Laravel sigue siendo la autoridad y vuelve a validar todo. Por eso aquí solo
- * se reflejan reglas ya conocidas (obligatorios, largos máximos, DNI de 8 dígitos y los límites numéricos documentados
- * en CLAUDE.md), sin inventar reglas que Laravel no tenga: un esquema más estricto que el servidor bloquearía datos válidos.
+ * se reflejan reglas alineadas con los Form Requests y `App\Rules\*` del servidor.
  *
  * Los nombres de los campos son los que usa Laravel (`name`, `password`, `permissions`…), porque `useFormularioPanel`
  * enlaza el error del servidor con el campo por ese nombre.
  *
- * Módulo puro (sin React ni imports locales) para poder probarlo con `node --test`.
+ * Módulo puro (sin React ni imports locales de UI) para poder probarlo con `node --test`.
  */
 import { z } from 'zod';
 
-/** Rango de un entero `integer` de PostgreSQL (duración y cupos) y de `decimal(10,2)` (precio). */
+/** Límites numéricos de dominio alineados con los Form Requests de Laravel. */
 export const LIMITE_ENTERO = 2147483647;
+export const LIMITE_DURACION_HORAS = 2000;
 export const LIMITE_PRECIO = 99999999.99;
+
+const esSoloLetras = (v: string) => /^[\p{L}\s'\-.]+$/u.test(v) && /\p{L}/u.test(v);
+const esNombreRol = (v: string) => /^[\p{L}\s_-]+$/u.test(v) && /\p{L}/u.test(v);
+const esCorreoValido = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+const esTextoSeguro = (v: string, multilinea = false) =>
+  !/[<>]/.test(v) && !(multilinea ? /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/ : /[\u0000-\u001F\u007F]/).test(v);
+const esFechaCalendarioValida = (iso: string) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return false;
+  const a = Number(m[1]);
+  const mes = Number(m[2]);
+  const d = Number(m[3]);
+  if (mes < 1 || mes > 12 || d < 1 || d > 31) return false;
+  const f = new Date(Date.UTC(a, mes - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === mes - 1 && f.getUTCDate() === d;
+};
+const validarClavePolitica = (clave: string): string | null => {
+  if (clave.length < 10) return 'La contraseña debe tener al menos 10 caracteres.';
+  if (clave.length > 72) return 'La contraseña no puede superar los 72 caracteres.';
+  if (!/[a-z]/.test(clave) || !/[A-Z]/.test(clave) || !/\d/.test(clave)) {
+    return 'La contraseña debe incluir mayúsculas, minúsculas y al menos un número.';
+  }
+  return null;
+};
 
 const texto = (max: number) => z.string().trim().max(max, `Hasta ${max} caracteres.`);
 const obligatorio = (mensaje: string, max: number) => z.string().trim().min(1, mensaje).max(max, `Hasta ${max} caracteres.`);
 
-/** Entero positivo escrito como texto, dentro del rango de PostgreSQL. */
-const enteroPositivo = (mensaje: string) =>
+/** Entero positivo escrito como texto, dentro de un rango acotado. */
+const enteroEnRango = (mensaje: string, max: number, mensajeMax?: string) =>
   z
     .string()
     .trim()
     .min(1, mensaje)
-    .refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= LIMITE_ENTERO, `Escribe un número entero entre 1 y ${LIMITE_ENTERO}.`);
-
-/** Correo con forma mínima (algo@algo): el formato fino lo decide Laravel. */
-const FORMA_CORREO = /^[^\s@]+@[^\s@]+$/;
+    .refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= max, mensajeMax ?? `Escribe un número entero entre 1 y ${max}.`);
 
 export const FECHA_NACIMIENTO_MINIMA = '1920-01-01';
 export const FECHA_NACIMIENTO_MAXIMA = '2010-12-31';
@@ -41,11 +62,11 @@ export const esquemaEstudiante = z.object({
     .refine((v) => v !== '00000000', 'El DNI ingresado no es válido.'),
   nombres: obligatorio('Indica los nombres.', 100)
     .min(2, 'Al menos 2 caracteres.')
-    .regex(/^[\p{L}\s'\-.]+$/u, 'Solo letras y espacios.'),
+    .refine(esSoloLetras, 'Solo letras y espacios.'),
   apellidos: obligatorio('Indica los apellidos.', 100)
     .min(2, 'Al menos 2 caracteres.')
-    .regex(/^[\p{L}\s'\-.]+$/u, 'Solo letras y espacios.'),
-  email: texto(150).refine((v) => v === '' || FORMA_CORREO.test(v), 'Escribe un correo válido.'),
+    .refine(esSoloLetras, 'Solo letras y espacios.'),
+  email: texto(150).refine((v) => v === '' || esCorreoValido(v), 'Escribe un correo válido.'),
   telefono: z
     .string()
     .trim()
@@ -55,11 +76,11 @@ export const esquemaEstudiante = z.object({
     .string()
     .trim()
     .refine(
-      (v) => v === '' || (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= FECHA_NACIMIENTO_MINIMA && v <= FECHA_NACIMIENTO_MAXIMA),
-      'La fecha de nacimiento debe estar entre 1920 y el año 2010.'
+      (v) => v === '' || (esFechaCalendarioValida(v) && v >= FECHA_NACIMIENTO_MINIMA && v <= FECHA_NACIMIENTO_MAXIMA),
+      'La fecha de nacimiento debe ser una fecha válida entre 1920 y el año 2010.',
     ),
-  direccion: texto(255).refine((v) => !/[<>]/.test(v), 'Contiene caracteres no permitidos.'),
-  estado: z.string().min(1),
+  direccion: texto(255).refine((v) => esTextoSeguro(v), 'Contiene caracteres no permitidos.'),
+  estado: z.enum(['activo', 'inactivo']),
 });
 export type DatosEstudiante = z.infer<typeof esquemaEstudiante>;
 
@@ -69,38 +90,41 @@ export const esquemaCurso = z.object({
     .refine((v) => /^[A-Za-z0-9_-]+$/.test(v), 'Solo letras, números, guiones y guion bajo.'),
   nombre: obligatorio('Indica el nombre.', 150)
     .min(3, 'El nombre debe tener al menos 3 caracteres.')
-    .refine((v) => !/[<>]/.test(v), 'No se permiten los caracteres < ni >.'),
-  descripcion: obligatorio('Indica la descripción.', 5000),
-  categoria: z.string().min(1),
-  modalidad: z.string().min(1),
-  estado: z.string().min(1),
-  horario: obligatorio('Indica el horario.', 100),
-  duracion_horas: enteroPositivo('Indica la duración en horas.'),
+    .refine((v) => esTextoSeguro(v), 'Contiene caracteres no permitidos.'),
+  descripcion: obligatorio('Indica la descripción.', 5000)
+    .min(10, 'La descripción debe tener al menos 10 caracteres.')
+    .refine((v) => esTextoSeguro(v, true), 'Contiene caracteres no permitidos.'),
+  categoria: z.enum(['tecnologia', 'educacion', 'salud', 'gestion', 'otros']),
+  modalidad: z.enum(['presencial', 'semipresencial', 'virtual', 'hibrido']),
+  estado: z.enum(['activo', 'inactivo', 'archivado']),
+  horario: obligatorio('Indica el horario.', 100)
+    .min(3, 'El horario debe tener al menos 3 caracteres.')
+    .refine((v) => esTextoSeguro(v), 'Contiene caracteres no permitidos.'),
+  duracion_horas: enteroEnRango(
+    'Indica la duración en horas.',
+    LIMITE_DURACION_HORAS,
+    `Escribe un número entero entre 1 y ${LIMITE_DURACION_HORAS}.`,
+  ),
   precio: z
     .string()
     .trim()
-    .min(1, 'Indica el precio.')
+    .transform((v) => v.replace(',', '.'))
+    .refine((v) => v.length > 0, 'Indica el precio.')
     .refine((v) => /^\d+(\.\d{1,2})?$/.test(v) && Number(v) <= LIMITE_PRECIO, `Precio válido: hasta 2 decimales y como máximo ${LIMITE_PRECIO}.`),
-  cupos_maximos: enteroPositivo('Indica los cupos máximos.').refine(
-    (v) => Number(v) <= 10,
-    'El máximo permitido por curso es 10 cupos.',
-  ),
-  enlace_grupo_whatsapp: texto(255).refine(
-    (v) => v === '' || /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,120}$/.test(v),
-    'Usa un enlace válido de grupo de WhatsApp (https://chat.whatsapp.com/...).',
-  ),
 });
 export type DatosCurso = z.infer<typeof esquemaCurso>;
 
 /**
  * Usuario. Al crear, la contraseña es obligatoria; al editar es opcional (vacía = conservar la actual). Si se escribe,
- * debe coincidir con su confirmación. Su complejidad la valida Laravel (`PasswordPolicy`).
+ * debe cumplir la política de seguridad y coincidir con su confirmación.
  */
 export function crearEsquemaUsuario(edicion: boolean) {
   return z
     .object({
-      name: obligatorio('Indica el nombre.', 255),
-      email: obligatorio('Indica el correo.', 255).refine((v) => FORMA_CORREO.test(v), 'Escribe un correo válido.'),
+      name: obligatorio('Indica el nombre.', 120)
+        .min(2, 'Al menos 2 caracteres.')
+        .refine(esSoloLetras, 'El nombre solo puede contener letras y espacios.'),
+      email: obligatorio('Indica el correo.', 255).refine(esCorreoValido, 'Escribe un correo válido.'),
       password: z.string().max(72, 'Hasta 72 caracteres.'),
       password_confirmation: z.string().max(72, 'Hasta 72 caracteres.'),
       temporal: z.boolean(),
@@ -109,16 +133,25 @@ export function crearEsquemaUsuario(edicion: boolean) {
     .superRefine((datos, contexto) => {
       if (!edicion && datos.password === '') {
         contexto.addIssue({ code: 'custom', path: ['password'], message: 'Indica una contraseña.' });
+        return;
       }
-      if ((!edicion || datos.password !== '') && datos.password !== datos.password_confirmation) {
-        contexto.addIssue({ code: 'custom', path: ['password_confirmation'], message: 'Las contraseñas no coinciden.' });
+      if (datos.password !== '') {
+        const errorClave = validarClavePolitica(datos.password);
+        if (errorClave) {
+          contexto.addIssue({ code: 'custom', path: ['password'], message: errorClave });
+        }
+        if (datos.password !== datos.password_confirmation) {
+          contexto.addIssue({ code: 'custom', path: ['password_confirmation'], message: 'Las contraseñas no coinciden.' });
+        }
       }
     });
 }
 export type DatosUsuario = z.infer<ReturnType<typeof crearEsquemaUsuario>>;
 
 export const esquemaRol = z.object({
-  name: obligatorio('Indica el nombre del rol.', 255),
+  name: obligatorio('Indica el nombre del rol.', 100)
+    .min(2, 'Al menos 2 caracteres.')
+    .refine(esNombreRol, 'El nombre del rol solo puede contener letras, espacios, guiones o guion bajo.'),
   permissions: z.array(z.string()),
 });
 export type DatosRol = z.infer<typeof esquemaRol>;

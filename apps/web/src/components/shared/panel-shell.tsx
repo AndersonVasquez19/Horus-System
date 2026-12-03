@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { ShieldAlert, WifiOff } from 'lucide-react';
@@ -68,7 +69,10 @@ async function GuardiaPanel({ tono, titulo, navegacion, children }: PanelShellPr
   await connection();
   const resultado = await obtenerSesion();
 
-  if (resultado.estado === 'anonimo') redirect(urlLogin(`/admin/${tono}`));
+  if (resultado.estado === 'anonimo') {
+    const rutaActual = (await headers()).get('x-horus-ruta');
+    redirect(urlLogin(rutaActual ?? `/admin/${tono}`));
+  }
   if (resultado.estado === 'no_disponible') {
     return (
       <Franja titulo={titulo}>

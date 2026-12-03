@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   Phone,
   Mail,
@@ -11,6 +12,7 @@ import {
   Send,
   ExternalLink,
   MessageCircle,
+  BookOpen,
 } from 'lucide-react';
 import { CONTACT_INFO } from '@/data/contactos';
 import { TECNOLOGIAS_VISIBLES } from '@/lib/funciones';
@@ -517,6 +519,22 @@ export default function ContactosPage() {
                 <p className="text-xs text-slate-500 pt-2 text-center sm:text-left">
                   Indica al menos un teléfono o un correo para poder responderte. Si prefieres WhatsApp, se abre con el mensaje listo.
                 </p>
+
+                <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                  <div className="flex items-start gap-3">
+                    <BookOpen className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="text-xs text-slate-700">
+                      <p className="font-semibold text-[#0A2540]">¿Deseas presentar un reclamo o queja formal?</p>
+                      <p>Regístralo en nuestro Libro de Reclamaciones Virtual (Código: LRV-HORUS-2026-001) y recibe copia en tu correo.</p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/legales/libro-reclamaciones"
+                    className="inline-flex shrink-0 items-center justify-center rounded-xl border border-[#0A2540] bg-[#0A2540] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
+                  >
+                    Ir al Libro de Reclamaciones
+                  </Link>
+                </div>
               </form>
             </div>
           </div>

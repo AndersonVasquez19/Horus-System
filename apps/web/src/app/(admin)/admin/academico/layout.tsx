@@ -13,28 +13,28 @@ const NAVEGACION: ModeloNavegacion = [
   },
   {
     id: 'operacion',
-    etiqueta: 'Operación diaria',
+    etiqueta: 'Operación académica',
     elementos: [
+      { id: 'estudiantes', etiqueta: 'Estudiantes', href: '/admin/academico/estudiantes', icono: 'personas', permisosRequeridos: ['estudiantes.ver'] },
       { id: 'matriculas', etiqueta: 'Matrículas', href: '/admin/academico/matriculas', icono: 'matriculas', permisosRequeridos: ['matriculas.ver'] },
       { id: 'certificados', etiqueta: 'Certificados', href: '/admin/academico/certificados', icono: 'certificados', permisosRequeridos: ['certificados.ver'] },
     ],
   },
   {
-    id: 'gestion',
-    etiqueta: 'Gestión académica',
+    id: 'oferta',
+    etiqueta: 'Oferta académica',
     elementos: [
-      { id: 'estudiantes', etiqueta: 'Estudiantes', href: '/admin/academico/estudiantes', icono: 'personas', permisosRequeridos: ['estudiantes.ver'] },
       { id: 'cursos', etiqueta: 'Cursos', href: '/admin/academico/cursos', icono: 'cursos', permisosRequeridos: ['cursos.ver'] },
-      { id: 'convocatorias', etiqueta: 'Ediciones', href: '/admin/academico/convocatorias', icono: 'ediciones', permisosRequeridos: ['convocatorias.ver'] },
-      { id: 'reportes', etiqueta: 'Reportes', href: '/admin/academico/reportes', icono: 'reportes', permisosRequeridos: ['reportes.ver'] },
+      { id: 'convocatorias', etiqueta: 'Convocatorias', href: '/admin/academico/convocatorias', icono: 'ediciones', permisosRequeridos: ['convocatorias.ver'] },
     ],
   },
   {
     id: 'atencion',
-    etiqueta: 'Atención y control',
+    etiqueta: 'Reportes y atención',
     elementos: [
-      { id: 'reclamaciones', etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', href: '/admin/academico/reclamaciones', icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'] },
+      { id: 'reportes', etiqueta: 'Reportes', href: '/admin/academico/reportes', icono: 'reportes', permisosRequeridos: ['reportes.ver'] },
       { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: '/admin/academico/aprobaciones', icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'] },
+      { id: 'reclamaciones', etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', href: '/admin/academico/reclamaciones', icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'] },
       { id: 'asistente', etiqueta: 'Asistente virtual', href: '/admin/academico/asistente', icono: 'asistente', permisosRequeridos: ['asistente.ver'] },
     ],
   },

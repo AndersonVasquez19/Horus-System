@@ -150,6 +150,31 @@ body:has([data-panel-root]) [data-chrome-publico] {
   }
 }
 
+/* Barra horizontal visible y cómoda para recorrer tablas de izquierda a derecha en paneles administrativos. */
+:root:has([data-panel-root]) .scroll-tabla {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+:root:has([data-panel-root]) .scroll-tabla::-webkit-scrollbar {
+  height: 10px;
+}
+
+:root:has([data-panel-root]) .scroll-tabla::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-top: 1px solid var(--color-panel-border);
+}
+
+:root:has([data-panel-root]) .scroll-tabla::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+  border: 2px solid #f1f5f9;
+}
+
+:root:has([data-panel-root]) .scroll-tabla::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
 /*
  * Impresión (Fase 5). `print:hidden` en el riel, la barra superior, los filtros, la paginación y las acciones de
  * cabecera ya los saca del papel; aquí se ajusta el resto para que lo que imprime Ctrl+P sea el contenido y no la interfaz.

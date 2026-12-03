@@ -3,6 +3,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { tamanoLegible } from '@/lib/panel/captura';
+import { aplicarFiltroEntrada, type FiltroEntrada } from '@/lib/panel/validacion';
 import type { TonoUi } from './boton';
 
 const FOCO: Record<TonoUi, string> = {
@@ -69,10 +70,12 @@ interface CampoProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   tono?: TonoUi;
   /** Contenido a la derecha del campo (p. ej. botón para mostrar la contraseña). */
   accesorio?: ReactNode;
+  /** Filtro de entrada en vivo para bloquear caracteres indebidos al escribir o pegar. */
+  filtro?: FiltroEntrada;
 }
 
 /** Campo de formulario accesible: etiqueta asociada, error anunciado y descrito con `aria-describedby`. */
-export function Campo({ etiqueta, error: errorServidor, ayuda, tono = 'academico', accesorio, className = '', onChange, ...resto }: CampoProps) {
+export function Campo({ etiqueta, error: errorServidor, ayuda, tono = 'academico', accesorio, filtro, className = '', onChange, ...resto }: CampoProps) {
   const id = useId();
   const { ref, error, descartar } = useErrorVigente<HTMLDivElement>(errorServidor);
   const idAyuda = `${id}-ayuda`;
@@ -92,6 +95,10 @@ export function Campo({ etiqueta, error: errorServidor, ayuda, tono = 'academico
           } ${FOCO[tono]} ${accesorio ? 'pr-11' : ''}`}
           {...resto}
           onChange={(e: ChangeEvent<HTMLInputElement>) => {
+            if (filtro) {
+              const filtrado = aplicarFiltroEntrada(e.target.value, filtro);
+              if (filtrado !== e.target.value) e.target.value = filtrado;
+            }
             descartar();
             onChange?.(e);
           }}
@@ -158,9 +165,10 @@ interface CampoArchivoProps {
 export function CampoArchivo({ etiqueta, accept, onArchivo, error, ayuda, requerido = false, className = '' }: CampoArchivoProps) {
   const id = useId();
   const [archivo, setArchivo] = useState<File | null>(null);
+  const { ref, error: errorVisible, descartar } = useErrorVigente<HTMLDivElement>(error);
   const idAyuda = `${id}-ayuda`;
   const idError = `${id}-error`;
-  const descritoPor = [ayuda ? idAyuda : null, error ? idError : null].filter(Boolean).join(' ') || undefined;
+  const descritoPor = [ayuda ? idAyuda : null, errorVisible ? idError : null].filter(Boolean).join(' ') || undefined;
 
   // La URL de la vista previa se crea al elegir la imagen y se libera al cambiarla o al cerrar.
   const vista = useMemo(() => (archivo !== null && archivo.type.startsWith('image/') ? URL.createObjectURL(archivo) : null), [archivo]);
@@ -171,21 +179,23 @@ export function CampoArchivo({ etiqueta, accept, onArchivo, error, ayuda, requer
   }, [vista]);
 
   return (
-    <div className={className}>
+    <div ref={ref} className={className}>
       <EtiquetaCampo id={id} texto={etiqueta} requerido={requerido} />
       <input
         id={id}
         type="file"
         accept={accept}
-        aria-invalid={error ? true : undefined}
+        required={requerido}
+        aria-invalid={errorVisible ? true : undefined}
         aria-describedby={descritoPor}
         onChange={(e) => {
+          descartar();
           const elegido = e.target.files?.[0] ?? null;
           setArchivo(elegido);
           onArchivo(elegido);
         }}
         className={`block w-full rounded-lg border bg-panel-surface p-1.5 text-sm text-panel-text shadow-sm transition file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-academico-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-academico-800 hover:file:bg-academico-100 focus-visible:outline-2 focus-visible:outline-academico-700 ${
-          error ? 'border-estado-error' : 'border-panel-border'
+          errorVisible ? 'border-estado-error' : 'border-panel-border'
         }`}
       />
       {archivo !== null ? (
@@ -201,7 +211,7 @@ export function CampoArchivo({ etiqueta, accept, onArchivo, error, ayuda, requer
         </div>
       ) : null}
       {ayuda ? <p id={idAyuda} className="mt-1.5 text-xs text-panel-muted">{ayuda}</p> : null}
-      {error ? <ErrorCampo id={idError} texto={error} /> : null}
+      {errorVisible ? <ErrorCampo id={idError} texto={errorVisible} /> : null}
     </div>
   );
 }

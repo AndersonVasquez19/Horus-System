@@ -43,7 +43,6 @@ const cursoValido = {
   duracion_horas: '40',
   precio: '250.00',
   cupos_maximos: '10',
-  enlace_grupo_whatsapp: '',
 };
 
 test('estudiante: acepta lo mínimo y deja los opcionales vacíos', () => {
@@ -100,9 +99,9 @@ test('curso: los campos de texto obligatorios no pueden quedar vacíos', () => {
   assert.equal(e.horario, 'Indica el horario.');
 });
 
-test('curso: duración y cupos son enteros positivos; la duración llega al límite de PostgreSQL y los cupos a 10', () => {
-  assert.equal(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: String(LIMITE_ENTERO), cupos_maximos: '10' }).success, true);
-  for (const valor of ['0', '-3', '1.5', 'abc', String(LIMITE_ENTERO + 1)]) {
+test('curso: duración y cupos son enteros positivos; la duración llega a 2000 horas y los cupos a 10', () => {
+  assert.equal(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: '2000', cupos_maximos: '10' }).success, true);
+  for (const valor of ['0', '-3', '1.5', 'abc', '2001']) {
     const e = errores(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: valor, cupos_maximos: valor }));
     assert.ok(e.duracion_horas, `duración «${valor}» debe rechazarse`);
     assert.ok(e.cupos_maximos, `cupos «${valor}» debe rechazarse`);
@@ -162,5 +161,5 @@ test('usuario: el cuerpo omite contraseñas al editar sin cambiarlas y roles si 
 test('rol: el nombre es obligatorio; los permisos pueden ir vacíos (Laravel decide)', () => {
   assert.equal(esquemaRol.safeParse({ name: 'Auditor', permissions: [] }).success, true);
   assert.equal(errores(esquemaRol.safeParse({ name: '  ', permissions: [] })).name, 'Indica el nombre del rol.');
-  assert.equal(errores(esquemaRol.safeParse({ name: 'x'.repeat(256), permissions: [] })).name, 'Hasta 255 caracteres.');
+  assert.equal(errores(esquemaRol.safeParse({ name: 'x'.repeat(101), permissions: [] })).name, 'Hasta 100 caracteres.');
 });

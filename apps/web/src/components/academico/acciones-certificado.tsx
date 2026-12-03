@@ -9,26 +9,31 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { CampoArea } from '@/components/shared/ui/campo';
-import { Dialogo } from '@/components/shared/ui/dialogo';
+import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import { BotonAccionFila, BotonCopiarDato } from '@/components/shared/ui/acciones-celda';
+import { errorDeCampo } from '@/lib/panel/cliente';
+import { esTextoSeguro } from '@/lib/panel/validacion';
 
 /** Acciones directas por fila de certificado (sin menú de 3 puntos): copiar código, descargar PDF y anular. */
 export function AccionesFilaCertificado({
   identificador,
   codigo,
   anulado,
+  soloLectura = false,
 }: {
   identificador: string;
   codigo: string;
   anulado: boolean;
+  soloLectura?: boolean;
 }) {
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar, descargar } = useOperacionPanel();
-  const puedeAnular = usePuede('certificados.anular') && !anulado;
-  const puedeEnviar = usePuede('certificados.emitir') && !anulado;
+  const puedeAnular = usePuede('certificados.anular') && !soloLectura && !anulado;
+  const puedeEnviar = usePuede('certificados.emitir') && !soloLectura && !anulado;
 
   const [abiertoAnular, setAbiertoAnular] = useState(false);
+  const [confirmarCorreo, setConfirmarCorreo] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [descargando, setDescargando] = useState(false);
@@ -46,14 +51,20 @@ export function AccionesFilaCertificado({
     setEnviandoCorreo(true);
     const r = await ejecutar<{ message?: string }>(`academico/certificados/${encodeURIComponent(identificador)}/enviar-correo`, 'POST');
     setEnviandoCorreo(false);
+    setConfirmarCorreo(false);
     mostrar(r.ok ? 'exito' : 'error', r.ok ? (r.datos?.message ?? 'El certificado se enviará por correo.') : r.error.message);
     if (r.ok) router.refresh();
   }
 
   async function anular(e: FormEvent) {
     e.preventDefault();
-    if (motivo.trim().length < 5) {
-      setError('Indica un motivo de al menos 5 caracteres.');
+    const limpio = motivo.trim();
+    if (limpio.length < 5 || limpio.length > 300) {
+      setError('Indica un motivo de entre 5 y 300 caracteres.');
+      return;
+    }
+    if (!esTextoSeguro(limpio, true)) {
+      setError('El motivo contiene caracteres no permitidos.');
       return;
     }
     setEnviando(true);
@@ -63,7 +74,7 @@ export function AccionesFilaCertificado({
     });
     setEnviando(false);
     if (!r.ok) {
-      setError(r.error.message);
+      setError(errorDeCampo(r.error, 'motivo') ?? r.error.message);
       return;
     }
     setAbiertoAnular(false);
@@ -88,9 +99,18 @@ export function AccionesFilaCertificado({
           etiqueta={`Enviar por correo ${codigo}`}
           soloIcono
           disabled={enviandoCorreo}
-          onClick={enviarCorreo}
+          onClick={() => setConfirmarCorreo(true)}
         />
       ) : null}
+      <DialogoConfirmacion
+        abierto={confirmarCorreo}
+        titulo="Enviar certificado por correo"
+        texto={`¿Enviar el certificado ${codigo} al correo registrado del estudiante?`}
+        confirmar="Enviar correo"
+        cargando={enviandoCorreo}
+        onConfirmar={() => void enviarCorreo()}
+        onCerrar={() => setConfirmarCorreo(false)}
+      />
       {puedeAnular ? (
         <BotonAccionFila
           icono={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -112,11 +132,13 @@ export function AccionesFilaCertificado({
         titulo={`Anular certificado ${codigo}`}
         descripcion="La anulación queda registrada en auditoría y el código pasará a figurar como inválido en la verificación pública."
       >
-        <form onSubmit={anular} className="space-y-4">
+        <form onSubmit={anular} noValidate className="space-y-4">
           <CampoArea
             etiqueta="Motivo de anulación"
             rows={3}
+            minLength={5}
             maxLength={300}
+            required
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="Ejemplo: error en el nombre del estudiante o en el curso."
@@ -200,7 +222,7 @@ export function BotonEmitirLoteCertificados({
         onCerrar={() => setConfirmar(false)}
         bloqueado={ocupado}
         titulo="Emitir certificados en lote"
-        descripcion={`Se emitirán los certificados de las matrículas de la edición ${codigoEdicion} que tengan el cobro saldado y aún no tengan uno vigente. Las demás se listan al terminar.`}
+        descripcion={`Se emitirán los certificados de las matrículas de la convocatoria ${codigoEdicion} que tengan el cobro saldado y aún no tengan uno vigente. Las demás se listan al terminar.`}
       >
         <div className="pie-acciones">
           <Boton variante="secundario" onClick={() => setConfirmar(false)} disabled={ocupado}>Cancelar</Boton>
@@ -264,8 +286,9 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
     const r = await ejecutar<{ message?: string }>(`academico/matriculas/${matriculaId}/certificado`, 'POST', motivoExcepcion ? { motivo_excepcion: motivoExcepcion } : {});
     setOcupado(false);
     if (!r.ok) {
-      if (bloqueos) setError(r.error.message);
-      else mostrar('error', r.error.message);
+      const detalle = errorDeCampo(r.error, 'motivo_excepcion') ?? r.error.message;
+      if (bloqueos) setError(detalle);
+      else mostrar('error', detalle);
       return;
     }
     setBloqueos(null);
@@ -316,14 +339,25 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
           </ul>
           {puedeExcepcion ? (
             <>
-              <CampoArea etiqueta="Motivo de la excepción" rows={3} maxLength={300} value={motivo} onChange={(e) => setMotivo(e.target.value)} error={error ?? undefined} />
+              <CampoArea etiqueta="Motivo de la excepción" rows={3} minLength={5} maxLength={300} required value={motivo} onChange={(e) => setMotivo(e.target.value)} error={error ?? undefined} />
               <div className="pie-acciones">
                 <Boton variante="secundario" type="button" onClick={() => setBloqueos(null)} disabled={ocupado}>Cancelar</Boton>
                 <Boton
                   variante="peligro"
                   type="button"
                   cargando={ocupado}
-                  onClick={() => (motivo.trim().length < 5 ? setError('Indica un motivo de al menos 5 caracteres.') : void emitir(motivo.trim()))}
+                  onClick={() => {
+                    const limpio = motivo.trim();
+                    if (limpio.length < 5 || limpio.length > 300) {
+                      setError('Indica un motivo de entre 5 y 300 caracteres.');
+                      return;
+                    }
+                    if (!esTextoSeguro(limpio, true)) {
+                      setError('El motivo contiene caracteres no permitidos.');
+                      return;
+                    }
+                    void emitir(limpio);
+                  }}
                 >
                   Emitir con excepción
                 </Boton>

@@ -63,14 +63,16 @@ export function FormularioUsuario({ usuario, roles, tono, onGuardado, onCancelar
     <form onSubmit={f.enviar} noValidate className="space-y-4">
       {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo tono={tono} etiqueta="Nombre" {...f.registro('name')} error={f.error('name')} required maxLength={255} autoComplete="off" />
-        <Campo tono={tono} etiqueta="Correo electrónico" type="email" {...f.registro('email')} error={f.error('email')} required maxLength={255} autoComplete="off" />
+        <Campo tono={tono} etiqueta="Nombre" filtro="letras" {...f.registro('name')} error={f.error('name')} required maxLength={120} autoComplete="off" />
+        <Campo tono={tono} etiqueta="Correo electrónico" type="email" inputMode="email" {...f.registro('email')} error={f.error('email')} required maxLength={255} autoComplete="off" />
         <CampoClave
           tono={tono}
           etiqueta={usuario ? 'Nueva contraseña (opcional)' : 'Contraseña'}
           {...f.registro('password')}
           error={f.error('password')}
           required={!usuario}
+          minLength={10}
+          maxLength={72}
           politica={!usuario}
           ayuda={usuario ? 'Déjala vacía para conservar la actual. Al cambiarla se cierran las demás sesiones de esa persona.' : undefined}
           autoComplete="new-password"
@@ -81,6 +83,7 @@ export function FormularioUsuario({ usuario, roles, tono, onGuardado, onCancelar
           {...f.registro('password_confirmation')}
           error={f.error('password_confirmation')}
           required={!usuario}
+          maxLength={72}
           autoComplete="new-password"
         />
       </div>

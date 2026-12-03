@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
+import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/shared/ui/estados';
-import { CampoBusqueda, FiltrosListado, SelectorFiltro, SelectorPorPagina, claseControl, parametro } from '@/components/shared/ui/filtros-listado';
+import { CampoBusqueda, CampoFecha, FiltrosListado, SelectorFiltro, SelectorPorPagina, parametro } from '@/components/shared/ui/filtros-listado';
 import { Insignia } from '@/components/shared/ui/insignia';
 import { Paginacion, type MetaListado } from '@/components/shared/ui/paginacion';
 import { EsqueletoListado, Tabla } from '@/components/shared/ui/tabla';
@@ -10,7 +11,6 @@ import type { TonoUi } from '@/components/shared/ui/boton';
 import type { OpcionAuditoria, RegistroAuditoria } from '@/features/notificaciones/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
 import { hoyLima, sumarDias } from '@/lib/panel/formato';
-import { ExportarAuditoria } from './exportar-auditoria';
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -29,7 +29,7 @@ function enlaceEntidadAuditoria(modelo: string | null, modeloId: number | null, 
     case 'Convocatoria':
       return '/admin/academico/convocatorias';
     case 'ObligacionPago':
-      return '/admin/academico/pagos';
+      return '/admin/academico/matriculas';
     case 'Certificado':
       return '/admin/academico/certificados';
     case 'User':
@@ -94,21 +94,17 @@ async function Registros({ tono, searchParams }: { tono: TonoUi; searchParams: P
         </Link>
       </div>
 
-      <FiltrosListado tono={tono} ruta={ruta} hayFiltros={hayFiltros}>
+      <FiltrosListado tono={tono} ruta={ruta} hayFiltros={hayFiltros} ocultos={sort !== '' ? { sort } : undefined}>
         <SelectorFiltro tono={tono} nombre="accion" etiqueta="Qué se hizo" valor={parametro(parametros, 'accion')} opciones={Object.fromEntries((meta.acciones ?? []).map((o) => [o.clave, o.etiqueta]))} todos="Todo" />
         <SelectorFiltro tono={tono} nombre="modelo" etiqueta="Sobre qué" valor={parametro(parametros, 'modelo')} opciones={Object.fromEntries((meta.secciones ?? []).map((o) => [o.clave, o.etiqueta]))} todos="Todo" />
         <CampoBusqueda tono={tono} nombre="usuario" valor={parametro(parametros, 'usuario')} marcador="Nombre o correo" etiqueta="Usuario" />
-        {(['desde', 'hasta'] as const).map((nombre) => (
-          <div key={nombre}>
-            <label htmlFor={nombre} className="mb-1 block text-xs font-medium text-panel-muted">{nombre === 'desde' ? 'Desde' : 'Hasta'}</label>
-            <input id={nombre} name={nombre} type="date" defaultValue={parametro(parametros, nombre)} className={claseControl(tono)} />
-          </div>
-        ))}
+        <CampoFecha tono={tono} nombre="desde" etiqueta="Desde" valor={parametro(parametros, 'desde')} max={parametro(parametros, 'hasta') || undefined} />
+        <CampoFecha tono={tono} nombre="hasta" etiqueta="Hasta" valor={parametro(parametros, 'hasta')} min={parametro(parametros, 'desde') || undefined} />
         <SelectorPorPagina tono={tono} valor={parametro(parametros, 'per_page')} />
       </FiltrosListado>
 
       <div className="flex justify-end">
-        <ExportarAuditoria tono={tono} filtros={filtrosExportacion} />
+        <BotonExportarListado ruta="compartido/auditoria/exportar" filtros={filtrosExportacion} permiso="auditoria.ver" />
       </div>
 
       {registros.length === 0 ? (

@@ -92,7 +92,7 @@ function leerCookieSesion(respuesta: Response): CookieSesionLaravel | null {
 
 /** La ruta debe ser relativa a /api/panel/v1, sin esquema, host, `..` ni barras dobles. */
 function rutaSegura(ruta: string): string {
-  if (!/^[a-z0-9][a-z0-9/_-]*(\?[a-zA-Z0-9_\-\[\]=&%.,:+]*)?$/.test(ruta) || ruta.includes('//') || ruta.includes('..')) {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9/._-]*(\?[a-zA-Z0-9_\-\[\]=&%.,:+]*)?$/.test(ruta) || ruta.includes('//') || ruta.includes('..')) {
     throw new Error('Ruta de la API del panel no válida.');
   }
   return ruta;
@@ -129,7 +129,7 @@ async function peticion(ruta: string, opciones: OpcionesLlamada, timeout: number
 
 export type ArchivoLaravel =
   | { ok: true; contenido: ArrayBuffer; tipo: string; nombre: string; cookie: CookieSesionLaravel | null; aviso?: string }
-  | { ok: false; estado: number; error: ErrorApi; cookie: CookieSesionLaravel | null };
+  | { ok: false; estado: number; error: ErrorApi; cookie: CookieSesionLaravel | null; retryAfter?: string };
 
 /**
  * Descarga de un archivo generado por Laravel (exportaciones). Solo se aceptan los tipos indicados; el nombre se
@@ -150,7 +150,8 @@ export async function descargarDeLaravel(ruta: string, tiposPermitidos: readonly
       cuerpo = null;
     }
     const estado = respuesta.ok || (respuesta.status >= 300 && respuesta.status < 400) ? 502 : respuesta.status;
-    return { ok: false, estado, error: esErrorApi(cuerpo) ? cuerpo : { ...NO_DISPONIBLE, code: 'error' }, cookie };
+    const retryAfter = respuesta.status === 429 ? (respuesta.headers.get('retry-after') ?? undefined) : undefined;
+    return { ok: false, estado, error: esErrorApi(cuerpo) ? cuerpo : { ...NO_DISPONIBLE, code: 'error' }, cookie, retryAfter };
   }
 
   const disposicion = respuesta.headers.get('content-disposition') ?? '';

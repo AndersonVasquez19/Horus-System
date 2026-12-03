@@ -7,6 +7,7 @@ import { Alerta } from '@/components/shared/ui/alerta';
 import { errorDeCampo, llamarBff } from '@/lib/panel/cliente';
 import { destinoSeguro } from '@/lib/panel/redireccion';
 import type { ErrorPanel, SesionPanel } from '@/lib/panel/tipos';
+import { aplicarFiltroEntrada, esCodigo2faValido, esCorreoValido } from '@/lib/panel/validacion';
 import { BotonAcceso, CampoAcceso, CampoClaveAcceso, EnlaceAcceso } from '../primitivas-acceso';
 
 export function FormularioLogin() {
@@ -24,14 +25,19 @@ export function FormularioLogin() {
 
     const errores: Record<string, string[]> = {};
     const emailLimpio = email.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpio)) {
+    if (!esCorreoValido(emailLimpio)) {
       errores.email = ['Ingresa un correo electrónico válido.'];
     }
     if (password === '') {
       errores.password = ['Ingresa tu contraseña.'];
     }
-    if (requiere2fa && codigo2fa.trim() === '') {
-      errores.codigo_2fa = ['Ingresa el código de verificación de 6 dígitos o uno de recuperación.'];
+    if (requiere2fa) {
+      const codigoLimpio = codigo2fa.trim();
+      if (codigoLimpio === '') {
+        errores.codigo_2fa = ['Ingresa el código de verificación de 6 dígitos o uno de recuperación.'];
+      } else if (!esCodigo2faValido(codigoLimpio)) {
+        errores.codigo_2fa = ['El código solo puede contener letras, números y guiones (6 a 32 caracteres).'];
+      }
     }
     if (Object.keys(errores).length > 0) {
       setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
@@ -59,7 +65,7 @@ export function FormularioLogin() {
 
     if (resultado.error.code === '2fa_requerido') {
       setRequiere2fa(true);
-    } else {
+    } else if (!requiere2fa) {
       setPassword('');
     }
     setError(resultado.error);
@@ -128,7 +134,7 @@ export function FormularioLogin() {
           maxLength={32}
           placeholder="000000 o código de recuperación"
           value={codigo2fa}
-          onChange={(evento) => setCodigo2fa(evento.target.value)}
+          onChange={(evento) => setCodigo2fa(aplicarFiltroEntrada(evento.target.value, 'codigo_2fa'))}
           error={error2fa}
           ayuda="Ingresa el código de 6 dígitos de tu aplicación autenticadora o un código de recuperación."
           autoFocus

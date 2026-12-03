@@ -74,7 +74,7 @@ const ID = '[1-9][0-9]{0,17}';
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 const CAMPOS_ESTUDIANTE = ['dni', 'nombres', 'apellidos', 'email', 'telefono', 'fecha_nacimiento', 'direccion', 'estado'] as const;
-const CAMPOS_CURSO = ['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'cupos_maximos', 'estado', 'enlace_grupo_whatsapp'] as const;
+const CAMPOS_CURSO = ['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'cupos_maximos', 'estado'] as const;
 const CAMPOS_FICHA = ['titulo', 'resumen', 'modalidad', 'horario', 'fecha_inicio', 'duracion', 'certificacion', 'temario', 'inscripcion', 'vigente_desde', 'vigente_hasta', 'confirmacion_publica', '_revision'] as const;
 const FILTROS_REPORTE = ['tipo', 'busqueda', 'estado', 'curso_id', 'convocatoria', 'desde', 'hasta', 'eliminados', 'completo', 'lote'] as const;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -108,6 +108,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: /^compartido\/asistente\/mensaje$/, campos: ['mensaje', 'session_id'] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/exportar$/, consulta: ['formato', 'busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/asignar-lote$/, campos: ['responsable_id'], listas: ['identificadores'] },
+  { metodo: 'GET', patron: new RegExp(`^compartido/reclamaciones/${UUID}/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/reclamaciones/${UUID}/gestion$`), campos: CAMPOS_GESTION_RECLAMACION },
   // Mensajes de «Contáctanos»: marcar como atendido (el listado lo pide el servidor de Next)
   { metodo: 'POST', patron: /^compartido\/reclamaciones-mensajes\/atender-lote$/, listas: ['identificadores'] },
@@ -132,7 +133,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^compartido/perfil/sesiones/${SESION}/cerrar$`), campos: ['current_password'] },
 
   // Consulta de DNI (JSON.pe desde Laravel): solo consulta; el token nunca llega al navegador
-  { metodo: 'POST', patron: /^academico\/consultas\/dni$/, campos: ['dni'] },
+  { metodo: 'POST', patron: /^academico\/consultas\/dni$/, campos: ['dni', 'forzar'] },
 
   // Búsqueda global del panel académico (paleta Ctrl+K)
   { metodo: 'GET', patron: /^academico\/busqueda$/, consulta: ['q'] },
@@ -145,7 +146,7 @@ export const OPERACIONES: readonly Operacion[] = [
   // Finanzas (solo PEN y métodos activos): la clave de idempotencia viaja como `_clave` y Laravel la convierte en cabecera
   { metodo: 'GET', patron: /^academico\/pagos\/metodos$/ },
   { metodo: 'GET', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/recibo$`), archivo: ['application/pdf'] },
-  { metodo: 'POST', patron: /^academico\/matriculas\/[0-9]{1,10}\/obligacion$/, campos: ['concepto', 'plan', 'monto_total'], cuotas: true },
+  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/obligacion$`), campos: ['concepto', 'plan', 'monto_total'], cuotas: true },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/obligacion/generar$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', '_clave'] },
   // «Subir comprobante»: busca la matrícula, lee su obligación (si la tiene) y registra el pago sobre la matrícula
@@ -155,7 +156,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', '_clave'] },
   { metodo: 'GET', patron: /^academico\/pagos\/verificar-referencia$/, consulta: ['referencia'] },
   { metodo: 'GET', patron: /^academico\/pagos\/caja-diaria\/resumen$/, consulta: ['fecha'] },
-  { metodo: 'POST', patron: /^academico\/pagos\/caja-diaria\/pdf$/, archivo: ['application/pdf'] },
+  { metodo: 'POST', patron: /^academico\/pagos\/caja-diaria\/pdf$/, consulta: ['fecha'], campos: ['fecha'], archivo: ['application/pdf'] },
   { metodo: 'GET', patron: /^academico\/pagos\/caja-diaria\/cierres$/ },
   { metodo: 'POST', patron: /^academico\/pagos\/caja-diaria\/cierre$/, campos: ['fecha', 'observacion'], mapas: ['declarado'] },
   { metodo: 'POST', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/anular$`), campos: ['motivo'] },
@@ -186,7 +187,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/estudiantes/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^academico\/cursos$/, campos: CAMPOS_CURSO },
   { metodo: 'PUT', patron: new RegExp(`^academico/cursos/${ID}$`), campos: CAMPOS_CURSO },
-  { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/duplicar$`) },
   { metodo: 'DELETE', patron: new RegExp(`^academico/cursos/${ID}$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/cursos/${ID}/restaurar$`) },
   { metodo: 'GET', patron: new RegExp(`^academico/cursos/${ID}/publicacion$`) },

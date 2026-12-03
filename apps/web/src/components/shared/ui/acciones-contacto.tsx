@@ -1,8 +1,8 @@
 'use client';
 
-import { Copy, ExternalLink, Mail, MessageCircle } from 'lucide-react';
+import { Copy, Mail, MessageCircle } from 'lucide-react';
 import { useAvisos } from './avisos';
-import { esEnlaceGrupoWhatsApp, urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
+import { urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
 
 interface BotonesContactoProps {
   telefono?: string | null;
@@ -81,49 +81,6 @@ export function BotonesContacto({
           {compacto ? 'Email' : 'Copiar correo'}
         </button>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * Acciones rápidas para el grupo de WhatsApp del curso («Abrir grupo» y «Copiar enlace»).
- */
-export function BotonesGrupoWhatsApp({ enlace, compacto = false }: { enlace?: string | null; compacto?: boolean }) {
-  const { mostrar } = useAvisos();
-  const limpio = (enlace ?? '').trim();
-
-  if (!esEnlaceGrupoWhatsApp(limpio)) {
-    return null;
-  }
-
-  const padding = compacto ? 'px-2 py-1' : 'px-2.5 py-1.5';
-
-  function copiarEnlace() {
-    if (typeof navigator === 'undefined' || !navigator.clipboard) {
-      mostrar('error', 'El portapapeles no está disponible en este navegador.');
-      return;
-    }
-    navigator.clipboard.writeText(limpio).then(
-      () => mostrar('exito', 'Enlace del grupo de WhatsApp copiado.'),
-      () => mostrar('error', 'No se pudo copiar el enlace.'),
-    );
-  }
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <a
-        href={limpio}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${CLASE_BASE} ${padding} border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100`}
-      >
-        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        Abrir grupo WhatsApp
-      </a>
-      <button type="button" onClick={copiarEnlace} className={`${CLASE_BASE} ${padding}`}>
-        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-        Copiar enlace
-      </button>
     </div>
   );
 }

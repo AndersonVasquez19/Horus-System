@@ -9,9 +9,13 @@ import { urlLogin } from '@/lib/panel/redireccion';
  * lectura (las guardias de los layouts del panel y cada endpoint de la API). Aquí no se llama a Laravel.
  */
 export function proxy(request: NextRequest) {
-  if (request.cookies.has(COOKIE_NAVEGADOR)) return NextResponse.next();
-
   const destino = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+  if (request.cookies.has(COOKIE_NAVEGADOR)) {
+    const cabeceras = new Headers(request.headers);
+    cabeceras.set('x-horus-ruta', destino);
+    return NextResponse.next({ request: { headers: cabeceras } });
+  }
+
   return NextResponse.redirect(new URL(urlLogin(destino), request.url));
 }
 

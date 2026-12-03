@@ -26,12 +26,13 @@ export function useNavegacionMenu({ menuRef, cerrar, devolverFoco }: Opciones) {
     [menuRef],
   );
 
-  const enfocarPrimero = useCallback(() => items()[0]?.focus(), [items]);
+  const enfocarPrimero = useCallback(() => items()[0]?.focus({ preventScroll: true }), [items]);
 
   const alPulsarTecla = useCallback(
     (evento: KeyboardEvent<HTMLElement>) => {
       if (evento.key === 'Escape') {
         evento.preventDefault();
+        evento.stopPropagation();
         cerrar();
         devolverFoco();
         return;

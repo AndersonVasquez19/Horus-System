@@ -48,9 +48,6 @@ const leerRecientes = cache(async (cookieSesion: string, ipCliente: string | nul
   if (urgenciasReclamaciones > 0) {
     insignias.reclamaciones = urgenciasReclamaciones;
   }
-  if (pendientes !== null && pendientes > 0) {
-    insignias.notificaciones = pendientes;
-  }
 
   return {
     recientes: Array.isArray(respuesta.datos.data) ? respuesta.datos.data : [],

@@ -85,38 +85,6 @@ export function BotonMatricularEnEdicion({ cursoId, convocatoria, disponible }: 
   );
 }
 
-/** «Matricular» desde la ficha del curso: abre el mismo modal con el curso ya elegido, sin salir de la ficha. */
-export function BotonMatricularEnCurso({ cursoId, disponible }: { cursoId: number; disponible: boolean }) {
-  const puede = usePuede('matriculas.crear');
-  const [abierto, setAbierto] = useState(false);
-  if (!puede || !disponible) return null;
-
-  return (
-    <>
-      <Boton variante="secundario" icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
-        Matricular
-      </Boton>
-      <ModalNuevaMatricula abierto={abierto} onCerrar={() => setAbierto(false)} cursoInicialId={String(cursoId)} />
-    </>
-  );
-}
-
-/** «Matricular» desde la ficha del estudiante: abre el modal de Nueva matrícula con el estudiante ya elegido, sin salir de la ficha. */
-export function BotonMatricularEstudiante({ estudianteId }: { estudianteId: number }) {
-  const puede = usePuede('matriculas.crear');
-  const [abierto, setAbierto] = useState(false);
-  if (!puede) return null;
-
-  return (
-    <>
-      <Boton icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
-        Matricular
-      </Boton>
-      <ModalNuevaMatricula abierto={abierto} onCerrar={() => setAbierto(false)} estudianteInicialId={String(estudianteId)} />
-    </>
-  );
-}
-
 function ContenidoNuevaMatricula({
   estudianteInicialId,
   cursoInicialId,
@@ -164,9 +132,8 @@ function ContenidoNuevaMatricula({
         ejecutar<{ data: CursoDetalle }>(`academico/cursos/${cursoInicialId}`).then((res) => {
           if (!vigente || !res.ok) return;
           const c = res.datos.data;
-          // Con edición preseleccionada el cupo es el de la edición: el del curso no importa.
-          if (c.estado === 'activo' && !c.eliminado && (convocatoriaInicial || c.cupos_disponibles > 0)) {
-            setCursoInicial({ id: c.id, texto: convocatoriaInicial ? `${c.codigo} · ${c.nombre}` : `${c.codigo} · ${c.nombre} (${c.cupos_disponibles} cupos)` });
+          if (c.estado === 'activo' && !c.eliminado) {
+            setCursoInicial({ id: c.id, texto: `${c.codigo} · ${c.nombre}` });
           }
         }),
       );

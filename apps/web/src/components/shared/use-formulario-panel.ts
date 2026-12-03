@@ -80,6 +80,20 @@ export function useFormularioPanel<T extends FieldValues, R>({ esquema, valores,
     return undefined;
   };
 
+  const camposConocidos = new Set(Object.keys(valores as Record<string, unknown>));
+  const errorValidacionNoMapeado = (() => {
+    if (errorServidor?.code !== 'validacion') return null;
+    const entradas = Object.entries(errorServidor.errors ?? {});
+    if (entradas.length === 0) return errorServidor.message;
+    for (const [clave, mensajes] of entradas) {
+      const raiz = clave.split('.')[0] ?? clave;
+      if (!camposConocidos.has(clave) && !camposConocidos.has(raiz) && mensajes?.[0]) {
+        return mensajes[0];
+      }
+    }
+    return null;
+  })();
+
   return {
     form,
     registro: form.register,
@@ -87,8 +101,8 @@ export function useFormularioPanel<T extends FieldValues, R>({ esquema, valores,
     guardando,
     error,
     errorLista,
-    /** Error que no pertenece a un campo (permisos, conflicto, red…). */
-    errorGeneral: errorServidor && errorServidor.code !== 'validacion' ? errorServidor.message : null,
-    hayErroresDeCampo: errorServidor?.code === 'validacion' || Object.keys(form.formState.errors).length > 0,
+    /** Error que no pertenece a un campo visible (permisos, conflicto, red o 422 sobre clave virtual). */
+    errorGeneral: errorServidor && errorServidor.code !== 'validacion' ? errorServidor.message : errorValidacionNoMapeado,
+    hayErroresDeCampo: (errorServidor?.code === 'validacion' && errorValidacionNoMapeado === null) || Object.keys(form.formState.errors).length > 0,
   };
 }

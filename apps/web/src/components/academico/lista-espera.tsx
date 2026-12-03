@@ -5,17 +5,19 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useState } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
+import { esTextoSeguro } from '@/lib/panel/validacion';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Campo } from '@/components/shared/ui/campo';
+import { DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
 import { Tabla } from '@/components/shared/ui/tabla';
 import { BotonesContacto } from '@/components/shared/ui/acciones-contacto';
 import type { ListaEsperaVista } from '@/features/academico/tipos';
 
 /**
- * Lista de espera de la edición: quién espera y en qué orden. Solo se puede anotar a alguien si la edición está llena; cuando se libera un
+ * Lista de espera de la convocatoria: quién espera y en qué orden. Solo se puede anotar a alguien si la convocatoria está llena; cuando se libera un
  * cupo se matricula por el flujo normal (la lista no reserva cupos). Agregar y quitar exigen `matriculas.crear`.
  */
 export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string; datos: ListaEsperaVista }) {
@@ -43,6 +45,10 @@ export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string
       setError('Selecciona el estudiante.');
       return;
     }
+    if (nota.trim() !== '' && !esTextoSeguro(nota)) {
+      setError('La nota contiene caracteres no permitidos.');
+      return;
+    }
     setOcupado(true);
     setError(null);
     const r = await ejecutar(`academico/convocatorias/${convocatoria}/lista-espera`, 'POST', { estudiante_id: estudiante.id, ...(nota.trim() ? { nota: nota.trim() } : {}) });
@@ -57,10 +63,13 @@ export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string
     router.refresh();
   }
 
+  const [porQuitar, setPorQuitar] = useState<{ identificador: string; nombre: string } | null>(null);
+
   async function quitar(identificador: string) {
     setOcupado(true);
     const r = await ejecutar(`academico/convocatorias/${convocatoria}/lista-espera/${identificador}`, 'DELETE');
     setOcupado(false);
+    setPorQuitar(null);
     if (!r.ok) {
       mostrar('error', r.error.message);
       return;
@@ -77,7 +86,7 @@ export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string
         </Alerta>
       ) : null}
       {datos.total === 0 ? (
-        <p className="text-sm text-panel-muted">Nadie espera cupo en esta edición.</p>
+        <p className="text-sm text-panel-muted">Nadie espera cupo en esta convocatoria.</p>
       ) : (
         <Tabla plana titulo="Lista de espera" columnas={['#', 'Estudiante', 'Nota', { texto: 'Acciones', derecha: true }]}>
           {datos.items.map((e) => (
@@ -95,7 +104,7 @@ export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string
               <td className="px-4 py-3">
                 <div className="flex items-center justify-end gap-2">
                   {e.estudiante ? <BotonesContacto compacto telefono={e.estudiante.telefono} email={null} /> : null}
-                  {puede ? <Boton variante="secundario" disabled={ocupado} onClick={() => void quitar(e.identificador)}>Quitar</Boton> : null}
+                  {puede ? <Boton variante="secundario" disabled={ocupado} onClick={() => setPorQuitar({ identificador: e.identificador, nombre: e.estudiante?.nombre ?? 'esta persona' })}>Quitar</Boton> : null}
                 </div>
               </td>
             </tr>
@@ -118,6 +127,16 @@ export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string
           </div>
         )
       ) : null}
+      <DialogoConfirmacion
+        abierto={porQuitar !== null}
+        titulo="Quitar de la lista de espera"
+        texto={`¿Quitar a ${porQuitar?.nombre ?? 'esta persona'} de la lista de espera? Perderá su posición en la cola.`}
+        confirmar="Quitar"
+        peligro
+        cargando={ocupado}
+        onConfirmar={() => { if (porQuitar) void quitar(porQuitar.identificador); }}
+        onCerrar={() => setPorQuitar(null)}
+      />
     </div>
   );
 }

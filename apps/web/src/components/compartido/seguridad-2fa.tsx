@@ -11,6 +11,7 @@ import { Insignia } from '@/components/shared/ui/insignia';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esCodigo2faValido, esCodigoTotpValido } from '@/lib/panel/validacion';
 
 /** Activación, confirmación y desactivación de 2FA TOTP + códigos de recuperación en Mi perfil. */
 export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }) {
@@ -28,6 +29,10 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
 
   async function iniciar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (clave === '') {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: { current_password: ['Escribe tu contraseña actual para continuar.'] } });
+      return;
+    }
     setOcupado(true);
     setError(null);
     const r = await ejecutar<{ message: string; data: { secreto: string; uri: string } }>('compartido/perfil/2fa/iniciar', 'POST', {
@@ -46,6 +51,10 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
 
   async function confirmar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!esCodigoTotpValido(codigo)) {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: { codigo: ['El código debe tener exactamente 6 dígitos.'] } });
+      return;
+    }
     setOcupado(true);
     setError(null);
     const r = await ejecutar<{ message: string; data: { codigos_recuperacion: string[] } }>('compartido/perfil/2fa/confirmar', 'POST', {
@@ -67,6 +76,13 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
 
   async function desactivar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const errores: Record<string, string[]> = {};
+    if (clave === '') errores.current_password = ['Escribe tu contraseña actual para continuar.'];
+    if (!esCodigo2faValido(codigo)) errores.codigo = ['Ingresa un código de 6 dígitos o un código de recuperación válido.'];
+    if (Object.keys(errores).length > 0) {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
+      return;
+    }
     setOcupado(true);
     setError(null);
     const r = await ejecutar<{ message: string }>('compartido/perfil/2fa/desactivar', 'POST', {
@@ -140,7 +156,16 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
               <code className="rounded bg-white px-2 py-1 font-mono text-sm font-semibold text-panel-text">{secreto}</code>
               <button
                 type="button"
-                onClick={() => { void navigator.clipboard?.writeText(secreto); mostrar('exito', 'Clave copiada.'); }}
+                onClick={() => {
+                  if (!navigator.clipboard) {
+                    mostrar('error', 'El portapapeles no está disponible.');
+                    return;
+                  }
+                  void navigator.clipboard.writeText(secreto).then(
+                    () => mostrar('exito', 'Clave copiada.'),
+                    () => mostrar('error', 'No se pudo copiar la clave.'),
+                  );
+                }}
                 className="font-semibold text-academico-700 hover:underline"
               >
                 Copiar clave
@@ -148,7 +173,16 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
               {uri ? (
                 <button
                   type="button"
-                  onClick={() => { void navigator.clipboard?.writeText(uri); mostrar('exito', 'Enlace otpauth copiado.'); }}
+                  onClick={() => {
+                    if (!navigator.clipboard) {
+                      mostrar('error', 'El portapapeles no está disponible.');
+                      return;
+                    }
+                    void navigator.clipboard.writeText(uri).then(
+                      () => mostrar('exito', 'Enlace otpauth copiado.'),
+                      () => mostrar('error', 'No se pudo copiar el enlace.'),
+                    );
+                  }}
                   className="font-semibold text-panel-muted hover:underline"
                 >
                   Copiar enlace otpauth://
@@ -159,7 +193,10 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
           <Campo
             tono={tono}
             etiqueta="2. Ingresa el código de 6 dígitos generado"
+            type="text"
             inputMode="numeric"
+            filtro="digitos"
+            pattern="\d{6}"
             maxLength={6}
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
@@ -167,7 +204,7 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
             required
           />
           <div className="flex justify-end gap-2">
-            <Boton tono={tono} variante="secundario" type="button" onClick={() => { setPaso('inactivo'); setSecreto(null); setUri(null); }}>Cancelar</Boton>
+            <Boton tono={tono} variante="secundario" type="button" onClick={() => { setPaso('inactivo'); setSecreto(null); setUri(null); setCodigo(''); setClave(''); setError(null); }}>Cancelar</Boton>
             <Boton tono={tono} type="submit" cargando={ocupado}>Activar 2FA</Boton>
           </div>
         </form>
@@ -195,14 +232,17 @@ export function Seguridad2fa({ activo, tono }: { activo: boolean; tono: TonoUi }
           <Campo
             tono={tono}
             etiqueta="Código 2FA o código de recuperación"
+            type="text"
+            filtro="codigo_2fa"
+            maxLength={32}
             value={codigo}
             onChange={(e) => setCodigo(e.target.value)}
             error={errorDeCampo(error, 'codigo')}
             required
           />
           <div className="flex justify-end gap-2">
-            <Boton tono={tono} variante="secundario" type="button" onClick={() => setPaso('inactivo')}>Cancelar</Boton>
-            <Boton tono={tono} type="submit" cargando={ocupado}>Confirmar desactivación</Boton>
+            <Boton tono={tono} variante="secundario" type="button" onClick={() => { setPaso('inactivo'); setCodigo(''); setClave(''); setError(null); }}>Cancelar</Boton>
+            <Boton tono={tono} variante="peligro" type="submit" cargando={ocupado}>Confirmar desactivación</Boton>
           </div>
         </form>
       ) : null}

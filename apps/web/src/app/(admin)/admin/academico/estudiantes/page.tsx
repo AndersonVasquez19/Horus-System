@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { BotonNuevoEstudiante } from '@/components/academico/acciones-estudiante';
+import { BotonNuevoEstudiante, MenuFilaEstudiante } from '@/components/academico/acciones-estudiante';
 import { ContenidoFichaEstudiante } from '@/components/academico/ficha-estudiante/contenido';
 import { BotonImportarEstudiantes } from '@/components/academico/importar-estudiantes';
-import { BotonCopiarDato, CeldaCorreo, CeldaTelefono, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
-import { IconoVer } from '@/components/shared/ficha/icono-ver';
+import { BotonCopiarDato, CeldaCorreo, CeldaTelefono } from '@/components/shared/ui/acciones-celda';
 import { EsqueletoFichaModal, ModalFicha } from '@/components/shared/ficha/modal';
 import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
 import { Casilla } from '@/components/shared/ui/casilla';
@@ -85,18 +84,18 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
   return (
     <div className="space-y-4">
       <FiltrosListado tono="academico" ruta={RUTA} hayFiltros={hayFiltros}>
-        <CampoBusqueda tono="academico" nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="DNI, nombres o apellidos" />
+        <CampoBusqueda tono="academico" nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="DNI, teléfono, nombres o apellidos" />
         <SelectorFiltro tono="academico" nombre="estado" etiqueta="Estado" valor={parametro(parametros, 'estado')} opciones={ETIQUETAS.estadoEstudiante} />
         <SelectorFiltro
           tono="academico"
           nombre="sort"
           etiqueta="Ordenar por"
-          valor={parametro(parametros, 'sort') || 'apellidos'}
+          valor={meta.orden || 'apellidos'}
           todos={null}
-          opciones={{ apellidos: 'Apellidos (A–Z)', '-apellidos': 'Apellidos (Z–A)', dni: 'DNI', '-creado': 'Más recientes' }}
+          opciones={{ apellidos: 'Apellidos (A–Z)', '-apellidos': 'Apellidos (Z–A)', dni: 'DNI (asc.)', '-dni': 'DNI (desc.)', '-creado': 'Más recientes', creado: 'Más antiguos' }}
         />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
-        <Casilla compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Eliminados" className="pb-0.5" />
+        <Casilla key={`eliminados-${parametro(parametros, 'eliminados')}`} compacta name="eliminados" value="1" defaultChecked={parametro(parametros, 'eliminados') === '1'} etiqueta="Eliminados" className="pb-0.5" />
       </FiltrosListado>
 
       <div className="flex justify-end">
@@ -159,7 +158,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
                   </div>
                 </td>
                 <td className="px-4 py-3 text-right">
-                  <EnlaceAccionFila href={rutaFichaEstudiante(estudiante.id, cadena)} etiqueta="Ver" nombre={`Ver al estudiante ${estudiante.dni}`} icono={<IconoVer />} sinDesplazar />
+                  <MenuFilaEstudiante estudiante={estudiante} hrefFicha={rutaFichaEstudiante(estudiante.id, cadena)} />
                 </td>
               </tr>
             );

@@ -3,8 +3,6 @@ import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { Suspense } from 'react';
 import {
   AccionesMatricula,
-  ETIQUETAS_OPERATIVAS,
-  SelectorEtiquetaMatricula,
   TarjetaContactoMatricula,
 } from '@/components/academico/acciones-matricula';
 import { BotonEmitirCertificadoMatricula } from '@/components/academico/acciones-certificado';
@@ -25,7 +23,7 @@ import { ListaDatos, Seccion } from '@/components/shared/ui/tabla';
 import type { EventoHistorial, MatriculaDetalle, ObligacionDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
-import { etiqueta, fecha, numero } from '@/lib/panel/formato';
+import { etiqueta, fecha } from '@/lib/panel/formato';
 
 export const metadata = { title: 'Matrícula · Gestión académica' };
 
@@ -75,9 +73,7 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
     nombre: matricula.estudiante?.nombre ?? 'estudiante',
     curso: matricula.curso?.nombre ?? 'nuestro curso',
     edicion: matricula.convocatoria?.codigo,
-    enlaceGrupo: matricula.curso?.enlace_grupo_whatsapp,
   });
-  const etiquetaOp = matricula.etiqueta ? (ETIQUETAS_OPERATIVAS[matricula.etiqueta] ?? matricula.etiqueta) : null;
 
   return (
     <>
@@ -112,7 +108,6 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
         ) : (
           <Insignia color="gris">Sin obligación</Insignia>
         )}
-        {etiquetaOp ? <Insignia color="azul">{etiquetaOp}</Insignia> : null}
         {matricula.eliminado ? <Insignia color="rojo">Eliminada</Insignia> : null}
       </div>
 
@@ -139,7 +134,7 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
             </Suspense>
           ) : null}
 
-          <Seccion id="titulo-matricula" titulo="Detalle académico y notas">
+          <Seccion id="titulo-matricula" titulo="Detalle académico">
             <ListaDatos
               filas={[
                 [
@@ -154,7 +149,7 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
                   ),
                 ],
                 [
-                  'Edición',
+                  'Convocatoria',
                   matricula.convocatoria ? (
                     <Link
                       href={`/admin/academico/convocatorias/${matricula.convocatoria.identificador}`}
@@ -163,23 +158,10 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
                       {matricula.convocatoria.codigo}
                     </Link>
                   ) : (
-                    <span className="font-normal text-panel-muted">Sin edición (el cupo es el del curso)</span>
+                    <span className="font-normal text-panel-muted">Sin convocatoria asignada</span>
                   ),
                 ],
-                ['Cupos libres del curso', <span key="cupos" className="tabular-nums">{numero(matricula.curso_cupos_disponibles)}</span>],
                 ['Fecha de matrícula', <span key="fecha" className="tabular-nums">{fecha(matricula.fecha)}</span>],
-                [
-                  'Etiqueta operativa',
-                  <SelectorEtiquetaMatricula key="etiqueta" matriculaId={matricula.id} inicial={matricula.etiqueta ?? ''} />,
-                ],
-                [
-                  'Observaciones',
-                  matricula.observaciones ? (
-                    <span className="whitespace-pre-line font-normal text-panel-text">{matricula.observaciones}</span>
-                  ) : (
-                    <span className="font-normal text-panel-muted">Sin observaciones registradas.</span>
-                  ),
-                ],
               ]}
             />
           </Seccion>
@@ -206,7 +188,6 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
               mensajeWa={textoBienvenida}
               asuntoCorreo={`Bienvenida · ${matricula.curso?.nombre ?? 'Horus Group'}`}
               cuerpoCorreo={textoBienvenida}
-              enlaceGrupo={matricula.curso?.enlace_grupo_whatsapp}
             />
           </Seccion>
 

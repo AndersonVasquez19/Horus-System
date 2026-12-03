@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server';
-import { aplicarCookieSesion, borrarCookieSesion, errorJson, jsonSinCache } from '@/lib/panel/bff';
+import { aplicarCookieSesion, borrarCookieSesion, errorJson, jsonSinCache, origenPermitido } from '@/lib/panel/bff';
 import { COOKIE_NAVEGADOR, llamarLaravel } from '@/lib/panel/laravel';
 import { ipDelCliente } from '@/lib/panel/red';
 import type { SesionPanel } from '@/lib/panel/tipos';
@@ -9,7 +9,7 @@ import type { SesionPanel } from '@/lib/panel/tipos';
  * pero los Server Components no pueden reescribir cookies): el panel la consulta tras actividad del usuario.
  */
 export async function GET(request: NextRequest) {
-  if (request.headers.get('sec-fetch-site') === 'cross-site') {
+  if (!origenPermitido(request)) {
     return errorJson(403, { message: 'Solicitud no permitida.', code: 'origen_no_permitido' });
   }
 

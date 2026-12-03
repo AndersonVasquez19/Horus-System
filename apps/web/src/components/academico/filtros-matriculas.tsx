@@ -139,7 +139,7 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
   const pestanaActiva = esEliminadas ? 'eliminadas' : valores.estado || 'todas';
 
   const etiquetaEdicion = useMemo(() => {
-    if (valores.convocatoria === 'sin_convocatoria') return 'Sin edición';
+    if (valores.convocatoria === 'sin_convocatoria') return 'Sin convocatoria';
     const encontrada = convocatorias.find((c) => c.identificador === valores.convocatoria);
     if (!encontrada) return valores.convocatoria;
     return encontrada.nombre ? `${encontrada.codigo} — ${encontrada.nombre}` : encontrada.codigo;
@@ -167,7 +167,7 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
     if (valores.convocatoria !== '') {
       lista.push({
         clave: 'convocatoria',
-        etiqueta: `Edición: ${etiquetaEdicion}`,
+        etiqueta: `Convocatoria: ${etiquetaEdicion}`,
         limpiar: () => navegar({ convocatoria: '' }),
       });
     }
@@ -299,8 +299,8 @@ export function FiltrosMatriculas({ ruta, valores, convocatorias, cursoFiltradoN
                 onChange={(e) => navegar({ convocatoria: e.target.value })}
                 className={`${CLASE_SELECT} w-full`}
               >
-                <option value="">Todas las ediciones</option>
-                <option value="sin_convocatoria">Sin edición</option>
+                <option value="">Todas las convocatorias</option>
+                <option value="sin_convocatoria">Sin convocatoria</option>
                 {convocatorias.map((c) => (
                   <option key={c.identificador} value={c.identificador}>
                     {c.nombre ? `${c.codigo} — ${c.nombre}` : c.codigo}

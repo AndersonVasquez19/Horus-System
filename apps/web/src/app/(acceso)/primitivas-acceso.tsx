@@ -23,6 +23,7 @@ function useErrorAcceso<T extends HTMLElement>(error: string | undefined) {
   const ref = useRef<T>(null);
   const enviado = useRef(false);
   const [descartado, setDescartado] = useState<string | undefined>(undefined);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     const formulario = ref.current?.closest('form');
@@ -30,6 +31,7 @@ function useErrorAcceso<T extends HTMLElement>(error: string | undefined) {
     const reiniciar = () => {
       enviado.current = true;
       setDescartado(undefined);
+      setIntento((n) => n + 1);
     };
     formulario.addEventListener('submit', reiniciar);
     return () => formulario.removeEventListener('submit', reiniciar);
@@ -45,7 +47,7 @@ function useErrorAcceso<T extends HTMLElement>(error: string | undefined) {
     if (formulario && control && formulario.querySelector('[aria-invalid="true"]') === control) {
       control.focus();
     }
-  }, [visible]);
+  }, [visible, intento]);
 
   return { ref, error: visible, descartar: () => setDescartado(error) };
 }

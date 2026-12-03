@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CalendarClock, ClipboardCheck, CircleDollarSign, Gauge, Hourglass, Landmark, MessageCircle, Users } from 'lucide-react';
+import { BookOpen, CalendarClock, ClipboardCheck, CircleDollarSign, Gauge, Hourglass, Landmark, MessageCircle, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Insignia } from '@/components/shared/ui/insignia';
 import { TarjetaKpi } from '@/components/shared/ui/tarjeta-kpi';
@@ -61,7 +61,7 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
     a.matriculas_con_saldo && (
       <TarjetaAccion
         key="saldo"
-        href="/admin/academico/matriculas?estado_cobro=pendiente"
+        href="/admin/academico/matriculas?estado_cobro=con_saldo"
         alerta={(a.cuotas?.vencidas ?? 0) > 0}
         etiqueta="Saldo por cobrar"
         valor={moneda(a.matriculas_con_saldo.monto)}
@@ -96,7 +96,7 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
         key="ediciones"
         href="/admin/academico/convocatorias"
         alerta
-        etiqueta="Ediciones por atender"
+        etiqueta="Convocatorias por atender"
         valor={numero(a.ediciones.por_cerrar + a.ediciones.por_iniciar)}
         detalle={`${numero(a.ediciones.por_cerrar)} por cerrar · ${numero(a.ediciones.por_iniciar)} por iniciar.`}
         icono={<CalendarClock className="h-5 w-5" />}
@@ -145,6 +145,35 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
     ),
   ].filter(Boolean);
 
+  if (acciones.length === 0) {
+    if (i.estudiantes_activos !== undefined) {
+      acciones.push(
+        <TarjetaAccion
+          key="estudiantes"
+          href="/admin/academico/estudiantes"
+          alerta={false}
+          etiqueta="Estudiantes activos"
+          valor={numero(i.estudiantes_activos)}
+          detalle="Directorio estudiantil vigente."
+          icono={<Users className="h-5 w-5" />}
+        />,
+      );
+    }
+    if (i.cursos_activos !== undefined) {
+      acciones.push(
+        <TarjetaAccion
+          key="cursos"
+          href="/admin/academico/cursos"
+          alerta={false}
+          etiqueta="Cursos activos"
+          valor={numero(i.cursos_activos)}
+          detalle="Oferta académica disponible."
+          icono={<BookOpen className="h-5 w-5" />}
+        />,
+      );
+    }
+  }
+
   const sinContenido = acciones.length === 0 && !ac.cupos && !sal.cuotas_vencidas;
   if (sinContenido) return null;
 
@@ -155,7 +184,7 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{acciones}</div>
           {a.ediciones && a.ediciones.lista_por_cerrar.length > 0 ? (
             <p className="text-xs text-panel-muted">
-              Ediciones por cerrar:{' '}
+              Convocatorias por cerrar:{' '}
               {a.ediciones.lista_por_cerrar.map((e, k) => (
                 <span key={e.identificador}>
                   {k > 0 ? ', ' : ''}
@@ -174,11 +203,11 @@ export function TableroAcademico({ datos }: { datos: Datos }) {
         <GrupoTablero
           id="titulo-academico"
           titulo="Seguimiento operativo"
-          descripcion="Cupos en ediciones vigentes y cuotas vencidas con contacto directo por WhatsApp."
+          descripcion="Cupos en convocatorias vigentes y cuotas vencidas con contacto directo por WhatsApp."
         >
           <div className={`grid gap-6 ${ac.cupos && sal.cuotas_vencidas ? 'xl:grid-cols-2' : ''}`}>
             {ac.cupos ? (
-              <Lista titulo="Cupos por edición" vacio="No hay ediciones abiertas ni en curso.">
+              <Lista titulo="Cupos por convocatoria" vacio="No hay convocatorias abiertas ni en curso.">
                 {ac.cupos.map((c) => (
                   <li key={c.identificador} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                     <Link href={`/admin/academico/convocatorias/${c.identificador}`} className="min-w-0 truncate font-medium text-panel-text hover:text-academico-800 hover:underline">

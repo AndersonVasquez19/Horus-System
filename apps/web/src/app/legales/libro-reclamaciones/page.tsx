@@ -12,7 +12,7 @@ export default function LibroReclamacionesPage() {
     <div className="pt-28 pb-20">
       {/* Header */}
       <section className="relative overflow-hidden py-16 sm:py-20 bg-gradient-to-b from-[#0A1929] to-[#0A2540]">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 text-center max-w-3xl mx-auto">
+        <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8 text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-gold/40 bg-gold/10 px-4 py-1.5 backdrop-blur-md mb-4">
             <ShieldCheck className="h-4 w-4 text-gold" />
             <span className="text-xs sm:text-sm font-semibold tracking-wide text-gold">

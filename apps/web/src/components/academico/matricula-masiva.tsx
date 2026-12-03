@@ -63,6 +63,10 @@ function Formulario({ convocatoria, onOcupado, onCerrar }: { convocatoria: strin
       setError('Adjunta la planilla Excel (.xlsx).');
       return null;
     }
+    if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+      setError('La planilla debe tener extensión .xlsx.');
+      return null;
+    }
     if (archivo.size > MAX_BYTES) {
       setError('La planilla debe pesar hasta 1 MB.');
       return null;
@@ -130,8 +134,12 @@ function Formulario({ convocatoria, onOcupado, onCerrar }: { convocatoria: strin
           <div className="flex flex-wrap items-center gap-2">
             <Boton
               variante="fantasma"
+              disabled={cargando}
               onClick={async () => {
+                if (cargando) return;
+                setCargando(true);
                 const r = await descargar('academico/matriculas/masiva/plantilla', 'GET');
+                setCargando(false);
                 mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Planilla modelo descargada.' : r.error.message);
               }}
             >

@@ -1,8 +1,9 @@
 'use client';
 
-import { ArrowRight, Award, BookOpen, Calendar, FileBarChart, GraduationCap, LayoutDashboard, Search, UserPlus, Users, X } from 'lucide-react';
+import { ArrowRight, Award, Bell, BookOpen, Bot, Calendar, CheckSquare, Database, FileBarChart, GraduationCap, History, LayoutDashboard, MessageSquareWarning, Search, Shield, UserCircle, UserCog, UserPlus, Users, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { useSesionPanel } from './sesion-panel-contexto';
 import { useOperacionPanel } from './use-operacion-panel';
 
@@ -11,18 +12,29 @@ interface ResultadoGrupo {
   cursos?: { id: number; texto: string; detalle: string }[];
   matriculas?: { id: number; texto: string; detalle: string }[];
   ediciones?: { identificador: string; texto: string; detalle: string }[];
+  pagos?: { identificador: string; matricula_id?: number | null; texto: string; detalle: string }[];
   certificados?: { codigo: string; texto: string; detalle: string }[];
+  reclamaciones?: { identificador: string; texto: string; detalle: string }[];
 }
 
 const ATAJOS: readonly { etiqueta: string; href: string; palabras: string; icono: typeof LayoutDashboard; permiso?: string }[] = [
-  { etiqueta: 'Tablero académico', href: '/admin/academico', palabras: 'tablero inicio resumen', icono: LayoutDashboard },
+  { etiqueta: 'Inicio', href: '/admin/academico', palabras: 'tablero inicio resumen', icono: LayoutDashboard },
+  { etiqueta: 'Estudiantes', href: '/admin/academico/estudiantes', palabras: 'estudiantes alumnos dni', icono: Users, permiso: 'estudiantes.ver' },
   { etiqueta: 'Nueva matrícula', href: '/admin/academico/matriculas/nueva', palabras: 'nueva matricula inscribir pago comprobante', icono: UserPlus, permiso: 'matriculas.crear' },
   { etiqueta: 'Matrículas', href: '/admin/academico/matriculas', palabras: 'matriculas inscripciones pagos saldo comprobantes', icono: GraduationCap, permiso: 'matriculas.ver' },
   { etiqueta: 'Certificados', href: '/admin/academico/certificados', palabras: 'certificados diplomas codigo', icono: Award, permiso: 'certificados.ver' },
-  { etiqueta: 'Estudiantes', href: '/admin/academico/estudiantes', palabras: 'estudiantes alumnos dni', icono: Users, permiso: 'estudiantes.ver' },
   { etiqueta: 'Cursos', href: '/admin/academico/cursos', palabras: 'cursos catalogo', icono: BookOpen, permiso: 'cursos.ver' },
-  { etiqueta: 'Ediciones', href: '/admin/academico/convocatorias', palabras: 'ediciones convocatorias horarios', icono: Calendar, permiso: 'convocatorias.ver' },
-  { etiqueta: 'Reportes', href: '/admin/academico/reportes', palabras: 'reportes excel pdf recaudacion', icono: FileBarChart, permiso: 'reportes.ver' },
+  { etiqueta: 'Convocatorias', href: '/admin/academico/convocatorias', palabras: 'ediciones convocatorias horarios', icono: Calendar, permiso: 'convocatorias.ver' },
+  { etiqueta: 'Reportes', href: '/admin/academico/reportes', palabras: 'reportes excel pdf recaudacion caja pagos', icono: FileBarChart, permiso: 'reportes.ver' },
+  { etiqueta: 'Aprobaciones', href: '/admin/academico/aprobaciones', palabras: 'aprobaciones solicitudes reversos', icono: CheckSquare, permiso: 'aprobaciones.ver' },
+  { etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', href: '/admin/academico/reclamaciones', palabras: RECLAMACIONES_EN_PANEL ? 'reclamaciones libro quejas mensajes contacto' : 'mensajes contacto consultas', icono: MessageSquareWarning, permiso: 'reclamaciones.ver' },
+  { etiqueta: 'Asistente virtual', href: '/admin/academico/asistente', palabras: 'asistente virtual chatbot ia', icono: Bot, permiso: 'asistente.ver' },
+  { etiqueta: 'Usuarios', href: '/admin/academico/usuarios', palabras: 'usuarios cuentas personal', icono: UserCog, permiso: 'usuarios.ver' },
+  { etiqueta: 'Roles y permisos', href: '/admin/academico/roles', palabras: 'roles permisos seguridad accesos', icono: Shield, permiso: 'roles.ver' },
+  { etiqueta: 'Historial de actividad', href: '/admin/academico/auditoria', palabras: 'historial actividad auditoria logs', icono: History, permiso: 'auditoria.ver' },
+  { etiqueta: 'Exportar datos', href: '/admin/academico/respaldo', palabras: 'exportar datos respaldo copias salud', icono: Database, permiso: 'respaldo.ver' },
+  { etiqueta: 'Notificaciones', href: '/admin/academico/notificaciones', palabras: 'notificaciones avisos alertas', icono: Bell },
+  { etiqueta: 'Mi perfil', href: '/admin/academico/perfil', palabras: 'perfil cuenta contrasena 2fa sesiones', icono: UserCircle },
 ];
 
 /**
@@ -119,7 +131,9 @@ export function PaletaComandos() {
       + (resultados.cursos?.length ?? 0)
       + (resultados.matriculas?.length ?? 0)
       + (resultados.ediciones?.length ?? 0)
+      + (resultados.pagos?.length ?? 0)
       + (resultados.certificados?.length ?? 0)
+      + (resultados.reclamaciones?.length ?? 0)
     : 0;
 
   return (
@@ -150,6 +164,7 @@ export function PaletaComandos() {
               <input
                 ref={inputRef}
                 type="search"
+                maxLength={100}
                 aria-label="Buscar en el panel"
                 value={consulta}
                 onChange={(e) => {
@@ -210,10 +225,16 @@ export function PaletaComandos() {
                     <GrupoResultados titulo="Matrículas" items={resultados.matriculas.map((m) => ({ clave: `m-${m.id}`, texto: m.texto, detalle: m.detalle, href: `/admin/academico/matriculas/${m.id}` }))} onElegir={ir} />
                   ) : null}
                   {resultados.ediciones?.length ? (
-                    <GrupoResultados titulo="Ediciones" items={resultados.ediciones.map((c) => ({ clave: `c-${c.identificador}`, texto: c.texto, detalle: c.detalle, href: `/admin/academico/convocatorias/${c.identificador}` }))} onElegir={ir} />
+                    <GrupoResultados titulo="Convocatorias" items={resultados.ediciones.map((c) => ({ clave: `c-${c.identificador}`, texto: c.texto, detalle: c.detalle, href: `/admin/academico/convocatorias/${c.identificador}` }))} onElegir={ir} />
+                  ) : null}
+                  {resultados.pagos?.length ? (
+                    <GrupoResultados titulo="Pagos" items={resultados.pagos.map((p, idx) => ({ clave: `p-${p.identificador}-${idx}`, texto: p.texto, detalle: p.detalle, href: p.matricula_id ? `/admin/academico/matriculas/${p.matricula_id}` : '/admin/academico/matriculas' }))} onElegir={ir} />
                   ) : null}
                   {resultados.certificados?.length ? (
                     <GrupoResultados titulo="Certificados" items={resultados.certificados.map((c) => ({ clave: `cert-${c.codigo}`, texto: c.texto, detalle: c.detalle, href: `/admin/academico/certificados?buscar=${encodeURIComponent(c.codigo)}` }))} onElegir={ir} />
+                  ) : null}
+                  {resultados.reclamaciones?.length ? (
+                    <GrupoResultados titulo="Reclamaciones" items={resultados.reclamaciones.map((r) => ({ clave: `rec-${r.identificador}`, texto: r.texto, detalle: r.detalle, href: `/admin/academico/reclamaciones/${r.identificador}` }))} onElegir={ir} />
                   ) : null}
                 </div>
               ) : null}

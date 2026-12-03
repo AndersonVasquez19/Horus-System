@@ -205,8 +205,8 @@ export function ExportarRespaldo({ secciones }: { secciones: SeccionRespaldo[] }
               </button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Campo etiqueta="Desde (opcional)" type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
-              <Campo etiqueta="Hasta (opcional)" type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+              <Campo etiqueta="Desde (opcional)" type="date" max={hasta || hoyLima()} value={desde} onChange={(e) => setDesde(e.target.value)} />
+              <Campo etiqueta="Hasta (opcional)" type="date" min={desde || undefined} max={hoyLima()} value={hasta} onChange={(e) => setHasta(e.target.value)} />
             </div>
           </div>
         ) : null}

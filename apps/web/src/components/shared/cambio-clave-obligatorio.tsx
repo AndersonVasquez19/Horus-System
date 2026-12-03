@@ -10,6 +10,7 @@ import { CampoClave } from '@/components/shared/ui/campo';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { errorDeCampo, llamarBff } from '@/lib/panel/cliente';
 import type { ErrorPanel, SesionPanel } from '@/lib/panel/tipos';
+import { validarClavePolitica } from '@/lib/panel/validacion';
 
 /**
  * Pantalla de bloqueo controlado cuando la cuenta tiene contraseña temporal (`debe_cambiar_clave = true`).
@@ -42,8 +43,9 @@ export function CambioClaveObligatorio({ sesion, tono }: { sesion: SesionPanel; 
     if (actual === '') {
       errores.current_password = ['Escribe tu contraseña temporal actual.'];
     }
-    if (nueva.length < 10) {
-      errores.password = ['La nueva contraseña debe tener al menos 10 caracteres.'];
+    const errorClaveLocal = validarClavePolitica(nueva);
+    if (errorClaveLocal) {
+      errores.password = [errorClaveLocal];
     }
     if (nueva !== confirmacion) {
       errores.password_confirmation = ['La confirmación de la contraseña no coincide.'];
@@ -90,6 +92,7 @@ export function CambioClaveObligatorio({ sesion, tono }: { sesion: SesionPanel; 
         <CampoClave
           tono={tono}
           etiqueta="Contraseña temporal actual"
+          maxLength={1024}
           value={actual}
           onChange={(e) => setActual(e.target.value)}
           error={errorDeCampo(error, 'current_password')}
@@ -101,6 +104,8 @@ export function CambioClaveObligatorio({ sesion, tono }: { sesion: SesionPanel; 
           tono={tono}
           etiqueta="Nueva contraseña"
           politica
+          minLength={10}
+          maxLength={72}
           value={nueva}
           onChange={(e) => setNueva(e.target.value)}
           error={errorDeCampo(error, 'password')}
@@ -110,6 +115,7 @@ export function CambioClaveObligatorio({ sesion, tono }: { sesion: SesionPanel; 
         <CampoClave
           tono={tono}
           etiqueta="Confirmar nueva contraseña"
+          maxLength={72}
           value={confirmacion}
           onChange={(e) => setConfirmacion(e.target.value)}
           error={errorDeCampo(error, 'password_confirmation')}

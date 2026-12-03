@@ -17,7 +17,7 @@ export default function BuscarPage({ searchParams }: { searchParams: Promise<Par
     <>
       <EncabezadoPagina
         titulo="Buscar"
-        descripcion="Estudiantes, matrículas y ediciones, por DNI, nombre, código o número."
+        descripcion="Estudiantes, cursos, matrículas, convocatorias, pagos y certificados, por DNI, teléfono, nombre, código o número."
         migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Buscar' }]}
       />
       <Suspense fallback={<div className="h-40 animate-pulse rounded-xl border border-panel-border bg-panel-surface" aria-busy="true" aria-label="Buscando" />}>
@@ -52,8 +52,8 @@ const GRUPOS: {
     listado: (q) => `/admin/academico/matriculas?busqueda=${encodeURIComponent(q)}`,
   },
   {
-    clave: 'ediciones',
-    titulo: 'Ediciones',
+    clave: 'convocatorias',
+    titulo: 'Convocatorias',
     enlace: (r) => `/admin/academico/convocatorias/${r.identificador}`,
     listado: (q) => `/admin/academico/convocatorias?busqueda=${encodeURIComponent(q)}`,
   },
@@ -66,8 +66,8 @@ const GRUPOS: {
   {
     clave: 'pagos',
     titulo: 'Pagos',
-    enlace: (r) => `/admin/academico/pagos/${r.identificador}`,
-    listado: (q) => `/admin/academico/pagos/comprobantes?busqueda=${encodeURIComponent(q)}`,
+    enlace: (r) => (r.matricula_id ? `/admin/academico/matriculas/${r.matricula_id}` : '/admin/academico/matriculas'),
+    listado: (q) => `/admin/academico/matriculas?busqueda=${encodeURIComponent(q)}`,
   },
 ];
 
@@ -98,7 +98,7 @@ async function Resultados({ searchParams }: { searchParams: Promise<Parametros> 
       {Object.keys(grupos).length === 0 ? (
         <p className="text-sm text-panel-muted">Tu cuenta no tiene permisos para buscar en ningún módulo.</p>
       ) : conResultados.length === 0 ? (
-        <p className="rounded-xl border border-panel-border bg-panel-surface p-6 text-sm text-panel-muted">Nada coincide con «{q}». Prueba con el DNI completo, un apellido o el código de la edición.</p>
+        <p className="rounded-xl border border-panel-border bg-panel-surface p-6 text-sm text-panel-muted">Nada coincide con «{q}». Prueba con el DNI completo, un apellido o el código de la convocatoria.</p>
       ) : (
         conResultados.map((g) => (
           <section key={g.clave} aria-labelledby={`grupo-${g.clave}`} className="overflow-hidden rounded-xl border border-panel-border bg-panel-surface shadow-sm">

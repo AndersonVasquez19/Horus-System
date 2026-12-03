@@ -5,5 +5,5 @@ import { redirect } from 'next/navigation';
  * avisos y favoritos que la apuntan.
  */
 export default function CobranzaRetiradaPage() {
-  redirect('/admin/academico/pagos?estado=vencidas');
+  redirect('/admin/academico/matriculas?estado_cobro=con_saldo');
 }

@@ -15,6 +15,7 @@ import type { ConvocatoriaDetalle, CursoResumen, EstadoConvocatoria, HorarioConv
 import { errorDeCampo } from '@/lib/panel/cliente';
 import { ETIQUETAS, hoyLima, sumarDias } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esFechaCalendarioValida, esTextoSeguro } from '@/lib/panel/validacion';
 import { copiarAlPortapapeles } from '@/lib/panel/whatsapp-plantillas';
 
 const LISTADO = '/admin/academico/convocatorias';
@@ -45,7 +46,7 @@ function diasEntre(inicio: string, fin: string): number {
 }
 
 /**
- * Fechas propuestas para la siguiente edición: empieza una semana después de que termine la actual (o mañana, si eso ya
+ * Fechas propuestas para la siguiente convocatoria: empieza una semana después de que termine la actual (o mañana, si eso ya
  * pasó) y dura lo mismo.
  */
 function fechasSiguiente(inicio: string, fin: string): { inicio: string; fin: string } {
@@ -88,7 +89,7 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
     modalidad: convocatoria?.modalidad ?? 'presencial',
     fecha_inicio: convocatoria?.fecha_inicio ?? '',
     fecha_fin: convocatoria?.fecha_fin ?? '',
-    cupos_maximos: convocatoria ? String(convocatoria.cupos.maximos) : '',
+    cupos_maximos: convocatoria ? String(convocatoria.cupos.maximos) : String(MAX_CUPOS_EDICION),
   });
   const [cursoElegido, setCursoElegido] = useState<CursoOpcion | null>(cursoInicial ?? null);
   const [cursosVistos, setCursosVistos] = useState<Record<number, CursoOpcion>>({});
@@ -115,7 +116,7 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
     [ejecutar],
   );
 
-  /** Al elegir el curso se proponen su modalidad (si es presencial o virtual) y sus cupos, sin pisar lo ya escrito. */
+  /** Al elegir el curso se propone su modalidad (si es presencial o virtual), sin pisar lo ya escrito. */
   function elegirCurso(opcion: OpcionRemota | null) {
     const elegido = opcion ? (cursosVistos[opcion.id] ?? { id: opcion.id, codigo: '', nombre: opcion.texto }) : null;
     setCursoElegido(elegido);
@@ -123,14 +124,29 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
     setDatos((actuales) => ({
       ...actuales,
       modalidad: elegido.modalidad && elegido.modalidad in MODALIDADES_NUEVAS ? elegido.modalidad : actuales.modalidad,
-      cupos_maximos: actuales.cupos_maximos === '' && elegido.cupos_maximos ? String(Math.min(elegido.cupos_maximos, MAX_CUPOS_EDICION)) : actuales.cupos_maximos,
     }));
   }
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    if (datos.fecha_inicio !== '' && datos.fecha_fin !== '' && datos.fecha_fin < datos.fecha_inicio) {
-      setErrorFechas('La fecha de fin debe ser igual o posterior al inicio.');
+    const errores: Record<string, string[]> = {};
+    if (!convocatoria && curso === '') errores.curso_id = ['Selecciona un curso.'];
+    if (datos.nombre.trim() !== '' && !esTextoSeguro(datos.nombre)) errores.nombre = ['El nombre contiene caracteres no permitidos.'];
+    const cuposLimpios = datos.cupos_maximos.trim();
+    if (!/^\d+$/.test(cuposLimpios) || Number(cuposLimpios) < 1 || Number(cuposLimpios) > MAX_CUPOS_EDICION) {
+      errores.cupos_maximos = [`Indica un número entero entre 1 y ${MAX_CUPOS_EDICION}.`];
+    }
+    if (!esFechaCalendarioValida(datos.fecha_inicio) || datos.fecha_inicio < '2020-01-01' || datos.fecha_inicio > '2035-12-31') {
+      errores.fecha_inicio = ['Indica una fecha de inicio válida entre 2020 y 2035.'];
+    }
+    if (!esFechaCalendarioValida(datos.fecha_fin) || datos.fecha_fin < '2020-01-01' || datos.fecha_fin > '2035-12-31') {
+      errores.fecha_fin = ['Indica una fecha de fin válida entre 2020 y 2035.'];
+    } else if (datos.fecha_inicio !== '' && datos.fecha_fin < datos.fecha_inicio) {
+      errores.fecha_fin = ['La fecha de fin debe ser igual o posterior al inicio.'];
+    }
+    if (Object.keys(errores).length > 0) {
+      setErrorFechas(null);
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
       return;
     }
     setGuardando(true);
@@ -141,7 +157,7 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
       modalidad: datos.modalidad,
       fecha_inicio: opcional(datos.fecha_inicio),
       fecha_fin: opcional(datos.fecha_fin),
-      cupos_maximos: datos.cupos_maximos.trim() === '' ? null : Number(datos.cupos_maximos),
+      cupos_maximos: Number(cuposLimpios),
     };
     const resultado = convocatoria
       ? await ejecutar<Respuesta>(`academico/convocatorias/${convocatoria.identificador}`, 'PUT', { ...cuerpo, _revision: convocatoria.revision })
@@ -174,7 +190,7 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
           onCambiar={elegirCurso}
           buscar={buscarCursos}
           marcador="Busca por código o nombre"
-          ayuda="Solo cursos activos. Al elegirlo se proponen su modalidad y sus cupos."
+          ayuda="Solo cursos activos. Al elegirlo se propone su modalidad."
           error={err('curso_id')}
         />
       )}
@@ -209,19 +225,19 @@ function FormularioConvocatoria({ convocatoria, cursoInicial, onGuardado, onCanc
             ? { ...MODALIDADES_NUEVAS, [convocatoria.modalidad]: ETIQUETAS.modalidad[convocatoria.modalidad as keyof typeof ETIQUETAS.modalidad] ?? convocatoria.modalidad }
             : MODALIDADES_NUEVAS}
         />
-        <Campo etiqueta="Cupos máximos" type="number" inputMode="numeric" min="1" max={String(MAX_CUPOS_EDICION)} step="1" value={datos.cupos_maximos} onChange={cambiar('cupos_maximos')} error={err('cupos_maximos')} ayuda={`Entre 1 y ${MAX_CUPOS_EDICION}.`} required />
+        <Campo etiqueta="Cupos máximos" type="text" inputMode="numeric" filtro="digitos" maxLength={2} value={datos.cupos_maximos} onChange={cambiar('cupos_maximos')} error={err('cupos_maximos')} ayuda={`Entre 1 y ${MAX_CUPOS_EDICION}.`} required />
         <Campo etiqueta="Inicio" type="date" min="2020-01-01" max="2035-12-31" value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} error={err('fecha_inicio')} required />
         <Campo etiqueta="Fin" type="date" min={datos.fecha_inicio || '2020-01-01'} max="2035-12-31" value={datos.fecha_fin} onChange={cambiar('fecha_fin')} error={errorFechas ?? err('fecha_fin')} required />
       </div>
       <div className="pie-acciones">
         <Boton variante="secundario" onClick={onCancelar} disabled={guardando}>Cancelar</Boton>
-        <Boton type="submit" cargando={guardando} disabled={!convocatoria && curso === ''}>{convocatoria ? 'Guardar cambios' : 'Registrar edición'}</Boton>
+        <Boton type="submit" cargando={guardando} disabled={!convocatoria && curso === ''}>{convocatoria ? 'Guardar cambios' : 'Registrar convocatoria'}</Boton>
       </div>
     </form>
   );
 }
 
-/** «Nueva edición» del listado o de la ficha de un curso. */
+/** «Nueva convocatoria» del listado o de la ficha de un curso. */
 export function BotonNuevaConvocatoria({ cursoInicial }: { cursoInicial?: CursoOpcion } = {}) {
   const puede = usePuede('convocatorias.crear');
   const router = useRouter();
@@ -233,8 +249,8 @@ export function BotonNuevaConvocatoria({ cursoInicial }: { cursoInicial?: CursoO
 
   return (
     <>
-      <Boton icono={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>Nueva edición</Boton>
-      <Dialogo abierto={abierto} lado="centro" ancho="xl" titulo="Registrar edición" descripcion="Una edición de un curso con sus fechas, cupos y horario." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
+      <Boton icono={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>Nueva convocatoria</Boton>
+      <Dialogo abierto={abierto} lado="centro" ancho="xl" titulo="Registrar convocatoria" descripcion="Una edición de un curso con sus fechas, cupos y horario." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
         <FormularioConvocatoria
           cursoInicial={cursoInicial}
           onOcupado={setOcupado}
@@ -254,8 +270,8 @@ const ACCION_ESTADO: Record<EstadoConvocatoria, { texto: string; icono: typeof P
   borrador: { texto: 'Borrador', icono: Play, secundaria: true },
   abierta: { texto: 'Abrir inscripciones', icono: DoorOpen, secundaria: false },
   en_curso: { texto: 'Iniciar', icono: Play, secundaria: false },
-  cerrada: { texto: 'Cerrar edición', icono: CheckCheck, secundaria: false },
-  cancelada: { texto: 'Cancelar edición', icono: CircleX, secundaria: true },
+  cerrada: { texto: 'Cerrar convocatoria', icono: CheckCheck, secundaria: false },
+  cancelada: { texto: 'Cancelar convocatoria', icono: CircleX, secundaria: true },
 };
 
 /** Acciones del detalle: cambios de estado permitidos y edición. Cerrar y cancelar piden confirmación y su permiso propio. */
@@ -274,16 +290,19 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
   const [sigCupos, setSigCupos] = useState(String(convocatoria.cupos.maximos));
   const [sigAbrir, setSigAbrir] = useState(true);
   const [ocupado, setOcupado] = useState(false);
+  const [estadoEnCurso, setEstadoEnCurso] = useState<EstadoConvocatoria | null>(null);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [confirmar, setConfirmar] = useState<'cerrada' | 'cancelada' | null>(null);
 
   const visibles = transiciones.filter((estado) => (estado === 'cerrada' || estado === 'cancelada' ? puedeCerrar : puedeEditar));
 
   async function cambiarEstado(estado: EstadoConvocatoria) {
+    setEstadoEnCurso(estado);
     setOcupado(true);
     setError(null);
     const resultado = await ejecutar<Respuesta>(`academico/convocatorias/${convocatoria.identificador}/estado`, 'POST', { estado, _revision: convocatoria.revision });
     setOcupado(false);
+    setEstadoEnCurso(null);
     if (!resultado.ok) {
       setError(resultado.error);
       // La revisión quedó obsoleta: se relee para que el siguiente intento use la vigente.
@@ -307,7 +326,8 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
             key={estado}
             variante={accion.secundaria ? 'secundario' : 'primario'}
             icono={<Icono className="h-4 w-4" aria-hidden="true" />}
-            cargando={ocupado}
+            cargando={estadoEnCurso === estado}
+            disabled={ocupado && estadoEnCurso !== estado}
             onClick={() => (estado === 'cerrada' || estado === 'cancelada' ? (setError(null), setConfirmar(estado)) : void cambiarEstado(estado))}
           >
             {accion.texto}
@@ -329,7 +349,7 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
             setDuplicando(true);
           }}
         >
-          Abrir siguiente edición
+          Abrir siguiente convocatoria
         </Boton>
       ) : null}
       <Boton
@@ -345,7 +365,7 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
       </Boton>
       {error && !editando && !duplicando && confirmar === null ? <p role="alert" className="basis-full text-sm text-estado-error">{error.message}</p> : null}
 
-      <Dialogo abierto={editando} lado="centro" ancho="xl" titulo="Editar edición" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+      <Dialogo abierto={editando} lado="centro" ancho="xl" titulo="Editar convocatoria" descripcion={convocatoria.codigo} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
         <FormularioConvocatoria
           convocatoria={convocatoria}
           onOcupado={setOcupado}
@@ -358,28 +378,47 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
         />
       </Dialogo>
 
-      <Dialogo abierto={confirmar !== null} titulo={confirmar === 'cerrada' ? 'Cerrar edición' : 'Cancelar edición'} descripcion={convocatoria.codigo} onCerrar={() => setConfirmar(null)} bloqueado={ocupado} ancho="sm">
+      <Dialogo abierto={confirmar !== null} titulo={confirmar === 'cerrada' ? 'Cerrar convocatoria' : 'Cancelar convocatoria'} descripcion={convocatoria.codigo} onCerrar={() => setConfirmar(null)} bloqueado={ocupado} ancho="sm">
         <div className="space-y-4">
           {error ? <Alerta tipo="error">{error.message}</Alerta> : null}
           <p className="text-sm text-panel-text">Una edición {confirmar === 'cerrada' ? 'cerrada' : 'cancelada'} ya no se puede editar ni reabrir.</p>
           <div className="pie-acciones">
             <Boton variante="secundario" onClick={() => setConfirmar(null)} disabled={ocupado}>Volver</Boton>
-            <Boton variante="peligro" cargando={ocupado} onClick={() => confirmar !== null && void cambiarEstado(confirmar)}>{confirmar === 'cerrada' ? 'Cerrar edición' : 'Cancelar edición'}</Boton>
+            <Boton variante="peligro" cargando={ocupado} onClick={() => confirmar !== null && void cambiarEstado(confirmar)}>{confirmar === 'cerrada' ? 'Cerrar convocatoria' : 'Cancelar convocatoria'}</Boton>
           </div>
         </div>
       </Dialogo>
 
-      <Dialogo abierto={duplicando} titulo="Abrir siguiente edición" descripcion={`Copia curso, modalidad (${convocatoria.modalidad}) y ${convocatoria.horarios.length} bloque(s) de horario.`} onCerrar={() => setDuplicando(false)} bloqueado={ocupado} ancho="sm">
+      <Dialogo abierto={duplicando} titulo="Abrir siguiente convocatoria" descripcion={`Copia curso, modalidad (${convocatoria.modalidad}) y ${convocatoria.horarios.length} bloque(s) de horario.`} onCerrar={() => setDuplicando(false)} bloqueado={ocupado} ancho="sm">
         <form
+          noValidate
           onSubmit={async (evento) => {
             evento.preventDefault();
+            const errores: Record<string, string[]> = {};
+            if (sigNombre.trim() !== '' && !esTextoSeguro(sigNombre)) errores.nombre = ['El nombre contiene caracteres no permitidos.'];
+            if (!esFechaCalendarioValida(sigInicio) || sigInicio < '2020-01-01' || sigInicio > '2035-12-31') {
+              errores.fecha_inicio = ['Indica una fecha de inicio válida entre 2020 y 2035.'];
+            }
+            if (!esFechaCalendarioValida(sigFin) || sigFin < '2020-01-01' || sigFin > '2035-12-31') {
+              errores.fecha_fin = ['Indica una fecha de fin válida entre 2020 y 2035.'];
+            } else if (sigInicio !== '' && sigFin < sigInicio) {
+              errores.fecha_fin = ['La fecha de fin debe ser igual o posterior al inicio.'];
+            }
+            const cuposLimpios = sigCupos.trim();
+            if (cuposLimpios !== '' && (!/^\d+$/.test(cuposLimpios) || Number(cuposLimpios) < 1 || Number(cuposLimpios) > MAX_CUPOS_EDICION)) {
+              errores.cupos_maximos = [`Indica un número entero entre 1 y ${MAX_CUPOS_EDICION}.`];
+            }
+            if (Object.keys(errores).length > 0) {
+              setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
+              return;
+            }
             setOcupado(true);
             setError(null);
             const r = await ejecutar<Respuesta>(`academico/convocatorias/${convocatoria.identificador}/siguiente`, 'POST', {
               fecha_inicio: sigInicio,
               fecha_fin: sigFin,
               nombre: opcional(sigNombre),
-              cupos_maximos: sigCupos.trim() === '' ? null : Number(sigCupos),
+              cupos_maximos: cuposLimpios === '' ? null : Number(cuposLimpios),
               abrir: sigAbrir,
             });
             setOcupado(false);
@@ -393,9 +432,10 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
           }}
           className="space-y-4"
         >
-          {error ? <Alerta tipo="error">{error.message}</Alerta> : null}
-          <Campo etiqueta="Nombre de la nueva edición (opcional)" value={sigNombre} onChange={(e) => setSigNombre(e.target.value)} maxLength={160} error={errorDeCampo(error, 'nombre')} />
-          <p className="text-xs text-panel-muted">Fechas propuestas: una semana después del fin de esta edición, con la misma duración. Puedes cambiarlas.</p>
+          {error && error.code !== 'validacion' ? <Alerta tipo="error">{error.message}</Alerta> : null}
+          {error?.code === 'validacion' ? <Alerta tipo="error">Revisa los campos marcados.</Alerta> : null}
+          <Campo etiqueta="Nombre de la nueva convocatoria (opcional)" value={sigNombre} onChange={(e) => setSigNombre(e.target.value)} maxLength={160} error={errorDeCampo(error, 'nombre')} />
+          <p className="text-xs text-panel-muted">Fechas propuestas: una semana después del fin de esta convocatoria, con la misma duración. Puedes cambiarlas.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo
               etiqueta="Fecha de inicio"
@@ -406,7 +446,7 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
               value={sigInicio}
               onChange={(e) => {
                 const nuevo = e.target.value;
-                // Al mover el inicio, el fin se desplaza para conservar la duración de la edición original.
+                // Al mover el inicio, el fin se desplaza para conservar la duración de la convocatoria original.
                 if (/^\d{4}-\d{2}-\d{2}$/.test(nuevo)) setSigFin(sumarDias(nuevo, Math.max(0, diasEntre(convocatoria.fecha_inicio, convocatoria.fecha_fin))));
                 setSigInicio(nuevo);
               }}
@@ -414,14 +454,14 @@ export function AccionesConvocatoria({ convocatoria, transiciones }: { convocato
             />
             <Campo etiqueta="Fecha de fin" type="date" required min={sigInicio || '2020-01-01'} max="2035-12-31" value={sigFin} onChange={(e) => setSigFin(e.target.value)} error={errorDeCampo(error, 'fecha_fin')} />
           </div>
-          <Campo etiqueta="Cupos máximos" type="number" min={1} max={MAX_CUPOS_EDICION} value={sigCupos} onChange={(e) => setSigCupos(e.target.value)} ayuda={`Entre 1 y ${MAX_CUPOS_EDICION}.`} error={errorDeCampo(error, 'cupos_maximos')} />
+          <Campo etiqueta="Cupos máximos" type="text" inputMode="numeric" filtro="digitos" maxLength={2} value={sigCupos} onChange={(e) => setSigCupos(e.target.value)} ayuda={`Entre 1 y ${MAX_CUPOS_EDICION}.`} error={errorDeCampo(error, 'cupos_maximos')} />
           <label className="flex items-center gap-2 text-sm text-panel-text">
             <input type="checkbox" checked={sigAbrir} onChange={(e) => setSigAbrir(e.target.checked)} className="h-4 w-4 rounded border-panel-border" />
             Abrir inmediatamente para matrículas
           </label>
           <div className="pie-acciones">
             <Boton variante="secundario" onClick={() => setDuplicando(false)} disabled={ocupado}>Cancelar</Boton>
-            <Boton type="submit" cargando={ocupado}>Crear edición</Boton>
+            <Boton type="submit" cargando={ocupado}>Crear convocatoria</Boton>
           </div>
         </form>
       </Dialogo>
@@ -457,6 +497,28 @@ export function EditorHorarios({ convocatoria, editable }: { convocatoria: Convo
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    const errores: Record<string, string[]> = {};
+    const HORA = /^\d{2}:\d{2}$/;
+    bloques.forEach((b, i) => {
+      if (!HORA.test(b.hora_inicio)) errores[`horarios.${i}.hora_inicio`] = ['Indica la hora de inicio.'];
+      if (!HORA.test(b.hora_fin)) errores[`horarios.${i}.hora_fin`] = ['Indica la hora de fin.'];
+      else if (HORA.test(b.hora_inicio) && b.hora_fin <= b.hora_inicio) {
+        errores[`horarios.${i}.hora_fin`] = ['La hora de fin debe ser posterior a la hora de inicio.'];
+      }
+    });
+    if (Object.keys(errores).length === 0) {
+      for (let i = 0; i < bloques.length; i++) {
+        for (let j = i + 1; j < bloques.length; j++) {
+          if (bloques[i].dia_semana === bloques[j].dia_semana && bloques[i].hora_inicio < bloques[j].hora_fin && bloques[j].hora_inicio < bloques[i].hora_fin) {
+            errores[`horarios.${j}.hora_inicio`] = ['Este bloque se cruza con otro horario del mismo día.'];
+          }
+        }
+      }
+    }
+    if (Object.keys(errores).length > 0) {
+      setError({ message: 'Revisa los bloques marcados.', code: 'validacion', errors: errores });
+      return;
+    }
     setOcupado(true);
     setError(null);
     const horarios = bloques.map((b) => ({

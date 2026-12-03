@@ -24,13 +24,25 @@ const suscribirVacio = () => () => {};
  * con cada lectura y se devuelve al escribir: si otra persona cambió la ficha, Laravel responde 412 y no se guarda nada.
  * La visibilidad real depende además de la vigencia y de que el curso siga activo (lo decide el catálogo público).
  */
-export function PanelPublicacion({ curso, prepararAlCargar = false }: { curso: CursoDetalle; prepararAlCargar?: boolean }) {
+export function PanelPublicacion({
+  curso,
+  publicacionInicial,
+  prepararAlCargar = false,
+}: {
+  curso: CursoDetalle;
+  publicacionInicial?: PublicacionCurso;
+  prepararAlCargar?: boolean;
+}) {
   const router = useRouter();
   const puede = usePuede('cursos.publicar');
   const { ejecutar } = useOperacionPanel();
   const { mostrar } = useAvisos();
-  const [estado, setEstado] = useState<{ tipo: 'cargando' } | { tipo: 'error'; texto: string } | { tipo: 'ok'; datos: PublicacionCurso }>({ tipo: 'cargando' });
-  const [editando, setEditando] = useState(false);
+  const [estado, setEstado] = useState<{ tipo: 'cargando' } | { tipo: 'error'; texto: string } | { tipo: 'ok'; datos: PublicacionCurso }>(
+    publicacionInicial ? { tipo: 'ok', datos: publicacionInicial } : { tipo: 'cargando' },
+  );
+  const [editando, setEditando] = useState(
+    Boolean(prepararAlCargar && publicacionInicial && publicacionInicial.ficha === null && publicacionInicial.publicable),
+  );
   const [retirando, setRetirando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [errorRetiro, setErrorRetiro] = useState<string | null>(null);
@@ -40,17 +52,14 @@ export function PanelPublicacion({ curso, prepararAlCargar = false }: { curso: C
   const hoy = useSyncExternalStore(suscribirVacio, hoyLima, () => null);
   const cargar = useCallback(() => setLectura((n) => n + 1), []);
 
-  const preparada = useRef(false);
+  const preparada = useRef(editando);
 
-  // También se vuelve a leer cuando cambia el curso (p. ej. «Editar» con esta pestaña abierta): el formulario se rellena
-  // con los datos del curso y la revisión depende de ellos.
   useEffect(() => {
-    if (!puede) return;
+    if (!puede || (publicacionInicial && lectura === 0)) return;
     let vigente = true;
     void ejecutar<{ data: PublicacionCurso }>(`academico/cursos/${curso.id}/publicacion`).then((resultado) => {
       if (!vigente) return;
       setEstado(resultado.ok ? { tipo: 'ok', datos: resultado.datos.data } : { tipo: 'error', texto: resultado.error.message });
-      // Recién registrado el curso: se abre una vez el formulario con sus datos (sigue exigiendo confirmar y publicar).
       if (resultado.ok && prepararAlCargar && !preparada.current && resultado.datos.data.ficha === null && resultado.datos.data.publicable) {
         preparada.current = true;
         setEditando(true);
@@ -59,7 +68,7 @@ export function PanelPublicacion({ curso, prepararAlCargar = false }: { curso: C
     return () => {
       vigente = false;
     };
-  }, [puede, curso.id, curso.actualizado_en, ejecutar, lectura, prepararAlCargar]);
+  }, [puede, curso.id, curso.actualizado_en, ejecutar, lectura, prepararAlCargar, publicacionInicial]);
 
   const TITULO = 'Ficha pública';
   const DESCRIPCION = 'Lo que se muestra en el sitio web. Solo cambia cuando autorizas y publicas.';
@@ -159,7 +168,15 @@ export function PanelPublicacion({ curso, prepararAlCargar = false }: { curso: C
 
       {datos ? (
         <>
-          <Dialogo abierto={editando} lado="centro" ancho="xl" titulo={ficha ? 'Editar ficha pública' : 'Autorizar ficha pública'} descripcion={`${curso.codigo} · ${curso.nombre}`} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+          <Dialogo
+            abierto={editando}
+            lado="centro"
+            ancho="xl"
+            titulo={ficha ? 'Editar ficha pública' : 'Autorizar ficha pública'}
+            descripcion={`${curso.codigo} · ${curso.nombre}`}
+            onCerrar={() => setEditando(false)}
+            bloqueado={ocupado}
+          >
             {editando ? (
               <FormularioFicha
                 curso={curso}

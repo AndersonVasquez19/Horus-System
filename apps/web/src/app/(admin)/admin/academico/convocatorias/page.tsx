@@ -15,12 +15,12 @@ import type { ConvocatoriaResumen } from '@/features/academico/tipos';
 import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
 import { ETIQUETAS, etiqueta, fecha } from '@/lib/panel/formato';
 
-export const metadata = { title: 'Ediciones · Gestión académica' };
+export const metadata = { title: 'Convocatorias · Gestión académica' };
 
 const RUTA = '/admin/academico/convocatorias';
 const PARAMETROS = ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort', 'per_page', 'page'] as const;
 type Parametros = Record<string, string | string[] | undefined>;
-interface MetaEdiciones extends MetaListado {
+interface MetaConvocatorias extends MetaListado {
   cursos?: { id: number; codigo: string; nombre: string }[];
 }
 
@@ -28,12 +28,12 @@ export default function ConvocatoriasPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <EncabezadoPagina
-        titulo="Ediciones"
-        descripcion="Ediciones de un curso con sus fechas, cupos y horario. El curso sigue siendo el catálogo."
-        migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Ediciones' }]}
+        titulo="Convocatorias"
+        descripcion="Convocatorias de un curso con sus fechas, cupos y horario. El curso sigue siendo el catálogo."
+        migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Convocatorias' }]}
         acciones={<BotonNuevaConvocatoria />}
       />
-      <Suspense fallback={<EsqueletoListado etiqueta="Cargando ediciones" />}>
+      <Suspense fallback={<EsqueletoListado etiqueta="Cargando convocatorias" />}>
         <Listado searchParams={searchParams} />
       </Suspense>
     </>
@@ -43,7 +43,7 @@ export default function ConvocatoriasPage({ searchParams }: { searchParams: Prom
 async function Listado({ searchParams }: { searchParams: Promise<Parametros> }) {
   const parametros = await searchParams;
   const cadena = consulta(parametros, PARAMETROS);
-  const resultado = await consultarPanel<{ data: ConvocatoriaResumen[]; meta: MetaEdiciones }>(`academico/convocatorias${cadena}`, `${RUTA}${cadena}`);
+  const resultado = await consultarPanel<{ data: ConvocatoriaResumen[]; meta: MetaConvocatorias }>(`academico/convocatorias${cadena}`, `${RUTA}${cadena}`);
   if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin/academico" />;
   if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
 
@@ -74,8 +74,8 @@ async function Listado({ searchParams }: { searchParams: Promise<Parametros> }) 
           opciones={{ '-inicio': 'Inicio más reciente', inicio: 'Inicio más antiguo', codigo: 'Código', '-creado': 'Registradas últimamente' }}
         />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
-        <Casilla compacta name="vigentes" value="1" defaultChecked={parametro(parametros, 'vigentes') === '1'} etiqueta="Solo vigentes" className="pb-0.5" />
-        <Casilla compacta name="atencion" value="1" defaultChecked={parametro(parametros, 'atencion') === '1'} etiqueta="Requieren atención" className="pb-0.5" />
+        <Casilla key={`vigentes-${parametro(parametros, 'vigentes')}`} compacta name="vigentes" value="1" defaultChecked={parametro(parametros, 'vigentes') === '1'} etiqueta="Solo vigentes" className="pb-0.5" />
+        <Casilla key={`atencion-${parametro(parametros, 'atencion')}`} compacta name="atencion" value="1" defaultChecked={parametro(parametros, 'atencion') === '1'} etiqueta="Requieren atención" className="pb-0.5" />
       </FiltrosListado>
 
       <div className="flex justify-end">
@@ -88,12 +88,12 @@ async function Listado({ searchParams }: { searchParams: Promise<Parametros> }) 
       </div>
 
       {convocatorias.length === 0 ? (
-        hayFiltros ? <EstadoSinResultados titulo="Ninguna edición coincide con los filtros" /> : <EstadoVacio titulo="Todavía no hay ediciones registradas" />
+        hayFiltros ? <EstadoSinResultados titulo="Ninguna convocatoria coincide con los filtros" /> : <EstadoVacio titulo="Todavía no hay convocatorias registradas" />
       ) : (
         <Tabla accionesFijas
-          titulo={`Ediciones (${meta.total})`}
+          titulo={`Convocatorias (${meta.total})`}
           columnas={[
-            { texto: 'Edición', orden: 'codigo' },
+            { texto: 'Convocatoria', orden: 'codigo' },
             'Estado',
             'Modalidad',
             { texto: 'Periodo', orden: 'inicio' },

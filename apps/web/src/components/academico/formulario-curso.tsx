@@ -22,14 +22,12 @@ function inicial(curso?: CursoDetalle): DatosCurso {
     codigo: curso?.codigo ?? '',
     nombre: curso?.nombre ?? '',
     descripcion: curso?.descripcion ?? '',
-    categoria: curso?.categoria ?? 'tecnologia',
+    categoria: (curso?.categoria as DatosCurso['categoria']) ?? 'tecnologia',
     duracion_horas: curso ? String(curso.duracion_horas) : '',
     precio: curso?.precio ?? '',
-    modalidad: curso?.modalidad ?? 'presencial',
+    modalidad: (curso?.modalidad as DatosCurso['modalidad']) ?? 'presencial',
     horario: curso?.horario ?? '',
-    cupos_maximos: curso ? String(curso.cupos_maximos) : '',
-    estado: curso?.estado ?? 'activo',
-    enlace_grupo_whatsapp: curso?.enlace_grupo_whatsapp ?? '',
+    estado: (curso?.estado as DatosCurso['estado']) ?? 'activo',
   };
 }
 
@@ -60,37 +58,15 @@ export function FormularioCurso({ curso, onGuardado, onCancelar, onOcupado }: Fo
       {f.hayErroresDeCampo ? <Alerta tipo="error">Revisa los campos marcados.</Alerta> : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo etiqueta="Código" {...f.registro('codigo')} error={f.error('codigo')} required maxLength={20} autoComplete="off" />
+        <Campo etiqueta="Código" filtro="codigo" {...f.registro('codigo')} error={f.error('codigo')} required maxLength={20} autoComplete="off" />
         <CampoSeleccion etiqueta="Estado" {...f.registro('estado')} error={f.error('estado')} opciones={ETIQUETAS.estadoCurso} />
         <Campo etiqueta="Nombre" {...f.registro('nombre')} error={f.error('nombre')} required maxLength={150} autoComplete="off" className="sm:col-span-2" />
-        <CampoArea etiqueta="Descripción" {...f.registro('descripcion')} error={f.error('descripcion')} required rows={4} maxLength={5000} className="sm:col-span-2" />
+        <CampoArea etiqueta="Descripción" {...f.registro('descripcion')} error={f.error('descripcion')} required rows={4} minLength={10} maxLength={5000} className="sm:col-span-2" />
         <CampoSeleccion etiqueta="Categoría" {...f.registro('categoria')} error={f.error('categoria')} opciones={ETIQUETAS.categoria} />
         <CampoSeleccion etiqueta="Modalidad" {...f.registro('modalidad')} error={f.error('modalidad')} opciones={ETIQUETAS.modalidad} />
-        <Campo etiqueta="Duración (horas)" type="number" inputMode="numeric" min={1} step={1} {...f.registro('duracion_horas')} error={f.error('duracion_horas')} required />
-        <Campo etiqueta="Precio (S/)" type="number" inputMode="decimal" min={0} step="0.01" {...f.registro('precio')} error={f.error('precio')} required />
-        <Campo etiqueta="Horario" {...f.registro('horario')} error={f.error('horario')} required maxLength={100} autoComplete="off" />
-        <Campo
-          etiqueta="Cupos máximos"
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={10}
-          step={1}
-          {...f.registro('cupos_maximos')}
-          error={f.error('cupos_maximos')}
-          required
-          ayuda={curso ? 'Máximo 10. No puede ser menor que las matrículas vigentes.' : 'Máximo 10. Los cupos disponibles empiezan igual al máximo.'}
-        />
-        <Campo
-          etiqueta="Grupo de WhatsApp (opcional)"
-          type="url"
-          {...f.registro('enlace_grupo_whatsapp')}
-          error={f.error('enlace_grupo_whatsapp')}
-          maxLength={255}
-          placeholder="https://chat.whatsapp.com/..."
-          ayuda="Enlace de invitación al grupo del curso. Se incluye al dar la bienvenida por WhatsApp."
-          className="sm:col-span-2"
-        />
+        <Campo etiqueta="Duración (horas)" type="text" inputMode="numeric" filtro="digitos" maxLength={4} {...f.registro('duracion_horas')} error={f.error('duracion_horas')} required />
+        <Campo etiqueta="Precio (S/)" type="text" inputMode="decimal" filtro="decimal" maxLength={12} {...f.registro('precio')} error={f.error('precio')} required />
+        <Campo etiqueta="Horario" {...f.registro('horario')} error={f.error('horario')} required minLength={3} maxLength={100} autoComplete="off" className="sm:col-span-2" />
       </div>
 
       <div className="pie-acciones">

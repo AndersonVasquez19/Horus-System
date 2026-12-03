@@ -57,7 +57,6 @@ export function mensajeBienvenidaMatricula(datos: {
   curso: string;
   edicion?: string | null;
   horario?: string | null;
-  enlaceGrupo?: string | null;
 }): string {
   const lineas = [
     `¡Hola ${datos.estudiante}! 👋`,
@@ -66,38 +65,8 @@ export function mensajeBienvenidaMatricula(datos: {
   if (datos.horario) {
     lineas.push(`🕒 Horario: ${datos.horario}`);
   }
-  if (datos.enlaceGrupo) {
-    lineas.push(`💬 Únete al grupo de WhatsApp del curso aquí:\n${datos.enlaceGrupo}`);
-  }
   lineas.push('Cualquier consulta, estamos atentos por este medio.');
   return lineas.join('\n\n');
-}
-
-export function mensajeAvisoSesion(datos: {
-  curso: string;
-  edicion?: string | null;
-  numero?: number;
-  fecha: string;
-  horaInicio: string;
-  horaFin: string;
-  tema?: string | null;
-  modalidad?: string | null;
-}): string {
-  const partes = [
-    `📢 *Recordatorio de clase — ${datos.curso}*${datos.edicion ? ` (${datos.edicion})` : ''}`,
-    `📅 Fecha: *${datos.fecha}*`,
-    `⏰ Hora: *${datos.horaInicio} a ${datos.horaFin}*`,
-  ];
-  if (datos.numero) {
-    partes.push(`📘 Sesión #${datos.numero}${datos.tema ? `: ${datos.tema}` : ''}`);
-  } else if (datos.tema) {
-    partes.push(`📘 Tema: ${datos.tema}`);
-  }
-  if (datos.modalidad) {
-    partes.push(`📍 Modalidad: ${datos.modalidad}`);
-  }
-  partes.push('¡Los esperamos puntuales!');
-  return partes.join('\n');
 }
 
 export function mensajeRecordatorioCuota(datos: {

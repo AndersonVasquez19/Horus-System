@@ -42,7 +42,7 @@ export function CopiasBaseDatos({
 
   async function bajar(nombre: string) {
     setDescargando(nombre);
-    const resultado = await descargar(`compartido/respaldo/copias/${nombre}`, 'GET');
+    const resultado = await descargar(`compartido/respaldo/copias/${encodeURIComponent(nombre)}`, 'GET');
     setDescargando(null);
     if (resultado.ok) {
       mostrar('exito', 'Descarga lista. La descarga quedó registrada en el historial de actividad.');

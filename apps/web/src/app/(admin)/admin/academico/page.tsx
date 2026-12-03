@@ -41,9 +41,12 @@ async function Resumen() {
     i.estudiantes_activos !== undefined ||
     i.cursos_activos !== undefined ||
     i.matriculas_mes !== undefined ||
-    [d.acciones, d.negocio, d.academico].some((bloque) => bloque !== undefined && Object.keys(bloque).length > 0) ||
-    d.seguimiento?.aprobaciones_pendientes !== undefined ||
-    (d.seguimiento?.auditoria_reciente?.length ?? 0) > 0;
+    Boolean(d.acciones?.pagos_por_confirmar || d.acciones?.matriculas_con_saldo || d.acciones?.ediciones || d.acciones?.reclamaciones) ||
+    d.negocio?.cobrado_mes !== undefined ||
+    Boolean(d.academico?.satisfaccion || d.academico?.cupos) ||
+    Boolean(d.salud_grupo?.cuotas_vencidas) ||
+    (d.seguimiento?.aprobaciones_pendientes ?? 0) > 0 ||
+    Boolean(b.matriculas_por_mes || b.ultimas_matriculas);
 
   if (!hayContenido) {
     return (

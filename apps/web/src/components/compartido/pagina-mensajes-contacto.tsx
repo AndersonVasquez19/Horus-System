@@ -52,20 +52,23 @@ export async function MensajesContacto({ tono, parametros }: { tono: TonoUi; par
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <FiltrosListado tono={tono} ruta={ruta} rutaLimpiar={`${ruta}?vista=mensajes`} hayFiltros={hayFiltros}>
-          <input type="hidden" name="vista" value="mensajes" />
-          <CampoBusqueda tono={tono} nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="Nombre, correo, asunto o texto" />
-          <SelectorFiltro tono={tono} nombre="estado" etiqueta="Estado" valor={parametro(parametros, 'estado')} opciones={{ nuevo: 'Sin atender', atendido: 'Atendidos' }} todos="Todos" />
-          {asuntosUnicos.length > 0 ? (
-            <SelectorFiltro tono={tono} nombre="asunto" etiqueta="Asunto" valor={parametro(parametros, 'asunto')} opciones={opcionesAsunto} todos="Todos" />
-          ) : null}
-          <CampoFecha tono={tono} nombre="desde" etiqueta="Desde" valor={parametro(parametros, 'desde')} />
-          <CampoFecha tono={tono} nombre="hasta" etiqueta="Hasta" valor={parametro(parametros, 'hasta')} />
-          <SelectorPorPagina tono={tono} valor={parametro(parametros, 'per_page')} />
-        </FiltrosListado>
-        <BotonAtenderVisibles identificadores={pendientesVisibles} tono={tono} />
-      </div>
+      <FiltrosListado tono={tono} ruta={ruta} rutaLimpiar={`${ruta}?vista=mensajes`} hayFiltros={hayFiltros}>
+        <input type="hidden" name="vista" value="mensajes" />
+        <CampoBusqueda tono={tono} nombre="busqueda" valor={parametro(parametros, 'busqueda')} marcador="Nombre, correo, asunto o texto" />
+        <SelectorFiltro tono={tono} nombre="estado" etiqueta="Estado" valor={parametro(parametros, 'estado')} opciones={{ nuevo: 'Sin atender', atendido: 'Atendidos' }} todos="Todos" />
+        {asuntosUnicos.length > 0 ? (
+          <SelectorFiltro tono={tono} nombre="asunto" etiqueta="Asunto" valor={parametro(parametros, 'asunto')} opciones={opcionesAsunto} todos="Todos" />
+        ) : null}
+        <CampoFecha tono={tono} nombre="desde" etiqueta="Desde" valor={parametro(parametros, 'desde')} max={parametro(parametros, 'hasta') || undefined} />
+        <CampoFecha tono={tono} nombre="hasta" etiqueta="Hasta" valor={parametro(parametros, 'hasta')} min={parametro(parametros, 'desde') || undefined} />
+        <SelectorPorPagina tono={tono} valor={parametro(parametros, 'per_page')} />
+      </FiltrosListado>
+
+      {pendientesVisibles.length > 0 ? (
+        <div className="flex justify-end">
+          <BotonAtenderVisibles identificadores={pendientesVisibles} tono={tono} />
+        </div>
+      ) : null}
 
       {mensajes.length === 0 ? (
         hayFiltros ? (
@@ -109,7 +112,7 @@ export async function MensajesContacto({ tono, parametros }: { tono: TonoUi; par
         </ul>
       )}
 
-      <Paginacion suelta meta={meta} ruta={ruta} parametros={actuales} />
+      {mensajes.length > 0 ? <Paginacion suelta meta={meta} ruta={ruta} parametros={actuales} /> : null}
     </div>
   );
 }

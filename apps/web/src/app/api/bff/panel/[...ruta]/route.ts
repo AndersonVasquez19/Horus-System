@@ -54,14 +54,18 @@ async function atender(request: NextRequest, metodo: Metodo, { params }: Context
 
   if (operacion.archivo) {
     const archivo = await descargarDeLaravel(destino, operacion.archivo, opciones);
-    if (!archivo.ok) return cerrarSiExpiro(aplicarCookieSesion(errorJson(archivo.estado, archivo.error), archivo.cookie), archivo.estado);
+    if (!archivo.ok) {
+      const errorResp = errorJson(archivo.estado, archivo.error);
+      if (archivo.estado === 429) errorResp.headers.set('Retry-After', archivo.retryAfter ?? '60');
+      return cerrarSiExpiro(aplicarCookieSesion(errorResp, archivo.cookie), archivo.estado);
+    }
 
     // Solo una imagen puede verse en la página. Un PDF (comprobantes) se descarga SIEMPRE, aunque la operación admita vista en línea:
     // puede traer contenido activo y no debe abrirse dentro del navegador.
     const esPdf = archivo.tipo === 'application/pdf';
     const enLinea = operacion.enLinea === true && archivo.tipo.startsWith('image/');
     const cabeceras: Record<string, string> = {
-      'Content-Type': enLinea || esPdf ? archivo.tipo : `${archivo.tipo}; charset=UTF-8`,
+      'Content-Type': archivo.tipo,
       'Content-Disposition': enLinea ? 'inline' : `attachment; filename="${archivo.nombre}"`,
       'Cache-Control': 'no-store, private',
       'X-Content-Type-Options': 'nosniff',

@@ -6,11 +6,14 @@ import { FormularioLogin } from './formulario-login';
 
 export const metadata: Metadata = { title: 'Iniciar sesión' };
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const params = await searchParams;
+  const next = Array.isArray(params.next) ? params.next[0] : params.next;
+
   return (
     <>
       <Suspense fallback={null}>
-        <ComprobarSesionActiva />
+        <ComprobarSesionActiva next={next} />
       </Suspense>
       <EncabezadoAcceso
         titulo="Inicia sesión"

@@ -12,6 +12,7 @@ import type { PerfilPropio } from '@/features/notificaciones/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import { etiqueta } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esCorreoValido, esSoloLetras, validarClavePolitica } from '@/lib/panel/validacion';
 
 /**
  * Perfil propio. La contraseña actual solo se pide al cambiar el correo o la contraseña (Laravel lo exige igual).
@@ -40,15 +41,16 @@ export function FormularioPerfil({ perfil, tono }: { perfil: PerfilPropio; tono:
     const emailLimpio = email.trim();
     if (nombreLimpio.length < 2) {
       errores.name = ['El nombre debe tener al menos 2 caracteres.'];
-    } else if (/[<>]/.test(nombreLimpio)) {
-      errores.name = ['El nombre contiene caracteres no permitidos.'];
+    } else if (!esSoloLetras(nombreLimpio)) {
+      errores.name = ['El nombre solo puede contener letras y espacios.'];
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpio)) {
+    if (!esCorreoValido(emailLimpio)) {
       errores.email = ['Ingresa un correo electrónico válido.'];
     }
     if (clave !== '') {
-      if (clave.length < 10) {
-        errores.password = ['La contraseña debe tener al menos 10 caracteres.'];
+      const errorClaveLocal = validarClavePolitica(clave);
+      if (errorClaveLocal) {
+        errores.password = [errorClaveLocal];
       }
       if (clave !== confirmacion) {
         errores.password_confirmation = ['La confirmación de la contraseña no coincide.'];
@@ -102,14 +104,16 @@ export function FormularioPerfil({ perfil, tono }: { perfil: PerfilPropio; tono:
       </div>
       {error && error.code !== 'validacion' ? <Alerta tipo="error">{error.message}</Alerta> : null}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo tono={tono} etiqueta="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} error={err('name')} required maxLength={255} autoComplete="name" />
-        <Campo tono={tono} etiqueta="Correo electrónico" type="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} required maxLength={255} autoComplete="email" />
-        <CampoClave tono={tono} etiqueta="Nueva contraseña (opcional)" politica value={clave} onChange={(e) => setClave(e.target.value)} error={err('password')} autoComplete="new-password" />
-        <CampoClave tono={tono} etiqueta="Confirmar nueva contraseña" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} error={err('password_confirmation')} autoComplete="new-password" />
+        <Campo tono={tono} etiqueta="Nombre" filtro="letras" value={nombre} onChange={(e) => setNombre(e.target.value)} error={err('name')} required maxLength={120} autoComplete="name" />
+        <Campo tono={tono} etiqueta="Correo electrónico" type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} error={err('email')} required maxLength={255} autoComplete="email" />
+        <CampoClave tono={tono} etiqueta="Nueva contraseña (opcional)" politica minLength={10} maxLength={72} value={clave} onChange={(e) => setClave(e.target.value)} error={err('password')} autoComplete="new-password" />
+        <CampoClave tono={tono} etiqueta="Confirmar nueva contraseña" maxLength={72} value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} error={err('password_confirmation')} autoComplete="new-password" />
         {cambiaCredenciales ? (
           <CampoClave
             tono={tono}
             etiqueta="Contraseña actual"
+            required
+            maxLength={1024}
             value={actual}
             onChange={(e) => setActual(e.target.value)}
             error={err('current_password')}

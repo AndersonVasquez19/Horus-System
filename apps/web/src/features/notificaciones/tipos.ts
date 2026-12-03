@@ -137,6 +137,7 @@ export interface ReclamacionFila {
   tipo: 'queja' | 'reclamo';
   estado: 'abierto' | 'respondido' | 'concluido_por_acuerdo';
   consumidor: string;
+  responsable?: string | null;
   recibida_local: string;
   /** AAAA-MM-DD. */
   fecha_limite: string;

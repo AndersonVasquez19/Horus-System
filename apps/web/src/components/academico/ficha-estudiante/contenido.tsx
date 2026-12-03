@@ -1,6 +1,4 @@
-import { AccionesEstudiante } from '@/components/academico/acciones-estudiante';
 import { HistorialAcademico } from '@/components/academico/historial-academico';
-import { BotonMatricularEstudiante } from '@/components/academico/modal-matricula';
 import { BloqueFicha } from '@/components/shared/ficha/bloque';
 import { BotonCopiarDato } from '@/components/shared/ui/acciones-celda';
 import { Alerta } from '@/components/shared/ui/alerta';
@@ -27,7 +25,7 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
     consultarPanel<{ data: EstudianteDetalle }>(`academico/estudiantes/${id}`, volverA),
     consultarPanel<Certificados>(`${rutaCertificados}&per_page=${CERTIFICADOS_EN_FICHA}`, volverA),
     // Solo interesa el total: los vigentes pueden no estar todos entre los más recientes.
-    consultarPanel<Certificados>(`${rutaCertificados}&estado=emitido&per_page=20`, volverA),
+    consultarPanel<Certificados>(`${rutaCertificados}&estado=emitido&per_page=1`, volverA),
   ]);
   if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin/academico" />;
   if (resultado.estado === 'no_encontrado') return <EstadoSinResultados titulo="El estudiante no existe" />;
@@ -76,27 +74,22 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
 
   const cabecera = (
     <div className="space-y-3 pb-1">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <p className="break-words font-heading text-xl font-semibold text-panel-text">{estudiante.nombres} {estudiante.apellidos}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-panel-muted">
-            <span className="inline-flex items-center gap-1">
-              <span className="font-mono text-xs">DNI {estudiante.dni}</span>
-              <BotonCopiarDato valor={estudiante.dni} etiqueta={`Copiar DNI ${estudiante.dni}`} />
-            </span>
-            <Insignia color={colorEstado(estudiante.estado)}>{etiqueta('estadoEstudiante', estudiante.estado)}</Insignia>
-            {estudiante.eliminado ? <Insignia color="rojo">Eliminado</Insignia> : null}
-          </div>
+      <div className="min-w-0">
+        <p className="break-words font-heading text-xl font-semibold text-panel-text">{estudiante.nombres} {estudiante.apellidos}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-panel-muted">
+          <span className="inline-flex items-center gap-1">
+            <span className="font-mono text-xs">DNI {estudiante.dni}</span>
+            <BotonCopiarDato valor={estudiante.dni} etiqueta={`Copiar DNI ${estudiante.dni}`} />
+          </span>
+          <Insignia color={colorEstado(estudiante.estado)}>{etiqueta('estadoEstudiante', estudiante.estado)}</Insignia>
+          {estudiante.eliminado ? <Insignia color="rojo">Eliminado</Insignia> : null}
         </div>
-        <AccionesEstudiante estudiante={estudiante}>
-          {activo ? <BotonMatricularEstudiante estudianteId={estudiante.id} /> : null}
-        </AccionesEstudiante>
       </div>
 
       {estudiante.eliminado ? (
         <Alerta tipo="aviso">Este estudiante está eliminado: no aparece en los listados ni puede matricularse.</Alerta>
       ) : !activo ? (
-        <p className="text-sm text-panel-muted">Estudiante inactivo: para matricularlo, cámbialo a «Activo» en «Editar».</p>
+        <p className="text-sm text-panel-muted">Estudiante inactivo: para matricularlo, cámbialo a «Activo» desde el listado de Estudiantes.</p>
       ) : null}
     </div>
   );

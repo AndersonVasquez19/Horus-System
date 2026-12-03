@@ -14,6 +14,7 @@ import { ETIQUETAS_TIPO_APROBACION } from '@/features/notificaciones/aprobacione
 import type { AprobacionFila, EventoAprobacion } from '@/features/notificaciones/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esTextoSeguro } from '@/lib/panel/validacion';
 
 const TITULOS_EVENTO: Record<string, string> = {
   aprobacion_creada: 'Solicitud registrada',
@@ -44,10 +45,24 @@ export function BotonNuevaAprobacion({ tono }: { tono: TonoUi }) {
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    const errores: Record<string, string[]> = {};
+    const tituloLimpio = campos.titulo.trim();
+    if (tituloLimpio.length < 3) errores.titulo = ['El título debe tener al menos 3 caracteres.'];
+    else if (!esTextoSeguro(tituloLimpio)) errores.titulo = ['El título contiene caracteres no permitidos.'];
+    if (campos.descripcion.trim() !== '' && !esTextoSeguro(campos.descripcion, true)) {
+      errores.descripcion = ['La descripción contiene caracteres no permitidos.'];
+    }
+    if (campos.referencia.trim() !== '' && !esTextoSeguro(campos.referencia)) {
+      errores.referencia = ['La referencia contiene caracteres no permitidos.'];
+    }
+    if (Object.keys(errores).length > 0) {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
+      return;
+    }
     setOcupado(true);
     setError(null);
     const resultado = await ejecutar<Respuesta>('compartido/aprobaciones', 'POST', {
-      titulo: campos.titulo.trim(),
+      titulo: tituloLimpio,
       tipo: campos.tipo,
       descripcion: opcional(campos.descripcion),
       referencia: opcional(campos.referencia),
@@ -198,9 +213,26 @@ export function AccionesAprobacion({ fila, tono, autoridad }: { fila: Aprobacion
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            const errores: Record<string, string[]> = {};
+            const tituloLimpio = edicion.titulo.trim();
+            if (tituloLimpio.length < 3) errores.titulo = ['El título debe tener al menos 3 caracteres.'];
+            else if (!esTextoSeguro(tituloLimpio)) errores.titulo = ['El título contiene caracteres no permitidos.'];
+            if (edicion.descripcion.trim() !== '' && !esTextoSeguro(edicion.descripcion, true)) {
+              errores.descripcion = ['La descripción contiene caracteres no permitidos.'];
+            }
+            if (edicion.referencia.trim() !== '' && !esTextoSeguro(edicion.referencia)) {
+              errores.referencia = ['La referencia contiene caracteres no permitidos.'];
+            }
+            if (edicion.comentario.trim() !== '' && !esTextoSeguro(edicion.comentario, true)) {
+              errores.comentario = ['El comentario contiene caracteres no permitidos.'];
+            }
+            if (Object.keys(errores).length > 0) {
+              setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
+              return;
+            }
             const opcional = (valor: string) => (valor.trim() === '' ? null : valor.trim());
             void operar('', 'PUT', {
-              titulo: edicion.titulo.trim(),
+              titulo: tituloLimpio,
               tipo: fila.tipo,
               descripcion: opcional(edicion.descripcion),
               referencia: opcional(edicion.referencia),
@@ -227,6 +259,10 @@ export function AccionesAprobacion({ fila, tono, autoridad }: { fila: Aprobacion
           onSubmit={(e) => {
             e.preventDefault();
             const limpio = comentarioAprobar.trim();
+            if (limpio !== '' && !esTextoSeguro(limpio, true)) {
+              setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: { comentario: ['El comentario contiene caracteres no permitidos.'] } });
+              return;
+            }
             void operar('/aprobar', 'POST', limpio === '' ? {} : { comentario: limpio });
           }}
           noValidate
@@ -266,7 +302,16 @@ export function AccionesAprobacion({ fila, tono, autoridad }: { fila: Aprobacion
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void operar(panel === 'rechazar' ? '/rechazar' : '/reabrir', 'POST', { motivo: motivo.trim() });
+            const limpio = motivo.trim();
+            if (limpio.length < 3 || limpio.length > 1000) {
+              setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: { motivo: ['El motivo debe tener entre 3 y 1000 caracteres.'] } });
+              return;
+            }
+            if (!esTextoSeguro(limpio, true)) {
+              setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: { motivo: ['El motivo contiene caracteres no permitidos.'] } });
+              return;
+            }
+            void operar(panel === 'rechazar' ? '/rechazar' : '/reabrir', 'POST', { motivo: limpio });
           }}
           noValidate
           className="space-y-4"

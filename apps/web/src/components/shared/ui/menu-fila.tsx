@@ -284,7 +284,7 @@ export function MenuFila({ etiqueta = 'Más acciones', elementos, disparador, ca
                   {contenido(item)}
                 </a>
               ) : (
-                <Link key={clave} href={item.href} role="menuitem" onClick={() => setAbierto(false)} className={claseNormal}>
+                <Link key={clave} href={item.href} role="menuitem" onClick={() => window.setTimeout(() => setAbierto(false), 0)} className={claseNormal}>
                   {contenido(item)}
                 </Link>
               );

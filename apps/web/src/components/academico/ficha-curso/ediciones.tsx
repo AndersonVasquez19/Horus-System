@@ -11,16 +11,16 @@ export function EdicionesCurso({ cursoId, ediciones, total }: { cursoId: number;
   return (
     <BloqueFicha
       id="ficha-ediciones"
-      titulo="Ediciones del curso"
+      titulo="Convocatorias del curso"
       descripcion={
         <>
-          {numero(total)} {total === 1 ? 'edición registrada' : 'ediciones registradas'}
+          {numero(total)} {total === 1 ? 'convocatoria registrada' : 'convocatorias registradas'}
           {total > ediciones.length ? ` · se muestran las ${numero(ediciones.length)} más recientes` : ''}
         </>
       }
       acciones={
         <Link href={`/admin/academico/convocatorias?curso_id=${cursoId}`} className={CLASE_ENLACE_BOTON}>
-          <CalendarDays className="h-4 w-4" aria-hidden="true" /> Ver todas en Ediciones
+          <CalendarDays className="h-4 w-4" aria-hidden="true" /> Ver todas en Convocatorias
         </Link>
       }
       sinRelleno
@@ -28,11 +28,11 @@ export function EdicionesCurso({ cursoId, ediciones, total }: { cursoId: number;
       {ediciones.length === 0 ? (
         <VacioFicha
           icono={<CalendarDays className="h-6 w-6" aria-hidden="true" />}
-          titulo="Este curso todavía no tiene ediciones"
+          titulo="Este curso todavía no tiene convocatorias"
           texto="Una edición es una convocatoria del curso con sus fechas y cupos. Créala con «Nueva edición», arriba."
         />
       ) : (
-        <Tabla plana titulo="Ediciones del curso" columnas={['Edición', 'Periodo', 'Estado', { texto: 'Cupos libres', derecha: true }]}>
+        <Tabla plana titulo="Convocatorias del curso" columnas={['Convocatoria', 'Periodo', 'Estado', { texto: 'Cupos libres', derecha: true }]}>
           {ediciones.map((edicion) => (
             <tr key={edicion.identificador} className="align-top hover:bg-academico-50/50">
               <td className="px-5 py-3.5">

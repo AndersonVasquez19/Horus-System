@@ -96,12 +96,13 @@ export function FormularioRol({ rol, inicial, permisos, tono, onGuardado, onCanc
       <Campo
         tono={tono}
         etiqueta="Nombre del rol"
+        filtro="rol"
         {...f.registro('name')}
         error={f.error('name')}
         required
         readOnly={Boolean(rol && rol.tipo !== 'personalizado')}
-        ayuda={rol && rol.tipo !== 'personalizado' ? 'El nombre de los roles del sistema no se puede modificar.' : undefined}
-        maxLength={255}
+        ayuda={rol && rol.tipo !== 'personalizado' ? 'El nombre de los roles del sistema no se puede modificar.' : 'Solo letras, espacios, guiones o guion bajo.'}
+        maxLength={100}
         autoComplete="off"
       />
 
@@ -110,6 +111,8 @@ export function FormularioRol({ rol, inicial, permisos, tono, onGuardado, onCanc
           <legend className="text-sm font-medium text-panel-text">Permisos ({seleccion.filter(permisoVisible).length})</legend>
           <input
             type="search"
+            maxLength={100}
+            data-ignorar-sucio
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
             placeholder="Filtrar permisos…"

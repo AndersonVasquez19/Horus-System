@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { errorDeCampo, llamarBff } from '@/lib/panel/cliente';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { validarClavePolitica } from '@/lib/panel/validacion';
 import { BotonAcceso, CampoClaveAcceso, EnlaceAcceso } from '../primitivas-acceso';
 
 interface Enlace {
@@ -76,8 +77,9 @@ export function FormularioRestablecer() {
     if (!enlace || enviando) return;
 
     const errores: Record<string, string[]> = {};
-    if (password.length < 10) {
-      errores.password = ['La contraseña debe tener al menos 10 caracteres.'];
+    const errorClaveLocal = validarClavePolitica(password);
+    if (errorClaveLocal) {
+      errores.password = [errorClaveLocal];
     }
     if (password !== confirmacion) {
       errores.password_confirmation = ['La confirmación de la contraseña no coincide.'];
@@ -154,6 +156,7 @@ export function FormularioRestablecer() {
         onChange={(evento) => setPassword(evento.target.value)}
         error={errorClave}
         politica
+        minLength={10}
         maxLength={72}
         icono={<Lock className="h-4 w-4" />}
       />
@@ -162,6 +165,7 @@ export function FormularioRestablecer() {
         name="password_confirmation"
         autoComplete="new-password"
         required
+        maxLength={72}
         placeholder="Confirma tu nueva contraseña"
         value={confirmacion}
         onChange={(evento) => setConfirmacion(evento.target.value)}

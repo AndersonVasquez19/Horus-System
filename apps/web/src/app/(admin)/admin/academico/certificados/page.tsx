@@ -26,7 +26,7 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
     <>
       <EncabezadoPagina
         titulo="Certificados"
-        descripcion="Diplomas institucionales emitidos con código verificable. Para emitir por lote, ingresa a la edición correspondiente."
+        descripcion="Diplomas institucionales emitidos con código verificable. Para emitir por lote, ingresa a la convocatoria correspondiente."
         migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Certificados' }]}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
@@ -35,7 +35,7 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-panel-border bg-panel-surface px-4 text-sm font-medium text-panel-ink transition hover:bg-panel-bg"
             >
               <Award className="h-4 w-4 text-academico-700" aria-hidden="true" />
-              Ir a ediciones
+              Ir a convocatorias
             </Link>
           </div>
         }
@@ -68,23 +68,18 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
   );
   const hayFiltros = Object.keys(meta.filtros).length > 0;
 
+  const filtroConvocatoria = parametro(parametros, 'convocatoria');
+  const filtroEstudiante = parametro(parametros, 'estudiante_id');
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <BotonExportarListado
-          ruta="academico/certificados/exportar"
-          rutaPdf="academico/certificados/pdf"
-          filtros={consulta(parametros, FILTROS_EXPORTACION)}
-          permiso="certificados.ver"
-        />
-      </div>
       <FiltrosListado
         tono="academico"
         ruta={RUTA}
         hayFiltros={hayFiltros}
         ocultos={{
-          convocatoria: parametro(parametros, 'convocatoria'),
-          estudiante_id: parametro(parametros, 'estudiante_id'),
+          convocatoria: filtroConvocatoria,
+          estudiante_id: filtroEstudiante,
         }}
       >
         <CampoBusqueda
@@ -118,10 +113,23 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
           todos="Más recientes"
           opciones={{ emitido_en: 'Más antiguos', codigo: 'Código (A–Z)', '-codigo': 'Código (Z–A)' }}
         />
-        <CampoFecha tono="academico" nombre="desde" etiqueta="Emitido desde" valor={parametro(parametros, 'desde')} />
-        <CampoFecha tono="academico" nombre="hasta" etiqueta="Emitido hasta" valor={parametro(parametros, 'hasta')} />
+        <CampoFecha tono="academico" nombre="desde" etiqueta="Emitido desde" valor={parametro(parametros, 'desde')} max={parametro(parametros, 'hasta') || undefined} />
+        <CampoFecha tono="academico" nombre="hasta" etiqueta="Emitido hasta" valor={parametro(parametros, 'hasta')} min={parametro(parametros, 'desde') || undefined} />
         <SelectorPorPagina tono="academico" valor={parametro(parametros, 'per_page')} />
       </FiltrosListado>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-panel-muted">
+          {filtroConvocatoria ? <Insignia color="azul">Filtrado por convocatoria</Insignia> : null}
+          {filtroEstudiante ? <Insignia color="azul">Filtrado por estudiante #{filtroEstudiante}</Insignia> : null}
+        </div>
+        <BotonExportarListado
+          ruta="academico/certificados/exportar"
+          rutaPdf="academico/certificados/pdf"
+          filtros={consulta(parametros, FILTROS_EXPORTACION)}
+          permiso="certificados.ver"
+        />
+      </div>
 
       {certificados.length === 0 ? (
         hayFiltros ? (
@@ -129,7 +137,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
         ) : (
           <EstadoVacio
             titulo="Todavía no hay certificados emitidos"
-            texto="Puedes emitir certificados en lote desde la pestaña Certificados dentro de cada edición."
+            texto="Puedes emitir certificados en lote desde la pestaña Certificados dentro de cada convocatoria."
           />
         )
       ) : (
@@ -139,7 +147,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
           columnas={[
             'Código',
             'Estudiante',
-            'Curso y edición',
+            'Curso y convocatoria',
             'Envío y observaciones',
             'Estado',
             'Emitido',
@@ -167,7 +175,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
                 <div className="text-xs text-panel-muted">
                   {c.edicion ? (
                     <Link href={`/admin/academico/convocatorias/${c.edicion.identificador}`} className="hover:underline">
-                      Edición {c.edicion.codigo}
+                      Convocatoria {c.edicion.codigo}
                     </Link>
                   ) : (
                     <span>Matrícula #{c.matricula_id}</span>

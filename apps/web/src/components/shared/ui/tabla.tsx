@@ -35,12 +35,12 @@ interface TablaProps {
   ajustada?: boolean;
 }
 
-/** Última columna pegada a la derecha. La sombra solo aparece en pantallas pequeñas, donde la tabla se desplaza. */
+/** Última columna pegada a la derecha para que las acciones sigan visibles al desplazarse de izquierda a derecha. */
 const ACCIONES_FIJAS = [
   '[&_thead_th:last-child]:sticky [&_thead_th:last-child]:right-0 [&_thead_th:last-child]:z-10 [&_thead_th:last-child]:bg-panel-bg',
   '[&_tbody_td:last-child]:sticky [&_tbody_td:last-child]:right-0 [&_tbody_td:last-child]:bg-panel-surface',
   '[&_tbody_tr:hover_td:last-child]:bg-[color-mix(in_srgb,var(--color-academico-50)_50%,var(--color-panel-surface))]',
-  'max-md:[&_tbody_td:last-child]:shadow-[-8px_0_8px_-8px_rgba(15,23,42,0.18)]',
+  '[&_thead_th:last-child]:shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.16)] [&_tbody_td:last-child]:shadow-[-8px_0_12px_-10px_rgba(15,23,42,0.14)]',
 ].join(' ');
 
 function hrefOrden(ruta: string, parametros: Record<string, string>, sort: string): string {
@@ -56,10 +56,10 @@ export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden,
 
   return (
     <div className={plana ? 'overflow-hidden bg-panel-surface' : 'overflow-hidden rounded-xl border border-panel-border bg-panel-surface shadow-sm'}>
-      {/* Región con desplazamiento: debe poder enfocarse con el teclado para desplazarla (WCAG 2.1.1) y llevar nombre. */}
-      <div className="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-academico-700" tabIndex={0} role="region" aria-label={titulo}>
-        {/* `min-w` evita que las celdas se aplasten en móvil: la tabla se desplaza en vez de partir cada palabra. */}
-        <table className={`w-full text-left text-sm ${ajustada ? 'max-sm:[&_:is(th,td)]:px-3' : 'min-w-[40rem]'} ${accionesFijas ? ACCIONES_FIJAS : ''}`}>
+      {/* Región con desplazamiento horizontal visible: permite recorrer las columnas de izquierda a derecha. */}
+      <div className="scroll-tabla overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-academico-700" tabIndex={0} role="region" aria-label={titulo}>
+        {/* `min-w` evita que las celdas se aplasten o saturen: la tabla se desplaza de forma ordenada. */}
+        <table className={`w-full text-left text-sm ${ajustada ? 'max-sm:[&_:is(th,td)]:px-3' : 'min-w-[54rem]'} ${accionesFijas ? ACCIONES_FIJAS : ''}`}>
           <caption className="sr-only">{titulo}</caption>
           <thead className="border-b border-panel-border bg-panel-bg text-sm font-semibold text-panel-muted">
             <tr>
@@ -91,7 +91,7 @@ export function Tabla({ titulo, columnas, children, pie, ordenActual, rutaOrden,
               })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-panel-border">{children}</tbody>
+          <tbody className="divide-y divide-panel-border [&_td]:align-middle">{children}</tbody>
         </table>
       </div>
       {pie}

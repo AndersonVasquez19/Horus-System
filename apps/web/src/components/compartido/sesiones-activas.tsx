@@ -59,6 +59,10 @@ export function SesionesActivas({ sesiones, disponible, tono }: { sesiones: Sesi
   async function confirmar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (objetivo === null) return;
+    if (clave === '') {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: { current_password: ['Escribe tu contraseña actual para confirmar.'] } });
+      return;
+    }
     setCargando(true);
     setError(null);
     const destino = objetivo === 'otras' ? 'compartido/perfil/sesiones/cerrar-otras' : `compartido/perfil/sesiones/${objetivo}/cerrar`;

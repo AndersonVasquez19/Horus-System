@@ -13,7 +13,7 @@ export function BotonCopiarDato({ valor, etiqueta }: { valor: string; etiqueta: 
     void navigator.clipboard?.writeText(valor).then(() => {
       setCopiado(true);
       setTimeout(() => setCopiado(false), 1600);
-    });
+    }).catch(() => {});
   }
 
   return (
@@ -109,6 +109,7 @@ export function EnlaceAccionFila({
   nuevaPestana = false,
   nombre,
   sinDesplazar = false,
+  soloIcono = false,
 }: {
   href: string;
   etiqueta: string;
@@ -119,20 +120,23 @@ export function EnlaceAccionFila({
   nombre?: string;
   /** Para enlaces que abren un modal sobre la misma página: no saltar al inicio. */
   sinDesplazar?: boolean;
+  soloIcono?: boolean;
 }) {
-  const clase = `inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition ${TONO_BOTON[tono]}`;
+  const clase = `inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border text-xs font-semibold transition ${
+    soloIcono ? 'w-8 px-0' : 'px-2.5'
+  } ${TONO_BOTON[tono]}`;
   if (nuevaPestana) {
     return (
       <a href={href} target="_blank" rel="noopener noreferrer" title={etiqueta} aria-label={etiqueta} className={clase}>
         {icono}
-        <span className="hidden xl:inline">{etiqueta}</span>
+        {!soloIcono ? <span className="hidden xl:inline">{etiqueta}</span> : null}
       </a>
     );
   }
   return (
     <Link href={href} scroll={!sinDesplazar} title={etiqueta} aria-label={nombre ?? etiqueta} className={clase}>
       {icono}
-      <span className="hidden xl:inline">{etiqueta}</span>
+      {!soloIcono ? <span className="hidden xl:inline">{etiqueta}</span> : null}
     </Link>
   );
 }

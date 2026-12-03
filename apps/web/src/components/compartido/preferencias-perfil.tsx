@@ -12,6 +12,7 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import type { PreferenciasNotificacion } from '@/features/notificaciones/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esTelefonoPeruValido, normalizarTelefonoPeru } from '@/lib/panel/validacion';
 import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 
 const DEFECTO: PreferenciasNotificacion = {
@@ -48,10 +49,25 @@ export function PreferenciasPerfil({
 
   async function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const errores: Record<string, string[]> = {};
+    const telLimpio = telefono.trim();
+    if (telLimpio !== '' && !esTelefonoPeruValido(telLimpio, true)) {
+      errores.telefono = ['Ingresa un teléfono peruano válido de 9 dígitos que inicie con 9.'];
+    }
+    if (prefs.whatsapp && telLimpio === '') {
+      errores.telefono = ['Registra tu número de teléfono para recibir avisos por WhatsApp.'];
+    }
+    if (prefs.whatsapp && !prefs.whatsapp_consentimiento) {
+      errores.whatsapp_consentimiento = ['Debes autorizar expresamente el envío de recordatorios por WhatsApp (Ley N.º 29733).'];
+    }
+    if (Object.keys(errores).length > 0) {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: errores });
+      return;
+    }
     setGuardando(true);
     setError(null);
     const r = await ejecutar<{ message?: string }>('compartido/perfil/preferencias', 'PUT', {
-      telefono: telefono.trim() === '' ? null : telefono.trim(),
+      telefono: telLimpio === '' ? null : normalizarTelefonoPeru(telLimpio),
       ...prefs,
     });
     setGuardando(false);
@@ -77,11 +93,15 @@ export function PreferenciasPerfil({
       <Campo
         tono={tono}
         etiqueta="Teléfono móvil (opcional, para WhatsApp)"
+        type="tel"
+        inputMode="tel"
+        filtro="telefono_peru"
         placeholder="+51 999 000 111"
+        ayuda="Celular peruano de 9 dígitos iniciando en 9 (acepta prefijo +51)."
         value={telefono}
         onChange={(e) => setTelefono(e.target.value)}
         error={errorDeCampo(error, 'telefono')}
-        maxLength={20}
+        maxLength={16}
       />
 
       <fieldset className="space-y-2">

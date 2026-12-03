@@ -3,7 +3,7 @@ import { Search } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { TonoUi } from './boton';
 import { ContenedorFiltros } from './contenedor-filtros';
-import { FormularioFiltrosAuto } from './formulario-filtros-auto';
+import { FormularioFiltrosAuto, InputBusquedaAuto } from './formulario-filtros-auto';
 
 /*
  * Barra de filtros de los listados del panel: formulario GET que se aplica solo al cambiar un control (la búsqueda,
@@ -57,7 +57,7 @@ export function CampoBusqueda({ tono, nombre, valor, marcador, etiqueta = 'Busca
       <label htmlFor={nombre} className="mb-1 block text-sm font-medium text-panel-muted">{etiqueta}</label>
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-panel-muted" aria-hidden="true" />
-        <input key={valor} id={nombre} name={nombre} type="search" defaultValue={valor} placeholder={marcador} maxLength={200} className={`${claseControl(tono)} w-full pl-9`} />
+        <InputBusquedaAuto id={nombre} name={nombre} valor={valor} placeholder={marcador} className={`${claseControl(tono)} w-full pl-9`} />
       </div>
     </div>
   );
@@ -77,11 +77,11 @@ export function SelectorFiltro({ tono, nombre, etiqueta, valor, opciones, todos 
   );
 }
 
-export function CampoFecha({ tono, nombre, etiqueta, valor }: { tono: TonoUi; nombre: string; etiqueta: string; valor: string }) {
+export function CampoFecha({ tono, nombre, etiqueta, valor, min, max }: { tono: TonoUi; nombre: string; etiqueta: string; valor: string; min?: string; max?: string }) {
   return (
     <div>
       <label htmlFor={nombre} className="mb-1 block text-sm font-medium text-panel-muted">{etiqueta}</label>
-      <input key={valor} id={nombre} name={nombre} type="date" defaultValue={valor} className={claseControl(tono)} />
+      <input key={valor} id={nombre} name={nombre} type="date" defaultValue={valor} min={min} max={max} className={claseControl(tono)} />
     </div>
   );
 }

@@ -62,11 +62,6 @@ export function mensajeBienvenida({
   return `Hola ${nombre}, bienvenido(a) a Horus Group. Confirmamos tu matrícula en ${curso}${sufijoEdicion}. Quedamos atentos ante cualquier consulta.${sufijoGrupo}`;
 }
 
-export function mensajeCobro({ nombre, concepto, saldo, edicion }: { nombre: string; concepto: string; saldo: string; edicion?: string | null }): string {
-  const sufijoEdicion = edicion ? ` (${edicion})` : '';
-  return `Hola ${nombre}, te saludamos de Horus Group respecto a «${concepto}»${sufijoEdicion}. Tienes un saldo pendiente de S/ ${saldo}. Por favor compártenos tu comprobante al realizar el pago.`;
-}
-
 export function mensajeRespuestaReclamacion({ nombre, numero }: { nombre: string; numero: string }): string {
   return `Hola ${nombre}, nos comunicamos de Horus Group en atención a tu hoja de reclamación N.º ${numero}.`;
 }

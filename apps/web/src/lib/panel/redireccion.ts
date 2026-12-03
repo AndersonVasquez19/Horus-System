@@ -3,7 +3,18 @@
  * barras dobles, barras invertidas ni caracteres de control. Cualquier otro valor vuelve a `/admin`.
  * Se usa en el servidor (proxy, guardias) y en el cliente (formulario de acceso).
  */
-const PREFIJOS = ['/admin/academico'] as const;
+const PREFIJOS = [
+  '/admin/academico',
+  '/admin/aprobaciones',
+  '/admin/notificaciones',
+  '/admin/perfil',
+  '/admin/reclamaciones',
+  '/admin/usuarios',
+  '/admin/roles',
+  '/admin/auditoria',
+  '/admin/respaldo',
+  '/admin/asistente',
+] as const;
 
 export const DESTINO_PREDETERMINADO = '/admin';
 

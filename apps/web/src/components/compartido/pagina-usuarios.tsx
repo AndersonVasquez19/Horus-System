@@ -83,11 +83,11 @@ async function Listado({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
         <BotonNuevoUsuario roles={nombresRol} tono={tono} />
       </div>
 
-      <FiltrosListado tono={tono} ruta={ruta} hayFiltros={hayFiltros}>
+      <FiltrosListado tono={tono} ruta={ruta} hayFiltros={hayFiltros} ocultos={sort !== '' ? { sort } : undefined}>
         <CampoBusqueda tono={tono} nombre="busqueda" valor={busqueda} marcador="Nombre o correo" />
         <SelectorFiltro tono={tono} nombre="rol" etiqueta="Rol" valor={rol} opciones={opcionesRol} />
         <SelectorFiltro tono={tono} nombre="estado" etiqueta="Estado" valor={estado} opciones={ESTADOS_USUARIO} />
-        <Casilla compacta name="eliminados" value="1" defaultChecked={eliminados} etiqueta="Solo dadas de baja" className="pb-0.5" />
+        <Casilla key={`eliminados-${String(eliminados)}`} compacta name="eliminados" value="1" defaultChecked={eliminados} etiqueta="Solo dadas de baja" className="pb-0.5" />
         <SelectorPorPagina tono={tono} valor={porPagina} />
       </FiltrosListado>
 
@@ -104,7 +104,7 @@ async function Listado({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
             { texto: 'Nombre', orden: 'nombre' },
             { texto: 'Correo', orden: 'email' },
             'Roles',
-            'Verificado',
+            'Estado',
             { texto: 'Registrado', orden: 'creado' },
             { texto: 'Acciones', oculta: true, derecha: true },
           ]}

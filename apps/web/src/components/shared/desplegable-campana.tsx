@@ -161,7 +161,10 @@ export function DesplegableCampana({ tono, iniciales, pendientesIniciales }: Des
                   {n.vinculo ? (
                     <Link
                       href={n.vinculo}
-                      onClick={() => setAbierto(false)}
+                      onClick={() => {
+                        setAbierto(false);
+                        void marcarLeida(n.id);
+                      }}
                       className="inline-flex items-center gap-1 text-xs font-semibold text-academico-700 hover:underline"
                     >
                       <span>{n.enlace_texto || 'Abrir'}</span>

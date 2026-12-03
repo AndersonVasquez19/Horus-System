@@ -45,3 +45,42 @@ export function FormularioFiltrosAuto({ ruta, className, children }: { ruta: str
     </Form>
   );
 }
+
+/**
+ * Input de búsqueda sincronizado sin desmontar (`key`): mantiene el foco y el cursor mientras el usuario escribe y
+ * la búsqueda se envía automáticamente, y se actualiza al navegar externamente (p. ej. «Limpiar filtros»).
+ */
+export function InputBusquedaAuto({
+  id,
+  name,
+  valor,
+  placeholder,
+  className,
+}: {
+  id: string;
+  name: string;
+  valor: string;
+  placeholder: string;
+  className: string;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && document.activeElement !== el && el.value !== valor) {
+      el.value = valor;
+    }
+  }, [valor]);
+
+  return (
+    <input
+      ref={ref}
+      id={id}
+      name={name}
+      type="search"
+      defaultValue={valor}
+      placeholder={placeholder}
+      maxLength={200}
+      className={className}
+    />
+  );
+}

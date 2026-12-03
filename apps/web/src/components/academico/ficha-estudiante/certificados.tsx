@@ -27,7 +27,7 @@ export function CertificadosEstudiante({ estudianteId, certificados, total }: { 
         <VacioFicha
           icono={<Award className="h-6 w-6" aria-hidden="true" />}
           titulo="Todavía no tiene certificados"
-          texto="Se emiten desde cada matrícula o desde la edición, cuando cumple las condiciones."
+          texto="Se emiten desde cada matrícula o desde la convocatoria, cuando cumple las condiciones."
         />
       ) : (
         <Tabla plana accionesFijas titulo="Certificados del estudiante" columnas={['Código', 'Curso', 'Estado', 'Emitido', { texto: 'Acciones', derecha: true }]}>
@@ -40,7 +40,7 @@ export function CertificadosEstudiante({ estudianteId, certificados, total }: { 
               </td>
               <td className="whitespace-nowrap px-5 py-3.5 text-xs text-panel-muted">{fecha(cert.emitido_en)}</td>
               <td className="px-5 py-3.5">
-                <AccionesFilaCertificado identificador={cert.identificador} codigo={cert.codigo} anulado={cert.estado === 'anulado'} />
+                <AccionesFilaCertificado identificador={cert.identificador} codigo={cert.codigo} anulado={cert.estado === 'anulado'} soloLectura />
               </td>
             </tr>
           ))}

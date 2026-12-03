@@ -113,6 +113,13 @@ export function AccionesUsuario({ usuario, roles, tono }: { usuario: UsuarioPane
         </>
       ) : (
         <>
+          {puedeAuditoria ? (
+            <EnlaceAccionFila
+              href={`/admin/${tono}/auditoria?usuario=${encodeURIComponent(usuario.email)}`}
+              etiqueta="Actividad"
+              icono={<History className="h-3.5 w-3.5" aria-hidden="true" />}
+            />
+          ) : null}
           {puedeEditar ? (
             <BotonAccionFila
               onClick={() => setEditando(true)}
@@ -200,12 +207,22 @@ export function AccionesUsuario({ usuario, roles, tono }: { usuario: UsuarioPane
         ancho="sm"
       >
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
-            const dias = Math.max(1, Number.parseInt(diasSuspension, 10) || 30);
+            const limpio = diasSuspension.trim();
+            if (!/^\d+$/.test(limpio) || Number(limpio) < 1 || Number(limpio) > 3650) {
+              setError('Indica un número entero de días entre 1 y 3650.');
+              return;
+            }
+            const motivoLimpio = motivoSuspension.trim();
+            if (motivoLimpio !== '' && /[<>]/.test(motivoLimpio)) {
+              setError('El motivo no puede contener los caracteres < ni >.');
+              return;
+            }
             void ejecutarAccion(`compartido/usuarios/${usuario.id}/suspender`, 'POST', {
-              dias,
-              ...(motivoSuspension.trim() !== '' ? { motivo: motivoSuspension.trim() } : {}),
+              dias: Number(limpio),
+              ...(motivoLimpio !== '' ? { motivo: motivoLimpio } : {}),
             }).then((ok) => {
               if (ok) {
                 setSuspendiendo(false);
@@ -216,7 +233,7 @@ export function AccionesUsuario({ usuario, roles, tono }: { usuario: UsuarioPane
           className="space-y-4"
         >
           {error ? <Alerta tipo="error">{error}</Alerta> : null}
-          <Campo tono={tono} etiqueta="Días de suspensión" type="number" min="1" max="3650" value={diasSuspension} onChange={(e) => setDiasSuspension(e.target.value)} required />
+          <Campo tono={tono} etiqueta="Días de suspensión" type="text" inputMode="numeric" filtro="digitos" maxLength={4} value={diasSuspension} onChange={(e) => setDiasSuspension(e.target.value)} ayuda="Entre 1 y 3650 días." required />
           <Campo tono={tono} etiqueta="Motivo (opcional)" maxLength={255} value={motivoSuspension} onChange={(e) => setMotivoSuspension(e.target.value)} />
           <div className="pie-acciones">
             <Boton tono={tono} variante="secundario" type="button" onClick={() => setSuspendiendo(false)} disabled={ocupado}>Cancelar</Boton>

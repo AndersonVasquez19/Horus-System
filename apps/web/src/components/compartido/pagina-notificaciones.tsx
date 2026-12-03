@@ -100,7 +100,7 @@ async function Bandeja({ tono, searchParams }: { tono: TonoUi; searchParams: Pro
       </ul>
       )}
 
-      <Paginacion suelta meta={meta} ruta={ruta} parametros={actuales} />
+      {notificaciones.length > 0 ? <Paginacion suelta meta={meta} ruta={ruta} parametros={actuales} /> : null}
     </div>
   );
 }

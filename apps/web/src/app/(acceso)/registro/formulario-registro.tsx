@@ -5,6 +5,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { errorDeCampo, llamarBff } from '@/lib/panel/cliente';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { aplicarFiltroEntrada, esCorreoValido, esSoloLetras, validarClavePolitica } from '@/lib/panel/validacion';
 import { BotonAcceso, CampoAcceso, CampoClaveAcceso, EnlaceAcceso } from '../primitivas-acceso';
 
 export function FormularioRegistro() {
@@ -27,14 +28,15 @@ export function FormularioRegistro() {
     const emailLimpio = email.trim();
     if (nombreLimpio.length < 2) {
       errores.name = ['Escribe tu nombre completo (mínimo 2 caracteres).'];
-    } else if (/[<>]/.test(nombreLimpio)) {
-      errores.name = ['El nombre contiene caracteres no permitidos.'];
+    } else if (!esSoloLetras(nombreLimpio)) {
+      errores.name = ['El nombre solo puede contener letras y espacios.'];
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpio)) {
+    if (!esCorreoValido(emailLimpio)) {
       errores.email = ['Ingresa un correo electrónico válido.'];
     }
-    if (password.length < 10) {
-      errores.password = ['La contraseña debe tener al menos 10 caracteres.'];
+    const errorClaveLocal = validarClavePolitica(password);
+    if (errorClaveLocal) {
+      errores.password = [errorClaveLocal];
     }
     if (password !== confirmacion) {
       errores.password_confirmation = ['La confirmación de la contraseña no coincide.'];
@@ -95,7 +97,7 @@ export function FormularioRegistro() {
         maxLength={120}
         placeholder="Nombres y apellidos"
         value={nombre}
-        onChange={(e) => setNombre(e.target.value)}
+        onChange={(e) => setNombre(aplicarFiltroEntrada(e.target.value, 'letras'))}
         error={errorNombre}
         icono={<User className="h-4 w-4" />}
       />
@@ -150,9 +152,17 @@ export function FormularioRegistro() {
             type="checkbox"
             name="terms"
             checked={acepta}
-            onChange={(e) => setAcepta(e.target.checked)}
+            onChange={(e) => {
+              const marcado = e.target.checked;
+              setAcepta(marcado);
+              if (marcado && error?.errors?.terms) {
+                const { terms: _omitido, ...resto } = error.errors;
+                void _omitido;
+                setError(Object.keys(resto).length > 0 ? { ...error, errors: resto } : null);
+              }
+            }}
             aria-invalid={errorTerminos ? true : undefined}
-            aria-describedby={errorTerminos ? 'terms-error' : undefined}
+            aria-describedby={errorTerminos ? `${idTerminos}-error` : undefined}
             className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-panel-border accent-academico-700"
           />
           <p className="text-sm leading-5 text-panel-text">
@@ -171,7 +181,7 @@ export function FormularioRegistro() {
           </p>
         </div>
         {errorTerminos ? (
-          <p id="terms-error" role="alert" className="mt-1.5 text-sm text-estado-error">
+          <p id={`${idTerminos}-error`} role="alert" className="mt-1.5 text-sm text-estado-error">
             {errorTerminos}
           </p>
         ) : null}

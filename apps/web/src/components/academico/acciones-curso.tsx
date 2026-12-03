@@ -1,18 +1,15 @@
 'use client';
 
-import { ArchiveRestore, Archive, BookPlus, Copy, Link2, MessageSquareText, Pencil } from 'lucide-react';
+import { ArchiveRestore, Archive, BookPlus, CalendarDays, Globe, Link2, MessageSquareText, Pencil, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
-import { EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
-import { BotonesGrupoWhatsApp } from '@/components/shared/ui/acciones-contacto';
+import { BotonAccionFila, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
-import { MenuFila } from '@/components/shared/ui/menu-fila';
-import type { CursoDetalle } from '@/features/academico/tipos';
-import { rutaFichaCurso } from '@/lib/panel/ficha-curso';
+import type { CursoDetalle, CursoResumen } from '@/features/academico/tipos';
 import { copiarAlPortapapeles, mensajeFichaCurso } from '@/lib/panel/whatsapp-plantillas';
 import { IconoVer } from '@/components/shared/ficha/icono-ver';
 import { FormularioCurso } from './formulario-curso';
@@ -22,28 +19,6 @@ const RUTA_CATALOGO_PUBLICO = '/educacion/cursos#catalogo-cursos';
 function urlCatalogoPublico(): string {
   if (typeof window === 'undefined') return RUTA_CATALOGO_PUBLICO;
   return `${window.location.origin}${RUTA_CATALOGO_PUBLICO}`;
-}
-
-/** Duplica un curso y abre la ficha de la copia. */
-function useDuplicarCurso(cursoId: number) {
-  const router = useRouter();
-  const { mostrar } = useAvisos();
-  const { ejecutar } = useOperacionPanel();
-  const [duplicando, setDuplicando] = useState(false);
-
-  async function duplicar() {
-    setDuplicando(true);
-    const resultado = await ejecutar<{ message: string; data: { id: number } }>(`academico/cursos/${cursoId}/duplicar`, 'POST');
-    setDuplicando(false);
-    if (!resultado.ok) {
-      mostrar('error', resultado.error.message);
-      return;
-    }
-    mostrar('exito', resultado.datos.message);
-    router.push(rutaFichaCurso(resultado.datos.data.id, window.location.search), { scroll: false });
-  }
-
-  return { duplicando, duplicar };
 }
 
 /** Botón «Nuevo curso» del listado: abre el formulario en un diálogo y, al guardar, la ficha del curso creado. */
@@ -62,16 +37,18 @@ export function BotonNuevoCurso() {
       <Boton icono={<BookPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
         Nuevo curso
       </Boton>
-      <Dialogo abierto={abierto} lado="centro" ancho="xl" titulo="Registrar curso" descripcion="La ficha pública se autoriza aparte, desde el detalle del curso." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
+      <Dialogo abierto={abierto} lado="centro" ancho="xl" titulo="Registrar curso" descripcion="La ficha pública se autoriza aparte, desde «Publicación web»." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
         <FormularioCurso
           onOcupado={setOcupado}
           onCancelar={() => setAbierto(false)}
           onGuardado={(curso, mensaje) => {
             setAbierto(false);
             mostrar('exito', mensaje);
-            // Quien puede publicar llega a la ficha pública con los datos del curso ya propuestos para revisarlos.
-            const publicar = puedePublicar && curso.estado === 'activo';
-            router.push(rutaFichaCurso(curso.id, window.location.search, publicar ? { pestana: 'publicacion', preparar: true } : {}), { scroll: false });
+            if (puedePublicar && curso.estado === 'activo') {
+              router.push(`/admin/academico/cursos/${curso.id}/publicacion?preparar=1`);
+            } else {
+              router.refresh();
+            }
           }}
         />
       </Dialogo>
@@ -116,33 +93,38 @@ export function CompartirCurso({ curso }: { curso: CursoDetalle }) {
           </Boton>
         ) : null}
       </div>
-      {curso.enlace_grupo_whatsapp ? (
-        <div>
-          <p className="mb-1.5 text-xs font-medium text-panel-muted">Grupo de WhatsApp</p>
-          <BotonesGrupoWhatsApp enlace={curso.enlace_grupo_whatsapp} />
-        </div>
-      ) : null}
     </div>
   );
 }
 
-/**
- * Barra de acciones de la ficha: a la izquierda lo que se hace con el curso (`children`), a la derecha lo que lo cambia.
- * Archivar queda en «Más», apartado. Un curso archivado solo ofrece restaurarlo.
- */
-export function AccionesCurso({ curso, children }: { curso: CursoDetalle; children?: ReactNode }) {
+/** Menú de acciones por fila en el listado de Cursos (ver ficha, editar, publicación web, matricular, ediciones, archivar/restaurar). */
+export function MenuFilaCurso({ curso, href }: { curso: CursoResumen; href: string }) {
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
-  const puedeCrear = usePuede('cursos.crear');
   const puedeEditar = usePuede('cursos.editar');
+  const puedePublicar = usePuede('cursos.publicar');
+  const puedeMatricular = usePuede('matriculas.crear');
+  const puedeVerEdiciones = usePuede('convocatorias.ver');
   const puedeEliminar = usePuede('cursos.eliminar');
   const puedeRestaurar = usePuede('cursos.restaurar');
-  const [editando, setEditando] = useState(false);
-  const { duplicando, duplicar } = useDuplicarCurso(curso.id);
+
+  const [detalleEdicion, setDetalleEdicion] = useState<CursoDetalle | null>(null);
+  const [cargando, setCargando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [confirmacion, setConfirmacion] = useState<Confirmacion>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function abrirEdicion() {
+    setCargando(true);
+    const resultado = await ejecutar<{ data: CursoDetalle }>(`academico/cursos/${curso.id}`, 'GET');
+    setCargando(false);
+    if (!resultado.ok) {
+      mostrar('error', resultado.error.message);
+      return;
+    }
+    setDetalleEdicion(resultado.datos.data);
+  }
 
   async function confirmar() {
     if (confirmacion === null) return;
@@ -169,57 +151,84 @@ export function AccionesCurso({ curso, children }: { curso: CursoDetalle; childr
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        {curso.eliminado ? (
-          puedeRestaurar ? (
-            <Boton variante="secundario" icono={<ArchiveRestore className="h-4 w-4" aria-hidden="true" />} onClick={() => setConfirmacion('restaurar')}>
-              Restaurar
-            </Boton>
-          ) : null
-        ) : (
+      <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+        <EnlaceAccionFila href={href} etiqueta="Ver" nombre={`Ver el curso ${curso.codigo}`} icono={<IconoVer />} tono="primario" sinDesplazar />
+        {!curso.eliminado ? (
           <>
-            {children}
-            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              {puedeEditar ? (
-                <Boton variante="secundario" icono={<Pencil className="h-4 w-4" aria-hidden="true" />} onClick={() => setEditando(true)}>
-                  Editar
-                </Boton>
-              ) : null}
-              {puedeCrear ? (
-                <Boton variante="secundario" icono={<Copy className="h-4 w-4" aria-hidden="true" />} onClick={() => void duplicar()} cargando={duplicando}>
-                  Duplicar
-                </Boton>
-              ) : null}
-              {puedeEliminar ? (
-                <MenuFila
-                  etiqueta="Más acciones del curso"
-                  disparador={{ texto: 'Más' }}
-                  elementos={[{ tipo: 'accion', etiqueta: 'Archivar curso', icono: Archive, peligro: true, onClick: () => setConfirmacion('archivar') }]}
-                />
-              ) : null}
-            </div>
+            {puedeEditar ? (
+              <BotonAccionFila
+                etiqueta={`Editar ${curso.codigo}`}
+                icono={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+                soloIcono
+                disabled={cargando}
+                onClick={() => void abrirEdicion()}
+              />
+            ) : null}
+            {puedePublicar ? (
+              <EnlaceAccionFila
+                href={`/admin/academico/cursos/${curso.id}/publicacion`}
+                etiqueta={`Publicación web de ${curso.codigo}`}
+                icono={<Globe className="h-3.5 w-3.5" aria-hidden="true" />}
+                soloIcono
+              />
+            ) : null}
+            {curso.estado === 'activo' && puedeMatricular ? (
+              <EnlaceAccionFila
+                href={`/admin/academico/matriculas/nueva?curso_id=${curso.id}`}
+                etiqueta={`Matricular en ${curso.codigo}`}
+                icono={<UserPlus className="h-3.5 w-3.5" aria-hidden="true" />}
+                soloIcono
+              />
+            ) : null}
+            {puedeVerEdiciones ? (
+              <EnlaceAccionFila
+                href={`/admin/academico/convocatorias?curso_id=${curso.id}`}
+                etiqueta={`Ver convocatorias de ${curso.codigo}`}
+                icono={<CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />}
+                soloIcono
+              />
+            ) : null}
+            {puedeEliminar ? (
+              <BotonAccionFila
+                etiqueta={`Archivar ${curso.codigo}`}
+                icono={<Archive className="h-3.5 w-3.5" aria-hidden="true" />}
+                tono="peligro"
+                soloIcono
+                onClick={() => setConfirmacion('archivar')}
+              />
+            ) : null}
           </>
-        )}
+        ) : puedeRestaurar ? (
+          <BotonAccionFila
+            etiqueta={`Restaurar ${curso.codigo}`}
+            icono={<ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />}
+            tono="verde"
+            soloIcono
+            onClick={() => setConfirmacion('restaurar')}
+          />
+        ) : null}
       </div>
 
-      <Dialogo abierto={editando} lado="centro" ancho="xl" titulo="Editar curso" descripcion={`${curso.codigo} · ${curso.nombre}`} onCerrar={() => setEditando(false)} bloqueado={ocupado}>
-        <FormularioCurso
-          curso={curso}
-          onOcupado={setOcupado}
-          onCancelar={() => setEditando(false)}
-          onGuardado={(guardado, mensaje) => {
-            setEditando(false);
-            mostrar('exito', mensaje);
-            // La ficha pública nunca se actualiza sola: si cambió algo que la web muestra, se avisa para revisarla.
-            const cambioVisible = guardado.nombre !== curso.nombre || guardado.modalidad !== curso.modalidad
-              || (guardado.horario ?? '') !== (curso.horario ?? '') || guardado.duracion_horas !== curso.duracion_horas;
-            if (curso.publicado && cambioVisible) {
-              mostrar('aviso', 'La ficha pública no se actualiza sola: revísala en la pestaña «Publicación web».');
-            }
-            router.refresh();
-          }}
-        />
-      </Dialogo>
+      {detalleEdicion ? (
+        <Dialogo abierto lado="centro" ancho="xl" titulo="Editar curso" descripcion={`${detalleEdicion.codigo} · ${detalleEdicion.nombre}`} onCerrar={() => setDetalleEdicion(null)} bloqueado={ocupado}>
+          <FormularioCurso
+            curso={detalleEdicion}
+            onOcupado={setOcupado}
+            onCancelar={() => setDetalleEdicion(null)}
+            onGuardado={(guardado, mensaje) => {
+              const anterior = detalleEdicion;
+              setDetalleEdicion(null);
+              mostrar('exito', mensaje);
+              const cambioVisible = guardado.nombre !== anterior.nombre || guardado.modalidad !== anterior.modalidad
+                || (guardado.horario ?? '') !== (anterior.horario ?? '') || guardado.duracion_horas !== anterior.duracion_horas;
+              if (anterior.publicado && cambioVisible) {
+                mostrar('aviso', 'La ficha pública no se actualiza sola: revísala en «Publicación web».');
+              }
+              router.refresh();
+            }}
+          />
+        </Dialogo>
+      ) : null}
 
       <DialogoConfirmacion
         abierto={confirmacion !== null}
@@ -242,14 +251,5 @@ export function AccionesCurso({ curso, children }: { curso: CursoDetalle; childr
         onCerrar={cerrarConfirmacion}
       />
     </>
-  );
-}
-
-/** Acción de cada fila del listado: abre la ficha, donde están todas las demás. */
-export function MenuFilaCurso({ curso, href }: { curso: { codigo: string }; href: string }) {
-  return (
-    <div className="inline-flex items-center justify-end">
-      <EnlaceAccionFila href={href} etiqueta="Ver" nombre={`Ver el curso ${curso.codigo}`} icono={<IconoVer />} sinDesplazar />
-    </div>
   );
 }

@@ -8,9 +8,9 @@ import { usePuede } from '@/components/shared/sesion-panel-contexto';
 export function AccesosRapidosTablero() {
   const puedeMatricular = usePuede('matriculas.crear');
   const puedeEstudiantes = usePuede('estudiantes.ver');
-  const puedeEdiciones = usePuede('convocatorias.ver');
+  const puedeConvocatorias = usePuede('convocatorias.ver');
 
-  if (!puedeMatricular && !puedeEstudiantes && !puedeEdiciones) return null;
+  if (!puedeMatricular && !puedeEstudiantes && !puedeConvocatorias) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -32,13 +32,13 @@ export function AccesosRapidosTablero() {
           Estudiantes
         </Link>
       ) : null}
-      {puedeEdiciones ? (
+      {puedeConvocatorias ? (
         <Link
           href="/admin/academico/convocatorias"
           className="inline-flex items-center gap-1.5 rounded-lg border border-panel-border bg-panel-surface px-3 py-2 text-xs font-semibold text-panel-text transition hover:bg-panel-bg"
         >
           <CalendarPlus className="h-3.5 w-3.5 text-academico-700" aria-hidden="true" />
-          Ediciones
+          Convocatorias
         </Link>
       ) : null}
     </div>

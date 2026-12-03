@@ -5,7 +5,6 @@ import {
   Ban,
   Copy,
   Download,
-  ExternalLink,
   Eye,
   FileText,
   Mail,
@@ -21,7 +20,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
-import { BotonCopiarDato, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
+import { esTextoSeguro } from '@/lib/panel/validacion';
+import { BotonAccionFila, BotonCopiarDato, EnlaceAccionFila } from '@/components/shared/ui/acciones-celda';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { CampoArea } from '@/components/shared/ui/campo';
@@ -29,7 +29,7 @@ import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import { Insignia } from '@/components/shared/ui/insignia';
 import { MenuFila, type ElementoMenuFila } from '@/components/shared/ui/menu-fila';
 import type { MatriculaDetalle } from '@/features/academico/tipos';
-import { esEnlaceGrupoWhatsApp, urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
+import { urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
 import { copiarAlPortapapeles, mensajeBienvenidaMatricula } from '@/lib/panel/whatsapp-plantillas';
 import { ModalEditarMatricula, ModalNuevaMatricula } from './modal-matricula';
 
@@ -212,9 +212,16 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
   async function confirmarConMotivo(evento?: FormEvent<HTMLFormElement>) {
     evento?.preventDefault();
     if (operacion === null) return;
-    if (operacion !== 'restaurar' && motivo.trim().length < 3) {
-      setError('Indica un motivo de al menos 3 caracteres.');
-      return;
+    if (operacion !== 'restaurar') {
+      const limpio = motivo.trim();
+      if (limpio.length < 3 || limpio.length > 200) {
+        setError('Indica un motivo de entre 3 y 200 caracteres.');
+        return;
+      }
+      if (!esTextoSeguro(limpio)) {
+        setError('El motivo contiene caracteres no permitidos.');
+        return;
+      }
     }
     setOcupado(true);
     setError(null);
@@ -312,28 +319,54 @@ export function MenuFilaMatricula({ matricula }: { matricula: { id: number; esta
   const [editando, setEditando] = useState(false);
   const { descargando, descargarConstancia } = useConstancia(matricula.id);
 
-  const elementos: ElementoMenuFila[] = [];
-  if (!matricula.eliminado && puedeEditar) {
-    elementos.push({ tipo: 'accion', etiqueta: 'Editar matrícula', icono: Pencil, onClick: () => setEditando(true) });
-  }
-  if (puedeVer) {
-    elementos.push({ tipo: 'accion', etiqueta: 'Descargar constancia PDF', icono: FileText, onClick: () => void descargarConstancia() });
-  }
-  if (matricula.eliminado && puedeRestaurar) {
-    elementos.push({ tipo: 'accion', etiqueta: 'Restaurar matrícula', icono: ArchiveRestore, onClick: () => setOperacion('restaurar') });
-  }
-  if (!matricula.eliminado && puedeAnular && matricula.estado !== 'anulada') {
-    elementos.push({ tipo: 'accion', etiqueta: 'Anular matrícula', icono: Ban, peligro: true, onClick: () => setOperacion('anular') });
-  }
-  if (!matricula.eliminado && puedeEliminar) {
-    elementos.push({ tipo: 'accion', etiqueta: 'Eliminar matrícula', icono: Trash2, peligro: true, onClick: () => setOperacion('eliminar') });
-  }
-
   return (
     <>
-      <div className="inline-flex items-center justify-end gap-1.5">
-        <EnlaceAccionFila href={`${LISTADO}/${matricula.id}`} etiqueta="Ver" icono={<Eye className="h-3.5 w-3.5" aria-hidden="true" />} />
-        <MenuFila etiqueta={`Más acciones para matrícula #${matricula.id}`} cargando={descargando} elementos={elementos} />
+      <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+        <EnlaceAccionFila href={`${LISTADO}/${matricula.id}`} etiqueta="Ver" tono="primario" icono={<Eye className="h-3.5 w-3.5" aria-hidden="true" />} />
+        {!matricula.eliminado && puedeEditar ? (
+          <BotonAccionFila
+            etiqueta={`Editar matrícula #${matricula.id}`}
+            icono={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+            soloIcono
+            onClick={() => setEditando(true)}
+          />
+        ) : null}
+        {puedeVer ? (
+          <BotonAccionFila
+            etiqueta={`Constancia PDF de matrícula #${matricula.id}`}
+            icono={<FileText className="h-3.5 w-3.5" aria-hidden="true" />}
+            soloIcono
+            disabled={descargando}
+            onClick={() => void descargarConstancia()}
+          />
+        ) : null}
+        {matricula.eliminado && puedeRestaurar ? (
+          <BotonAccionFila
+            etiqueta={`Restaurar matrícula #${matricula.id}`}
+            icono={<ArchiveRestore className="h-3.5 w-3.5" aria-hidden="true" />}
+            tono="verde"
+            soloIcono
+            onClick={() => setOperacion('restaurar')}
+          />
+        ) : null}
+        {!matricula.eliminado && puedeAnular && matricula.estado !== 'anulada' ? (
+          <BotonAccionFila
+            etiqueta={`Anular matrícula #${matricula.id}`}
+            icono={<Ban className="h-3.5 w-3.5" aria-hidden="true" />}
+            tono="ambar"
+            soloIcono
+            onClick={() => setOperacion('anular')}
+          />
+        ) : null}
+        {!matricula.eliminado && puedeEliminar ? (
+          <BotonAccionFila
+            etiqueta={`Eliminar matrícula #${matricula.id}`}
+            icono={<Trash2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            tono="peligro"
+            soloIcono
+            onClick={() => setOperacion('eliminar')}
+          />
+        ) : null}
       </div>
 
       {!matricula.eliminado && puedeEditar ? (
@@ -398,27 +431,17 @@ export function TarjetaContactoMatricula({
   mensajeWa,
   asuntoCorreo,
   cuerpoCorreo,
-  enlaceGrupo,
 }: {
   estudiante: MatriculaDetalle['estudiante'];
   mensajeWa: string;
   asuntoCorreo: string;
   cuerpoCorreo: string;
-  enlaceGrupo?: string | null;
 }) {
-  const { mostrar } = useAvisos();
   const hrefWa = urlWhatsApp(estudiante?.telefono, mensajeWa);
   const hrefMail = urlMailto(estudiante?.email, asuntoCorreo, cuerpoCorreo);
-  const grupoValido = esEnlaceGrupoWhatsApp((enlaceGrupo ?? '').trim()) ? (enlaceGrupo ?? '').trim() : null;
 
   const claseBotonCompacto =
     'inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-panel-border bg-panel-surface px-2.5 text-xs font-semibold text-panel-text transition hover:border-academico-300 hover:bg-academico-50 hover:text-academico-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-academico-700 cursor-pointer';
-
-  async function copiarEnlaceGrupo() {
-    if (!grupoValido) return;
-    const ok = await copiarAlPortapapeles(grupoValido);
-    mostrar(ok ? 'exito' : 'error', ok ? 'Enlace del grupo de WhatsApp copiado.' : 'No se pudo copiar el enlace.');
-  }
 
   return (
     <div className="space-y-4">
@@ -493,27 +516,6 @@ export function TarjetaContactoMatricula({
       ) : (
         <p className="text-sm text-panel-muted">Estudiante no disponible.</p>
       )}
-
-      {grupoValido ? (
-        <div className="space-y-2 border-t border-panel-border pt-3.5">
-          <p className="text-xs font-medium text-panel-muted">Grupo de WhatsApp del curso</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={grupoValido}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-600/30 bg-emerald-50 px-3 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-academico-700"
-            >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-              Abrir grupo
-            </a>
-            <button type="button" onClick={() => void copiarEnlaceGrupo()} className={claseBotonCompacto}>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              Copiar enlace
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -542,6 +544,7 @@ export function AccionesMatricula({
   const puedeEliminar = usePuede('matriculas.eliminar');
   const puedeRestaurar = usePuede('matriculas.restaurar');
   const [operacion, setOperacion] = useState<Operacion | null>(null);
+  const [copiandoEncuesta, setCopiandoEncuesta] = useState(false);
   const [editando, setEditando] = useState(abrirEditarInicial && !matricula.eliminado);
   const { descargando: descargandoConstancia, descargarConstancia } = useConstancia(matricula.id);
   const editarPorUrl = !matricula.eliminado && puedeEditar && searchParams.get('editar') === '1';
@@ -561,7 +564,6 @@ export function AccionesMatricula({
     estudiante: matricula.estudiante?.nombre ?? 'estudiante',
     curso: matricula.curso?.nombre ?? 'curso',
     edicion: matricula.convocatoria?.codigo,
-    enlaceGrupo: matricula.curso?.enlace_grupo_whatsapp,
   });
 
   const masAcciones: ElementoMenuFila[] = [];
@@ -573,14 +575,17 @@ export function AccionesMatricula({
       aviso: 'Mensaje de bienvenida copiado para WhatsApp.',
       icono: Copy,
     });
-    if (matricula.convocatoria && puedeEditar && matricula.estado !== 'anulada') {
+    if (matricula.convocatoria && puedeEditar && !matricula.eliminado && matricula.estado !== 'anulada') {
       masAcciones.push({
         tipo: 'accion',
-        etiqueta: 'Copiar enlace de encuesta',
+        etiqueta: copiandoEncuesta ? 'Generando enlace…' : 'Copiar enlace de encuesta',
         icono: Copy,
         onClick: () => {
+          if (copiandoEncuesta) return;
           void (async () => {
+            setCopiandoEncuesta(true);
             const r = await ejecutar<{ data: { identificador: string } }>(`academico/matriculas/${matricula.id}/encuesta`, 'POST', {});
+            setCopiandoEncuesta(false);
             if (!r.ok) {
               mostrar('error', r.error.message);
               return;

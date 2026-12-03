@@ -12,10 +12,11 @@ import { Boton } from '@/components/shared/ui/boton';
 import { Campo, CampoArchivo, CampoArea, CampoSeleccion } from '@/components/shared/ui/campo';
 import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
 import type { ConvocatoriaResumen, CursoResumen, MatriculaDetalle, OpcionSelector } from '@/features/academico/tipos';
-import { ACEPTA_CAPTURA, validarCaptura } from '@/lib/panel/captura';
+import { ACEPTA_CAPTURA, IMPORTE, normalizarImporte, validarCaptura } from '@/lib/panel/captura';
 import { errorDeCampo } from '@/lib/panel/cliente';
 import { ETIQUETAS, hoyLima, moneda } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esFechaCalendarioValida, esTextoSeguro } from '@/lib/panel/validacion';
 
 const DETALLE = '/admin/academico/matriculas';
 const METODOS_CAPTURA_OBLIGATORIA = new Set(['yape', 'plin']);
@@ -44,7 +45,7 @@ export interface FormularioMatriculaProps {
   cursoInicial?: OpcionRemota | null;
   /** Fecha propuesta para un registro nuevo (hoy en Lima). */
   fechaInicial?: string;
-  /** Edición (UUID) que se preselecciona al cargar las ediciones abiertas del curso, p. ej. desde la ficha de la edición. */
+  /** Edición (UUID) que se preselecciona al cargar las ediciones abiertas del curso, p. ej. desde la ficha de la convocatoria. */
   convocatoriaInicial?: string | null;
   /** Cuando vive dentro de `<Dialogo>`, elimina el envoltorio de tarjeta y delega el cierre y la advertencia de cambios. */
   enModal?: boolean;
@@ -154,7 +155,7 @@ export function FormularioMatricula({
         : [];
       setConvocatorias(lista);
       const preferida = lista.find((c) => c.identificador === convocatoriaInicial);
-      setConvocatoria(preferida ? preferida.identificador : lista.length > 0 ? lista[0].identificador : '');
+      setConvocatoria(preferida ? preferida.identificador : convocatoriaInicial ? '' : lista.length > 0 ? lista[0].identificador : '');
       if (resCurso.ok) {
         const p = Number.parseFloat(String(resCurso.datos.data.precio ?? '0'));
         setCursoInfo({
@@ -224,7 +225,8 @@ export function FormularioMatricula({
   const requiereMotivoAnulacion = Boolean(matricula) && estado === 'anulada' && matricula?.estado !== 'anulada';
   const capturaObligatoria = METODOS_CAPTURA_OBLIGATORIA.has(metodoPago);
 
-  const pagoNumerico = Number.parseFloat(montoPago.replace(',', '.'));
+  const montoNormalizado = normalizarImporte(montoPago);
+  const pagoNumerico = IMPORTE.test(montoNormalizado) ? Number(montoNormalizado) : Number.NaN;
   const saldoRestanteEstimado =
     estado === 'parcial' && precioCurso !== null && Number.isFinite(pagoNumerico) && pagoNumerico > 0
       ? Math.max(0, precioCurso - pagoNumerico)
@@ -257,35 +259,38 @@ export function FormularioMatricula({
     setError(null);
     setErrorCaptura(null);
 
+    const hoy = hoyLima();
+    const erroresComunes: Record<string, string[]> = {};
+    if (!estudiante) erroresComunes.estudiante_id = ['Selecciona un estudiante.'];
+    if (cursoId === undefined && !curso) erroresComunes.curso_id = ['Selecciona un curso.'];
+    if (!esFechaCalendarioValida(fechaMatricula) || fechaMatricula < '2020-01-01' || fechaMatricula > hoy) {
+      erroresComunes.fecha_matricula = ['La fecha de matrícula debe estar entre 2020 y hoy.'];
+    }
+    if (observaciones.trim() !== '' && !esTextoSeguro(observaciones, true)) {
+      erroresComunes.observaciones = ['Las observaciones contienen caracteres no permitidos.'];
+    }
+
     if (registraPagoAhora) {
-      if (!estudiante || cursoId === undefined) {
-        setError({
-          code: 'validacion',
-          message: 'Completa los campos obligatorios.',
-          errors: {
-            ...(!estudiante ? { estudiante_id: ['Selecciona un estudiante.'] } : {}),
-            ...(cursoId === undefined ? { curso_id: ['Selecciona un curso.'] } : {}),
-          },
-        });
-        return;
+      if (!esFechaCalendarioValida(fechaPago) || fechaPago < '2020-01-01' || fechaPago > hoy) {
+        erroresComunes.fecha_pago = ['La fecha de pago debe estar entre 2020 y hoy.'];
       }
-      if (fechaMatricula === '') {
-        setError({ code: 'validacion', message: 'Completa los campos obligatorios.', errors: { fecha_matricula: ['La fecha de matrícula es obligatoria.'] } });
-        return;
+      if (referenciaPago.trim() !== '' && !esTextoSeguro(referenciaPago)) {
+        erroresComunes.referencia = ['La referencia contiene caracteres no permitidos.'];
       }
       if (estado === 'parcial') {
-        if (!Number.isFinite(pagoNumerico) || pagoNumerico <= 0) {
-          setError({ code: 'validacion', message: 'Indica el monto del pago parcial.', errors: { monto: ['Indica un monto mayor a 0.'] } });
-          return;
+        if (!IMPORTE.test(montoNormalizado) || !Number.isFinite(pagoNumerico) || pagoNumerico <= 0) {
+          erroresComunes.monto = ['Ingresa un importe válido mayor a 0 (hasta 2 decimales).'];
+        } else if (precioCurso !== null && pagoNumerico >= precioCurso) {
+          erroresComunes.monto = [`Para un pago parcial ingresa menos de ${moneda(precioCurso.toFixed(2))}.`];
         }
-        if (precioCurso !== null && pagoNumerico >= precioCurso) {
-          setError({
-            code: 'validacion',
-            message: 'Si el monto cubre el total del curso, selecciona «Pago completo».',
-            errors: { monto: [`Para un pago parcial ingresa menos de ${moneda(precioCurso.toFixed(2))}.`] },
-          });
-          return;
+      } else if (estado === 'pagada' && precioCurso === null && montoPago.trim() !== '') {
+        if (!IMPORTE.test(montoNormalizado) || !Number.isFinite(pagoNumerico) || pagoNumerico <= 0) {
+          erroresComunes.monto = ['Ingresa un importe válido mayor a 0 (hasta 2 decimales).'];
         }
+      }
+      if (Object.keys(erroresComunes).length > 0) {
+        setError({ code: 'validacion', message: 'Revisa los campos marcados.', errors: erroresComunes });
+        return;
       }
       if (capturaObligatoria) {
         const errArchivo = validarCaptura(captura);
@@ -303,19 +308,19 @@ export function FormularioMatricula({
 
       cambiarGuardando(true);
       const formulario = new FormData();
-      formulario.append('estudiante_id', String(estudiante.id));
+      formulario.append('estudiante_id', String(estudiante!.id));
       if (convocatoria !== '') {
         formulario.append('convocatoria', convocatoria);
       } else {
         formulario.append('curso_id', String(cursoId));
       }
       formulario.append('metodo', metodoPago);
-      if (estado === 'parcial' && montoPago.trim() !== '') {
-        formulario.append('monto', montoPago.trim().replace(',', '.'));
+      if (estado === 'parcial' && montoNormalizado !== '') {
+        formulario.append('monto', montoNormalizado);
       } else if (estado === 'pagada' && precioCurso !== null) {
         formulario.append('monto', precioCurso.toFixed(2));
-      } else if (estado === 'pagada' && montoPago.trim() !== '') {
-        formulario.append('monto', montoPago.trim().replace(',', '.'));
+      } else if (estado === 'pagada' && montoNormalizado !== '') {
+        formulario.append('monto', montoNormalizado);
       }
       formulario.append('fecha_pago', fechaPago);
       formulario.append('fecha_matricula', fechaMatricula);
@@ -331,6 +336,19 @@ export function FormularioMatricula({
         return;
       }
       finalizarExito(resultado.datos.data.matricula_id, resultado.datos.message);
+      return;
+    }
+
+    if (requiereMotivoAnulacion) {
+      const motivoLimpio = motivo.trim();
+      if (motivoLimpio.length < 3 || motivoLimpio.length > 200) {
+        erroresComunes.motivo = ['Indica un motivo de entre 3 y 200 caracteres para anular la matrícula.'];
+      } else if (!esTextoSeguro(motivoLimpio)) {
+        erroresComunes.motivo = ['El motivo contiene caracteres no permitidos.'];
+      }
+    }
+    if (Object.keys(erroresComunes).length > 0) {
+      setError({ code: 'validacion', message: 'Revisa los campos marcados.', errors: erroresComunes });
       return;
     }
 
@@ -404,7 +422,7 @@ export function FormularioMatricula({
             deshabilitado={Boolean(matricula?.convocatoria)}
             ayuda={
               matricula?.convocatoria
-                ? 'Pertenece a una edición: para cambiar de curso, anula esta matrícula y registra una nueva.'
+                ? 'Pertenece a una convocatoria: para cambiar de curso, anula esta matrícula y registra una nueva.'
                 : matricula
                   ? undefined
                   : 'Solo cursos activos con cupos disponibles.'
@@ -431,16 +449,14 @@ export function FormularioMatricula({
                   Cupos:{' '}
                   <strong className="font-semibold tabular-nums text-panel-text">
                     {edicionSeleccionada
-                      ? `${edicionSeleccionada.cupos.disponibles} de ${edicionSeleccionada.cupos.maximos} (edición)`
-                      : cursoInfo.cuposDisponibles !== null && cursoInfo.cuposMaximos !== null
-                        ? `${cursoInfo.cuposDisponibles} de ${cursoInfo.cuposMaximos} (curso)`
-                        : '—'}
+                      ? `${edicionSeleccionada.cupos.disponibles} de ${edicionSeleccionada.cupos.maximos} (convocatoria)`
+                      : 'Sin convocatorias abiertas con cupo'}
                   </strong>
                 </span>
               </div>
               {convocatoriasOfrecidas.length > 0 ? (
                 <span className="text-xs font-medium text-academico-800">
-                  {convocatoriasOfrecidas.length === 1 ? '1 edición abierta' : `${convocatoriasOfrecidas.length} ediciones abiertas`}
+                  {convocatoriasOfrecidas.length === 1 ? '1 convocatoria abierta' : `${convocatoriasOfrecidas.length} convocatorias abiertas`}
                 </span>
               ) : null}
             </div>
@@ -450,27 +466,30 @@ export function FormularioMatricula({
         <div className="grid gap-4 sm:grid-cols-2">
           {matricula ? (
             matricula.convocatoria ? (
-              <Campo etiqueta="Edición" value={matricula.convocatoria.codigo} readOnly ayuda="Fija desde el registro." />
+              <Campo etiqueta="Convocatoria" value={matricula.convocatoria.codigo} readOnly ayuda="Fija desde el registro." />
             ) : null
           ) : convocatoriasOfrecidas.length > 0 ? (
             <CampoSeleccion
-              etiqueta="Edición"
+              etiqueta="Convocatoria"
               value={convocatoria}
               onChange={(e) => setConvocatoria(e.target.value)}
-              opciones={{
-                ...Object.fromEntries(
-                  convocatoriasOfrecidas.map((c) => [c.identificador, `${c.codigo} · ${c.cupos.disponibles}/${c.cupos.maximos} cupos`]),
-                ),
-                '': 'Sin edición (cupo del curso)',
-              }}
+              opciones={Object.fromEntries(
+                convocatoriasOfrecidas.map((c) => [c.identificador, `${c.codigo} · ${c.cupos.disponibles}/${c.cupos.maximos} cupos`]),
+              )}
               error={err('convocatoria')}
-              ayuda="Se preselecciona la edición abierta más próxima."
+              ayuda="Se preselecciona la convocatoria abierta más próxima."
             />
+          ) : cursoId !== undefined && !cargandoCurso ? (
+            <div className="sm:col-span-2">
+              <Alerta tipo="aviso">Este curso no tiene convocatorias abiertas con cupos disponibles. Crea o abre una convocatoria antes de matricular.</Alerta>
+            </div>
           ) : null}
 
           <Campo
             etiqueta="Fecha de matrícula"
             type="date"
+            min="2020-01-01"
+            max={hoyLima()}
             value={fechaMatricula}
             onChange={(e) => setFechaMatricula(e.target.value)}
             error={err('fecha_matricula')}
@@ -557,6 +576,8 @@ export function FormularioMatricula({
                 <Campo
                   etiqueta="Fecha del pago"
                   type="date"
+                  min="2020-01-01"
+                  max={hoyLima()}
                   value={fechaPago}
                   onChange={(e) => setFechaPago(e.target.value)}
                   error={err('fecha_pago')}
@@ -565,7 +586,10 @@ export function FormularioMatricula({
                 {estado === 'parcial' ? (
                   <Campo
                     etiqueta="Monto del pago parcial (S/)"
+                    type="text"
                     inputMode="decimal"
+                    filtro="decimal"
+                    maxLength={12}
                     value={montoPago}
                     onChange={(e) => setMontoPago(e.target.value)}
                     error={err('monto')}
@@ -580,6 +604,10 @@ export function FormularioMatricula({
                 ) : (
                   <Campo
                     etiqueta="Monto total a cobrar (S/)"
+                    type="text"
+                    inputMode="decimal"
+                    filtro="decimal"
+                    maxLength={12}
                     value={precioCurso !== null ? precioCurso.toFixed(2) : montoPago}
                     onChange={(e) => setMontoPago(e.target.value)}
                     readOnly={precioCurso !== null}

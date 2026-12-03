@@ -83,8 +83,8 @@ export function useOperacionPanel() {
         fetch(`/api/bff/panel/${destino}`, {
           method: metodo,
           headers: metodo === 'POST'
-            ? { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/pdf, application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf.current }
-            : { Accept: 'application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json' },
+            ? { Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/pdf, application/zip, application/octet-stream, application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf.current }
+            : { Accept: 'application/pdf, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/zip, application/octet-stream, application/json' },
           body: metodo === 'POST' ? '{}' : undefined,
           credentials: 'same-origin',
           cache: 'no-store',
@@ -110,7 +110,9 @@ export function useOperacionPanel() {
         return { ok: false, error: error && typeof error.message === 'string' ? error : { message: 'No se pudo generar el archivo.', code: 'error' } };
       }
 
-      const nombre = /filename="([^"]+)"/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ?? 'exportacion.xlsx';
+      const tipo = (respuesta.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+      const extensionPorDefecto = tipo === 'application/pdf' ? 'pdf' : tipo === 'application/zip' ? 'zip' : tipo === 'application/octet-stream' ? 'dump' : tipo === 'application/json' ? 'json' : 'xlsx';
+      const nombre = /filename="?([^";]+)"?/.exec(respuesta.headers.get('content-disposition') ?? '')?.[1] ?? `exportacion.${extensionPorDefecto}`;
       try {
         const enlace = document.createElement('a');
         enlace.href = URL.createObjectURL(await respuesta.blob());

@@ -70,6 +70,10 @@ function Formulario({ onOcupado, onCerrar }: { onOcupado: (valor: boolean) => vo
       setError('Adjunta la planilla Excel (.xlsx).');
       return;
     }
+    if (!archivo.name.toLowerCase().endsWith('.xlsx')) {
+      setError('La planilla debe tener extensión .xlsx.');
+      return;
+    }
     if (archivo.size > MAX_BYTES) {
       setError('La planilla debe pesar hasta 1 MB.');
       return;
@@ -112,9 +116,13 @@ function Formulario({ onOcupado, onCerrar }: { onOcupado: (valor: boolean) => vo
             <p className="text-sm text-panel-text">1. Completa la planilla modelo.</p>
             <Boton
               variante="secundario"
+              disabled={cargando}
               icono={<Download className="h-4 w-4" aria-hidden="true" />}
               onClick={async () => {
+                if (cargando) return;
+                setCargando(true);
                 const r = await descargar('academico/estudiantes/importar/plantilla', 'GET');
+                setCargando(false);
                 mostrar(r.ok ? 'exito' : 'error', r.ok ? 'Planilla modelo descargada.' : r.error.message);
               }}
             >

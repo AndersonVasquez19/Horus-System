@@ -53,7 +53,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
   const encabezado = (
     <EncabezadoPagina
       titulo="Matrículas"
-      descripcion="Registro de inscripciones por estudiante y edición, con seguimiento de pago y estado."
+      descripcion="Registro de inscripciones por estudiante y convocatoria, con seguimiento de pago y estado."
       migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Matrículas' }]}
       // La exportación usa exactamente los filtros del listado (sin orden ni página).
       acciones={
@@ -117,7 +117,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
           ) : (
             <EstadoVacio
               titulo="Todavía no hay matrículas registradas"
-              texto="Registra una matrícula para reservar cupo en un curso o edición y llevar su seguimiento de pago."
+              texto="Registra una matrícula para reservar cupo en un curso o convocatoria y llevar su seguimiento de pago."
               accion={<BotonNuevaMatriculaVacio />}
             />
           )
@@ -127,7 +127,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
             titulo={`Matrículas (${meta.total})`}
             columnas={[
               'Estudiante',
-              'Curso y edición',
+              'Curso y convocatoria',
               'Contacto',
               { texto: 'Fecha', orden: 'fecha' },
               'Pago',
@@ -154,7 +154,6 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
                 nombre: nombreEst,
                 curso: cursoNombre,
                 edicion: matricula.convocatoria?.codigo,
-                enlaceGrupo: matricula.curso?.enlace_grupo_whatsapp,
               });
               const cobro = COLOR_COBRO_BADGE[matricula.estado_cobro ?? 'sin_obligacion'] ?? COLOR_COBRO_BADGE.sin_obligacion;
               const etiquetaOp = matricula.etiqueta ? (ETIQUETAS_OPERATIVAS[matricula.etiqueta] ?? matricula.etiqueta) : null;
@@ -191,7 +190,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
                       ) : (
                         <>
                           {matricula.curso?.codigo ? <span aria-hidden="true">·</span> : null}
-                          <span>Sin edición</span>
+                          <span>Sin convocatoria</span>
                         </>
                       )}
                     </div>
@@ -205,7 +204,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
 
                   <td className="px-4 py-3">
                     {matricula.obligacion_identificador ? (
-                      <Link href={`/admin/academico/pagos/${matricula.obligacion_identificador}`} className="inline-flex flex-col gap-0.5 hover:underline">
+                      <Link href={`${RUTA}/${matricula.id}`} className="inline-flex flex-col gap-0.5 hover:underline">
                         {matricula.estado_cobro === 'pagada' ? (
                           <>
                             <span>

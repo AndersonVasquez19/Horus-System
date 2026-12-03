@@ -28,6 +28,11 @@ export default function CursoPage({ params, searchParams }: { params: Promise<{ 
 async function RedirigirAlModal({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Parametros> }): Promise<never> {
   const { id } = await params;
   const { pestana, preparar } = await searchParams;
+  const idLimpio = id.slice(0, 20);
 
-  redirect(rutaFichaCurso(id.slice(0, 20), '', { pestana: pestana === 'publicacion' ? 'publicacion' : undefined, preparar: preparar === '1' }));
+  if (pestana === 'publicacion' && /^\d{1,10}$/.test(idLimpio)) {
+    redirect(`/admin/academico/cursos/${idLimpio}/publicacion${preparar === '1' ? '?preparar=1' : ''}`);
+  }
+
+  redirect(rutaFichaCurso(idLimpio));
 }

@@ -134,14 +134,14 @@ export async function leerMultipart(request: NextRequest, operacion: Operacion):
   if (!tipoContenido.toLowerCase().startsWith('multipart/form-data')) {
     return errorJson(415, { message: 'Tipo de contenido no admitido.', code: 'tipo_no_admitido' });
   }
-  const longitud = Number(request.headers.get('content-length'));
-  if (!Number.isFinite(longitud) || longitud <= 0) {
-    return errorJson(411, { message: 'Indica el tamaño del contenido.', code: 'longitud_requerida' });
-  }
   const planilla = operacion.planilla === true;
   const tope = planilla ? MAX_MULTIPART_PLANILLA : MAX_MULTIPART;
   const demasiado = () => errorJson(413, { message: planilla ? 'La planilla supera el tamaño máximo de 1 MB.' : 'La imagen supera el tamaño máximo de 3 MB.', code: 'contenido_demasiado_grande' });
-  if (longitud > tope) return demasiado();
+  const cabeceraLongitud = request.headers.get('content-length');
+  if (cabeceraLongitud !== null) {
+    const longitud = Number(cabeceraLongitud);
+    if (Number.isFinite(longitud) && longitud > tope) return demasiado();
+  }
 
   const bytes = await leerAcotado(request, tope);
   if (bytes === null) return demasiado();

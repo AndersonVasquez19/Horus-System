@@ -47,40 +47,65 @@ export function SelectorRemoto({ etiqueta, valor, onCambiar, buscar, marcador, a
   const [activa, setActiva] = useState(-1);
   const [cargando, setCargando] = useState(false);
   const [fallo, setFallo] = useState(false);
-  const consulta = useRef(0);
+  const [elegidoPrevio, setElegidoPrevio] = useState(valor?.texto);
+  const [editandoTexto, setEditandoTexto] = useState(false);
   const buscarRef = useRef(buscar);
+  const blurTimer = useRef<number | null>(null);
 
   useEffect(() => {
     buscarRef.current = buscar;
   }, [buscar]);
 
-  // Solo cuando llega una opción (elegida o inicial): al teclear, la elección pasa a null sin borrar lo escrito.
+  useEffect(() => () => {
+    if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
+  }, []);
+
+  // Sincroniza el texto con el valor externo durante el render (patrón de React sin setState en efecto):
+  // si el padre selecciona o limpia a `null` desde fuera, se refleja; si fue el usuario al teclear, se conserva lo escrito.
   const textoElegido = valor?.texto;
-  const [elegidoPrevio, setElegidoPrevio] = useState(textoElegido);
   if (textoElegido !== elegidoPrevio) {
     setElegidoPrevio(textoElegido);
-    if (textoElegido !== undefined) setTexto(textoElegido);
+    if (textoElegido !== undefined) {
+      setEditandoTexto(false);
+      setTexto(textoElegido);
+    } else if (!editandoTexto) {
+      setTexto('');
+    }
   }
 
   useEffect(() => {
     if (!abierto) return;
-    const numero = ++consulta.current;
+    let cancelado = false;
     const temporizador = window.setTimeout(async () => {
+      if (cancelado) return;
       setCargando(true);
-      const resultado = await buscarRef.current(texto === valor?.texto ? '' : texto.trim());
-      if (numero !== consulta.current) return;
-      setCargando(false);
-      setFallo(resultado === null);
-      setOpciones(resultado ?? []);
-      setActiva(-1);
+      try {
+        const resultado = await buscarRef.current(texto === valor?.texto ? '' : texto.trim());
+        if (cancelado) return;
+        setFallo(resultado === null);
+        setOpciones(resultado ?? []);
+        setActiva(-1);
+      } catch {
+        if (cancelado) return;
+        setFallo(true);
+        setOpciones([]);
+        setActiva(-1);
+      } finally {
+        if (!cancelado) setCargando(false);
+      }
     }, PAUSA_MS);
-    return () => window.clearTimeout(temporizador);
+    return () => {
+      cancelado = true;
+      window.clearTimeout(temporizador);
+    };
   }, [abierto, texto, valor]);
 
   const elegir = (opcion: OpcionRemota) => {
+    setEditandoTexto(false);
     onCambiar(opcion);
     setTexto(opcion.texto);
     setAbierto(false);
+    setCargando(false);
   };
 
   const descritoPor = [ayuda ? idAyuda : null, error ? idError : null].filter(Boolean).join(' ') || undefined;
@@ -105,15 +130,28 @@ export function SelectorRemoto({ etiqueta, valor, onCambiar, buscar, marcador, a
           aria-invalid={error ? true : undefined}
           aria-describedby={descritoPor}
           disabled={deshabilitado}
+          maxLength={120}
           value={texto}
           placeholder={marcador}
           onChange={(evento) => {
+            setEditandoTexto(true);
             setTexto(evento.target.value);
             setAbierto(true);
             if (valor !== null) onCambiar(null);
           }}
-          onFocus={() => setAbierto(true)}
-          onBlur={() => window.setTimeout(() => setAbierto(false), 150)}
+          onFocus={() => {
+            if (blurTimer.current !== null) {
+              window.clearTimeout(blurTimer.current);
+              blurTimer.current = null;
+            }
+            setAbierto(true);
+          }}
+          onBlur={() => {
+            blurTimer.current = window.setTimeout(() => {
+              blurTimer.current = null;
+              setAbierto(false);
+            }, 150);
+          }}
           onKeyDown={(evento) => {
             if (evento.key === 'ArrowDown') {
               evento.preventDefault();

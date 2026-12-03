@@ -1,6 +1,7 @@
 'use client';
 
 import { ImagePlus, Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
@@ -10,6 +11,7 @@ import type { CursoDetalle, PublicacionCurso, SugerenciasFicha } from '@/feature
 import { errorDeCampo } from '@/lib/panel/cliente';
 import { ETIQUETAS, hoyLima, sumarDias } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
+import { esFechaCalendarioValida, esTextoSeguro } from '@/lib/panel/validacion';
 import { rutaRelativaStorage, vigenciaDe, type RespuestaPublicacion as Respuesta } from './comun';
 
 /** Días de vigencia que se sugieren si Laravel no envía la propuesta. */
@@ -50,6 +52,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
   onOcupado: (ocupado: boolean) => void;
   onExpirada: () => void;
 }) {
+  const router = useRouter();
   const { ejecutar, subir } = useOperacionPanel();
   const ficha = datos.ficha;
   // Hoy se calcula una vez al abrir el formulario; con ficha nueva se sugieren hoy y 30 días de vigencia.
@@ -132,6 +135,47 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
       setErrorImagen(null);
     }
 
+    const erroresLocales: Record<string, string[]> = {};
+    const tituloLimpio = valores.titulo.trim();
+    const resumenLimpio = valores.resumen.trim();
+    if (tituloLimpio.length < 3) erroresLocales.titulo = ['El nombre debe tener al menos 3 caracteres.'];
+    else if (!esTextoSeguro(tituloLimpio)) erroresLocales.titulo = ['El nombre contiene caracteres no permitidos.'];
+    if (resumenLimpio.length < 10) erroresLocales.resumen = ['La descripción debe tener al menos 10 caracteres.'];
+    else if (!esTextoSeguro(resumenLimpio, true)) erroresLocales.resumen = ['La descripción contiene caracteres no permitidos.'];
+    for (const campo of ['horario', 'duracion', 'certificacion'] as const) {
+      if (valores[campo].trim() !== '' && !esTextoSeguro(valores[campo])) {
+        erroresLocales[campo] = ['Contiene caracteres no permitidos (< o >).'];
+      }
+    }
+    for (const campo of ['temario', 'inscripcion'] as const) {
+      if (valores[campo].trim() !== '' && !esTextoSeguro(valores[campo], true)) {
+        erroresLocales[campo] = ['Contiene caracteres no permitidos (< o >).'];
+      }
+    }
+    if (valores.fecha_inicio !== '') {
+      const manana = sumarDias(hoy, 1);
+      if (!esFechaCalendarioValida(valores.fecha_inicio) || valores.fecha_inicio < manana || valores.fecha_inicio > '2035-12-31') {
+        erroresLocales.fecha_inicio = ['La fecha de inicio debe ser posterior a hoy y como máximo hasta 2035.'];
+      }
+    }
+    if (!valores.vigente_desde || !esFechaCalendarioValida(valores.vigente_desde)) {
+      erroresLocales.vigente_desde = ['Indica una fecha de inicio válida.'];
+    }
+    if (!valores.vigente_hasta || !esFechaCalendarioValida(valores.vigente_hasta)) {
+      erroresLocales.vigente_hasta = ['Indica una fecha de fin válida.'];
+    } else if (valores.vigente_desde && valores.vigente_hasta < valores.vigente_desde) {
+      erroresLocales.vigente_hasta = ['La fecha de fin debe ser igual o posterior a la fecha de inicio.'];
+    } else if (valores.vigente_hasta < hoy) {
+      erroresLocales.vigente_hasta = ['La vigencia debe llegar al menos hasta hoy.'];
+    }
+    if (!confirmada) {
+      erroresLocales.confirmacion_publica = ['Confirma que el texto no incluye datos privados antes de publicar.'];
+    }
+    if (Object.keys(erroresLocales).length > 0) {
+      setError({ message: 'Revisa los campos marcados.', code: 'validacion', errors: erroresLocales });
+      return;
+    }
+
     setGuardando(true);
     onOcupado(true);
     setError(null);
@@ -161,6 +205,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
       formulario.append('_revision', datosFinales.revision);
       const subido = await subir<Respuesta>(`academico/cursos/${curso.id}/publicacion/imagen`, formulario);
       if (!subido.ok) {
+        router.refresh();
         setGuardando(false);
         onOcupado(false);
         setError(subido.error);
@@ -173,6 +218,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
         _revision: datosFinales.revision,
       });
       if (!eliminado.ok) {
+        router.refresh();
         setGuardando(false);
         onOcupado(false);
         setError(eliminado.error);
@@ -231,7 +277,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-medium text-panel-text">Imagen referencial (opcional)</p>
-                <p className="text-xs text-panel-muted">JPG, PNG o WebP de hasta 2 MB. Se muestra en la tarjeta pública del curso.</p>
+                <p className="text-xs text-panel-muted">JPG, PNG o WebP de hasta 2 MB (entre 100×100 y 8000×8000 px). Se muestra en la tarjeta pública del curso.</p>
               </div>
               <div className="flex items-center gap-2">
                 <input

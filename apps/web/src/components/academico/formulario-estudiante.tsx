@@ -86,7 +86,10 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
     setErrorDni(null);
     setAvisoDni(null);
     setRegistrado(null);
-    const resultado = await ejecutar<{ data: PersonaDni }>('academico/consultas/dni', 'POST', { dni });
+    const resultado = await ejecutar<{ data: PersonaDni }>('academico/consultas/dni', 'POST', {
+      dni,
+      ...(estudiante && !automatica ? { forzar: true } : {}),
+    });
     setConsultandoDni(false);
     if (f.form.getValues('dni').trim() !== dni) return; // se cambió el DNI mientras tanto
     if (!resultado.ok) {
@@ -140,7 +143,10 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
         <Campo
           etiqueta="DNI"
           required
+          type="text"
           inputMode="numeric"
+          filtro="digitos"
+          pattern="\d{8}"
           maxLength={8}
           autoComplete="off"
           ayuda={puedeConsultarDni ? '8 dígitos. Los nombres se cargan solos; la lupa vuelve a consultar.' : '8 dígitos'}
@@ -162,15 +168,16 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           }
         />
         <CampoSeleccion etiqueta="Estado" {...f.registro('estado')} error={f.error('estado')} opciones={ETIQUETAS.estadoEstudiante} />
-        <Campo etiqueta="Nombres" {...f.registro('nombres')} error={f.error('nombres')} required maxLength={100} autoComplete="off" />
-        <Campo etiqueta="Apellidos" {...f.registro('apellidos')} error={f.error('apellidos')} required maxLength={100} autoComplete="off" />
-        <Campo etiqueta="Correo (opcional)" type="email" {...f.registro('email')} error={f.error('email')} maxLength={150} autoComplete="off" />
+        <Campo etiqueta="Nombres" filtro="letras" {...f.registro('nombres')} error={f.error('nombres')} required maxLength={100} autoComplete="off" />
+        <Campo etiqueta="Apellidos" filtro="letras" {...f.registro('apellidos')} error={f.error('apellidos')} required maxLength={100} autoComplete="off" />
+        <Campo etiqueta="Correo (opcional)" type="email" inputMode="email" {...f.registro('email')} error={f.error('email')} maxLength={150} autoComplete="off" />
         <Campo
           etiqueta="Teléfono (opcional)"
           type="tel"
           inputMode="numeric"
-          maxLength={11}
-          ayuda="9 dígitos (celular peruano, inicia en 9). Puedes separarlos con espacios."
+          filtro="digitos"
+          maxLength={9}
+          ayuda="9 dígitos (celular peruano, inicia en 9)."
           {...f.registro('telefono')}
           error={f.error('telefono')}
           autoComplete="off"

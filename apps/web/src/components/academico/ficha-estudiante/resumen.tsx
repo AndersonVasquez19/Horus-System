@@ -1,6 +1,5 @@
 import { Award, BookOpen } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { BotonCorregirEstudiante } from '@/components/academico/acciones-estudiante';
 import { BloqueFicha, CifraFicha } from '@/components/shared/ficha/bloque';
 import { BotonesContacto } from '@/components/shared/ui/acciones-contacto';
 import { Insignia } from '@/components/shared/ui/insignia';
@@ -11,13 +10,12 @@ import { fecha, numero } from '@/lib/panel/formato';
 
 const TERMINO = 'text-xs font-medium uppercase tracking-wide text-panel-muted';
 
-/** Marca de un dato que las reglas de hoy no aceptarían (suele ser un registro antiguo). No cambia nada por sí sola. */
-function PorRevisar({ estudiante, dato, motivo }: { estudiante: EstudianteDetalle; dato: string; motivo: string }) {
+/** Marca de un dato que las reglas de hoy no aceptarían (suele ser un registro antiguo). Solo lectura. */
+function PorRevisar({ motivo }: { motivo: string }) {
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <Insignia color="ambar">Revisar</Insignia>
-      <span className="text-sm text-panel-muted">{motivo}</span>
-      <BotonCorregirEstudiante estudiante={estudiante} dato={dato} />
+      <span className="text-sm text-panel-muted">{motivo} Edítalo desde el listado de Estudiantes.</span>
     </div>
   );
 }
@@ -62,7 +60,7 @@ export function ResumenEstudiante({ estudiante, certificadosVigentes }: { estudi
             <dd className="mt-1 space-y-2">
               <p className="break-words text-sm font-medium text-panel-text">{estudiante.telefono ?? '—'}</p>
               <BotonesContacto telefono={estudiante.telefono} mensajeWa={mensajeEstudiante({ nombre })} />
-              {!telefonoValido ? <PorRevisar estudiante={estudiante} dato="el teléfono" motivo="Debe tener 9 dígitos y empezar en 9; así no se puede abrir WhatsApp." /> : null}
+              {!telefonoValido ? <PorRevisar motivo="Debe tener 9 dígitos y empezar en 9; así no se puede abrir WhatsApp." /> : null}
             </dd>
           </div>
         </dl>
@@ -72,7 +70,7 @@ export function ResumenEstudiante({ estudiante, certificadosVigentes }: { estudi
         <dl className="grid gap-6 sm:grid-cols-2">
           <Dato termino="Fecha de nacimiento">
             {fecha(estudiante.fecha_nacimiento)}
-            {!nacimientoValido ? <PorRevisar estudiante={estudiante} dato="la fecha de nacimiento" motivo="Debe estar entre 1920 y 2010." /> : null}
+            {!nacimientoValido ? <PorRevisar motivo="Debe estar entre 1920 y 2010." /> : null}
           </Dato>
           <Dato termino="Dirección">{estudiante.direccion ?? '—'}</Dato>
         </dl>
