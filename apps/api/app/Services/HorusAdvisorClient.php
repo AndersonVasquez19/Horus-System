@@ -7,7 +7,9 @@ namespace App\Services;
 use App\Support\Entrada;
 use App\Support\FiltroPrivacidadChat;
 use App\Support\IntencionesAsistente;
-use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
+use GuzzleHttp\Exception\ResponseTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -826,12 +828,16 @@ class HorusAdvisorClient
         }
     }
 
-    /** Clasifica sin leer el mensaje de terceros: tipo de excepción y código de error de cURL. */
+    /**
+     * Clasifica sin leer el mensaje de terceros, solo por el tipo de excepción. Guzzle 8 (Laravel 13) expone el tiempo
+     * agotado como clases propias en lugar del código de cURL (`errno` 28) que leía Guzzle 7.
+     */
     private function causaDeExcepcion(Throwable $e): string
     {
         for ($actual = $e; $actual !== null; $actual = $actual->getPrevious()) {
-            if ($actual instanceof ConnectException
-                && ($actual->getHandlerContext()['errno'] ?? null) === 28) { // CURLE_OPERATION_TIMEDOUT
+            if ($actual instanceof ConnectTimeoutException
+                || $actual instanceof NetworkTimeoutException
+                || $actual instanceof ResponseTimeoutException) {
                 return 'tiempo_agotado';
             }
             if ($actual instanceof RuntimeException && $actual->getMessage() === self::MENSAJE_EXCESIVA) {

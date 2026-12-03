@@ -17,7 +17,7 @@ trait PostgresSafetyFixtures
     /** Explicit PHP-only double: never an environment flag and never a real worker. */
     private function simulatedPreflight(): PostgresTestPreflight
     {
-        $process = $this->createMock(Process::class);
+        $process = $this->createStub(Process::class);
         $process->method('run')->willReturn(0);
         $process->method('getErrorOutput')->willReturn('');
         $process->method('getOutput')->willReturn(json_encode([

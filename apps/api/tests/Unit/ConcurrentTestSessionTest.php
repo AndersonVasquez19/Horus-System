@@ -16,6 +16,7 @@ use PDO;
 use PDOStatement;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\PostgresSafetyFixtures;
@@ -134,7 +135,7 @@ class ConcurrentTestSessionTest extends TestCase
     public function test_an_unguarded_connector_is_refused(): void
     {
         $this->withEnvironment($this->safeEnvironment(), function (): void {
-            $app = $this->profileApplication($this->createMock(ConnectorInterface::class));
+            $app = $this->profileApplication($this->createStub(ConnectorInterface::class));
             $plano = $this->createMock(ConnectorInterface::class);
             $plano->expects($this->never())->method('connect');
             $app->instance('db.connector.pgsql', $plano);
@@ -164,7 +165,7 @@ class ConcurrentTestSessionTest extends TestCase
             $pdo = $this->pdoWithIdentity($identidad);
             // El único punto que habilita escrituras nunca se alcanza tras un rechazo.
             $pdo->expects($this->never())->method('exec');
-            $inner = $this->createMock(ConnectorInterface::class);
+            $inner = $this->createStub(ConnectorInterface::class);
             $inner->method('connect')->willReturn($pdo);
             $sesion = ConcurrentTestSession::open($this->profileApplication($inner));
 
@@ -183,7 +184,7 @@ class ConcurrentTestSessionTest extends TestCase
             // Misma base, rol y marcador, pero otro clúster físico (S7): nunca se habilita escritura.
             $pdo = $this->pdoWithIdentity(['system_identifier' => '7701505916098505688'] + $this->safeIdentity());
             $pdo->expects($this->never())->method('exec');
-            $inner = $this->createMock(ConnectorInterface::class);
+            $inner = $this->createStub(ConnectorInterface::class);
             $inner->method('connect')->willReturn($pdo);
             $sesion = ConcurrentTestSession::open($this->profileApplication($inner));
 
@@ -210,7 +211,7 @@ class ConcurrentTestSessionTest extends TestCase
             $pdo->method('inTransaction')->willReturn(true);
             $pdo->expects($this->once())->method('rollBack')->willReturn(true);
             $pdo->expects($this->never())->method('commit');
-            $inner = $this->createMock(ConnectorInterface::class);
+            $inner = $this->createStub(ConnectorInterface::class);
             $inner->method('connect')->willReturn($pdo);
             $sesion = ConcurrentTestSession::open($this->profileApplication($inner));
 
@@ -264,9 +265,9 @@ class ConcurrentTestSessionTest extends TestCase
         return $app;
     }
 
-    private function verifiedPdo(): PDO&MockObject
+    private function verifiedPdo(): PDO&Stub
     {
-        $pdo = $this->pdoWithIdentity($this->safeIdentity());
+        $pdo = $this->pdoStubWithIdentity($this->safeIdentity());
         $pdo->method('exec')->willReturnCallback(function (string $sql): int {
             $this->assertSame('SET default_transaction_read_only = off', $sql);
 
@@ -279,10 +280,24 @@ class ConcurrentTestSessionTest extends TestCase
     /**
      * @param  array<string, mixed>  $identity
      */
+    private function pdoStubWithIdentity(array $identity): PDO&Stub
+    {
+        $statement = $this->createStub(PDOStatement::class);
+        $statement->method('fetch')->willReturn($identity);
+        $pdo = $this->createStub(PDO::class);
+        $pdo->method('query')->willReturn($statement);
+
+        return $pdo;
+    }
+
+    /**
+     * @param  array<string, mixed>  $identity
+     */
     private function pdoWithIdentity(array $identity): PDO&MockObject
     {
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn($identity);
+        // Mock, no stub: las pruebas que lo usan exigen expects($this->never())->method('exec').
         $pdo = $this->createMock(PDO::class);
         $pdo->method('query')->willReturn($statement);
 

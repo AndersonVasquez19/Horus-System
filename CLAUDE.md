@@ -1,4 +1,4 @@
-# CLAUDE.md — Horus Group (Laravel 12)
+# CLAUDE.md — Horus Group (Laravel 13)
 
 Guía técnica para asistentes de código que modifican **esta carpeta**. Define contratos, comandos y criterios de validación. **No amplía la autorización del usuario.**
 
@@ -15,10 +15,10 @@ Sitio público y panel administrativo de Horus Group SRL (Cajamarca): estudiante
 
 | Capa | Tecnología |
 | --- | --- |
-| Backend | PHP ^8.2 (local: 8.4), Laravel ^12, `spatie/laravel-permission` ^6, `firebase/php-jwt`, `barryvdh/laravel-dompdf`, `phpoffice/phpspreadsheet`, `resend/resend-laravel` |
+| Backend | PHP ^8.3 (local y Railway: 8.4), Laravel ^13 (13.45, desde el 03/12/2026; ver `docs/actualizacion-laravel-13.md`), `spatie/laravel-permission` ^6, `firebase/php-jwt`, `barryvdh/laravel-dompdf`, `phpoffice/phpspreadsheet`, `resend/resend-laravel` |
 | Interfaz web | Ninguna en Laravel: la sirve `apps/web` (Next.js 16, React 19). Blade, Alpine, Tailwind y Vite se retiraron de `apps/api` (retiro en cinco fases, 18/11/2026) |
 | Datos | PostgreSQL en desarrollo (`.env.example`); SQLite en memoria en `phpunit.xml` |
-| Calidad | PHPUnit 11 con Pest, Larastan ^3 (`phpstan.neon.dist`), Pint |
+| Calidad | PHPUnit 12 con Pest 4, Larastan ^3 (`phpstan.neon.dist`), Pint. PHPUnit 12 marca como aviso un `createMock` sin expectativas: usa `createStub` |
 
 ### Mapa de directorios
 

@@ -60,7 +60,10 @@ final class PostgresTestGuard
     }
 
     /**
-     * @param  array{app?: array<string, mixed>, database?: array{default?: mixed, connections?: array<string, array<string, mixed>>}, cache?: array<string, mixed>, session?: array<string, mixed>, queue?: array<string, mixed>, mail?: array<string, mixed>, broadcasting?: array<string, mixed>}  $config
+     * La configuración llega como `array<string, mixed>` (Laravel 13): cada sección se lee con {@see self::seccion()}, que
+     * trata como vacío todo lo que no sea un arreglo, de modo que una configuración malformada se rechaza (falla cerrada).
+     *
+     * @param  array<string, mixed>  $config
      * @param  array<string, mixed>  $environment
      * @return array<string, mixed>
      */
@@ -70,7 +73,7 @@ final class PostgresTestGuard
             $this->reject('cached configuration is forbidden.');
         }
 
-        if (($config['app']['env'] ?? null) !== 'testing' || ($environment['APP_ENV'] ?? null) !== 'testing') {
+        if ((self::seccion($config['app'] ?? null)['env'] ?? null) !== 'testing' || ($environment['APP_ENV'] ?? null) !== 'testing') {
             $this->reject('testing environment required.');
         }
 
@@ -80,14 +83,14 @@ final class PostgresTestGuard
             $this->reject('explicit isolated profile and destructive-test consent required.');
         }
 
-        $database = $config['database'] ?? [];
-        $connections = $database['connections'] ?? [];
+        $database = self::seccion($config['database'] ?? null);
+        $connections = self::seccion($database['connections'] ?? null);
         if (($database['default'] ?? null) !== 'pgsql'
             || array_keys($connections) !== ['pgsql']) {
             $this->reject('only the pgsql connection may be configured.');
         }
 
-        $connection = $connections['pgsql'];
+        $connection = self::seccion($connections['pgsql']);
         $name = $connection['database'] ?? '';
         if (! is_string($name) || ! isset(self::TARGETS[$name])) {
             $this->reject('database is not on the fixed test allowlist.');
@@ -137,7 +140,7 @@ final class PostgresTestGuard
         foreach (['cache.default' => 'array', 'session.driver' => 'array', 'queue.default' => 'sync',
             'mail.default' => 'array', 'broadcasting.default' => null] as $key => $value) {
             [$section, $setting] = explode('.', $key);
-            if (($config[$section][$setting] ?? null) !== $value) {
+            if ((self::seccion($config[$section] ?? null)[$setting] ?? null) !== $value) {
                 $this->reject('isolated runtime required: '.$key.'.');
             }
         }
@@ -215,5 +218,16 @@ final class PostgresTestGuard
         $this->assertIdentity($connection, $identity);
 
         return $enableWrites();
+    }
+
+    /**
+     * Sección de configuración como arreglo; cualquier otro valor (nulo, texto, objeto) cuenta como vacío y la
+     * comprobación que lo use falla cerrada. A propósito no convierte objetos.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function seccion(mixed $valor): array
+    {
+        return is_array($valor) ? $valor : [];
     }
 }

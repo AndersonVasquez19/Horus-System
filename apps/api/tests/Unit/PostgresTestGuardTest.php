@@ -106,7 +106,7 @@ class PostgresTestGuardTest extends TestCase
     {
         $pdo = $this->createMock(PDO::class);
         $pdo->expects($this->never())->method('exec');
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn(array_replace($this->safeIdentity(), ['server_port' => '55432']));
         $pdo->expects($this->once())->method('query')->willReturn($statement);
         $this->expectExceptionMessage('server reports the retired S7 port; no writes authorized');
@@ -248,7 +248,7 @@ class PostgresTestGuardTest extends TestCase
     {
         $pdo = $this->createMock(PDO::class);
         $pdo->expects($this->never())->method('exec');
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn(array_replace($this->safeIdentity(), [$key => $value]));
         $pdo->expects($this->once())->method('query')->willReturn($statement);
         $connector = $this->mockReadOnlyConnector($pdo);
@@ -259,7 +259,7 @@ class PostgresTestGuardTest extends TestCase
     public function test_exact_probed_pdo_is_returned_and_only_then_write_mode_is_enabled(): void
     {
         $pdo = $this->createMock(PDO::class);
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn($this->safeIdentity());
         $order = [];
         $pdo->expects($this->exactly(2))->method('query')->willReturnCallback(function (string $sql) use (&$order, $statement): PDOStatement {
@@ -299,7 +299,7 @@ class PostgresTestGuardTest extends TestCase
     public function test_write_path_refuses_any_other_cluster_before_enabling_writes(string $key, ?string $value): void
     {
         $pdo = $this->createMock(PDO::class);
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn(array_replace($this->safeIdentity(), [$key => $value]));
         $pdo->method('query')->willReturn($statement);
         $pdo->expects($this->never())->method('exec');
@@ -309,7 +309,7 @@ class PostgresTestGuardTest extends TestCase
 
     public function test_write_path_fails_closed_when_the_identifier_cannot_be_read(): void
     {
-        $identity = $this->createMock(PDOStatement::class);
+        $identity = $this->createStub(PDOStatement::class);
         $identity->method('fetch')->willReturn($this->safeIdentity());
         $pdo = $this->createMock(PDO::class);
         $pdo->method('query')->willReturnCallback(function (string $sql) use ($identity): PDOStatement {
@@ -347,7 +347,7 @@ class PostgresTestGuardTest extends TestCase
 
     public function test_nonexistent_database_or_connection_failure_is_sanitized(): void
     {
-        $driver = $this->createMock(ConnectorInterface::class);
+        $driver = $this->createStub(ConnectorInterface::class);
         $driver->method('connect')->willThrowException(new PDOException('password=DO_NOT_EXPOSE nonexistent database'));
         $connector = new GuardedPostgresConnector(fn () => $this->safeConfig()['database']['connections']['pgsql'], $driver, preflight: $this->simulatedPreflight());
         try {
@@ -391,7 +391,7 @@ class PostgresTestGuardTest extends TestCase
     {
         $pdo = $this->createMock(PDO::class);
         $pdo->expects($this->never())->method('exec');
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn(array_replace($this->safeIdentity(), ['writable_marker' => 1]));
         $pdo->expects($this->once())->method('query')->with($this->callback(function (string $sql) use ($privilege): bool {
             $this->assertMatchesRegularExpression(

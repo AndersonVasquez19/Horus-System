@@ -1,6 +1,6 @@
 # Horus Group SRL
 
-Sitio público y panel administrativo de Horus Group SRL. La aplicación principal de este directorio es la **API y el backend en Laravel 12** (sin interfaz propia: la interfaz es Next.js, en `apps/web`). Usa PostgreSQL según `.env.example`. Incluye gestión de estudiantes, cursos, matrículas, usuarios, roles, aprobaciones, reportes y un asistente virtual. La sección Procesos fue retirada del panel; se conserva su histórico sin borrar datos ([alcance](docs/retiro-procesos.md)).
+Sitio público y panel administrativo de Horus Group SRL. La aplicación principal de este directorio es la **API y el backend en Laravel 13** (sin interfaz propia: la interfaz es Next.js, en `apps/web`). Usa PostgreSQL según `.env.example`. Incluye gestión de estudiantes, cursos, matrículas, usuarios, roles, aprobaciones, reportes y un asistente virtual. La sección Procesos fue retirada del panel; se conserva su histórico sin borrar datos ([alcance](docs/retiro-procesos.md)).
 
 > **Identifica la aplicación antes de trabajar.** Laravel vive en `apps/api/` (desde la etapa 8); la raíz del repositorio solo contiene `apps/`, `packages/`, `docs/`, `ops/`, `.github/` y los documentos de contexto. **Next.js (`apps/web`) es la única interfaz web**: Blade y Vite se retiraron de Laravel el 18/11/2026 (ver «Frontend: Next.js»). El sitio HTML y su servidor Node históricos (`legacy-html-node/`) se eliminaron y siguen disponibles solo en el historial de Git.
 

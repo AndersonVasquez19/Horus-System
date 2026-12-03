@@ -6,7 +6,7 @@
 
 ## 1. Estado actual verificado
 
-- PHPUnit 11 (`^11.5.50`), `phpunit.xml` con dos suites (`Unit`, `Feature`), SQLite `:memory:`, sesión/caché `array`, cola
+- **Actualización 03/12/2026:** PHPUnit 12 y Pest 4 (con Laravel 13); el tope `<11.5.57` se retiró. Histórico: PHPUnit 11 (`^11.5.50`), `phpunit.xml` con dos suites (`Unit`, `Feature`), SQLite `:memory:`, sesión/caché `array`, cola
   `sync`, correo `array`, servicios externos apagados con `force="true"`.
 - ~115 archivos en `tests/Feature` (incluye `tests/Feature/Panel/*` con la base `PanelApiTestCase`), más `tests/Unit`,
   `tests/PostgresIntegrity` (30+ clases para el clúster aislado `55433`), `tests/ConsolidacionPostgres`, `tests/Windows`.

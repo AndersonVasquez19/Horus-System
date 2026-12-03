@@ -34,8 +34,9 @@ final class BusquedaLike
      * Añade al constructor una condición agrupada: alguna de las columnas contiene el texto.
      *
      * @param  EloquentBuilder<covariant Model>|QueryBuilder  $query
-     * @param  list<string>  $columnas  nombres de columna fijos del código que llama, nunca entrada del usuario
-     * @param  list<string>  $comoTexto  columnas no textuales (p. ej. `id`) que se comparan convertidas a texto
+     * @param  list<literal-string>  $columnas  nombres de columna fijos del código que llama, nunca entrada del usuario
+     *                                          (PHPStan lo exige: orWhereRaw solo admite SQL literal desde Laravel 13)
+     * @param  list<literal-string>  $comoTexto  columnas no textuales (p. ej. `id`) que se comparan convertidas a texto
      * @param  bool  $or  une la condición con OR en lugar de AND
      */
     public static function contiene(EloquentBuilder|QueryBuilder $query, array $columnas, string $texto, array $comoTexto = [], bool $or = false): void
@@ -45,14 +46,14 @@ final class BusquedaLike
         }
 
         $base = $query instanceof EloquentBuilder ? $query->getQuery() : $query;
-        $gramatica = $base->getGrammar();
         // PostgreSQL distingue mayúsculas en LIKE; ILIKE conserva la búsqueda insensible de los listados.
         $operador = $base->getConnection() instanceof PostgresConnection ? 'ILIKE' : 'LIKE';
         $patron = self::termino($texto);
 
-        $grupo = static function (EloquentBuilder|QueryBuilder $grupo) use ($columnas, $comoTexto, $gramatica, $operador, $patron): void {
+        $grupo = static function (EloquentBuilder|QueryBuilder $grupo) use ($columnas, $comoTexto, $operador, $patron): void {
             foreach ($columnas as $columna) {
-                $expresion = $gramatica->wrap($columna);
+                // Identificador literal del código, en minúsculas y no reservado: no necesita las comillas de wrap().
+                $expresion = $columna;
                 if (in_array($columna, $comoTexto, true)) {
                     $expresion = "CAST({$expresion} AS TEXT)";
                 }

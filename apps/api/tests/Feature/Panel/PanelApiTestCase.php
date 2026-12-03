@@ -7,7 +7,7 @@ namespace Tests\Feature\Panel;
 use App\Http\Middleware\AutenticarBffPanel;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -36,11 +36,13 @@ abstract class PanelApiTestCase extends TestCase
     }
 
     /**
-     * ValidateCsrfToken se salta durante las pruebas unitarias; aquí se fuerza para comprobar el contrato real.
+     * El middleware CSRF se salta durante las pruebas unitarias; aquí se fuerza para comprobar el contrato real.
+     * Laravel 13: el grupo `web` usa PreventRequestForgery (ValidateCsrfToken queda como alias obsoleto que hereda de
+     * ella), así que se sustituye esa clase; sustituir el alias ya no tendría efecto.
      */
     protected function exigirCsrf(): void
     {
-        $this->app->instance(ValidateCsrfToken::class, new class($this->app, $this->app['encrypter']) extends ValidateCsrfToken
+        $this->app->instance(PreventRequestForgery::class, new class($this->app, $this->app['encrypter']) extends PreventRequestForgery
         {
             protected function runningUnitTests()
             {

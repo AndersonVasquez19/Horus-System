@@ -251,13 +251,24 @@ final class ResumenAcademico
         });
     }
 
-    /** Importe en céntimos enteros de una columna decimal, exacto en SQLite y PostgreSQL. */
+    /**
+     * Importe en céntimos enteros de una columna decimal, exacto en SQLite y PostgreSQL. Solo columnas literales del código:
+     * el resultado va a selectRaw/havingRaw, que en Laravel 13 exigen SQL literal.
+     *
+     * @param  literal-string  $columna
+     * @return literal-string
+     */
     private static function centimos(string $columna): string
     {
         return "CAST(ROUND({$columna} * 100) AS BIGINT)";
     }
 
-    /** Parte de fecha (AAAA-MM-DD) de una columna, según el motor. */
+    /**
+     * Parte de fecha (AAAA-MM-DD) de una columna, según el motor.
+     *
+     * @param  literal-string  $columna
+     * @return literal-string
+     */
     private static function fechaSql(string $columna): string
     {
         return match (DB::connection()->getDriverName()) {

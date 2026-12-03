@@ -111,7 +111,7 @@ class PostgresTestPreflightTest extends TestCase
         } else {
             $identity[$key] = $mode === 'unreadable' ? [] : 'unexpected';
         }
-        $process = $this->createMock(Process::class);
+        $process = $this->createStub(Process::class);
         $process->method('run')->willReturn(0);
         $process->method('getOutput')->willReturn($this->protocolJson($identity));
         $process->method('getErrorOutput')->willReturn('');

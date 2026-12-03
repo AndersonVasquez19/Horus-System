@@ -412,10 +412,11 @@ class AuditoriaAcademicaTest extends TestCase
     {
         $this->assertSame(['ocupa', 'libera', 'traslada', 'ninguno'], AuditoriaAcademica::efectosPermitidos());
 
-        $producidos = array_unique(array_map(
+        // array_values: PHPUnit 12 compara también las claves, y array_unique conserva las originales.
+        $producidos = array_values(array_unique(array_map(
             static fn (array $caso): string => $caso[4],
             array_values(self::casosDeEfectoSobreCupos()),
-        ));
+        )));
         $this->assertEqualsCanonicalizing(AuditoriaAcademica::efectosPermitidos(), $producidos);
     }
 

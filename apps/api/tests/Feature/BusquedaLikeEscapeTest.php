@@ -61,8 +61,10 @@ class BusquedaLikeEscapeTest extends TestCase
         $consulta = (new QueryBuilder($conexion))->from('matriculas');
         BusquedaLike::contiene($consulta, ['nombres', 'id'], '50%_', comoTexto: ['id']);
 
+        // Desde Laravel 13 las columnas son literales del código sin comillas (orWhereRaw exige SQL literal); lo que se
+        // fija aquí es ILIKE, ESCAPE '!', el CAST a texto y que el término viaja como parámetro.
         $this->assertSame(
-            'select * from "matriculas" where ("nombres" ILIKE ? ESCAPE \'!\' or CAST("id" AS TEXT) ILIKE ? ESCAPE \'!\')',
+            'select * from "matriculas" where (nombres ILIKE ? ESCAPE \'!\' or CAST(id AS TEXT) ILIKE ? ESCAPE \'!\')',
             $consulta->toSql(),
         );
         $this->assertSame(['%50!%!_%', '%50!%!_%'], $consulta->getBindings());

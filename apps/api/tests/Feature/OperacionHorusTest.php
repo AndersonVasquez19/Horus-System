@@ -181,6 +181,14 @@ class OperacionHorusTest extends TestCase
             $job = \Mockery::mock(Job::class);
             $job->shouldReceive('resolveName')->andReturn(SincronizarCatalogoAdvisor::class);
             $job->shouldReceive('getJobId')->andReturn('fixture');
+            // Laravel 13: el listener de salida de queue:work consulta el estado y los datos del trabajo al procesarlo.
+            $job->shouldReceive('hasFailed')->andReturn(false);
+            $job->shouldReceive('isReleased')->andReturn(false);
+            $job->shouldReceive('isDeleted')->andReturn(true);
+            $job->shouldReceive('getConnectionName')->andReturn('database');
+            $job->shouldReceive('getQueue')->andReturn('default');
+            $job->shouldReceive('uuid')->andReturn('fixture-uuid');
+            $job->shouldReceive('attempts')->andReturn(1);
             Event::dispatch(new JobProcessed('database', $job));
             $this->assertSame(1, Cache::get('horus.ops.worker')['attempts']);
 

@@ -7,7 +7,7 @@ namespace Tests\Feature;
 use App\Services\AsistenteVirtualService;
 use App\Services\FuentesCatalogoAdvisor;
 use App\Services\HorusAdvisorClient;
-use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ConnectTimeoutException;
 use GuzzleHttp\Psr7\Request as PsrRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -234,7 +234,7 @@ class HorusAdvisorResilienciaTest extends TestCase
                 throw new ConnectionException('Detalle interno que nunca se registra');
             }
             if ($caso === 'tiempo_agotado') {
-                $interna = new ConnectException('Detalle interno', new PsrRequest('POST', $request->url()), null, ['errno' => 28]);
+                $interna = new ConnectTimeoutException('Detalle interno', new PsrRequest('POST', $request->url()));
                 throw new ConnectionException('Detalle interno que nunca se registra', 0, $interna);
             }
             if (is_int($caso)) {

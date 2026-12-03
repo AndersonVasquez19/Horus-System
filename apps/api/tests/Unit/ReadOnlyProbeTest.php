@@ -94,7 +94,7 @@ class ReadOnlyProbeTest extends TestCase
 
     public function test_unreadable_system_identifier_is_rejected_without_escalation(): void
     {
-        $identity = $this->createMock(PDOStatement::class);
+        $identity = $this->createStub(PDOStatement::class);
         $identity->method('fetch')->willReturn($this->safeIdentity());
         $pdo = $this->createMock(PDO::class);
         $pdo->method('query')->willReturnCallback(function (string $sql) use ($identity): PDOStatement {
@@ -119,7 +119,7 @@ class ReadOnlyProbeTest extends TestCase
     {
         foreach ([['marker' => 'development'], ['unsafe_role' => 1], ['other_database_access' => 1],
             ['writable_marker' => 1], ['server_port' => '55432']] as $override) {
-            $statement = $this->createMock(PDOStatement::class);
+            $statement = $this->createStub(PDOStatement::class);
             $statement->method('fetch')->willReturn(array_replace($this->safeIdentity(), $override));
             $pdo = $this->createMock(PDO::class);
             $pdo->expects($this->once())->method('query')->willReturn($statement);
@@ -135,12 +135,12 @@ class ReadOnlyProbeTest extends TestCase
 
     public function test_default_connector_still_enables_writes_only_after_the_probe(): void
     {
-        $statement = $this->createMock(PDOStatement::class);
+        $statement = $this->createStub(PDOStatement::class);
         $statement->method('fetch')->willReturn($this->safeIdentity());
         $pdo = $this->createMock(PDO::class);
         $pdo->expects($this->exactly(2))->method('query')->willReturn($statement);
         $pdo->expects($this->once())->method('exec')->with('SET default_transaction_read_only = off');
-        $driver = $this->createMock(ConnectorInterface::class);
+        $driver = $this->createStub(ConnectorInterface::class);
         $driver->method('connect')->willReturn($pdo);
 
         $connector = new GuardedPostgresConnector(fn () => $this->safeConfig()['database']['connections']['pgsql'], $driver, preflight: $this->simulatedPreflight());
@@ -220,7 +220,7 @@ class ReadOnlyProbeTest extends TestCase
     private function pdo(array $rows): PDO&MockObject
     {
         $statements = array_map(function (array $row): PDOStatement {
-            $statement = $this->createMock(PDOStatement::class);
+            $statement = $this->createStub(PDOStatement::class);
             $statement->method('fetch')->willReturn($row);
 
             return $statement;

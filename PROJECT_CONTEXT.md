@@ -134,7 +134,7 @@ Las versiones de locks describen dependencias fijadas, no una certificación de 
 
 | Componente | Versión/fuente verificada | Responsabilidad |
 | --- | --- | --- |
-| Laravel | `12.70.1`, `composer.lock`; requisito `^12.0` | API HTTP, ORM, validación, PDF, correos y jobs (sin interfaz web desde el 18/11/2026) |
+| Laravel | `13.45.0`, `composer.lock`; requisito `^13.45` (actualizado el 03/12/2026 desde 12.70.1, que tenía 17 avisos de seguridad; `docs/actualizacion-laravel-13.md`) | API HTTP, ORM, validación, PDF, correos y jobs (sin interfaz web desde el 18/11/2026) |
 | PHP | CLI local `8.4.26`; requisito del proyecto `^8.2` | Backend principal; no confundir mínimo admitido con versión local |
 | PostgreSQL | `18.6` en el acta histórica de Fase A; sin consulta nueva | Base habitual y copia de ensayo |
 | SQLite Testing | `:memory:` en `phpunit.xml`; versión del motor no medida aquí | Regresión aislada; no equivalencia plena con PostgreSQL |

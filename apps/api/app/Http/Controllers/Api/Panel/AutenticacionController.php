@@ -29,7 +29,7 @@ use Illuminate\Validation\ValidationException;
  * Autenticación de los paneles de apps/web sobre la sesión web de Laravel.
  *
  * El BFF de Next guarda la cookie de sesión (HttpOnly) del navegador y la reenvía; las mutaciones exigen el token
- * CSRF de esa sesión (ValidateCsrfToken del grupo `web`). Ver docs/arquitectura-paneles.md.
+ * CSRF de esa sesión (PreventRequestForgery del grupo `web`; ValidateCsrfToken hasta Laravel 12). Ver docs/arquitectura-paneles.md.
  */
 final class AutenticacionController extends Controller
 {

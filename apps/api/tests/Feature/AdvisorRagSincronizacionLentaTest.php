@@ -68,9 +68,9 @@ class AdvisorRagSincronizacionLentaTest extends TestCase
     public function test_sync_queue_cannot_silently_acknowledge_a_build_that_needs_deferred_confirmation(): void
     {
         config(['horus-advisor.enabled' => true, 'horus-catalog.sync_enabled' => true]);
-        $exporter = $this->createMock(ExportadorCatalogoAdvisor::class);
+        $exporter = $this->createStub(ExportadorCatalogoAdvisor::class);
         $exporter->method('construirParaSincronizacion')->willReturn([]);
-        $client = $this->createMock(HorusAdvisorClient::class);
+        $client = $this->createStub(HorusAdvisorClient::class);
         $client->method('sincronizarCatalogo')->willReturn(['accepted' => true, 'applied' => false,
             'catalog' => 'pending', 'catalog_version' => str_repeat('a', 40)]);
         $queued = $this->createMock(SyncJob::class);

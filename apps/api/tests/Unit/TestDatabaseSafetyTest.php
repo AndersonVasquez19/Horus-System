@@ -265,7 +265,7 @@ class TestDatabaseSafetyTest extends TestCase
             $state = $app['db']->connection('pgsql')->getSchemaState(null, function () {
                 $this->fail('Native restore process factory reached.');
             });
-            $connection = $this->createMock(PostgresConnection::class);
+            $connection = $this->createStub(PostgresConnection::class);
             $connection->method('getSchemaState')->willReturn($state);
             $connection->method('getName')->willReturn('pgsql');
             $migrator = $this->createMock(Migrator::class);
