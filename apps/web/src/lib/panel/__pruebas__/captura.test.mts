@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { IMPORTE, MAX_CAPTURA, importeValido, normalizarImporte, tamanoLegible, validarCaptura } from '../captura.ts';
 
 test('el importe acepta coma o punto decimal y recorta espacios', () => {

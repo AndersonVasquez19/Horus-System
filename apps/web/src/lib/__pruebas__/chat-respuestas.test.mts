@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { leerFicha, leerHorarios, leerListaDeCursos, separarAdvertencia, sonAlternativas } from '../chat-comparacion.ts';
 
 // Formatos reales: catalog.py y chat_engine.py de Horus AI (catálogo de prueba, datos sintéticos).

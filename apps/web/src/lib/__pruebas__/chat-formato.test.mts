@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { colapsarPuntos, imagenRestaurable, restaurarRespuestasRapidas, separarEtiquetas, sinComillas } from '../chat-formato.ts';
 
 test('separarEtiquetas: añade el punto que falta antes de la primera etiqueta', () => {

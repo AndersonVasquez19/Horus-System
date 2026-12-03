@@ -55,6 +55,9 @@ jobs:
       - name: Tipos
         run: pnpm exec tsc --noEmit
 
+      - name: Pruebas unitarias (Vitest)
+        run: pnpm run test:unit
+
       - name: Compilar
         run: pnpm run build
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { compararCursos } from '../chat-comparacion.ts';
 
 // Formato real del motor (listado detallado con el catálogo de prueba).

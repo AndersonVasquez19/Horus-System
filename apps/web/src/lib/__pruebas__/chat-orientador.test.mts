@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { armarMenuOrientador, cursosValidos } from '../chat-orientador.ts';
 
 const curso = (titulo: string, modalidad = 'virtual', hasta = '2026-12-22') => ({ titulo, modalidad, vigente_hasta: hasta });

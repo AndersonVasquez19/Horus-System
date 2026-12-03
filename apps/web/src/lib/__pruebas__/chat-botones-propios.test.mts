@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import { test } from 'vitest';
 import { botonesDeCursoNoPublicado } from '../chat-sugerencias.ts';
 import { whatsappGuardado, WHATSAPP_BASE } from '../chat-whatsapp.ts';
 

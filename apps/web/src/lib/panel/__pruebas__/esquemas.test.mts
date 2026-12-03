@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import {
   LIMITE_ENTERO,
   LIMITE_PRECIO,
@@ -42,7 +42,6 @@ const cursoValido = {
   horario: 'Lun y mié 6 pm',
   duracion_horas: '40',
   precio: '250.00',
-  cupos_maximos: '10',
 };
 
 test('estudiante: acepta lo mínimo y deja los opcionales vacíos', () => {
@@ -99,12 +98,11 @@ test('curso: los campos de texto obligatorios no pueden quedar vacíos', () => {
   assert.equal(e.horario, 'Indica el horario.');
 });
 
-test('curso: duración y cupos son enteros positivos; la duración llega a 2000 horas y los cupos a 10', () => {
-  assert.equal(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: '2000', cupos_maximos: '10' }).success, true);
+test('curso: la duración es un entero positivo de hasta 2000 horas', () => {
+  assert.equal(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: '2000' }).success, true);
   for (const valor of ['0', '-3', '1.5', 'abc', '2001']) {
-    const e = errores(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: valor, cupos_maximos: valor }));
+    const e = errores(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: valor }));
     assert.ok(e.duracion_horas, `duración «${valor}» debe rechazarse`);
-    assert.ok(e.cupos_maximos, `cupos «${valor}» debe rechazarse`);
   }
   assert.equal(errores(esquemaCurso.safeParse({ ...cursoValido, duracion_horas: '' })).duracion_horas, 'Indica la duración en horas.');
 });
@@ -119,8 +117,10 @@ test('curso: el precio admite hasta 2 decimales y hasta 99999999.99', () => {
   assert.equal(errores(esquemaCurso.safeParse({ ...cursoValido, precio: '' })).precio, 'Indica el precio.');
 });
 
-test('curso: los cupos no pasan de 10, el mismo tope que Laravel (config academico.cupos_maximos)', () => {
-  assert.equal(errores(esquemaCurso.safeParse({ ...cursoValido, cupos_maximos: '11' })).cupos_maximos, 'El máximo permitido por curso es 10 cupos.');
+// Desde el 03/12/2026 el curso no tiene cupos propios: se fijan por convocatoria (formulario de la convocatoria, tope de 10)
+// y el servidor lo valida (academico.cupos_maximos). El esquema del curso ya no incluye el campo.
+test('curso: el esquema ya no lleva cupos (se gestionan por convocatoria)', () => {
+  assert.equal('cupos_maximos' in esquemaCurso.shape, false);
 });
 
 const usuarioNuevo = { name: 'Luis', email: 'luis@example.com', password: 'Clave-Segura-123', password_confirmation: 'Clave-Segura-123', temporal: true, roles: ['secretaria'] };

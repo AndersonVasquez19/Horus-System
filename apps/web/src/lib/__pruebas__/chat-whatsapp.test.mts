@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { FRASES, mensajeWhatsapp, ocultarEnlaceWhatsapp, urlWhatsappChat } from '../chat-whatsapp.ts';
 
 const MATRICULA = 'Para matricularte sigue estos pasos:\n1. Elige el curso.';

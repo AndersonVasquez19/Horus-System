@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test } from 'vitest';
 import { botonesDeSugerencias, CLAVES_SUGERENCIA, sanearSugerencias } from '../chat-sugerencias.ts';
 
 test('sanearSugerencias: acepta listas cerradas de 1 a 4 claves sin repetidos', () => {
