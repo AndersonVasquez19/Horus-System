@@ -9,8 +9,6 @@ use App\Models\Curso;
 use App\Models\CursoPublicacion;
 use App\Models\Matricula;
 use App\Models\ObligacionPago;
-use App\Models\ServicioPublicacion;
-use App\Models\ServicioTecnologico;
 use App\Models\TransaccionPago;
 use App\Observers\PublicacionCatalogoAdvisorObserver;
 use App\Services\Panel\ResumenAcademico;
@@ -51,12 +49,10 @@ class AppServiceProvider extends ServiceProvider
 
         Curso::observe(PublicacionCatalogoAdvisorObserver::class);
         CursoPublicacion::observe(PublicacionCatalogoAdvisorObserver::class);
-        ServicioTecnologico::observe(PublicacionCatalogoAdvisorObserver::class);
-        ServicioPublicacion::observe(PublicacionCatalogoAdvisorObserver::class);
 
         // Identificadores numéricos del panel: un valor no numérico responde 404 en lugar de llegar a la
         // consulta (PostgreSQL lo rechaza con SQLSTATE 22P02 y la petición terminaría en 500).
-        foreach (['aprobacion', 'curso', 'estudiante', 'matricula', 'notificacion', 'role', 'servicio', 'user'] as $parametro) {
+        foreach (['aprobacion', 'curso', 'estudiante', 'matricula', 'notificacion', 'role', 'user'] as $parametro) {
             Route::pattern($parametro, '[0-9]+');
         }
 
@@ -127,10 +123,7 @@ class AppServiceProvider extends ServiceProvider
         // después de validar, para que equivocarse al rellenar el formulario no bloquee al consumidor.
         RateLimiter::for('reclamaciones-bff-intentos', fn (Request $request) => Limit::perMinutes(10, 20)->by('reclamaciones-bff-intentos:'.ChatPublicoController::visitante($request)));
         RateLimiter::for('reclamaciones-bff-formulario', fn (Request $request) => Limit::perMinute(30)->by('reclamaciones-bff-formulario:'.ChatPublicoController::visitante($request)));
-        // Fase 2c.3 (BFF): solicitud de cotización. Topes amplios por visitante; los estrictos los aplica el controlador tras validar.
-        RateLimiter::for('cotizaciones-bff-intentos', fn (Request $request) => Limit::perMinutes(10, 20)->by('cotizaciones-bff-intentos:'.ChatPublicoController::visitante($request)));
         // «Contáctanos» del BFF: tope amplio por visitante; los estrictos los aplica el controlador tras validar.
         RateLimiter::for('contacto-bff-intentos', fn (Request $request) => Limit::perMinutes(10, 15)->by('contacto-bff-intentos:'.ChatPublicoController::visitante($request)));
-        RateLimiter::for('cotizaciones-bff-formulario', fn (Request $request) => Limit::perMinute(30)->by('cotizaciones-bff-formulario:'.ChatPublicoController::visitante($request)));
     }
 }

@@ -6,7 +6,6 @@ namespace App\Services;
 
 use App\Support\Entrada;
 use App\Support\FiltroPrivacidadChat;
-use App\Support\PaginasServicios;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -17,15 +16,13 @@ class PresentacionRecomendacionesHorus
 {
     private const RUTAS = [
         '/educacion/cursos', '/educacion/capacitaciones', '/contactos', '/legales/preguntas-frecuentes',
-        '/tecnologias/camaras-seguridad', '/tecnologias/cableado-estructurado',
-        '/tecnologias/soporte-mantenimiento', '/legales/politicas-devolucion',
-        '/legales/politicas-privacidad', '/legales/politicas-cookies', '/quienes-somos', '/galeria',
+        '/legales/politicas-devolucion', '/legales/politicas-privacidad', '/legales/politicas-cookies',
+        '/quienes-somos', '/galeria',
     ];
 
     public function __construct(
         private ExportadorCatalogoAdvisor $exportador,
         private FirmaCatalogoAdvisor $firma,
-        private ContenidoPublicoServicios $servicios,
         private CatalogoPublicoCursos $cursos,
         private FiltroPrivacidadChat $privacidad,
     ) {}
@@ -63,7 +60,7 @@ class PresentacionRecomendacionesHorus
             }
             $items = [];
             foreach ($catalogo['items'] as $item) {
-                if ($item['publication_status'] !== 'vigente' || ! in_array($item['type'], ['curso', 'servicio'], true)) {
+                if ($item['publication_status'] !== 'vigente' || $item['type'] !== 'curso') {
                     continue;
                 }
                 $id = rtrim(substr('cat_'.preg_replace('/[^a-z0-9]+/', '_', $item['stable_id']), 0, 64), '_');
@@ -81,11 +78,11 @@ class PresentacionRecomendacionesHorus
                     || (($item['url_path'] ?? null) !== null && ! in_array($item['url_path'], self::RUTAS, true))) {
                     return $resultado;
                 }
-                $url = $item['url_path'] ?? ($item['type'] === 'curso' ? '/educacion/cursos' : '/contactos');
+                $url = $item['url_path'] ?? '/educacion/cursos';
                 $tarjeta = [
                     'id' => $referencia['id'], 'tipo' => $item['type'], 'titulo' => $item['title'], 'descripcion' => $item['summary'],
-                    'imagen' => $this->imagenPublicada($item), 'url' => $url,
-                    'accion' => isset($item['url_path']) ? 'Ver información' : ($item['type'] === 'curso' ? 'Ver cursos' : 'Consultar servicio'),
+                    'imagen' => $this->portadaDeCurso($item), 'url' => $url,
+                    'accion' => isset($item['url_path']) ? 'Ver información' : 'Ver cursos',
                     'procedencia' => ['id' => $referencia['id'], 'sistema' => 'horus-laravel',
                         'version' => $catalogo['catalog_version'], 'url' => $item['url_path'] ?? null, 'actualizado' => $item['updated_at']],
                 ];
@@ -247,62 +244,5 @@ class PresentacionRecomendacionesHorus
         }
 
         return '/storage/'.$ruta;
-    }
-
-    /** @param array<string, mixed> $item */
-    private function imagenPublicada(array $item): ?string
-    {
-        if ($item['type'] === 'curso') {
-            return $this->portadaDeCurso($item);
-        }
-        if ($item['type'] !== 'servicio') {
-            return null;
-        }
-        foreach (PaginasServicios::codigos() as $codigo) {
-            if ($item['stable_id'] !== 'servicio:pagina-'.strtolower($codigo)) {
-                continue;
-            }
-            // La lectura existente aplica su interruptor y autorización editorial; no se habilitan aquí.
-            $pagina = $this->servicios->pagina($codigo);
-            if ($pagina === null || $pagina['titulo'] !== $item['title']
-                || ($pagina['parrafos'][0] ?? '') !== $item['summary']
-                || ($item['url_path'] ?? null) !== (PaginasServicios::de($codigo)['url'] ?? null)) {
-                return null;
-            }
-            $url = $pagina['imagen_url'];
-            if (! is_string($url)) {
-                return null;
-            }
-            $partes = parse_url($url);
-            $origen = parse_url(Entrada::texto(config('app.url')));
-            if ($partes === false || $origen === false || isset($partes['query']) || isset($partes['fragment'])
-                || isset($partes['user']) || isset($partes['pass'])
-                || (isset($partes['host']) && (($partes['host'] !== ($origen['host'] ?? null))
-                    || ($partes['scheme'] ?? null) !== ($origen['scheme'] ?? null)
-                    || ($partes['port'] ?? null) !== ($origen['port'] ?? null)))) {
-                return null;
-            }
-            $ruta = $partes['path'] ?? '';
-            if (str_starts_with($ruta, '/assets/images/')) {
-                $relativa = ltrim($ruta, '/');
-                $archivo = realpath(public_path($relativa));
-                $base = realpath(public_path('assets/images'));
-                if (! ImagenesServicios::rutaValida($relativa) || $archivo === false || $base === false
-                    || ! str_starts_with($archivo, $base.DIRECTORY_SEPARATOR) || ! is_file($archivo)
-                    || ! in_array((new \finfo(FILEINFO_MIME_TYPE))->file($archivo), ['image/jpeg', 'image/png', 'image/webp'], true)) {
-                    return null;
-                }
-
-                return $ruta;
-            }
-            if (config('filesystems.disks.public.driver') === 'local'
-                && preg_match('~\A/storage/(servicios/[0-9a-f-]{36}\.(?:jpg|png|webp))\z~D', $ruta, $coincidencias)
-                && ImagenesServicios::rutaValida($coincidencias[1]) && Storage::disk(ImagenesServicios::DISCO)->exists($coincidencias[1])
-                && in_array(Storage::disk(ImagenesServicios::DISCO)->mimeType($coincidencias[1]), ['image/jpeg', 'image/png', 'image/webp'], true)) {
-                return $ruta;
-            }
-        }
-
-        return null;
     }
 }

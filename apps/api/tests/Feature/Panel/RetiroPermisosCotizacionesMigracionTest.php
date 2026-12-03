@@ -31,7 +31,7 @@ final class RetiroPermisosCotizacionesMigracionTest extends TestCase
 
         $this->assertSame(0, Permission::query()->whereIn('name', self::COTIZACIONES)->count());
         $this->assertNotContains('cotizaciones.ver', RolesAndPermissionsSeeder::PERMISSIONS);
-        $this->assertSame(1, Permission::query()->where('name', 'servicios.publicar')->count(), 'Los permisos del catálogo de servicios siguen.');
+        $this->assertSame(1, Permission::query()->where('name', 'cursos.publicar')->count(), 'Los permisos editoriales de cursos siguen.');
     }
 
     public function test_los_retira_con_sus_asignaciones_y_no_toca_los_demas(): void
@@ -51,7 +51,7 @@ final class RetiroPermisosCotizacionesMigracionTest extends TestCase
         $this->assertSame($antes, Permission::query()->count(), 'Solo se borran los 4 permisos de la lista.');
         $this->assertSame(0, DB::table('role_has_permissions')->whereNotIn('permission_id', Permission::query()->pluck('id'))->count());
         $this->assertTrue(Role::findByName('secretaria', 'web')->hasPermissionTo('cursos.editar'));
-        $this->assertTrue(Role::findByName('admin', 'web')->hasPermissionTo('servicios.publicar'));
+        $this->assertTrue(Role::findByName('admin', 'web')->hasPermissionTo('cursos.publicar'));
     }
 
     public function test_repetirla_y_revertirla_no_fallan_ni_recrean_nada(): void

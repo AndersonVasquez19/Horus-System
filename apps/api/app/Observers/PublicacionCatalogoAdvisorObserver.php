@@ -7,8 +7,6 @@ namespace App\Observers;
 use App\Jobs\SincronizarCatalogoAdvisor;
 use App\Models\Curso;
 use App\Models\CursoPublicacion;
-use App\Models\ServicioPublicacion;
-use App\Models\ServicioTecnologico;
 use App\Support\Entrada;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Database\Eloquent\Model;
@@ -23,16 +21,12 @@ class PublicacionCatalogoAdvisorObserver implements ShouldHandleEventsAfterCommi
         if ($model instanceof Curso && ! $model->wasChanged(['estado', 'deleted_at'])) {
             return;
         }
-        if ($model instanceof ServicioTecnologico && ! $model->wasChanged('estado')) {
-            return;
-        }
         $this->solicitarSincronizacion();
     }
 
     public function deleted(Model $model): void
     {
-        if ($model instanceof Curso || $model instanceof CursoPublicacion
-            || $model instanceof ServicioTecnologico || $model instanceof ServicioPublicacion) {
+        if ($model instanceof Curso || $model instanceof CursoPublicacion) {
             $this->solicitarSincronizacion();
         }
     }

@@ -19,11 +19,10 @@ info:
 
     Seguridad por capas: token de servicio (`X-Horus-Web-Token`), sesión web, CSRF, `SesionPanelVigente`,
     permiso de entrada al panel (`panel.academico.acceder`) y permiso por acción (se indica
-    en cada operación). Las cotizaciones son además solo del rol `admin`.
+    en cada operación).
 
     Concurrencia: las escrituras sobre ediciones y sesiones exigen la revisión (`If-Match`; el BFF la envía
-    como `_revision`) y responden 428 si falta y 412 si está obsoleta. Las creaciones y seguimientos de cotizaciones
-    son idempotentes con `Idempotency-Key` (el BFF envía `_clave`). Mensajes de validación en español.
+    como `_revision`) y responden 428 si falta y 412 si está obsoleta. Mensajes de validación en español.
 
     Limitadores: `login`, `password-recovery`, `admin-write` (120/min), `admin-opciones` (120/min) y `admin-export` (6/min).
 
@@ -262,20 +261,6 @@ paths:
         '403': { description: "Sin el permiso exigido por la acción (`prohibido`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: "El recurso no existe o fue eliminado", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '409': { description: "Conflicto con una regla de negocio (cupo agotado, duplicado, ficha publicada, estado no permitido)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '429': { description: "Demasiadas solicitudes (`demasiadas_solicitudes`); respeta `Retry-After`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /academico/cursos/{curso}/duplicar:
-    post:
-      tags: [academico]
-      summary: "Duplica un curso existente en estado inactivo con un código nuevo y sin copiar el enlace de WhatsApp"
-      description: "Permiso: `cursos.crear`."
-      parameters:
-        - { name: curso, in: path, required: true, schema: { type: integer, minimum: 1 } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '201': { $ref: '#/components/responses/Recurso' }
-        '401': { description: "No autenticado (`no_autenticado`) o sesión caducada (`sesion_expirada`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '403': { description: "Sin el permiso exigido por la acción (`prohibido`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '404': { description: "El recurso no existe o fue eliminado", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '429': { description: "Demasiadas solicitudes (`demasiadas_solicitudes`); respeta `Retry-After`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /academico/cursos/{curso}/restaurar:
     post:
@@ -1460,7 +1445,7 @@ paths:
     get:
       tags: [academico]
       summary: "Vista previa de los requisitos para emitir el certificado (asistencia, nota, deuda y acta opcional), sin emitir"
-      description: "Permiso: `certificados.ver`. Devuelve `elegible`, `bloqueos` (código y mensaje), `puede_excepcion` (solo admin) y el certificado vigente si ya existe."
+      description: "Permiso: `certificados.ver|certificados.emitir`. Devuelve `elegible`, `bloqueos` (código y mensaje), `puede_excepcion` (solo admin) y el certificado vigente si ya existe."
       x-estado: vigente
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer } }
@@ -2217,6 +2202,19 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+  /compartido/reclamaciones/{reclamacion}/pdf:
+    get:
+      tags: [compartido]
+      summary: "Descarga: hoja de reclamación en PDF"
+      description: "Permiso: `reclamaciones.ver`."
+      parameters:
+        - { name: reclamacion, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Archivo PDF }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /compartido/respaldo:
     get:
       tags: [compartido]
@@ -2754,26 +2752,6 @@ components:
       type: object
       required: [confirmacion_publica, _revision]
       properties: { confirmacion_publica: { type: boolean }, _revision: { type: string } }
-    CotizacionEntrada:
-      type: object
-      required: [contacto_nombre, necesidad_cliente]
-      description: Exige correo o teléfono del solicitante
-      properties:
-        contacto_nombre: { type: string }
-        necesidad_cliente: { type: string }
-        contacto_email: { type: [string, 'null'], format: email }
-        contacto_telefono: { type: [string, 'null'] }
-        servicio_uuid: { type: [string, 'null'], format: uuid }
-        _revision: { type: string }
-        _clave: { type: string, format: uuid }
-    EstadoCotizacion:
-      type: object
-      required: [estado, _revision]
-      properties: { estado: { type: string, enum: [en_revision] }, _revision: { type: string } }
-    ResponsableCotizacion:
-      type: object
-      required: [responsable_id, _revision]
-      properties: { responsable_id: { type: [integer, 'null'] }, _revision: { type: string } }
     SeguimientoEntrada:
       type: object
       required: [nota, _revision, _clave]

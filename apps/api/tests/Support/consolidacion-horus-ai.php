@@ -5,8 +5,6 @@ declare(strict_types=1);
 use App\Jobs\SincronizarCatalogoAdvisor;
 use App\Models\Curso;
 use App\Models\CursoPublicacion;
-use App\Models\ServicioPublicacion;
-use App\Models\ServicioTecnologico;
 use App\Models\User;
 use App\Services\AsistenteVirtualService;
 use App\Services\ExportadorCatalogoAdvisor;
@@ -60,14 +58,6 @@ $publication = CursoPublicacion::create(['curso_id' => $course->id, 'titulo' => 
     'modalidad' => 'virtual', 'inscripcion' => 'Consulta los canales oficiales de inscripción.',
     'vigente_desde' => now()->subDay()->toDateString(), 'vigente_hasta' => now()->addDay()->toDateString(),
     'publicada' => true, 'autorizado_por' => $actor->id, 'autorizado_at' => now()]);
-$technology = ServicioTecnologico::forceCreate(['codigo' => 'CONSOLIDACION-SERVICIO',
-    'identificador_publico' => (string) Str::uuid(), 'nombre' => 'Servicio interno sintético',
-    'estado' => 'activo', 'revision' => 1]);
-$servicePublication = ServicioPublicacion::forceCreate(['servicio_tecnologico_id' => $technology->id,
-    'titulo' => 'Soporte técnico de computadoras', 'resumen' => 'Servicio de soporte y mantenimiento de equipos informáticos.',
-    'descripcion' => 'Diagnóstico y mantenimiento de computadoras para oficinas.', 'estado' => 'publicada',
-    'vigente_desde' => now()->subDay()->toDateString(), 'vigente_hasta' => now()->addDay()->toDateString(),
-    'autorizado_por' => $actor->id, 'autorizado_at' => now()]);
 config(['queue.default' => 'database', 'queue.connections.database.connection' => 'sqlite',
     'horus-advisor.enabled' => true, 'horus-catalog.sync_enabled' => true]);
 $httpCount = 0;
@@ -81,7 +71,7 @@ Http::globalRequestMiddleware(static function ($request) use (&$httpCount, $url)
     return $request;
 });
 $snapshot = app(ExportadorCatalogoAdvisor::class)->construirParaSincronizacion();
-$check(count($snapshot['items']) === 2, 'exportador_real_curso_y_servicio_publicados');
+$check(count($snapshot['items']) === 1, 'exportador_real_curso_publicado');
 $check(! str_contains(json_encode($snapshot), 'Curso interno sintético'), 'sin_datos_administrativos');
 $work = static function () use ($check): void {
     Queue::connection('database')->push(new SincronizarCatalogoAdvisor);

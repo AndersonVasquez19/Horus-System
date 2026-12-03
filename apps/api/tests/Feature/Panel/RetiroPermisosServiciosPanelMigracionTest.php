@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Panel;
 
-use App\Models\User;
-use App\Services\GestionRoles;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -15,45 +13,40 @@ use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /**
- * Migración 000086: los permisos del panel de servicios desaparecen, pero `servicios.publicar` se conserva (marca editorial del
- * catálogo público) y no se puede perder al editar un rol desde Roles y permisos.
+ * Migraciones 000086 y 000087: retiro total de permisos de servicios tecnológicos, incluido `servicios.publicar`.
  */
 final class RetiroPermisosServiciosPanelMigracionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const RETIRADOS = ['panel.servicios.acceder', 'servicios.ver', 'servicios.crear', 'servicios.editar'];
+    private const RETIRADOS = ['panel.servicios.acceder', 'servicios.ver', 'servicios.crear', 'servicios.editar', 'servicios.publicar'];
 
     private function migracion(): Migration
     {
-        return require database_path('migrations/2026_11_19_000086_retire_servicios_panel_permissions.php');
+        return require database_path('migrations/2026_12_02_000087_retire_servicios_publicar_permission.php');
     }
 
-    public function test_una_instalacion_nueva_y_el_seeder_solo_conservan_la_marca_editorial(): void
+    public function test_el_seeder_ya_no_crea_permisos_de_servicios(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
 
         $this->assertSame(0, Permission::query()->whereIn('name', self::RETIRADOS)->count());
-        $this->assertSame(['servicios.publicar'], RolesAndPermissionsSeeder::SERVICIOS_PERMISSIONS);
-        $this->assertTrue(Role::findByName('admin', 'web')->hasPermissionTo('servicios.publicar'));
+        $this->assertFalse(Role::findByName('admin', 'web')->permissions()->where('name', 'servicios.publicar')->exists());
     }
 
-    public function test_los_retira_con_sus_asignaciones_y_no_toca_servicios_publicar_ni_lo_demas(): void
+    public function test_la_migracion_retira_servicios_publicar_sin_afectar_otros_permisos(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class);
-        foreach (self::RETIRADOS as $nombre) {
-            Permission::findOrCreate($nombre, 'web');
-        }
-        Role::findByName('admin', 'web')->givePermissionTo(self::RETIRADOS);
-        Role::findByName('secretaria', 'web')->givePermissionTo('cursos.editar'); // concesión ajena
+        Permission::findOrCreate('servicios.publicar', 'web');
+        Role::findByName('admin', 'web')->givePermissionTo('servicios.publicar');
+        Role::findByName('secretaria', 'web')->givePermissionTo('cursos.editar');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
-        $antes = Permission::query()->count() - count(self::RETIRADOS);
+        $antes = Permission::query()->count() - 1;
 
         $this->migracion()->up();
 
-        $this->assertSame(0, Permission::query()->whereIn('name', self::RETIRADOS)->count());
-        $this->assertSame($antes, Permission::query()->count(), 'Solo se borran los 4 permisos de la lista.');
-        $this->assertTrue(Role::findByName('admin', 'web')->hasPermissionTo('servicios.publicar'));
+        $this->assertSame(0, Permission::query()->where('name', 'servicios.publicar')->count());
+        $this->assertSame($antes, Permission::query()->count());
         $this->assertTrue(Role::findByName('secretaria', 'web')->hasPermissionTo('cursos.editar'));
     }
 
@@ -63,22 +56,23 @@ final class RetiroPermisosServiciosPanelMigracionTest extends TestCase
         $this->migracion()->up();
         $this->migracion()->down();
 
-        $this->assertSame(0, Permission::query()->whereIn('name', self::RETIRADOS)->count());
+        $this->assertSame(0, Permission::query()->where('name', 'servicios.publicar')->count());
     }
 
-    public function test_servicios_publicar_no_se_ofrece_en_roles_y_editar_un_rol_no_lo_pierde(): void
+    public function test_rutas_publicas_de_servicios_y_cotizaciones_responden_404(): void
     {
-        $this->seed(RolesAndPermissionsSeeder::class);
-        $gestion = app(GestionRoles::class);
-        $admin = User::factory()->create();
-        $admin->assignRole('admin');
-        $rol = Role::findByName('admin', 'web');
+        $token = str_repeat('t', 40);
+        config(['horus-web.service_token' => $token]);
 
-        $this->assertNotContains('servicios.publicar', $gestion->permisos()->pluck('name')->all(), 'No se asigna desde la pantalla.');
-
-        $visibles = $gestion->permisos()->pluck('name')->all();
-        $gestion->actualizar($admin, $rol, 'admin', $visibles);
-
-        $this->assertTrue($rol->fresh()->hasPermissionTo('servicios.publicar'), 'Editar el rol desde la pantalla conserva la marca oculta.');
+        foreach ([
+            ['GET', '/api/public/v1/servicios'],
+            ['GET', '/api/public/v1/paginas/cableado-estructurado'],
+            ['GET', '/api/public/v1/cotizaciones/formulario'],
+            ['POST', '/api/public/v1/cotizaciones'],
+        ] as [$metodo, $ruta]) {
+            $this->withHeaders(['X-Horus-Web-Token' => $token])
+                ->json($metodo, $ruta)
+                ->assertNotFound();
+        }
     }
 }

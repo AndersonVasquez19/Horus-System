@@ -8,7 +8,6 @@ use App\Models\Curso;
 use App\Models\CursoPublicacion;
 use App\Models\User;
 use App\Services\AsistenteVirtualService;
-use App\Services\ContenidoPublicoServicios;
 use App\Services\ExportadorCatalogoAdvisor;
 use App\Services\FirmaCatalogoAdvisor;
 use App\Services\HorusAdvisorClient;
@@ -157,32 +156,6 @@ class AdvisorTarjetasPresentacionTest extends TestCase
         }
         $this->assertSame($legacy, $service->procesarMensaje('Me interesa estudiar Python', 'legacy'));
         Http::assertSentCount(2);
-    }
-
-    public function test_only_the_current_published_service_cover_is_used(): void
-    {
-        $item = ['stable_id' => 'servicio:pagina-cableado', 'type' => 'servicio', 'publication_status' => 'vigente',
-            'title' => 'Cableado estructurado', 'summary' => 'Instalacion y mantenimiento de redes empresariales.',
-            'url_path' => '/tecnologias/cableado-estructurado', 'updated_at' => now()->toIso8601String()];
-        $this->catalogo['items'] = [$item];
-        $this->catalogo['signature'] = app(FirmaCatalogoAdvisor::class)->firmar($this->catalogo);
-        $pagina = ['titulo' => $item['title'], 'parrafos' => [$item['summary']], 'imagen_url' => asset('assets/images/tecnologias/cableado.jpg')];
-        $this->mock(ContenidoPublicoServicios::class)->shouldReceive('pagina')->with('CABLEADO')->andReturnUsing(function () use (&$pagina): array {
-            return $pagina;
-        });
-        $reply = ['respuesta' => 'Informacion publicada.', 'intent' => null, 'fuente' => 'advisor',
-            'recomendaciones' => [['id' => 'cat_servicio_pagina_cableado', 'title' => $item['title'], 'url_path' => $item['url_path']]]];
-        $presentacion = app(PresentacionRecomendacionesHorus::class);
-        $card = $presentacion->paraFrontend($reply)['tarjetas'][0];
-        $this->assertSame('/assets/images/tecnologias/cableado.jpg', $card['imagen']);
-        $this->assertSame('servicio', $card['tipo']);
-        foreach (['https://evil.example/assets/images/tecnologias/cableado.jpg', '/storage/private.png',
-            '/assets/images/tecnologias/cableado.jpg?x=1', '/assets/images/tecnologias/cableado.jpg#fragment'] as $url) {
-            $pagina['imagen_url'] = $url;
-            $this->assertNull($presentacion->paraFrontend($reply)['tarjetas'][0]['imagen']);
-        }
-        $pagina['titulo'] = 'Otra publicacion';
-        $this->assertNull($presentacion->paraFrontend($reply)['tarjetas'][0]['imagen']);
     }
 
     public function test_a_course_card_carries_the_cover_of_its_authorized_publication(): void
