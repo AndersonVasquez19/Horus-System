@@ -151,7 +151,7 @@ export function verificarRequisitos(cfg) {
   const php = spawnSync('php', ['-v'], { encoding: 'utf8' });
   if (php.error || php.status !== 0) faltas.push('PHP no está en el PATH (necesario para Laravel).');
   if (!fs.existsSync(path.join(RAIZ, 'apps', 'api', 'vendor', 'autoload.php'))) faltas.push('Falta `composer install` en apps/api.');
-  if (!fs.existsSync(rutaNext())) faltas.push('Falta `npm ci` en apps/web.');
+  if (!fs.existsSync(rutaNext())) faltas.push('Falta `pnpm install` en apps/web.');
   if (cfg.chatbot && !fs.existsSync(rutaPython())) faltas.push('Falta el entorno de Python de Horus AI (apps/ai/.venv); ver apps/ai/README.md, o usa --sin-chatbot.');
   return faltas;
 }

@@ -16,7 +16,7 @@ No duplica lo ya escrito; lo enlaza:
 | --- | --- |
 | PHP | `^8.2` (se desarrolla y prueba con 8.4) con `dom`, `gd`, `mbstring`, `openssl`, `xml`, `zip` (la exportación de datos lo exige) y `pdo_pgsql`. Comprueba con `php composer.phar check-platform-reqs` (ver README) |
 | Base de datos | PostgreSQL. SQLite solo sirve para pruebas |
-| Node | **No hace falta en Laravel** (Blade y Vite se retiraron el 18/11/2026). Solo `apps/web` (Next.js) lo usa: `npm ci`, `npm run build` y `next start` |
+| Node | **No hace falta en Laravel** (Blade y Vite se retiraron el 18/11/2026). Solo `apps/web` (Next.js) lo usa, con pnpm: `pnpm install --frozen-lockfile`, `pnpm run build` y `next start` |
 | Procesos | Servidor web sobre `public/`, cron del scheduler y un worker de cola (ver §4) |
 
 ## 2. Variables de entorno
@@ -52,7 +52,7 @@ Tras cambiar el entorno con cachés activas: `php artisan config:clear` y luego 
 2. `php artisan down` y detener workers y scheduler.
 3. Actualizar el código (`git pull` o el artefacto que se use).
 4. `composer install --no-dev --optimize-autoloader --no-interaction`.
-5. (Sin paso de Node en Laravel.) Compila y reinicia `apps/web` por separado: `npm ci && npm run build` dentro de `apps/web`.
+5. (Sin paso de Node en Laravel.) Compila y reinicia `apps/web` por separado: `pnpm install --frozen-lockfile && pnpm run build` dentro de `apps/web`.
 6. **Migraciones, con `--path` por prudencia.** El 13/11/2026 se eliminaron `2026_10_28_000022` (verificación de registro), `000035` y `000036` (solicitudes de matrícula) con su código; ya no hay migraciones apartadas ni pendientes por decisión del propietario, y aun así, en una base real aplica una a una, en orden, las que muestre `migrate:status` como pendientes, con `php artisan migrate --force --path=database/migrations/<archivo>.php`. Recientes y su efecto:
 
    | Migración | Efecto |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Gateway de Horus System: levanta Laravel (API), Next.js (interfaz) y Horus AI (chatbot en Python) con un solo comando y
-// los publica detrás de UN solo origen. Uso:  node ops/gateway/gateway.mjs [opciones]   (o `npm run gateway` desde la raíz)
+// los publica detrás de UN solo origen. Uso:  node ops/gateway/gateway.mjs [opciones]   (o `pnpm run gateway` desde la raíz)
 
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

@@ -2,7 +2,7 @@ const { spawn } = require('child_process');
 const http = require('http');
 
 console.log('Iniciando servidor Next.js en puerto 3001...');
-const srv = spawn('npx.cmd', ['next', 'start', '-p', '3001'], {
+const srv = spawn('pnpm', ['exec', 'next', 'start', '-p', '3001'], {
   cwd: process.cwd(),
   shell: true,
   stdio: 'inherit'

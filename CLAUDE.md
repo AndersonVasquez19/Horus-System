@@ -35,14 +35,14 @@ Ubica la ruta o pantalla que pide el usuario antes de cambiar archivos.
 
 ## 2. Comandos habituales
 
-Entorno Windows: PowerShell, ejecutando desde `apps/api` (`cd apps/api`). Existe `composer.phar` local (`php composer.phar ...`). El `package.json` de la raíz solo ofrece atajos (`npm run api:test`, `web:dev`, `web:build`, etc.); `apps/api` no tiene `package.json`.
+Entorno Windows: PowerShell, ejecutando desde `apps/api` (`cd apps/api`). Existe `composer.phar` local (`php composer.phar ...`). El `package.json` de la raíz solo ofrece atajos (`pnpm run api:test`, `web:dev`, `web:build`, etc.; pnpm, no npm); `apps/api` no tiene `package.json`.
 
 | Objetivo | Comando |
 | --- | --- |
 | Servidor Laravel | `php artisan serve` |
-| Interfaz web (Next.js) | Desde la raíz: `npm run web:dev` / `npm run web:build`; Laravel no sirve interfaz |
+| Interfaz web (Next.js) | Desde la raíz: `pnpm run web:dev` / `pnpm run web:build` (dentro de `apps/web`: `pnpm install`, `pnpm run test:unit`); Laravel no sirve interfaz |
 | Prueba PHP acotada | `php artisan test --filter=NombreTest` |
-| Suite PHP completa | `php artisan test --parallel --compact` (unos 4 min; en serie, `php artisan test --compact`, unos 15). Desde la raíz: `npm run api:test`. Cada archivo de prueba debe poder correr solo: los ayudantes Pest compartidos van en un archivo que no termine en `Test.php`, cargado con `require_once` |
+| Suite PHP completa | `php artisan test --parallel --compact` (unos 4 min; en serie, `php artisan test --compact`, unos 15). Desde la raíz: `pnpm run api:test`. Cada archivo de prueba debe poder correr solo: los ayudantes Pest compartidos van en un archivo que no termine en `Test.php`, cargado con `require_once` |
 | Análisis estático | `vendor/bin/phpstan analyse` (nivel 9, sin baseline, sobre `app/`, `routes/`, `database/` y los archivos de arranque indicados en `phpstan.neon.dist`; `database/migrations` se excluye porque son migraciones ya aplicadas. Para entradas sin tipo usa `App\Support\Entrada`, no casts sueltos) |
 | Estilo | `vendor/bin/pint --test <archivos propios>` |
 | Diff limpio | `git diff --check` |

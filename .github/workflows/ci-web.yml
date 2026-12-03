@@ -35,26 +35,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # pnpm toma la versión del campo `packageManager` de apps/web/package.json.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: apps/web/package.json
+
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
 
       - name: Instalar dependencias
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Referencias de imágenes
-        run: npm run verify:assets
+        run: pnpm run verify:assets
 
       - name: Tipos
-        run: npx tsc --noEmit
+        run: pnpm exec tsc --noEmit
 
       - name: Compilar
-        run: npm run build
+        run: pnpm run build
 
       # Informativo: ESLint informa 9 errores y 9 avisos preexistentes (PROJECT_CONTEXT.md, etapa 5). No bloquea
       # hasta que se corrijan como tarea aparte.
       - name: ESLint (informativo)
         continue-on-error: true
-        run: npm run lint
+        run: pnpm run lint

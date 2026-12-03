@@ -32,13 +32,13 @@ Las rutas de la tabla son relativas a `apps/api/` salvo `apps/web/`, `apps/ai/`,
 | `tests/Feature/`, `tests/Unit/`, `tests/Academic/`, `tests/Contract/` | Pruebas PHP (Pest/PHPUnit). No hay pruebas JavaScript en la API. |
 | `public/` | Raíz pública del servidor web. Ya no hay compilación de recursos (`public/build` no existe). |
 | `public/assets/images/` | Imágenes versionadas que Next sirve desde Laravel (catálogo). Ya no hay `css/` ni `js/`. |
-| `apps/web/` | Frontend **Next.js** (React 19, Tailwind 4), proyecto Node independiente con su propio `package.json`. Atajos desde la raíz: `npm run web:dev`, `web:build` y `web:verify`. |
+| `apps/web/` | Frontend **Next.js** (React 19, Tailwind 4), proyecto Node independiente con su propio `package.json`. Gestor de paquetes: **pnpm** (versión fijada en `packageManager`). Atajos desde la raíz: `pnpm run web:dev`, `web:build` y `web:verify`. |
 | `apps/ai/` | **Horus AI** (Python, FastAPI): servicio del asistente. Su `.venv`, `.env` y `models/` no se versionan; ver su `README.md`. |
 | `packages/contracts/` | Contratos HTTP existentes (OpenAPI), documentados a partir del código. Sin clientes generados. |
 | `.github/workflows/` | `ci-api.yml`, `ci-web.yml` y `ci-ai.yml`, todos **suspendidos** (solo ejecución manual). |
-| `ops/gateway/` | **Gateway local**: `npm run gateway` levanta Laravel, Next.js y Horus AI a la vez detrás de un solo origen (`http://127.0.0.1:8080`). Ver `ops/gateway/README.md`. |
+| `ops/gateway/` | **Gateway local**: `pnpm run gateway` levanta Laravel, Next.js y Horus AI a la vez detrás de un solo origen (`http://127.0.0.1:8080`). Ver `ops/gateway/README.md`. |
 
-**Monorepo.** `apps/api` (Laravel), `apps/web` (Next.js) y `apps/ai` (Horus AI) son proyectos independientes. No hay workspaces de npm: `apps/api` (Composer) y `apps/web` (npm) mantienen sus dependencias y lockfiles separados; la API no usa Node. Detalle y decisiones en `PROJECT_CONTEXT.md`.
+**Monorepo.** `apps/api` (Laravel), `apps/web` (Next.js) y `apps/ai` (Horus AI) son proyectos independientes. No hay workspaces: `apps/api` (Composer) y `apps/web` (pnpm) mantienen sus dependencias y lockfiles separados; la API no usa Node. Detalle y decisiones en `PROJECT_CONTEXT.md`.
 
 ### Frontend: Next.js
 
@@ -65,7 +65,7 @@ Laravel conserva solo las vistas de PDF (`resources/views/pdf`), correos (`email
 - PHP **8.2 o superior** y Composer 2. Existe un `composer.phar` local para equipos sin el comando global `composer`.
 - Extensiones PHP requeridas por dependencias: entre otras, `dom`, `gd`, `mbstring` o su polyfill, `openssl`, `xml` y `zip`. Para la configuración PostgreSQL necesitas `pdo_pgsql`; para las pruebas, `pdo_sqlite`. Comprueba el entorno con `php composer.phar check-platform-reqs` una vez instaladas las dependencias.
 - PostgreSQL accesible y una base de desarrollo creada antes de migrar.
-- Node.js y npm solo para `apps/web` (Next.js); `apps/api` no usa Node.
+- Node.js y pnpm solo para `apps/web` (Next.js); `apps/api` no usa Node. Con Corepack (`corepack enable`) se usa la versión fijada.
 
 ## Instalación local
 
@@ -85,13 +85,13 @@ php artisan migrate
 php artisan serve
 ```
 
-`php artisan serve` expone la **API** (normalmente `http://127.0.0.1:8000`); no hay interfaz en esa URL. La interfaz se levanta aparte con `npm run web:dev` (desde la raíz) y se configura con `HORUS_API_URL` y `HORUS_WEB_SERVICE_TOKEN`; en Laravel, `HORUS_WEB_URL` y el mismo token. La raíz web es `apps/api/public/`.
+`php artisan serve` expone la **API** (normalmente `http://127.0.0.1:8000`); no hay interfaz en esa URL. La interfaz se levanta aparte con `pnpm run web:dev` (desde la raíz) y se configura con `HORUS_API_URL` y `HORUS_WEB_SERVICE_TOKEN`; en Laravel, `HORUS_WEB_URL` y el mismo token. La raíz web es `apps/api/public/`.
 
 No ejecutes `php artisan key:generate` al actualizar una instalación existente: cambiar `APP_KEY` invalida datos cifrados y sesiones. `php artisan migrate` aplica cambios al destino configurado; revisa ese destino antes de ejecutarlo. El script `composer setup` del manifiesto genera una clave y ejecuta migraciones automáticamente, así que este README usa pasos explícitos.
 
 ### Desarrollo
 
-Mantén abiertos dos procesos en terminales separadas: `php artisan serve` (en `apps/api`) y `npm run web:dev` (desde la raíz). Visita la URL de **Next**; Laravel solo responde a la API.
+Mantén abiertos dos procesos en terminales separadas: `php artisan serve` (en `apps/api`) y `pnpm run web:dev` (desde la raíz). Visita la URL de **Next**; Laravel solo responde a la API.
 
 ## Configuración
 
@@ -183,7 +183,7 @@ La plantilla `.env.example` declara `HORUS_ADVISOR_ENABLED=false`, URL loopback 
 
 ## Pruebas y comprobaciones
 
-Los comandos de esta sección se ejecutan desde `apps/api`. Las comprobaciones de `apps/web` (`npm run web:verify`, `npm run web:build`) se lanzan desde la raíz.
+Los comandos de esta sección se ejecutan desde `apps/api`. Las comprobaciones de `apps/web` (`pnpm run web:verify`, `pnpm run web:build`) se lanzan desde la raíz.
 
 El perfil PostgreSQL aislado y sus salvaguardas están en [docs/postgresql-l2.2-a.md](docs/postgresql-l2.2-a.md); el procedimiento de aprovisionamiento preparado (no ejecutado) está en [docs/postgresql-l2.2-b-provisioning.md](docs/postgresql-l2.2-b-provisioning.md). Su preparación no autoriza ejecutar pruebas destructivas; la suite habitual conserva SQLite en memoria.
 
@@ -191,7 +191,7 @@ El perfil PostgreSQL aislado y sus salvaguardas están en [docs/postgresql-l2.2-
 php artisan test --compact
 ```
 
-`apps/api` ya no tiene pruebas JavaScript ni smokes de navegador. Las comprobaciones de interfaz se hacen en `apps/web` (`npx tsc --noEmit`, ESLint, `npm run build`).
+`apps/api` ya no tiene pruebas JavaScript ni smokes de navegador. Las comprobaciones de interfaz se hacen en `apps/web` (`pnpm exec tsc --noEmit`, `pnpm run lint`, `pnpm run test:unit`, `pnpm run build`).
 
 Para un cambio acotado de PHP, puedes ejecutar `php artisan test --filter=AsistenteVirtualTest` u otra clase pertinente. `phpunit.xml` configura SQLite en memoria, sesión y caché aisladas, cola síncrona y correo simulado. Las pruebas PHP no demuestran PostgreSQL ni servicios externos reales.
 

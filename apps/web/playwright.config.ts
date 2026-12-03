@@ -62,7 +62,7 @@ export default defineConfig({
       timeout: 15_000,
     },
     {
-      command: 'npx next dev -p 3100',
+      command: 'pnpm exec next dev -p 3100',
       url: `${WEB}/login`,
       reuseExistingServer: true,
       timeout: 240_000,

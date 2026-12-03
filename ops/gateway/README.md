@@ -5,17 +5,17 @@ Un solo comando levanta **Laravel** (API), **Next.js** (interfaz y panel) y **Ho
 solo Node (los módulos que ya trae).
 
 ```powershell
-npm run gateway                      # desde la raíz del repositorio: modo dev, con chatbot
-npm run gateway -- --sin-chatbot     # solo Laravel + Next
-npm run gateway -- --modo=prod       # next start (compila antes si falta el build)
-npm run gateway:test                 # pruebas del gateway
+pnpm run gateway                     # desde la raíz del repositorio: modo dev, con chatbot
+pnpm run gateway --sin-chatbot       # solo Laravel + Next
+pnpm run gateway --modo=prod         # next start (compila antes si falta el build)
+pnpm run gateway:test                # pruebas del gateway
 ```
 
 `Ctrl+C` apaga los tres servicios. Si uno se cae, el gateway lo avisa, muestra las últimas líneas de su registro y apaga el resto.
 
 ## Qué hace
 
-1. **Comprueba requisitos** (PHP en el PATH, `composer install`, `npm ci` en `apps/web`, `apps/ai/.venv`) y que los puertos estén libres.
+1. **Comprueba requisitos** (PHP en el PATH, `composer install`, `pnpm install` en `apps/web`, `apps/ai/.venv`) y que los puertos estén libres.
 2. **Arranca los servicios** conectados entre sí. Genera, por ejecución, dos secretos aleatorios (token de servicio del BFF y token de
    Horus AI) y los pasa por variables de entorno; nunca los imprime, los guarda ni los pone en la línea de comandos. Si defines
    `HORUS_WEB_SERVICE_TOKEN` o `HORUS_AI_SERVICE_TOKEN` (32 caracteres o más), usa esos.
