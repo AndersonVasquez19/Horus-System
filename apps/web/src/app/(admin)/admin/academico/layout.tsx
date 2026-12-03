@@ -33,7 +33,9 @@ const NAVEGACION: ModeloNavegacion = [
     etiqueta: 'Reportes y atención',
     elementos: [
       { id: 'reportes', etiqueta: 'Reportes', href: '/admin/academico/reportes', icono: 'reportes', permisosRequeridos: ['reportes.ver'] },
-      { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: '/admin/academico/aprobaciones', icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'] },
+      // «Aprobaciones» no figura en el menú (decisión del propietario, 03/12/2026): con un solo admin y el umbral de reversos
+      // en 0 no hay flujo que la use. La página sigue en /admin/academico/aprobaciones; el tablero y las notificaciones
+      // enlazan a ella cuando hay solicitudes pendientes.
       { id: 'reclamaciones', etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', href: '/admin/academico/reclamaciones', icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'] },
       { id: 'asistente', etiqueta: 'Asistente virtual', href: '/admin/academico/asistente', icono: 'asistente', permisosRequeridos: ['asistente.ver'] },
     ],

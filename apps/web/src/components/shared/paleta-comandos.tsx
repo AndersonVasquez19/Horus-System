@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Award, Bell, BookOpen, Bot, Calendar, CheckSquare, Database, FileBarChart, GraduationCap, History, LayoutDashboard, MessageSquareWarning, Search, Shield, UserCircle, UserCog, UserPlus, Users, X } from 'lucide-react';
+import { ArrowRight, Award, Bell, BookOpen, Bot, Calendar, Database, FileBarChart, GraduationCap, History, LayoutDashboard, MessageSquareWarning, Search, Shield, UserCircle, UserCog, UserPlus, Users, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
@@ -26,7 +26,6 @@ const ATAJOS: readonly { etiqueta: string; href: string; palabras: string; icono
   { etiqueta: 'Cursos', href: '/admin/academico/cursos', palabras: 'cursos catalogo', icono: BookOpen, permiso: 'cursos.ver' },
   { etiqueta: 'Convocatorias', href: '/admin/academico/convocatorias', palabras: 'ediciones convocatorias horarios', icono: Calendar, permiso: 'convocatorias.ver' },
   { etiqueta: 'Reportes', href: '/admin/academico/reportes', palabras: 'reportes excel pdf recaudacion caja pagos', icono: FileBarChart, permiso: 'reportes.ver' },
-  { etiqueta: 'Aprobaciones', href: '/admin/academico/aprobaciones', palabras: 'aprobaciones solicitudes reversos', icono: CheckSquare, permiso: 'aprobaciones.ver' },
   { etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', href: '/admin/academico/reclamaciones', palabras: RECLAMACIONES_EN_PANEL ? 'reclamaciones libro quejas mensajes contacto' : 'mensajes contacto consultas', icono: MessageSquareWarning, permiso: 'reclamaciones.ver' },
   { etiqueta: 'Asistente virtual', href: '/admin/academico/asistente', palabras: 'asistente virtual chatbot ia', icono: Bot, permiso: 'asistente.ver' },
   { etiqueta: 'Usuarios', href: '/admin/academico/usuarios', palabras: 'usuarios cuentas personal', icono: UserCog, permiso: 'usuarios.ver' },

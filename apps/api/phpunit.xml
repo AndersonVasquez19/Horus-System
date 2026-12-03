@@ -46,6 +46,8 @@
         <env name="MAIL_PASSWORD" value="" force="true"/>
         <env name="RESEND_API_KEY" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
+        <!-- Umbral de reversos del código (S/ 100), independiente del .env local; las pruebas que lo cambian usan config([...]). -->
+        <env name="PANEL_APROBACION_REVERSO_UMBRAL" value="100" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
         <!-- Las pruebas conservan los predeterminados seguros aunque .env habilite la operación local. -->
         <env name="RECLAMACIONES_ENABLED" value="false" force="true"/>
