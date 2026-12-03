@@ -6,7 +6,8 @@ import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { crearGateway } from './proxy.mjs';
 import { DESTINO, destinoDe } from './rutas.mjs';
-import { definirServicios, destinoBaseDeDatos, resolverConfig, sondear } from './servicios.mjs';
+import fs from 'node:fs';
+import { RAIZ, RUTAS_PRECALENTAMIENTO, definirServicios, destinoBaseDeDatos, precalentar, resolverConfig, sondear } from './servicios.mjs';
 
 describe('reparto de rutas', () => {
   test('Laravel recibe /up, /api/auth, /storage y las imágenes públicas', () => {
@@ -238,5 +239,60 @@ describe('arranque de Laravel y comprobaciones de salud', () => {
     assert.equal(destinoBaseDeDatos({ DB_CONNECTION: 'pgsql', DB_HOST: '10.0.0.5', DB_PORT: '5432', DB_DATABASE: 'horus', DB_PASSWORD: 'secreto' }), 'pgsql://10.0.0.5:5432/horus');
     assert.equal(destinoBaseDeDatos({ DB_CONNECTION: 'sqlite', DB_DATABASE: 'C:/x/demo.sqlite' }), 'sqlite (demo.sqlite)');
     assert.ok(!destinoBaseDeDatos({ DB_CONNECTION: 'pgsql', DB_PASSWORD: 'secreto' }).includes('secreto'));
+  });
+});
+
+describe('precalentamiento de next dev', () => {
+  test('solo en modo dev y desactivable con --sin-precalentar', () => {
+    assert.equal(resolverConfig([], {}).precalentar, true);
+    assert.equal(resolverConfig(['--sin-precalentar'], {}).precalentar, false);
+    assert.equal(resolverConfig(['--modo=prod'], {}).precalentar, false, 'next start ya sirve todo compilado');
+  });
+
+  test('cada ruta de la lista existe como página de apps/web', () => {
+    const app = path.join(RAIZ, 'apps', 'web', 'src', 'app');
+    const paginas = new Set();
+    const recorrer = (dir, ruta) => {
+      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (e.isFile() && e.name === 'page.tsx') paginas.add(ruta || '/');
+        // Los grupos `(nombre)` no forman parte de la URL.
+        if (e.isDirectory()) recorrer(path.join(dir, e.name), /^\(.*\)$/.test(e.name) ? ruta : `${ruta}/${e.name}`);
+      }
+    };
+    recorrer(app, '');
+    for (const ruta of RUTAS_PRECALENTAMIENTO) assert.ok(paginas.has(ruta), `${ruta} no tiene page.tsx: quítala de RUTAS_PRECALENTAMIENTO`);
+  });
+
+  test('pide las rutas una a una, con la cookie de relleno solo en /admin, y se detiene al apagar', async () => {
+    const vistas = [];
+    let enCurso = 0;
+    let maximo = 0;
+    const servidor = http.createServer((req, res) => {
+      enCurso += 1;
+      maximo = Math.max(maximo, enCurso);
+      vistas.push({ ruta: req.url, cookie: req.headers.cookie });
+      setTimeout(() => {
+        enCurso -= 1;
+        res.statusCode = req.url === '/roto' ? 500 : 200;
+        res.end('ok');
+      }, 10);
+    });
+    await new Promise((r) => servidor.listen(0, '127.0.0.1', r));
+    const { port } = servidor.address();
+    try {
+      const r = await precalentar({ puerto: port, rutas: ['/login', '/admin/academico', '/roto'], cookie: 'horus-sesion' });
+      assert.equal(r.correctas, 2);
+      assert.equal(r.total, 3);
+      assert.equal(maximo, 1, 'una petición a la vez');
+      assert.equal(vistas[0].cookie, undefined);
+      assert.equal(vistas[1].cookie, 'horus-sesion=precalentamiento');
+
+      vistas.length = 0;
+      let llamadas = 0;
+      await precalentar({ puerto: port, rutas: ['/a', '/b', '/c'], cookie: 'x', detener: () => ++llamadas > 1 });
+      assert.deepEqual(vistas.map((v) => v.ruta), ['/a']);
+    } finally {
+      servidor.close();
+    }
   });
 });

@@ -15,6 +15,7 @@ import {
   destinoBaseDeDatos,
   entornoConDefaultsApi,
   matarArbol,
+  precalentar,
   puertoLibre,
   resolverConfig,
   sondear,
@@ -30,6 +31,7 @@ const AYUDA = `Gateway de Horus System
   --puerto=N          puerto del gateway (por defecto 8080, o GATEWAY_PORT).
   --sin-chatbot       no levanta Horus AI; Laravel responde con la contingencia institucional.
   --semantico         activa el modo híbrido (embeddings) del chatbot; necesita ~3 GB libres.
+  --sin-precalentar   no compila de antemano las páginas principales (solo aplica a --modo=dev).
 
 Variables opcionales: HORUS_LARAVEL_PORT (8000), HORUS_NEXT_PORT (3000), HORUS_AI_PORT (8001), HORUS_WEB_SERVICE_TOKEN y
 HORUS_AI_SERVICE_TOKEN (32 caracteres o más; si faltan se genera uno aleatorio por ejecución).`;
@@ -181,3 +183,14 @@ servidor.listen(cfg.puertos.gateway, '127.0.0.1', () => {
   log(`  Registros        : ${path.relative(process.cwd(), path.join(RUNTIME, 'logs')) || RUNTIME}`);
   log('Ctrl+C para apagar todo.');
 });
+
+// En `next dev` cada página se compila la primera vez que se abre. Se compilan en segundo plano las principales para que el
+// primer clic no espere; no retrasa el «Todo listo» y se detiene al apagar.
+if (cfg.precalentar) {
+  const cookie = process.env.HORUS_BROWSER_COOKIE?.trim() || 'horus-sesion';
+  precalentar({ puerto: cfg.puertos.next, cookie, detener: () => cerrando }).then(({ correctas, total, segundos }) => {
+    if (cerrando) return;
+    if (correctas === total) log(`  ✔ ${total} páginas precompiladas en segundo plano (${segundos.toFixed(1)} s)`);
+    else log(`  ⚠ precompiladas ${correctas} de ${total} páginas (${segundos.toFixed(1)} s); las demás se compilarán al abrirlas`);
+  });
+}

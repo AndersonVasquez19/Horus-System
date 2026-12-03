@@ -22,11 +22,12 @@ function puerto(valor, nombre) {
 
 /** @param {string[]} argv argumentos sin `node` ni el script. @param {Record<string,string|undefined>} env */
 export function resolverConfig(argv, env = process.env) {
-  const opciones = { modo: 'dev', build: false, chatbot: true, semantico: false, puerto: env.GATEWAY_PORT ?? '8080' };
+  const opciones = { modo: 'dev', build: false, chatbot: true, semantico: false, precalentar: true, puerto: env.GATEWAY_PORT ?? '8080' };
   for (const arg of argv) {
     if (arg === '--sin-chatbot') opciones.chatbot = false;
     else if (arg === '--semantico') opciones.semantico = true;
     else if (arg === '--build') opciones.build = true;
+    else if (arg === '--sin-precalentar') opciones.precalentar = false;
     else if (arg.startsWith('--modo=')) opciones.modo = arg.slice(7);
     else if (arg.startsWith('--puerto=')) opciones.puerto = arg.slice(9);
     else throw new Error(`Opción desconocida: ${arg}`);
@@ -38,6 +39,8 @@ export function resolverConfig(argv, env = process.env) {
     build: opciones.build,
     chatbot: opciones.chatbot,
     semantico: opciones.semantico && opciones.chatbot,
+    // Solo `next dev` compila bajo demanda; `next start` ya sirve todo compilado.
+    precalentar: opciones.precalentar && opciones.modo === 'dev',
     syncCatalogo: opciones.chatbot && String(env.HORUS_AI_CATALOG_SYNC_ENABLED ?? '').toLowerCase() === 'true',
     puertos: {
       gateway: puerto(opciones.puerto, 'gateway'),
@@ -198,6 +201,64 @@ export function sondear({ puerto: p, ruta, contiene }) {
       resolver(false);
     });
   });
+}
+
+/**
+ * Páginas que `next dev` compila al arrancar el gateway, de la más usada a la menos, para que el primer clic no espere la
+ * compilación (3 a 10 s por página). Solo rutas fijas: las de `[id]` comparten casi todo su código con su listado.
+ */
+export const RUTAS_PRECALENTAMIENTO = [
+  '/login',
+  '/admin',
+  '/admin/academico',
+  '/admin/academico/matriculas',
+  '/admin/academico/estudiantes',
+  '/admin/academico/cursos',
+  '/admin/academico/convocatorias',
+  '/admin/academico/pagos',
+  '/admin/academico/pagos/deudores',
+  '/admin/academico/cobranza',
+  '/admin/academico/reportes',
+  '/admin/academico/notificaciones',
+  '/admin/academico/usuarios',
+  '/admin/academico/roles',
+  '/admin/academico/perfil',
+  '/educacion/cursos',
+  '/educacion/capacitaciones',
+  '/educacion/asesoramiento',
+  '/quienes-somos',
+  '/contactos',
+  '/galeria',
+];
+
+/**
+ * Pide cada ruta a Next, una tras otra (en paralelo competirían por la CPU con la primera página que abra la persona).
+ * Las rutas de `/admin` llevan una cookie de sesión de relleno: sin ella `proxy.ts` redirige al acceso antes de
+ * compilar la página. No concede nada: Laravel no la reconoce como sesión y la guardia del panel redirige a /login.
+ * Devuelve cuántas respondieron sin error 5xx y cuántos segundos tardó.
+ */
+export async function precalentar({ puerto: p, rutas = RUTAS_PRECALENTAMIENTO, cookie, detener = () => false, maxSegundos = 120 }) {
+  const inicio = Date.now();
+  let correctas = 0;
+  for (const ruta of rutas) {
+    if (detener()) break;
+    const ok = await new Promise((resolver) => {
+      const req = http.get(
+        { host: '127.0.0.1', port: p, path: ruta, timeout: maxSegundos * 1000, headers: ruta.startsWith('/admin') ? { Cookie: `${cookie}=precalentamiento` } : {} },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolver((res.statusCode ?? 500) < 500));
+        },
+      );
+      req.on('error', () => resolver(false));
+      req.on('timeout', () => {
+        req.destroy();
+        resolver(false);
+      });
+    });
+    if (ok) correctas += 1;
+  }
+  return { correctas, total: rutas.length, segundos: (Date.now() - inicio) / 1000 };
 }
 
 export function matarArbol(hijo) {

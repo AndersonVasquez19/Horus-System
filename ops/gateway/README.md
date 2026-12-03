@@ -42,6 +42,7 @@ El reparto se decide sobre la ruta decodificada y normalizada (`%2e%2e`, `//`, `
 | `--puerto=N` | puerto del gateway (8080, o `GATEWAY_PORT`) |
 | `--sin-chatbot` | no levanta Horus AI; Laravel responde con la contingencia institucional |
 | `--semantico` | activa el modo híbrido (embeddings) de Horus AI; necesita ~3 GB libres |
+| `--sin-precalentar` | no compila de antemano las páginas principales (ver abajo) |
 
 Puertos internos: `HORUS_LARAVEL_PORT` (8000), `HORUS_NEXT_PORT` (3000), `HORUS_AI_PORT` (8001).
 
@@ -55,6 +56,12 @@ Puertos internos: `HORUS_LARAVEL_PORT` (8000), `HORUS_NEXT_PORT` (3000), `HORUS_
   `worker`, sincroniza el catálogo al arrancar y lo **renueva cada 2 minutos** (el catálogo caduca a los 5). Si una ficha publicada
   no pasa el filtro de privacidad del exportador (p. ej. contiene «DNI»), no se puede exportar ningún catálogo y el chat cae a la
   contingencia: corrige la ficha. Otro escenario con renovación propia es `apps/api/scripts/horus-local.php`.
+- **Precalentamiento (`--modo=dev`).** `next dev` compila cada página la primera vez que se abre (3 a 10 s cada una). Tras el «Todo
+  listo», el gateway pide en segundo plano y una a una las páginas principales (`RUTAS_PRECALENTAMIENTO` en `servicios.mjs`) y avisa
+  al terminar. Las de `/admin` llevan una cookie de sesión de relleno para que `proxy.ts` no redirija antes de compilar. No da acceso:
+  Laravel no la reconoce, la guardia del panel redirige a `/login` y el registro de Next muestra ese `NEXT_REDIRECT`, que es esperado.
+  La compilación queda en la caché de Turbopack (`apps/web/.next/dev`), así que los arranques siguientes son más rápidos. Se omite con
+  `--sin-precalentar` y en `--modo=prod`.
 - **Apagado.** Con `Ctrl+C` se cierran los tres. Si matas el proceso del gateway a la fuerza (`Stop-Process -Force`), Windows no le deja
   limpiar y quedan servicios huérfanos; usa `taskkill /pid <PID> /T /F` para matar el árbol entero.
 - **Registros** en `ops/gateway/.runtime/logs/` (`laravel.log`, `next.log`, `ai.log`, `gateway.log`), que se sobrescriben en cada
