@@ -194,7 +194,7 @@ class RecordatoriosService
             $prefs = $usuario->preferenciasNotificacion();
             if (($prefs['recordatorio_sesiones'] ?? true) && ($prefs['interno'] ?? true)) {
                 NotificacionInterna::crearPersonal($usuario->id, [
-                    'titulo' => "Lista de espera: {$n} edición(es) con cupo libre",
+                    'titulo' => "Lista de espera: {$n} convocatoria(s) con cupo libre",
                     'mensaje' => "Hay cupo y personas esperando en: {$codigos}. Matricula a quien sigue en la lista.",
                     'tipo' => 'recordatorio_espera',
                     'vinculo' => $vinculo,

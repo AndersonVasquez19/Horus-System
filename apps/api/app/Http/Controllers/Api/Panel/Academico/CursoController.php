@@ -10,7 +10,9 @@ use App\Http\Requests\UpdateCursoRequest;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
+use App\Models\TransaccionPago;
 use App\Services\GestionCursos;
+use App\Services\GestionPagos;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
 use App\Support\ConfiguracionSistema;
@@ -75,7 +77,7 @@ final class CursoController extends Controller implements HasMiddleware
             new Middleware('permission:matriculas.ver', only: ['estudiantesExcel', 'estudiantesPdf']),
             // Llevan documento y contacto de los estudiantes: además de ver, exigen `matriculas.exportar-listas` (solo admin por defecto).
             new Middleware('permission:matriculas.exportar-listas', only: ['estudiantesExcel', 'estudiantesPdf']),
-            new Middleware('permission:cursos.crear', only: ['store', 'duplicar']),
+            new Middleware('permission:cursos.crear', only: ['store']),
             new Middleware('permission:cursos.editar', only: ['update']),
             new Middleware('permission:cursos.eliminar', only: ['destroy']),
             new Middleware('permission:cursos.restaurar', only: ['restaurar']),
@@ -100,8 +102,6 @@ final class CursoController extends Controller implements HasMiddleware
             ucfirst((string) $c->modalidad),
             $c->duracion_horas,
             (float) $c->precio,
-            $c->cupos_disponibles,
-            $c->cupos_maximos,
             $c->publicacion?->publicada === true ? 'Sí' : 'No',
             ucfirst((string) $c->estado),
         ]);
@@ -110,7 +110,7 @@ final class CursoController extends Controller implements HasMiddleware
             'cursos',
             'Cursos',
             ExportacionListado::formato($request),
-            ['ID', 'Código', 'Nombre', 'Categoría', 'Modalidad', 'Duración (h)', 'Precio (PEN)', 'Cupos disponibles', 'Cupos máximos', 'Publicado', 'Estado'],
+            ['ID', 'Código', 'Nombre', 'Categoría', 'Modalidad', 'Duración (h)', 'Precio (PEN)', 'Publicado', 'Estado'],
             $filas,
             'cursos_exportados',
             Curso::class,
@@ -132,7 +132,7 @@ final class CursoController extends Controller implements HasMiddleware
             ucfirst((string) $c->modalidad),
             $c->duracion_horas.' h',
             ConfiguracionSistema::monto($c->precio),
-            ($c->cupos_maximos - $c->cupos_disponibles).' / '.$c->cupos_maximos,
+            $c->publicacion?->publicada === true ? 'Publicado' : 'Privado',
             ucfirst((string) $c->estado),
         ])->all();
 
@@ -143,7 +143,7 @@ final class CursoController extends Controller implements HasMiddleware
             'cursos',
             'Catálogo Administrativo de Cursos',
             'Cursos registrados en el panel académico',
-            ['Código', 'Nombre', 'Categoría', 'Modalidad', 'Duración', 'Precio', 'Cupos', 'Estado'],
+            ['Código', 'Nombre', 'Categoría', 'Modalidad', 'Duración', 'Precio', 'Publicación', 'Estado'],
             $filas,
             ['center', 'left', 'center', 'center', 'center', 'right', 'center', 'center'],
             'cursos_pdf_exportados',
@@ -164,14 +164,19 @@ final class CursoController extends Controller implements HasMiddleware
     public function estudiantesExcel(Request $request, int $curso): BinaryFileResponse
     {
         $modelo = Curso::withTrashed()->findOrFail($curso);
+        $mostrarMontos = $request->user()?->can('pagos.ver') === true;
+        $relaciones = ['estudiante:id,dni,nombres,apellidos,telefono,email', 'convocatoria:id,codigo'];
+        if ($mostrarMontos) {
+            $relaciones['obligacionPago.transacciones'] = static fn ($q) => $q->where('estado', 'confirmada')->select(['id', 'obligacion_pago_id', 'tipo', 'monto']);
+        }
         $matriculas = Matricula::query()
             ->where('curso_id', $modelo->id)
-            ->with(['estudiante:id,dni,nombres,apellidos,telefono,email', 'convocatoria:id,codigo'])
+            ->where('estado', '!=', 'anulada')
+            ->with($relaciones)
             ->orderByDesc('fecha_matricula')
             ->orderByDesc('id')
             ->limit(ExportacionListado::MAX_FILAS + 1)
             ->get();
-        $mostrarMontos = $request->user()?->can('pagos.ver') === true;
 
         $filas = $matriculas->map(fn (Matricula $m): array => [
             $m->estudiante?->dni ?? '—',
@@ -181,14 +186,14 @@ final class CursoController extends Controller implements HasMiddleware
             $m->estudiante?->email ?? '—',
             $m->fecha_matricula->format('d/m/Y'),
             ucfirst((string) $m->estado),
-            $mostrarMontos ? Entrada::decimal($m->monto_pagado) : '—',
+            $mostrarMontos ? (float) GestionPagos::formato(self::pagadoConfirmadoCentimos($m)) : '—',
         ]);
 
         return ExportacionListado::responder(
             'curso-'.strtolower($modelo->codigo).'-estudiantes',
             'Estudiantes '.$modelo->codigo,
             'xlsx',
-            ['DNI', 'Estudiante', 'Edición', 'Teléfono', 'Correo', 'Fecha', 'Estado', 'Monto pagado'],
+            ['DNI', 'Estudiante', 'Convocatoria', 'Teléfono', 'Correo', 'Fecha', 'Estado', 'Monto pagado'],
             $filas,
             'curso_estudiantes_exportados',
             Curso::class,
@@ -200,20 +205,25 @@ final class CursoController extends Controller implements HasMiddleware
     public function estudiantesPdf(Request $request, int $curso): Response
     {
         $modelo = Curso::withTrashed()->findOrFail($curso);
+        $mostrarMontos = $request->user()?->can('pagos.ver') === true;
+        $relaciones = ['estudiante:id,dni,nombres,apellidos,telefono', 'convocatoria:id,codigo'];
+        if ($mostrarMontos) {
+            $relaciones['obligacionPago.transacciones'] = static fn ($q) => $q->where('estado', 'confirmada')->select(['id', 'obligacion_pago_id', 'tipo', 'monto']);
+        }
         $consulta = Matricula::query()
             ->where('curso_id', $modelo->id)
-            ->with(['estudiante:id,dni,nombres,apellidos,telefono', 'convocatoria:id,codigo'])
+            ->where('estado', '!=', 'anulada')
+            ->with($relaciones)
             ->orderByDesc('fecha_matricula')
             ->orderByDesc('id');
 
         $totalReal = (clone $consulta)->count();
         $matriculas = $consulta->limit(ExportacionPdfListado::MAX_FILAS)->get();
-        $totalMonto = 0.0;
-        $mostrarMontos = $request->user()?->can('pagos.ver') === true;
+        $totalCentimos = 0;
 
-        $filas = $matriculas->map(function (Matricula $m) use ($mostrarMontos, &$totalMonto): array {
-            $monto = $mostrarMontos ? Entrada::decimal($m->monto_pagado) : 0.0;
-            $totalMonto += $monto;
+        $filas = $matriculas->map(function (Matricula $m) use ($mostrarMontos, &$totalCentimos): array {
+            $pagado = $mostrarMontos ? self::pagadoConfirmadoCentimos($m) : 0;
+            $totalCentimos += $pagado;
 
             return [
                 $m->estudiante?->dni ?? '—',
@@ -222,17 +232,17 @@ final class CursoController extends Controller implements HasMiddleware
                 $m->estudiante?->telefono ?? '—',
                 $m->fecha_matricula->format('d/m/Y'),
                 ucfirst((string) $m->estado),
-                $mostrarMontos && $m->monto_pagado !== null ? ConfiguracionSistema::monto($m->monto_pagado) : '—',
+                $mostrarMontos ? ConfiguracionSistema::monto(GestionPagos::formato($pagado)) : '—',
             ];
         })->all();
 
-        $ocupados = max(0, $modelo->cupos_maximos - $modelo->cupos_disponibles);
+        $totalTexto = ConfiguracionSistema::monto(GestionPagos::formato($totalCentimos));
 
         return ExportacionPdfListado::responder(
             'curso-'.strtolower($modelo->codigo).'-estudiantes',
             'Estudiantes del Curso: '.$modelo->nombre,
             $modelo->codigo.' · '.ucfirst((string) $modelo->modalidad).' · '.$modelo->duracion_horas.' horas',
-            ['DNI', 'Estudiante', 'Edición', 'Teléfono', 'Fecha', 'Estado', 'Monto pagado'],
+            ['DNI', 'Estudiante', 'Convocatoria', 'Teléfono', 'Fecha', 'Estado', 'Monto pagado'],
             $filas,
             ['center', 'left', 'center', 'center', 'center', 'center', 'right'],
             'curso_estudiantes_pdf_exportados',
@@ -243,15 +253,31 @@ final class CursoController extends Controller implements HasMiddleware
             kpis: [
                 'Código' => $modelo->codigo,
                 'Precio lista' => ConfiguracionSistema::monto($modelo->precio),
-                'Cupos ocupados' => $ocupados.' / '.$modelo->cupos_maximos,
-                ...($mostrarMontos ? ['Total recaudado' => ConfiguracionSistema::monto($totalMonto)] : []),
+                'Matriculados activos' => (string) $totalReal,
+                ...($mostrarMontos ? ['Total recaudado' => $totalTexto] : []),
             ],
             metadatos: ['Estado curso' => ucfirst((string) $modelo->estado)],
             indiceEstado: 5,
-            filaTotales: ['TOTAL GENERAL ('.count($filas).' registros)', '', '', '', '', '', $mostrarMontos ? ConfiguracionSistema::monto($totalMonto) : '—'],
+            filaTotales: ['TOTAL GENERAL ('.count($filas).' registros)', '', '', '', '', '', $mostrarMontos ? $totalTexto : '—'],
             totalReal: $totalReal,
             textoVacio: 'Este curso todavía no tiene estudiantes matriculados.',
         );
+    }
+
+    private static function pagadoConfirmadoCentimos(Matricula $matricula): int
+    {
+        $obligacion = $matricula->obligacionPago;
+        if ($obligacion === null) {
+            return 0;
+        }
+        $suma = 0;
+        /** @var TransaccionPago $t */
+        foreach ($obligacion->transacciones as $t) {
+            $monto = GestionPagos::leer($t->monto);
+            $suma += $t->tipo === 'pago' ? $monto : -$monto;
+        }
+
+        return max(0, $suma);
     }
 
     /** @return array{0: Builder<Curso>, 1: array<string, mixed>, 2: string} */
@@ -304,16 +330,6 @@ final class CursoController extends Controller implements HasMiddleware
         return response()->json([
             'message' => 'El curso se registró correctamente.',
             'data' => $this->detalle($curso->refresh()),
-        ], 201);
-    }
-
-    public function duplicar(Request $request, Curso $curso): JsonResponse
-    {
-        $copia = $this->gestion->duplicar($curso, AuditoriaAcademica::actorDe($request));
-
-        return response()->json([
-            'message' => 'El curso se duplicó correctamente.',
-            'data' => $this->detalle($copia->refresh()),
         ], 201);
     }
 

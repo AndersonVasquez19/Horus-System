@@ -165,7 +165,7 @@ final class PerfilController extends Controller
     public function preferencias(Request $request): JsonResponse
     {
         $datos = $request->validate([
-            'telefono' => ['nullable', 'string', 'max:20', 'regex:/\A[+\d\s()-]{6,20}\z/'],
+            'telefono' => ['nullable', 'string', 'max:20', new \App\Rules\TelefonoPeru(permitirPrefijo: true)],
             'interno' => ['required', 'boolean'],
             'email' => ['required', 'boolean'],
             'whatsapp' => ['required', 'boolean'],
@@ -174,11 +174,10 @@ final class PerfilController extends Controller
             'recordatorio_sesiones' => ['required', 'boolean'],
             'recordatorio_reclamaciones' => ['required', 'boolean'],
             'alerta_accesos' => ['required', 'boolean'],
-        ], [
-            'telefono.regex' => 'Ingresa un teléfono válido de 6 a 20 caracteres.',
         ]);
 
-        $telefono = isset($datos['telefono']) && trim((string) $datos['telefono']) !== '' ? trim((string) $datos['telefono']) : null;
+        $telefonoBruto = isset($datos['telefono']) ? trim((string) $datos['telefono']) : '';
+        $telefono = $telefonoBruto !== '' ? \App\Rules\TelefonoPeru::normalizar($telefonoBruto) : null;
         $whatsapp = (bool) $datos['whatsapp'];
         $consentimiento = (bool) ($datos['whatsapp_consentimiento'] ?? false);
 
@@ -308,11 +307,12 @@ final class PerfilController extends Controller
     {
         $request->validate([
             'current_password' => ['required', 'string', 'current_password'],
-            'codigo' => ['required', 'string', 'max:32'],
+            'codigo' => ['required', 'string', 'max:32', 'regex:/\A[A-Za-z0-9\-]{6,32}\z/D'],
         ], [
             'current_password.required' => 'Escribe tu contraseña actual para continuar.',
             'current_password.current_password' => 'La contraseña actual no es correcta.',
             'codigo.required' => 'Ingresa un código 2FA o código de recuperación.',
+            'codigo.regex' => 'El código solo puede contener letras, números y guiones.',
         ]);
 
         /** @var User $actual */

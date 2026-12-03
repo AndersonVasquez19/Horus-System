@@ -25,7 +25,11 @@ final class GestionCursos
     /** @param  array<string, mixed>  $datos  datos ya validados (StoreCursoRequest) */
     public function crear(array $datos, int $actor): Curso
     {
-        $datos['cupos_disponibles'] = $datos['cupos_maximos'];
+        $cuposMaximos = isset($datos['cupos_maximos'])
+            ? Entrada::entero($datos['cupos_maximos'])
+            : Entrada::entero(config('academico.cupos_maximos', 10));
+        $datos['cupos_maximos'] = $cuposMaximos;
+        $datos['cupos_disponibles'] = $cuposMaximos;
 
         return DB::transaction(function () use ($datos, $actor): Curso {
             $curso = Curso::create($datos);
@@ -48,23 +52,28 @@ final class GestionCursos
             // Solo ocupan cupo del curso las matrículas sin edición: las de una edición descuentan el cupo de la edición.
             $matriculasActivas = $bloqueado->matriculas()->where('estado', '!=', 'anulada')->whereNull('convocatoria_id')->count();
 
-            if ($datos['cupos_maximos'] < $matriculasActivas) {
-                throw ValidationException::withMessages([
-                    'cupos_maximos' => "No puedes reducir los cupos por debajo de las {$matriculasActivas} matrículas activas.",
-                ]);
+            if (isset($datos['cupos_maximos'])) {
+                $cuposMaximos = Entrada::entero($datos['cupos_maximos']);
+                if ($cuposMaximos < $matriculasActivas) {
+                    throw ValidationException::withMessages([
+                        'cupos_maximos' => "No puedes reducir los cupos por debajo de las {$matriculasActivas} matrículas activas.",
+                    ]);
+                }
+                $datos['cupos_disponibles'] = $cuposMaximos - $matriculasActivas;
+            } else {
+                unset($datos['cupos_maximos']);
             }
 
-            // Un curso con ediciones que admiten matrículas no se inactiva ni se archiva: primero se cierran o cancelan.
+            // Un curso con convocatorias que admiten matrículas no se inactiva ni se archiva: primero se cierran o cancelan.
             if (($datos['estado'] ?? 'activo') !== 'activo' && $bloqueado->estado === 'activo') {
                 $abiertas = $bloqueado->convocatorias()->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)->count();
                 if ($abiertas > 0) {
                     throw ValidationException::withMessages([
-                        'estado' => "El curso tiene {$abiertas} ".($abiertas === 1 ? 'edición abierta o en curso' : 'ediciones abiertas o en curso').': ciérralas o cancélalas antes de cambiar su estado.',
+                        'estado' => "El curso tiene {$abiertas} ".($abiertas === 1 ? 'convocatoria abierta o en curso' : 'convocatorias abiertas o en curso').': ciérralas o cancélalas antes de cambiar su estado.',
                     ]);
                 }
             }
 
-            $datos['cupos_disponibles'] = Entrada::entero($datos['cupos_maximos']) - $matriculasActivas;
             $bloqueado->fill($datos);
             $diferencias = AuditoriaAcademica::diferencias($bloqueado, AuditoriaAcademica::CURSO);
             $bloqueado->save();
@@ -95,7 +104,7 @@ final class GestionCursos
 
             // Tampoco con ediciones que todavía admiten matrículas (aunque estén vacías): quedarían abiertas sin curso.
             $abiertas = $bloqueado->convocatorias()->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)->count();
-            abort_if($abiertas > 0, 409, 'El curso tiene ediciones abiertas o en curso: ciérralas o cancélalas antes de archivarlo.');
+            abort_if($abiertas > 0, 409, 'El curso tiene convocatorias abiertas o en curso: ciérralas o cancélalas antes de archivarlo.');
 
             $bloqueado->delete();
 
@@ -124,59 +133,5 @@ final class GestionCursos
     public static function mensajeMatriculasVigentes(int $vigentes): string
     {
         return 'No se puede archivar el curso: tiene '.$vigentes.' matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.';
-    }
-
-    /** Duplica la definición del curso en estado inactivo, con código único y sin copiar el enlace de WhatsApp. */
-    public function duplicar(Curso $origen, int $actor): Curso
-    {
-        $maxCupos = \App\Support\Entrada::entero(config('academico.cupos_maximos', 10));
-        $cuposCopia = min(max(1, (int) $origen->cupos_maximos), $maxCupos);
-        $codigoLimpio = trim($origen->codigo);
-        $base = mb_substr($codigoLimpio, 0, 12);
-
-        $nombre = trim($origen->nombre);
-        $sufijoNombre = ' (copia)';
-        if (mb_strlen($nombre) + mb_strlen($sufijoNombre) > 150) {
-            $nombre = mb_substr($nombre, 0, 150 - mb_strlen($sufijoNombre));
-        }
-
-        for ($reintento = 0; $reintento < 5; $reintento++) {
-            try {
-                return DB::transaction(function () use ($origen, $actor, $base, $codigoLimpio, $nombre, $sufijoNombre, $cuposCopia, $reintento): Curso {
-                    $candidato = $reintento === 0 ? $base.'-COPIA' : mb_substr($codigoLimpio, 0, 20 - strlen('-C'.($reintento + 1))).'-C'.($reintento + 1);
-                    $intento = 2 + $reintento;
-                    while (Curso::withTrashed()->where('codigo', $candidato)->exists()) {
-                        $sufijo = '-C'.$intento;
-                        $candidato = mb_substr($codigoLimpio, 0, 20 - strlen($sufijo)).$sufijo;
-                        $intento++;
-                    }
-
-                    $copia = Curso::create([
-                        'codigo' => $candidato,
-                        'nombre' => $nombre.$sufijoNombre,
-                        'descripcion' => $origen->descripcion,
-                        'categoria' => $origen->categoria,
-                        'duracion_horas' => $origen->duracion_horas,
-                        'precio' => $origen->precio,
-                        'modalidad' => $origen->modalidad,
-                        'horario' => $origen->horario,
-                        'enlace_grupo_whatsapp' => null,
-                        'cupos_maximos' => $cuposCopia,
-                        'cupos_disponibles' => $cuposCopia,
-                        'estado' => 'inactivo',
-                    ]);
-
-                    AuditoriaAcademica::registrarCreacion('curso_creado', $copia, AuditoriaAcademica::CURSO, $actor);
-
-                    return $copia;
-                });
-            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-                if ($reintento === 4) {
-                    throw $e;
-                }
-            }
-        }
-
-        throw new \RuntimeException('No se pudo generar un código único para duplicar el curso.');
     }
 }

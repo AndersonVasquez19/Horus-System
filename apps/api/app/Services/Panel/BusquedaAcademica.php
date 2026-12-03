@@ -9,6 +9,7 @@ use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
+use App\Models\Reclamacion;
 use App\Models\TransaccionPago;
 use App\Models\User;
 use App\Services\GestionPagos;
@@ -101,8 +102,9 @@ final class BusquedaAcademica
 
                 return [
                     'identificador' => $t->obligacion->identificador ?? '',
+                    'matricula_id' => $t->obligacion?->matricula_id,
                     'texto' => 'Op. '.($t->referencia ?? '').' · '.$nombre,
-                    'detalle' => 'S/ '.GestionPagos::formato(GestionPagos::leer($t->monto)).' · '.$t->estado,
+                    'detalle' => 'S/ '.GestionPagos::formato(GestionPagos::leer($t->monto)).' · '.ucfirst((string) $t->estado),
                 ];
             })->filter(fn (array $item): bool => $item['identificador'] !== '')->values()->all();
         }
@@ -127,6 +129,16 @@ final class BusquedaAcademica
                 'codigo' => $c->codigo,
                 'texto' => $c->codigo.' · '.($c->estudiante ? trim($c->estudiante->nombres.' '.$c->estudiante->apellidos) : 'Estudiante'),
                 'detalle' => ($c->curso?->nombre ?? 'Curso').' · '.$c->estado->etiqueta(),
+            ])->all();
+        }
+
+        if ($user->can('reclamaciones.ver')) {
+            $q = Reclamacion::query();
+            BusquedaLike::contiene($q, ['numero', 'nombres', 'apellidos', 'numero_documento'], $texto);
+            $grupos['reclamaciones'] = $q->latest('recibida_at')->limit(self::POR_GRUPO)->get()->map(fn (Reclamacion $r): array => [
+                'identificador' => $r->identificador,
+                'texto' => $r->numero.' · '.trim($r->nombres.' '.$r->apellidos),
+                'detalle' => ($r->tipo === 'reclamo' ? 'Reclamo' : 'Queja').' · '.ucfirst(str_replace('_', ' ', (string) $r->estado)),
             ])->all();
         }
 

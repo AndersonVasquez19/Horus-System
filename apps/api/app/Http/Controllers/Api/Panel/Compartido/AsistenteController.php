@@ -89,7 +89,7 @@ final class AsistenteController extends Controller implements HasMiddleware
     {
         $datos = $request->validate([
             'mensaje' => ['required', 'string', 'max:2000'],
-            'session_id' => ['required', 'string', 'max:64'],
+            'session_id' => ['required', 'string', 'max:64', 'regex:/\A[A-Za-z0-9_-]{8,64}\z/D'],
         ], [
             'mensaje.required' => 'Escribe un mensaje para el asistente.',
             'mensaje.string' => 'El mensaje debe ser texto.',
@@ -97,6 +97,7 @@ final class AsistenteController extends Controller implements HasMiddleware
             'session_id.required' => 'La sesión del chat no es válida.',
             'session_id.string' => 'La sesión del chat no es válida.',
             'session_id.max' => 'La sesión del chat no es válida.',
+            'session_id.regex' => 'La sesión del chat no es válida.',
         ]);
 
         return response()->json($asistente->procesarMensaje($datos['mensaje'], $datos['session_id'], 'admin:'.$request->session()->getId()));

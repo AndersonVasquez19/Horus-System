@@ -25,7 +25,7 @@ use ZipArchive;
 final class MatriculasExcelExport
 {
     /** @var list<string> */
-    public const CABECERAS = ['DNI', 'Estudiante', 'Curso', 'Edición', 'Fecha', 'Estado', 'Monto pagado'];
+    public const CABECERAS = ['DNI', 'Estudiante', 'Curso', 'Convocatoria', 'Fecha', 'Estado', 'Monto pagado'];
 
     /** @param Builder<Matricula> $query */
     public function write(Builder $query, string $file, string $subtitulo = '', bool $mostrarMontos = true): void

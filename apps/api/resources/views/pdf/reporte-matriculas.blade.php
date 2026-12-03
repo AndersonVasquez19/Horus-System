@@ -108,7 +108,7 @@
                     </td>
                     <td class="text-left">
                         <span class="bt-prim">{{ $matricula->curso?->nombre ?? '—' }}</span>
-                        <span class="bt-sec">{{ $metaCurso !== '' ? $metaCurso : 'Sin edición asignada' }}</span>
+                        <span class="bt-sec">{{ $metaCurso !== '' ? $metaCurso : 'Sin convocatoria asignada' }}</span>
                     </td>
                     <td class="text-center">{{ $matricula->fecha_matricula?->format('d/m/Y') ?? '—' }}</td>
                     <td class="text-center {{ $stClass }}">{{ ucfirst((string) $matricula->estado) }}</td>

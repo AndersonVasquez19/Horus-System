@@ -196,7 +196,7 @@
                         </td>
                         <td class="text-left">
                             <span class="bt-prim">{{ $fila['curso'] }}</span>
-                            <span class="bt-sec">{{ $metaCurso !== '' ? $metaCurso : 'Sin edición asignada' }}</span>
+                            <span class="bt-sec">{{ $metaCurso !== '' ? $metaCurso : 'Sin convocatoria asignada' }}</span>
                         </td>
                         <td class="text-center">{{ $fila['fecha'] }}</td>
                         <td class="text-center {{ $stClass }}">{{ $fila['estado'] }}</td>

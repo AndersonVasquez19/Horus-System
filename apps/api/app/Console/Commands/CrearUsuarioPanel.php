@@ -58,8 +58,8 @@ class CrearUsuarioPanel extends Command
         $validator = Validator::make(
             ['email' => $email, 'name' => $name, 'password' => $password, 'password_confirmation' => $confirmation],
             [
-                'email' => ['required', 'string', 'email', 'max:255', Email::uniqueRule(null, 'Ya existe una cuenta con ese correo. No se modificó.')],
-                'name' => ['required', 'string', 'max:120'],
+                'email' => ['required', 'string', 'email:rfc', 'max:255', Email::uniqueRule(null, 'Ya existe una cuenta con ese correo. No se modificó.')],
+                'name' => ['required', 'string', 'min:2', 'max:120', new \App\Rules\SoloLetras('El nombre solo puede contener letras y espacios.')],
                 'password' => ['required', 'confirmed', Password::min(12)->letters()->mixedCase()->numbers()->symbols()],
             ],
         );

@@ -6,8 +6,10 @@ namespace App\Http\Requests;
 
 use App\Models\AprobacionInterna;
 use App\Models\User;
+use App\Rules\TextoSeguro;
 use App\Support\Entrada;
 use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -27,21 +29,32 @@ class UpdateAprobacionRequest extends FormRequest
             abort_if($aprobacion->estado !== AprobacionInterna::ESTADO_PENDIENTE, 409, 'No se puede modificar una solicitud que ya ha sido resuelta.');
             abort_unless($aprobacion->esSolicitante($actor) || $actor->hasRole('admin'), 403, 'Solo el solicitante o Gerencia pueden modificar esta solicitud.');
         }
+
+        $datos = [];
+        foreach (['titulo', 'descripcion', 'comentario', 'referencia'] as $campo) {
+            if ($this->has($campo) && is_string($this->input($campo))) {
+                $limpio = trim($this->input($campo));
+                $datos[$campo] = $campo === 'titulo' ? $limpio : ($limpio === '' ? null : $limpio);
+            }
+        }
+        if ($datos !== []) {
+            $this->merge($datos);
+        }
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<string, list<string|ValidationRule>>
      */
     public function rules(): array
     {
         return [
-            'titulo' => ['required', 'string', 'max:255'],
+            'titulo' => ['required', 'string', 'min:3', 'max:255', new TextoSeguro],
             'tipo' => ['required', 'string', 'max:100'],
-            'descripcion' => ['nullable', 'string', 'max:5000'],
+            'descripcion' => ['nullable', 'string', 'max:5000', new TextoSeguro(multilinea: true)],
             'solicitante_id' => ['nullable', 'integer', 'exists:users,id'],
             'aprobador_id' => ['nullable', 'integer', 'exists:users,id'],
-            'comentario' => ['nullable', 'string', 'max:2000'],
-            'referencia' => ['nullable', 'string', 'max:255'],
+            'comentario' => ['nullable', 'string', 'max:2000', new TextoSeguro(multilinea: true)],
+            'referencia' => ['nullable', 'string', 'max:255', new TextoSeguro],
             'estado' => ['nullable', 'string'],
         ];
     }

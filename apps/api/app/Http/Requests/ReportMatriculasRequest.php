@@ -30,10 +30,12 @@ class ReportMatriculasRequest extends FormRequest
             default => ['pendiente', 'pagada', 'anulada'],
         };
 
+        $comparaConDesde = $this->filled('desde') && is_string($this->input('desde')) ? ['after_or_equal:desde'] : [];
+
         return [
             'tipo' => ['nullable', Rule::in(['matriculas', 'cobranza', ...array_keys(ReportesTabulares::PERMISOS)])],
             'desde' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
-            'hasta' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31', ...($this->filled('desde') ? ['after_or_equal:desde'] : [])],
+            'hasta' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31', ...$comparaConDesde],
             'convocatoria' => ['nullable', 'string', 'uuid', Rule::exists('convocatorias', 'identificador')],
             'busqueda' => ['nullable', 'string', 'max:200'],
             'estado' => ['nullable', Rule::in($estadosPermitidos)],
@@ -77,8 +79,8 @@ class ReportMatriculasRequest extends FormRequest
             'hasta.date_format' => 'La fecha final debe tener el formato AAAA-MM-DD.',
             'hasta.after_or_equal' => 'La fecha final no puede ser anterior a la inicial ni a 2020.',
             'hasta.before_or_equal' => 'La fecha final está fuera del rango permitido.',
-            'convocatoria.uuid' => 'Selecciona una edición válida.',
-            'convocatoria.exists' => 'La edición seleccionada no existe.',
+            'convocatoria.uuid' => 'Selecciona una convocatoria válida.',
+            'convocatoria.exists' => 'La convocatoria seleccionada no existe.',
             'busqueda.string' => 'La búsqueda debe ser un texto.',
             'busqueda.max' => 'La búsqueda no debe superar los 200 caracteres.',
             'estado.in' => 'Selecciona un estado válido.',

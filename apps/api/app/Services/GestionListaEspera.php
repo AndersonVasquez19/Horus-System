@@ -69,8 +69,8 @@ final class GestionListaEspera
             $convocatoria = $this->convocatorias->bloquear($identificador);
             $estudiante = Estudiante::query()->findOrFail($estudianteId);
 
-            abort_unless(in_array($convocatoria->estado, Convocatoria::MATRICULABLES, true), 409, 'La edición no admite matrículas, así que no tiene lista de espera.');
-            abort_if($convocatoria->cupos_disponibles > 0, 409, 'La edición aún tiene cupos: matricula directamente.');
+            abort_unless(in_array($convocatoria->estado, Convocatoria::MATRICULABLES, true), 409, 'La convocatoria no admite matrículas, así que no tiene lista de espera.');
+            abort_if($convocatoria->cupos_disponibles > 0, 409, 'La convocatoria aún tiene cupos: matricula directamente.');
             abort_unless($estudiante->estado === 'activo', 409, 'Solo un estudiante activo puede entrar a la lista de espera.');
             abort_if(
                 Matricula::query()
@@ -84,7 +84,7 @@ final class GestionListaEspera
 
             $this->sincronizar((int) $convocatoria->id);
             $esperando = ListaEspera::query()->where('convocatoria_id', $convocatoria->id)->where('estado', ListaEspera::ESPERANDO);
-            abort_if((clone $esperando)->where('estudiante_id', $estudiante->id)->exists(), 409, 'El estudiante ya está en la lista de espera de esta edición.');
+            abort_if((clone $esperando)->where('estudiante_id', $estudiante->id)->exists(), 409, 'El estudiante ya está en la lista de espera de esta convocatoria.');
             abort_if((clone $esperando)->count() >= self::MAXIMO, 409, 'La lista de espera llegó a su tope de '.self::MAXIMO.' personas.');
 
             $e = new ListaEspera;
@@ -96,7 +96,7 @@ final class GestionListaEspera
             try {
                 $e->save();
             } catch (QueryException) {
-                abort(409, 'El estudiante ya está en la lista de espera de esta edición.');
+                abort(409, 'El estudiante ya está en la lista de espera de esta convocatoria.');
             }
             AuditLog::record('lista_espera_agregada', ListaEspera::class, $e->id, ['convocatoria' => $convocatoria->codigo, 'estudiante' => $estudiante->id], $actor->id);
 

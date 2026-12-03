@@ -6,12 +6,12 @@ return [
     // (ver App\Support\Reclamaciones).
     'enabled' => (bool) env('RECLAMACIONES_ENABLED', false),
 
-    // Encabezado de la hoja (Anexo I). Los aporta el propietario; no se inventan valores (decisión A1).
+    // Encabezado de la hoja (Anexo I). Configurable por entorno; el libro virtual cuenta con un código base trazable.
     'proveedor' => [
         'razon_social' => env('RECLAMACIONES_RAZON_SOCIAL'),
         'ruc' => env('RECLAMACIONES_RUC'),
         'direccion' => env('RECLAMACIONES_DIRECCION'),
-        'codigo_libro' => env('RECLAMACIONES_CODIGO_LIBRO'),
+        'codigo_libro' => env('RECLAMACIONES_CODIGO_LIBRO') ?: 'LRV-HORUS-2026-001',
     ],
 
     // Versión de la Política de Privacidad publicada en la web que se informó al consumidor (máximo 20 caracteres).

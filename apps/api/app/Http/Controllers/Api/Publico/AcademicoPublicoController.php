@@ -80,7 +80,7 @@ final class AcademicoPublicoController extends Controller
 
         $datos = $request->validate([
             'calificacion' => ['required', 'integer', 'between:1,3'],
-            'sugerencia_curso' => ['nullable', 'string', 'max:120'],
+            'sugerencia_curso' => ['nullable', 'string', 'max:120', new \App\Rules\TextoSeguro],
         ], [
             'calificacion.required' => 'Selecciona una calificación.',
             'calificacion.between' => 'Calificación no válida.',

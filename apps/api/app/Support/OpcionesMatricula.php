@@ -121,15 +121,12 @@ final class OpcionesMatricula
     private static function consultaCursos(string $contexto): Builder
     {
         return match ($contexto) {
-            // Crear: cursos activos con cupo propio o con alguna edición matriculable con cupos disponibles.
+            // Crear: cursos activos que tienen al menos una convocatoria matriculable con cupos disponibles.
             self::CREAR => Curso::query()
                 ->where('estado', 'activo')
-                ->where(function (Builder $q): void {
-                    $q->where('cupos_disponibles', '>', 0)
-                        ->orWhereHas('convocatorias', function (Builder $c): void {
-                            $c->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)
-                                ->where('cupos_disponibles', '>', 0);
-                        });
+                ->whereHas('convocatorias', function (Builder $c): void {
+                    $c->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)
+                        ->where('cupos_disponibles', '>', 0);
                 }),
             // El filtro del listado incluye los cursos eliminados, como antes.
             self::FILTRO => Curso::withTrashed(),
@@ -150,12 +147,11 @@ final class OpcionesMatricula
     /** @return array{id: int, texto: string, eliminado: bool, precio?: string} */
     private static function opcionCurso(Curso $curso, string $contexto): array
     {
-        // Los formularios muestran los cupos; el filtro del listado, no.
-        $cupos = $contexto === self::FILTRO ? '' : " ({$curso->cupos_disponibles} cupos)";
+        unset($contexto);
 
         return [
             'id' => Entrada::entero($curso->getKey()),
-            'texto' => "{$curso->codigo} · {$curso->nombre}{$cupos}".($curso->trashed() ? ' (eliminado)' : ''),
+            'texto' => "{$curso->codigo} · {$curso->nombre}".($curso->trashed() ? ' (eliminado)' : ''),
             'eliminado' => $curso->trashed(),
             'precio' => number_format((float) $curso->precio, 2, '.', ''),
         ];

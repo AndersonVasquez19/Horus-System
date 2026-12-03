@@ -26,7 +26,7 @@
                                 <h1 class="bt-title">Lista de Estudiantes</h1>
                                 <p class="bt-subtitle">
                                     {{ $convocatoria->curso?->nombre ?? 'Curso' }}
-                                    &middot; Edición {{ $convocatoria->codigo }}
+                                    &middot; Convocatoria {{ $convocatoria->codigo }}
                                 </p>
                             </td>
                         </tr>
@@ -84,7 +84,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="4" class="data-table-empty">No hay estudiantes matriculados vigentes en esta edición.</td>
+                        <td colspan="4" class="data-table-empty">No hay estudiantes matriculados vigentes en esta convocatoria.</td>
                     </tr>
                 @endforelse
             </tbody>

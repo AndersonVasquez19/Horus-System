@@ -148,8 +148,7 @@ class SecretsAndExportsTest extends TestCase
 
         $this->assertEqualsCanonicalizing(
             [
-                'users', 'estudiantes', 'cursos', 'convocatorias', 'matriculas',
-                'sesiones_clase', 'asistencias', 'evaluaciones', 'calificaciones', 'certificados',
+                'users', 'estudiantes', 'cursos', 'convocatorias', 'matriculas', 'certificados',
                 'obligaciones_pago', 'cuotas_obligacion', 'transacciones_pago',
                 'reclamaciones', 'mensajes_contacto',
                 'notificaciones_internas', 'audit_logs', 'system_settings', 'aprobaciones_internas',

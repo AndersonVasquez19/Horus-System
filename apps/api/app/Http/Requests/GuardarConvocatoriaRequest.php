@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\Convocatoria;
+use App\Rules\TextoSeguro;
 use App\Support\Entrada;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -39,11 +40,13 @@ class GuardarConvocatoriaRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        $comparaConInicio = is_string($this->input('fecha_inicio')) ? ['after_or_equal:fecha_inicio'] : [];
+
         return [
-            'nombre' => ['nullable', 'string', 'max:160', 'not_regex:/[<>]/u'],
+            'nombre' => ['nullable', 'string', 'max:160', new TextoSeguro],
             'modalidad' => ['required', 'string', Rule::in(Convocatoria::MODALIDADES)],
             'fecha_inicio' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
-            'fecha_fin' => ['required', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio', 'before_or_equal:2035-12-31'],
+            'fecha_fin' => ['required', 'date_format:Y-m-d', ...$comparaConInicio, 'before_or_equal:2035-12-31'],
             'cupos_maximos' => ['required', 'integer', 'min:1', 'max:'.Entrada::entero(config('academico.cupos_maximos', 10))],
             'curso_id' => $this->isMethod('POST') ? ['required', 'integer', 'min:1'] : ['missing'],
             'estado' => ['missing'],
@@ -57,6 +60,6 @@ class GuardarConvocatoriaRequest extends FormRequest
     /** @return array<string, string> */
     public function messages(): array
     {
-        return ['cupos_maximos.max' => 'Una edición admite como máximo '.Entrada::entero(config('academico.cupos_maximos', 10)).' cupos.'];
+        return ['cupos_maximos.max' => 'Una convocatoria admite como máximo '.Entrada::entero(config('academico.cupos_maximos', 10)).' cupos.'];
     }
 }

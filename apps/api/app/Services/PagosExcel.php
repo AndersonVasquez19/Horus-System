@@ -24,7 +24,7 @@ final class PagosExcel
         try {
             $sheet = $libro->getActiveSheet();
             $sheet->setTitle('Pagos');
-            SafeSpreadsheet::writeRow($sheet, 1, ['DNI', 'Estudiante', 'Edición', 'Concepto', 'Plan', 'Total (PEN)', 'Pagado (PEN)', 'Por confirmar (PEN)', 'Saldo (PEN)', 'Estado']);
+            SafeSpreadsheet::writeRow($sheet, 1, ['DNI', 'Estudiante', 'Convocatoria', 'Concepto', 'Plan', 'Total (PEN)', 'Pagado (PEN)', 'Por confirmar (PEN)', 'Saldo (PEN)', 'Estado']);
             $n = 2;
             foreach ($filas as $f) {
                 $estudiante = Entrada::lista($f['estudiante']);

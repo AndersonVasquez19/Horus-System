@@ -308,6 +308,9 @@ class GestionPagos
             if ($metodo === null) {
                 throw ValidationException::withMessages(['metodo' => 'El método de pago no existe o está inactivo.']);
             }
+            if ($confirmar && in_array($metodo->codigo, self::METODOS_COMPROBANTE_OBLIGATORIO, true)) {
+                abort(409, 'Los pagos por Yape o Plin requieren adjuntar el comprobante antes de confirmarse.');
+            }
             if ($datos['fecha_pago'] > CarbonImmutable::now('America/Lima')->toDateString()) {
                 throw ValidationException::withMessages(['fecha_pago' => 'La fecha de pago no puede ser futura.']);
             }

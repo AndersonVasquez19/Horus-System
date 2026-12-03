@@ -75,7 +75,7 @@
                 </td>
             </tr>
             <tr>
-                <td class="font-semibold">Edición</td>
+                <td class="font-semibold">Convocatoria</td>
                 <td>
                     @if ($conv)
                         {{ $conv->codigo }}@if($conv->nombre) &middot; {{ $conv->nombre }}@endif
@@ -83,7 +83,7 @@
                             ({{ $conv->fecha_inicio->format('d/m/Y') }} – {{ $conv->fecha_fin->format('d/m/Y') }})
                         @endif
                     @else
-                        Sin edición asignada
+                        Sin convocatoria asignada
                     @endif
                 </td>
             </tr>

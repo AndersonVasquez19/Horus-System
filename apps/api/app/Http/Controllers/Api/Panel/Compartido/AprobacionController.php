@@ -161,7 +161,7 @@ final class AprobacionController extends Controller implements HasMiddleware
 
     public function aprobar(Request $request, AprobacionInterna $aprobacion): JsonResponse
     {
-        $datos = $request->validate(['comentario' => ['nullable', 'string', 'max:1000']]);
+        $datos = $request->validate(['comentario' => ['nullable', 'string', 'max:1000', new \App\Rules\TextoSeguro(multilinea: true)]]);
         $resuelta = $this->gestion->aprobar($this->usuario($request), $aprobacion->id, $datos['comentario'] ?? null);
 
         return $this->respuesta($resuelta, $request, 'La solicitud ha sido aprobada correctamente.');
@@ -280,10 +280,10 @@ final class AprobacionController extends Controller implements HasMiddleware
         return $usuario;
     }
 
-    /** @return array<string, list<string>> */
+    /** @return array<string, list<string|\Illuminate\Contracts\Validation\ValidationRule>> */
     private function reglasMotivo(): array
     {
-        return ['motivo' => ['required', 'string', 'min:3', 'max:1000']];
+        return ['motivo' => ['required', 'string', 'min:3', 'max:1000', new \App\Rules\TextoSeguro(multilinea: true)]];
     }
 
     /** @return array<string, string> */

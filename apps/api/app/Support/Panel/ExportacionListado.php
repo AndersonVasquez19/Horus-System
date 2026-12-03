@@ -114,7 +114,7 @@ final class ExportacionListado
                     $indiceEstado = $idx;
                     $columnasCentradas[] = $idx;
                 } elseif (
-                    in_array($norm, ['id', 'dni', 'código', 'codigo', 'fecha', 'registrado', 'modalidad', 'categoría', 'categoria', 'publicado', 'edición', 'edicion', 'rol', 'tipo'], true)
+                    in_array($norm, ['id', 'dni', 'código', 'codigo', 'fecha', 'registrado', 'modalidad', 'categoría', 'categoria', 'publicado', 'edición', 'edicion', 'convocatoria', 'rol', 'tipo'], true)
                     || str_contains($norm, 'cupos')
                     || str_contains($norm, 'duración')
                     || str_contains($norm, 'duracion')

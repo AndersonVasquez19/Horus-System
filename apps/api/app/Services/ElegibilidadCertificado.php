@@ -39,7 +39,7 @@ class ElegibilidadCertificado
         $edicion = $matricula->convocatoria;
 
         if ($edicion !== null && isset(self::EDICIONES_SIN_CERTIFICADO[$edicion->estado])) {
-            $bloqueos[] = ['codigo' => 'edicion', 'mensaje' => 'La edición '.self::EDICIONES_SIN_CERTIFICADO[$edicion->estado].'.'];
+            $bloqueos[] = ['codigo' => 'edicion', 'mensaje' => 'La convocatoria '.self::EDICIONES_SIN_CERTIFICADO[$edicion->estado].'.'];
         }
 
         $obligacion = $matricula->obligacionPago;
@@ -54,7 +54,7 @@ class ElegibilidadCertificado
         }
 
         if (config('academico.certificado_exige_acta_cerrada') === true && $edicion?->estado !== 'cerrada') {
-            $bloqueos[] = ['codigo' => 'acta', 'mensaje' => 'La edición todavía no está cerrada.'];
+            $bloqueos[] = ['codigo' => 'acta', 'mensaje' => 'La convocatoria todavía no está cerrada.'];
         }
 
         return $bloqueos;

@@ -129,7 +129,7 @@ final class ImportacionEstudiantes
                 $resultado = $evaluada['resultado'];
                 if ($evaluada['datos'] !== null) {
                     try {
-                        $this->estudiantes->crear($evaluada['datos'], (int) $actor->id);
+                        DB::transaction(fn () => $this->estudiantes->crear($evaluada['datos'], (int) $actor->id));
                         $resultado['accion'] = 'creado';
                     } catch (QueryException) {
                         [$resultado['accion'], $resultado['motivo']] = [self::ERROR, 'Conflicto de unicidad (DNI o correo ya registrado).'];

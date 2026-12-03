@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Models\MensajeContacto;
+use App\Support\Email;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,6 +25,9 @@ class StoreContactoPublicoRequest extends FormRequest
                 $mezcla[$campo] = trim($this->input($campo));
             }
         }
+        if ($this->has('correo') && is_string($this->input('correo'))) {
+            $mezcla['correo'] = Email::normalize($this->input('correo'));
+        }
         $this->merge($mezcla);
     }
 
@@ -32,7 +36,7 @@ class StoreContactoPublicoRequest extends FormRequest
     {
         return [
             'nombre' => ['required', 'string', 'min:2', 'max:120', 'not_regex:/[<>]/u', 'regex:/\A[\p{L}\s\'\-.]+\z/u', 'regex:/\p{L}/u'],
-            'telefono' => ['nullable', 'string', 'regex:/\A\d{9}\z/D', 'required_without:correo'],
+            'telefono' => ['nullable', 'string', 'regex:/\A\d{9}\z/D', 'not_regex:/\A0{9}\z/', 'required_without:correo'],
             'correo' => ['nullable', 'string', 'email:rfc', 'max:160', 'required_without:telefono'],
             'asunto' => ['required', 'string', Rule::in(MensajeContacto::ASUNTOS)],
             'mensaje' => ['required', 'string', 'min:5', 'max:1500', 'not_regex:/[<>]/u', 'regex:/\p{L}/u'],

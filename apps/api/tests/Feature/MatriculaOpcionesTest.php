@@ -154,7 +154,7 @@ class MatriculaOpcionesTest extends TestCase
 
         $crear = $this->panelMatriculas('GET', 'opciones/cursos', ['contexto' => 'crear'])->json('data');
         $this->assertSame([$disponible->id], array_column($crear, 'id'));
-        $this->assertSame('C-1 · Disponible (5 cupos)', $crear[0]['texto']);
+        $this->assertSame('C-1 · Disponible', $crear[0]['texto']);
 
         $editar = array_column($this->panelMatriculas('GET', 'opciones/cursos', ['contexto' => 'editar'])->json('data'), 'id');
         $this->assertEqualsCanonicalizing([$disponible->id, $sinCupos->id, $inactivo->id], $editar);
@@ -251,10 +251,27 @@ class MatriculaOpcionesTest extends TestCase
 
     private function curso(string $codigo, string $nombre, int $cupos = 5, string $estado = 'activo'): Curso
     {
-        return Curso::create([
+        $curso = Curso::create([
             'codigo' => $codigo, 'nombre' => $nombre, 'descripcion' => 'Curso ficticio.',
             'categoria' => 'tecnologia', 'duracion_horas' => 10, 'precio' => 100, 'modalidad' => 'virtual',
             'horario' => 'Lunes', 'cupos_maximos' => 5, 'cupos_disponibles' => $cupos, 'estado' => $estado,
         ]);
+
+        if ($cupos > 0) {
+            \App\Models\Convocatoria::forceCreate([
+                'identificador' => (string) \Illuminate\Support\Str::uuid(),
+                'curso_id' => $curso->id,
+                'codigo' => 'CONV-'.$codigo,
+                'nombre' => 'Convocatoria '.$codigo,
+                'modalidad' => 'virtual',
+                'fecha_inicio' => now()->toDateString(),
+                'fecha_fin' => now()->addMonth()->toDateString(),
+                'cupos_maximos' => $cupos,
+                'cupos_disponibles' => $cupos,
+                'estado' => 'abierta',
+            ]);
+        }
+
+        return $curso;
     }
 }

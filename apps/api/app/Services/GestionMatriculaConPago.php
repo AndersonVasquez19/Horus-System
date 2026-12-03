@@ -61,9 +61,9 @@ class GestionMatriculaConPago
                 throw ValidationException::withMessages(['convocatoria' => 'La convocatoria no existe.']);
             }
             $curso = $convocatoria->curso;
-            // Si además llega el curso, tiene que ser el de la edición: antes ganaba la edición sin avisar.
+            // Si además llega el curso, tiene que ser el de la edición: antes ganaba la convocatoria sin avisar.
             if (! empty($datos['curso_id']) && Entrada::entero($datos['curso_id']) !== (int) $curso->id) {
-                throw ValidationException::withMessages(['convocatoria' => 'La edición elegida no pertenece al curso seleccionado.']);
+                throw ValidationException::withMessages(['convocatoria' => 'La convocatoria elegida no pertenece al curso seleccionado.']);
             }
         } elseif (! empty($datos['curso_id'])) {
             $curso = \App\Models\Curso::query()->find((int) $datos['curso_id']);
@@ -78,7 +78,7 @@ class GestionMatriculaConPago
         $fechaMatricula = ($datos['fecha_matricula'] ?? null) ?: null;
         if ($fechaMatricula !== null && $convocatoria !== null && $fechaMatricula > $convocatoria->fecha_fin->toDateString()) {
             throw ValidationException::withMessages([
-                'fecha_matricula' => 'La fecha de matrícula no puede ser posterior al fin de la edición ('.$convocatoria->fecha_fin->format('d/m/Y').').',
+                'fecha_matricula' => 'La fecha de matrícula no puede ser posterior al fin de la convocatoria ('.$convocatoria->fecha_fin->format('d/m/Y').').',
             ]);
         }
         $observaciones = trim((string) ($datos['observaciones'] ?? '')) ?: null;

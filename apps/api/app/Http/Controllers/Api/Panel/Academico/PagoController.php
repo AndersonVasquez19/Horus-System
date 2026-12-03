@@ -365,12 +365,14 @@ final class PagoController extends Controller implements HasMiddleware
             'cuotas' => ['nullable', 'array', 'max:'.GestionPagos::MAX_CUOTAS],
             'cuotas.*' => ['array:monto,vence'],
             'cuotas.*.monto' => ['required'],
-            'cuotas.*.vence' => ['required', 'date_format:Y-m-d'],
+            'cuotas.*.vence' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
         ], [
             'concepto.required' => 'Indica el concepto.',
             'plan.in' => 'El plan debe ser completo o fraccionado.',
             'monto_total.required' => 'Indica el monto total.',
             'cuotas.*.vence.date_format' => 'La fecha de la cuota debe tener el formato AAAA-MM-DD.',
+            'cuotas.*.vence.after_or_equal' => 'La fecha de la cuota no puede ser anterior a 2020.',
+            'cuotas.*.vence.before_or_equal' => 'La fecha de la cuota no puede ser posterior a 2035.',
         ]);
         $o = $this->gestion->crearObligacion($request, $matricula, $datos);
 
@@ -390,10 +392,15 @@ final class PagoController extends Controller implements HasMiddleware
         $datos = $request->validate([
             'metodo' => ['required', 'string', 'max:20'],
             'monto' => ['required'],
-            'fecha_pago' => ['required', 'date_format:Y-m-d'],
-            'referencia' => ['nullable', 'string', 'max:80', 'not_regex:/[<>]/u'],
+            'fecha_pago' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01'],
+            'referencia' => ['nullable', 'string', 'max:80', new \App\Rules\TextoSeguro],
             'confirmar' => ['nullable', 'boolean'],
-        ], ['metodo.required' => 'Selecciona el método de pago.', 'monto.required' => 'Indica el importe.', 'fecha_pago.date_format' => 'La fecha debe tener el formato AAAA-MM-DD.']);
+        ], [
+            'metodo.required' => 'Selecciona el método de pago.',
+            'monto.required' => 'Indica el importe.',
+            'fecha_pago.date_format' => 'La fecha debe tener el formato AAAA-MM-DD.',
+            'fecha_pago.after_or_equal' => 'La fecha de pago no puede ser anterior a 2020.',
+        ]);
         [$t, $creada] = $this->gestion->registrarPago($request, $this->buscar($obligacion)->identificador, $datos, $request->header('Idempotency-Key'));
 
         return $this->json([
@@ -413,10 +420,15 @@ final class PagoController extends Controller implements HasMiddleware
         $datos = $request->validate([
             'metodo' => ['required', 'string', 'max:20'],
             'monto' => ['required'],
-            'fecha_pago' => ['required', 'date_format:Y-m-d'],
-            'referencia' => ['nullable', 'string', 'max:80', 'not_regex:/[<>]/u'],
+            'fecha_pago' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01'],
+            'referencia' => ['nullable', 'string', 'max:80', new \App\Rules\TextoSeguro],
             'confirmar' => ['nullable', 'boolean'],
-        ], ['metodo.required' => 'Selecciona el método de pago.', 'monto.required' => 'Indica el importe.', 'fecha_pago.date_format' => 'La fecha debe tener el formato AAAA-MM-DD.']);
+        ], [
+            'metodo.required' => 'Selecciona el método de pago.',
+            'monto.required' => 'Indica el importe.',
+            'fecha_pago.date_format' => 'La fecha debe tener el formato AAAA-MM-DD.',
+            'fecha_pago.after_or_equal' => 'La fecha de pago no puede ser anterior a 2020.',
+        ]);
         [$t, $o, $creada] = $this->gestion->registrarPagoDeMatricula($request, $matricula, $datos, $request->header('Idempotency-Key'));
 
         return $this->json([
@@ -570,6 +582,7 @@ final class PagoController extends Controller implements HasMiddleware
                 'con_saldo' => $consulta->whereRaw("{$sqlConfirmado} < ROUND(obligaciones_pago.monto_total, 2)"),
                 'por_confirmar' => $consulta->whereRaw("{$sqlPendiente} > 0"),
                 'vencidas' => $consulta->whereRaw("{$sqlConfirmado} < ROUND(obligaciones_pago.monto_total, 2)")
+                    ->whereHas('matricula', fn (Builder $m) => $m->where('estado', '!=', 'anulada'))
                     ->whereHas('cuotas', function (Builder $c) use ($sqlConfirmado): void {
                         $c->where('vence', '<', HoraLocal::hoy())
                             ->whereRaw("ROUND(COALESCE((SELECT SUM(c2.monto) FROM cuotas_obligacion c2 WHERE c2.obligacion_pago_id = obligaciones_pago.id AND c2.numero <= cuotas_obligacion.numero), 0), 2) > {$sqlConfirmado}");
@@ -684,6 +697,8 @@ final class PagoController extends Controller implements HasMiddleware
                 'estado' => $t->estado,
                 'monto' => GestionPagos::formato(GestionPagos::leer($t->monto)),
                 'metodo' => $t->metodo->nombre ?? '',
+                'metodo_codigo' => $t->metodo->codigo ?? '',
+                'registrado_por_yo' => $t->registrado_por !== null && $t->registrado_por === auth()->id(),
                 'fecha_pago' => substr((string) $t->fecha_pago, 0, 10),
                 'referencia' => $t->referencia,
                 'motivo' => $t->motivo,

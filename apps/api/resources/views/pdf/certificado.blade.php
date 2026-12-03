@@ -176,7 +176,7 @@
                     Duración académica: <strong>{{ $curso->duracion_horas }} horas</strong>
                 @endif
                 @if ($conv?->fecha_inicio && $conv?->fecha_fin)
-                    &nbsp;&middot;&nbsp; Edición <strong>{{ $conv->codigo }}</strong>
+                    &nbsp;&middot;&nbsp; Convocatoria <strong>{{ $conv->codigo }}</strong>
                     ({{ $conv->fecha_inicio->format('d/m/Y') }} al {{ $conv->fecha_fin->format('d/m/Y') }})
                 @endif
                 @if ($certificado->nota_final !== null)

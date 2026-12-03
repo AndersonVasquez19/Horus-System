@@ -89,6 +89,8 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.implode('|',
             ->whereUuid('reclamacion')->name('reclamaciones.show');
         Route::get('reclamaciones/{reclamacion:identificador}/hoja', [Compartido\ReclamacionController::class, 'hoja'])
             ->whereUuid('reclamacion')->name('reclamaciones.hoja');
+        Route::get('reclamaciones/{reclamacion:identificador}/pdf', [Compartido\ReclamacionController::class, 'pdfIndividual'])
+            ->whereUuid('reclamacion')->middleware('throttle:admin-export')->name('reclamaciones.hoja.pdf');
         Route::post('reclamaciones/{reclamacion:identificador}/gestion', [Compartido\ReclamacionController::class, 'gestionar'])
             ->middleware('throttle:admin-write')->whereUuid('reclamacion')->name('reclamaciones.gestionar');
 
@@ -167,7 +169,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::get('cursos/{curso}/publicacion', [Academico\CursoPublicacionController::class, 'show'])->whereNumber('curso')->name('cursos.publicacion.show');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('cursos', [Academico\CursoController::class, 'store'])->name('cursos.store');
-            Route::post('cursos/{curso}/duplicar', [Academico\CursoController::class, 'duplicar'])->whereNumber('curso')->name('cursos.duplicar');
             Route::put('cursos/{curso}', [Academico\CursoController::class, 'update'])->whereNumber('curso')->name('cursos.update');
             Route::delete('cursos/{curso}', [Academico\CursoController::class, 'destroy'])->whereNumber('curso')->name('cursos.destroy');
             Route::post('cursos/{curso}/restaurar', [Academico\CursoController::class, 'restaurar'])->whereNumber('curso')->name('cursos.restaurar');

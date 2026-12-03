@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Rules\TextoSeguro;
 use App\Services\ExportadorCatalogoAdvisor;
 use App\Support\Entrada;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,7 +20,7 @@ class PublicarCursoRequest extends FormRequest
         return $this->user()?->can('cursos.publicar') ?? false;
     }
 
-    /** @return array<string, list<string|In>> */
+    /** @return array<string, list<string|In|ValidationRule>> */
     public function rules(): array
     {
         // `after_or_equal:vigente_desde` no tolera que ese campo llegue como array (TypeError y 500): solo se compara
@@ -26,8 +28,8 @@ class PublicarCursoRequest extends FormRequest
         $comparaConDesde = is_string($this->input('vigente_desde')) ? ['after_or_equal:vigente_desde'] : [];
 
         return [
-            'titulo' => ['required', 'string', 'min:3', 'max:120', 'not_regex:/[<>]/u'],
-            'resumen' => ['required', 'string', 'min:10', 'max:500'],
+            'titulo' => ['required', 'string', 'min:3', 'max:120', new TextoSeguro],
+            'resumen' => ['required', 'string', 'min:10', 'max:500', new TextoSeguro(multilinea: true)],
             'modalidad' => ['required', Rule::in(['presencial', 'semipresencial', 'virtual', 'hibrido'])],
             'horario' => ['nullable', 'string', 'max:200', 'not_regex:/[<>]/u'],
             // Opcional, pero nunca de hoy ni pasada (día de Lima). También al volver a guardar una ficha ya publicada.

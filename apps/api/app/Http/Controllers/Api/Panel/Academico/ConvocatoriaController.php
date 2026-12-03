@@ -93,12 +93,12 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             $c->fecha_fin->toDateString(),
             $c->cupos_disponibles,
             $c->cupos_maximos,
-            ucfirst((string) $c->estado),
+            ucfirst(str_replace('_', ' ', (string) $c->estado)),
         ]);
 
         return ExportacionListado::responder(
-            'ediciones',
-            'Ediciones',
+            'convocatorias',
+            'Convocatorias',
             ExportacionListado::formato($request),
             ['Código', 'Nombre', 'Curso', 'Modalidad', 'Inicio', 'Fin', 'Cupos disponibles', 'Cupos máximos', 'Estado'],
             $filas,
@@ -128,8 +128,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         $abiertas = $ediciones->whereIn('estado', ['abierta', 'en_curso'])->count();
 
         return ExportacionPdfListado::responder(
-            'ediciones',
-            'Listado de Ediciones',
+            'convocatorias',
+            'Listado de Convocatorias',
             'Programación académica filtrada',
             ['Código', 'Curso', 'Modalidad', 'Inicio', 'Fin', 'Cupos', 'Estado'],
             $filas,
@@ -140,7 +140,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             AuditoriaAcademica::actorDe($request),
             ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['busqueda'] !== ''],
             kpis: [
-                'Total ediciones' => (string) $totalReal,
+                'Total convocatorias' => (string) $totalReal,
                 'Abiertas / en curso' => (string) $abiertas,
             ],
             indiceEstado: 6,
@@ -172,8 +172,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         ]);
 
         return ExportacionListado::responder(
-            'edicion-'.strtolower($convocatoria->codigo).'-matriculados',
-            'Edición '.$convocatoria->codigo,
+            'convocatoria-'.strtolower($convocatoria->codigo).'-matriculados',
+            'Convocatoria '.$convocatoria->codigo,
             'xlsx',
             ['DNI', 'Estudiante', 'Teléfono', 'Correo', 'Fecha', 'Estado', 'Monto pagado'],
             $filas,
@@ -288,11 +288,12 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     public function siguiente(Request $request, string $identificador): JsonResponse
     {
         $maxCupos = Entrada::entero(config('academico.cupos_maximos', 10));
+        $comparaConInicio = is_string($request->input('fecha_inicio')) ? ['after_or_equal:fecha_inicio'] : [];
         $datos = $request->validate([
             // Mismos límites que al registrar o editar una edición (GuardarConvocatoriaRequest).
             'fecha_inicio' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
-            'fecha_fin' => ['required', 'date_format:Y-m-d', 'after_or_equal:fecha_inicio', 'before_or_equal:2035-12-31'],
-            'nombre' => ['nullable', 'string', 'max:160', 'not_regex:/[<>]/u'],
+            'fecha_fin' => ['required', 'date_format:Y-m-d', ...$comparaConInicio, 'before_or_equal:2035-12-31'],
+            'nombre' => ['nullable', 'string', 'max:160', new \App\Rules\TextoSeguro],
             'cupos_maximos' => ['nullable', 'integer', 'min:1', 'max:'.$maxCupos],
             'abrir' => ['nullable', 'boolean'],
         ], [
@@ -309,7 +310,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         $origen = $this->buscar($identificador);
         $nueva = $this->gestion->abrirSiguiente($request, $origen->identificador, $datos);
 
-        return $this->detalle($this->buscar($nueva->identificador), 201, 'La siguiente edición se creó con los mismos horarios.', $request->user());
+        return $this->detalle($this->buscar($nueva->identificador), 201, 'La siguiente convocatoria se creó con los mismos horarios.', $request->user());
     }
 
     /** Lista imprimible de aula (PDF de 1 hoja) con los matriculados vigentes de la edición. */
@@ -426,7 +427,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         }
         [$hoy, $enUnaSemana] = $this->ventanaDeAtencion();
         if ($c->fecha_fin->toDateString() < $hoy) {
-            return ['El periodo terminó y la edición sigue sin cerrar.'];
+            return ['El periodo terminó y la convocatoria sigue sin cerrar.'];
         }
         $inicio = $c->fecha_inicio->toDateString();
         if ($c->estado === 'abierta' && $c->cuposOcupados() <= 0 && $inicio >= $hoy && $inicio <= $enUnaSemana) {

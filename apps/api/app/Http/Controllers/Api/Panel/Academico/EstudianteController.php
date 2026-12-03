@@ -159,7 +159,7 @@ final class EstudianteController extends Controller implements HasMiddleware
             'eliminados' => $eliminados,
         ];
 
-        BusquedaLike::contiene($query, ['dni', 'nombres', 'apellidos'], $filtros['busqueda']);
+        BusquedaLike::contiene($query, ['dni', 'nombres', 'apellidos', 'telefono'], $filtros['busqueda']);
         if ($filtros['estado'] !== '') {
             $query->where('estado', $filtros['estado']);
         }

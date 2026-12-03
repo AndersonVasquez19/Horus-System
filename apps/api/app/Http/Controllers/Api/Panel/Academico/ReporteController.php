@@ -459,7 +459,7 @@ final class ReporteController extends Controller implements HasMiddleware
     {
         $d = $this->reportes->cobranza($request);
 
-        $cabeceras = ['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Total', 'Cobrado', 'Saldo', 'Estado'];
+        $cabeceras = ['Matrícula', 'DNI', 'Estudiante', 'Curso', 'Convocatoria', 'Total', 'Cobrado', 'Saldo', 'Estado'];
         $filas = array_map(fn (array $r): array => [
             $r['id'],
             $r['dni'] ?? '—',
@@ -493,7 +493,7 @@ final class ReporteController extends Controller implements HasMiddleware
         $filtros = $request->filters();
         $partes = [];
         if (isset($filtros['estado'])) {
-            $partes[] = 'Estado: '.ucfirst(Entrada::texto($filtros['estado']));
+            $partes[] = 'Estado: '.ucfirst(str_replace('_', ' ', Entrada::texto($filtros['estado'])));
         }
         if ($cursoFiltro !== null) {
             $partes[] = 'Curso: '.$cursoFiltro->codigo.' · '.$cursoFiltro->nombre;
@@ -506,7 +506,7 @@ final class ReporteController extends Controller implements HasMiddleware
         }
         if (isset($filtros['convocatoria'])) {
             $codigo = Convocatoria::withTrashed()->where('identificador', $filtros['convocatoria'])->value('codigo');
-            $partes[] = 'Edición: '.Entrada::texto($codigo);
+            $partes[] = 'Convocatoria: '.Entrada::texto($codigo);
         }
         if (isset($filtros['desde'])) {
             $partes[] = 'Desde: '.implode('/', array_reverse(explode('-', Entrada::texto($filtros['desde']))));

@@ -182,8 +182,11 @@ final class ResumenAcademico
     {
         $confirmado = self::centimos('t.monto');
         $porObligacion = DB::table('obligaciones_pago as o')
+            ->join('matriculas as m', 'm.id', '=', 'o.matricula_id')
             ->leftJoin('transacciones_pago as t', fn ($j) => $j->on('t.obligacion_pago_id', '=', 'o.id')->where('t.estado', 'confirmada'))
             ->where('o.estado', 'vigente')
+            ->whereNull('m.deleted_at')
+            ->where('m.estado', '!=', 'anulada')
             ->groupBy('o.id', 'o.monto_total')
             ->selectRaw('o.id, '.self::centimos('o.monto_total')." - COALESCE(SUM(CASE WHEN t.tipo = 'pago' THEN {$confirmado} ELSE -{$confirmado} END), 0) as debe");
 
@@ -206,8 +209,11 @@ final class ResumenAcademico
 
         $porCuota = DB::table('cuotas_obligacion as c')
             ->join('obligaciones_pago as o', 'o.id', '=', 'c.obligacion_pago_id')
+            ->join('matriculas as m', 'm.id', '=', 'o.matricula_id')
             ->leftJoin('asignaciones_pago as a', 'a.cuota_obligacion_id', '=', 'c.id')
             ->where('o.estado', 'vigente')
+            ->whereNull('m.deleted_at')
+            ->where('m.estado', '!=', 'anulada')
             ->whereDate('c.vence', '<=', $limite)
             ->groupBy('c.id', 'c.monto', 'c.vence')
             ->selectRaw("{$vence} as vence, ".self::centimos('c.monto').' - COALESCE(SUM('.self::centimos('a.monto').'), 0) as saldo');

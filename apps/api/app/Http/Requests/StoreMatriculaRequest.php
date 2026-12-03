@@ -6,8 +6,10 @@ use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
+use App\Rules\TextoSeguro;
 use App\Support\Entrada;
 use App\Support\HoraLocal;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -22,7 +24,7 @@ class StoreMatriculaRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, list<string|Exists|In>> */
+    /** @return array<string, list<string|Exists|In|ValidationRule>> */
     public function rules(): array
     {
         return [
@@ -36,16 +38,16 @@ class StoreMatriculaRequest extends FormRequest
                 'integer',
                 Rule::exists('cursos', 'id')->where('estado', 'activo')->whereNull('deleted_at'),
             ],
-            // Opcional: la convocatoria (por su identificador público) de la que sale el cupo. Sin ella, el cupo es el del curso.
+            // Obligatoria en matrículas nuevas: los cupos se gestionan exclusivamente por convocatoria.
             'convocatoria' => [
-                'nullable',
+                'required',
                 'uuid',
                 Rule::exists('convocatorias', 'identificador')->whereNull('deleted_at'),
             ],
-            'fecha_matricula' => ['required', 'date', 'after_or_equal:2020-01-01', 'before_or_equal:'.HoraLocal::hoy()],
+            'fecha_matricula' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:'.HoraLocal::hoy()],
             'estado' => ['required', Rule::in(['pendiente', 'anulada'])],
             'monto_pagado' => ['prohibited'],
-            'observaciones' => ['nullable', 'string', 'max:2000'],
+            'observaciones' => ['nullable', 'string', 'max:2000', new TextoSeguro(multilinea: true)],
             'crear_obligacion' => ['nullable', 'boolean'],
         ];
     }
@@ -89,15 +91,10 @@ class StoreMatriculaRequest extends FormRequest
                     } elseif ($convocatoria->cupos_disponibles <= 0) {
                         $validator->errors()->add('convocatoria', 'La convocatoria no tiene cupos disponibles.');
                     } elseif (Carbon::parse(Entrada::texto($this->input('fecha_matricula')))->toDateString() > $convocatoria->fecha_fin->toDateString()) {
-                        $validator->errors()->add('fecha_matricula', 'La fecha de matrícula no puede ser posterior al fin de la edición ('.$convocatoria->fecha_fin->format('d/m/Y').').');
+                        $validator->errors()->add('fecha_matricula', 'La fecha de matrícula no puede ser posterior al fin de la convocatoria ('.$convocatoria->fecha_fin->format('d/m/Y').').');
                     }
 
                     return;
-                }
-
-                $curso = Curso::query()->find($cursoId);
-                if ($curso === null || $curso->cupos_disponibles <= 0) {
-                    $validator->errors()->add('curso_id', 'El curso no tiene cupos disponibles.');
                 }
             },
         ];
@@ -112,6 +109,7 @@ class StoreMatriculaRequest extends FormRequest
             'curso_id.required' => 'Debes seleccionar un curso.',
             'curso_id.integer' => 'El curso seleccionado no es válido.',
             'curso_id.exists' => 'El curso seleccionado no está disponible.',
+            'convocatoria.required' => 'Debes seleccionar una convocatoria abierta con cupos disponibles.',
             'convocatoria.uuid' => 'La convocatoria seleccionada no es válida.',
             'convocatoria.exists' => 'La convocatoria seleccionada no está disponible.',
             'fecha_matricula.required' => 'La fecha de matrícula es obligatoria.',

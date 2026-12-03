@@ -134,7 +134,7 @@ class CajaDiaria
                 $totalEsperado = $totalDeclarado = 0;
 
                 foreach ($resumen['por_metodo'] as $m) {
-                    if (! array_key_exists($m['codigo'], $declarado) || ! is_string($declarado[$m['codigo']]) || preg_match('/^\d{1,10}(\.\d{1,2})?$/', $declarado[$m['codigo']]) !== 1) {
+                    if (! array_key_exists($m['codigo'], $declarado) || ! is_string($declarado[$m['codigo']]) || preg_match('/^-?\d{1,10}(\.\d{1,2})?$/', $declarado[$m['codigo']]) !== 1) {
                         throw ValidationException::withMessages(["declarado.{$m['codigo']}" => "Indica el importe contado de {$m['metodo']} (hasta 2 decimales)."]);
                     }
                     $esperado = GestionPagos::leer($m['total']);

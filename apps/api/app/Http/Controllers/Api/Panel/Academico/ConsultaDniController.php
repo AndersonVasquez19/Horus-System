@@ -37,7 +37,10 @@ final class ConsultaDniController extends Controller implements HasMiddleware
     {
         $datos = $request->validate(
             // Mismas reglas que el alta del estudiante (StoreEstudianteRequest), incluido el DNI 00000000.
-            ['dni' => ['required', 'string', 'regex:/\A[0-9]{8}\z/D', 'not_in:00000000']],
+            [
+                'dni' => ['required', 'string', 'regex:/\A[0-9]{8}\z/D', 'not_in:00000000'],
+                'forzar' => ['sometimes', 'boolean'],
+            ],
             [
                 'dni.required' => 'El DNI es obligatorio.',
                 'dni.string' => 'El DNI debe ser texto de 8 dígitos.',
@@ -49,9 +52,9 @@ final class ConsultaDniController extends Controller implements HasMiddleware
         /** @var User $usuario */
         $usuario = $request->user();
 
-        // Si el DNI ya es de un estudiante y quien consulta puede verlo, se responde con su ficha local: no hace falta
-        // consultar al proveedor externo y la interfaz puede ofrecer abrirla o matricularlo en lugar de duplicarlo.
-        if ($usuario->can('estudiantes.ver')) {
+        // Si el DNI ya es de un estudiante y quien consulta puede verlo (salvo `forzar=true` al editar para refrescar desde JSON.pe),
+        // se responde con su ficha local: no hace falta consultar al proveedor externo y la interfaz puede ofrecer abrirla o matricularlo.
+        if (! $request->boolean('forzar') && $usuario->can('estudiantes.ver')) {
             $existente = Estudiante::withTrashed()->where('dni', $datos['dni'])->first();
             if ($existente !== null) {
                 AuditLog::record('consulta_dni', null, null, ['resultado' => 'registrado'], $usuario->id);

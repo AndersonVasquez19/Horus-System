@@ -45,13 +45,14 @@ final class AutenticacionController extends Controller
     {
         Email::normalizeRequest($request);
         $credenciales = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'max:1024'],
-            'codigo_2fa' => ['nullable', 'string', 'max:32'],
+            'codigo_2fa' => ['nullable', 'string', 'max:32', 'regex:/\A[A-Za-z0-9\-]{6,32}\z/D'],
         ], [
             'email.required' => 'El correo electrónico es obligatorio.',
             'email.email' => 'Ingresa un correo electrónico válido.',
             'password.required' => 'La contraseña es obligatoria.',
+            'codigo_2fa.regex' => 'El código de verificación solo puede contener letras, números y guiones.',
         ]);
 
         // Igualar el trabajo de hash cuando la cuenta no existe: no revelar por latencia qué cuentas hay.
@@ -167,16 +168,18 @@ final class AutenticacionController extends Controller
     public function registrar(Request $request): JsonResponse
     {
         Email::normalizeRequest($request);
+        if ($request->has('name') && is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
+        }
         $datos = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:120', 'not_regex:/[<>]/u'],
+            'name' => ['required', 'string', 'min:2', 'max:120', new \App\Rules\SoloLetras('El nombre solo puede contener letras y espacios.')],
             // Sin regla de unicidad: un correo ya usado recibe la MISMA respuesta que uno nuevo (no revela si la cuenta existe).
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:255'],
             'password' => ['required', 'confirmed', PasswordPolicy::rule()],
             'terms' => ['accepted'],
         ], [
             'name.required' => 'Escribe tu nombre para continuar.',
             'name.min' => 'El nombre debe tener al menos 2 caracteres.',
-            'name.not_regex' => 'El nombre contiene caracteres no permitidos.',
             'email.required' => 'El correo electrónico es obligatorio.',
             'email.email' => 'Ingresa un correo electrónico válido.',
             'terms.accepted' => 'Debes aceptar el aviso de privacidad para crear tu cuenta.',
@@ -200,7 +203,7 @@ final class AutenticacionController extends Controller
     {
         Email::normalizeRequest($request);
         $datos = $request->validate([
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email:rfc', 'max:255'],
         ], [
             'email.required' => 'El correo electrónico es obligatorio.',
             'email.email' => 'Ingresa un correo electrónico válido.',
@@ -218,7 +221,7 @@ final class AutenticacionController extends Controller
         Email::normalizeRequest($request);
         $datos = $request->validate([
             'token' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'confirmed', PasswordPolicy::rule()],
         ], [
             'token.required' => 'El enlace de recuperación no es válido.',

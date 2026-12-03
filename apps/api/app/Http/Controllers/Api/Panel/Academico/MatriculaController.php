@@ -61,6 +61,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     private const ACCIONES_HISTORIAL = [
         'matricula_creada',
         'matricula_actualizada',
+        'matricula_estado_derivado',
         'matricula_anulada',
         'matricula_eliminada',
         'matricula_restaurada',
@@ -221,7 +222,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     {
         $modelo = Matricula::query()->findOrFail($matricula);
         abort_if($modelo->estado === 'anulada', 409, 'No se puede generar encuesta para una matrícula anulada.');
-        abort_if($modelo->convocatoria_id === null, 422, 'La matrícula debe pertenecer a una edición.');
+        abort_if($modelo->convocatoria_id === null, 422, 'La matrícula debe pertenecer a una convocatoria.');
 
         $encuesta = \App\Models\EncuestaCurso::query()->where('matricula_id', $modelo->id)->first();
         if ($encuesta === null) {
@@ -243,7 +244,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     public function anular(Request $request, Matricula $matricula): JsonResponse
     {
         $datos = $request->validate(
-            ['motivo' => ['required', 'string', 'min:3', 'max:200']],
+            ['motivo' => ['required', 'string', 'min:3', 'max:200', new \App\Rules\TextoSeguro]],
             [
                 'motivo.required' => 'Indica el motivo de anulación.',
                 'motivo.min' => 'El motivo debe tener al menos 3 caracteres.',
@@ -259,7 +260,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     public function destroy(Request $request, Matricula $matricula): JsonResponse
     {
         $datos = $request->validate(
-            ['motivo' => ['required', 'string', 'min:3', 'max:200']],
+            ['motivo' => ['required', 'string', 'min:3', 'max:200', new \App\Rules\TextoSeguro]],
             [
                 'motivo.required' => 'Indica el motivo de eliminación.',
                 'motivo.min' => 'El motivo debe tener al menos 3 caracteres.',
@@ -643,10 +644,15 @@ final class MatriculaController extends Controller implements HasMiddleware
                     'usuario' => $registro->user?->name,
                     'efecto_cupo' => is_string($cambios['efecto_cupo'] ?? null) ? $cambios['efecto_cupo'] : null,
                     'campos' => $campos,
-                    'estado_anterior' => is_string($antes['estado'] ?? null) ? $antes['estado'] : null,
+                    'estado_anterior' => match (true) {
+                        is_string($antes['estado'] ?? null) => $antes['estado'],
+                        is_string($cambios['estado_anterior'] ?? null) => $cambios['estado_anterior'],
+                        default => null,
+                    },
                     'estado_nuevo' => match (true) {
                         is_string($despues['estado'] ?? null) => $despues['estado'],
                         is_string($valores['estado'] ?? null) => $valores['estado'],
+                        is_string($cambios['estado_nuevo'] ?? null) => $cambios['estado_nuevo'],
                         is_string($cambios['estado'] ?? null) => $cambios['estado'],
                         default => null,
                     },

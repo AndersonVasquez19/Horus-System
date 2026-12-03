@@ -19,7 +19,7 @@
             <tr>
                 <th class="text-left">Matrícula</th>
                 <th class="text-left">Curso</th>
-                <th class="text-left">Edición</th>
+                <th class="text-left">Convocatoria</th>
                 <th class="text-left">Fecha</th>
                 <th class="text-left">Estado</th>
             </tr>

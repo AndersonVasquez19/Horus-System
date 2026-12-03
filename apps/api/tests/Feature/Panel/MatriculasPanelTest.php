@@ -32,27 +32,52 @@ final class MatriculasPanelTest extends PanelApiTestCase
 
     private Curso $curso;
 
+    private Convocatoria $convocatoria;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->estudiante = $this->estudiante('11111111', ['nombres' => 'Ana', 'apellidos' => 'Torres']);
         $this->curso = $this->curso('CUR-1', ['cupos_maximos' => 2, 'cupos_disponibles' => 2]);
+        $this->convocatoria = Convocatoria::forceCreate([
+            'identificador' => (string) \Illuminate\Support\Str::uuid(),
+            'curso_id' => $this->curso->id,
+            'codigo' => 'CONV-1',
+            'nombre' => 'Convocatoria 1',
+            'modalidad' => 'virtual',
+            'fecha_inicio' => '2026-11-01',
+            'fecha_fin' => '2026-12-31',
+            'cupos_maximos' => 2,
+            'cupos_disponibles' => 2,
+            'estado' => 'abierta',
+        ]);
     }
 
     /** @return array<string, mixed> */
     private function datos(array $cambios = []): array
     {
         return [
-            'estudiante_id' => $this->estudiante->id, 'curso_id' => $this->curso->id, 'fecha_matricula' => '2026-11-10',
+            'estudiante_id' => $this->estudiante->id, 'curso_id' => $this->curso->id,
+            'convocatoria' => $this->convocatoria->identificador,
+            'fecha_matricula' => '2026-11-10',
             'estado' => 'pendiente', 'observaciones' => null, ...$cambios,
         ];
     }
 
     private function matricula(array $atributos = []): Matricula
     {
-        $matricula = Matricula::create([...$this->datos(), ...$atributos]);
+        $datos = $this->datos();
+        unset($datos['convocatoria']);
+        if (! array_key_exists('convocatoria_id', $atributos) && ($atributos['curso_id'] ?? $this->curso->id) === $this->curso->id) {
+            $datos['convocatoria_id'] = $this->convocatoria->id;
+        }
+        $matricula = Matricula::create([...$datos, ...$atributos]);
         if (in_array($matricula->estado, ['pendiente', 'pagada'], true)) {
-            Curso::query()->whereKey($matricula->curso_id)->decrement('cupos_disponibles');
+            if ($matricula->convocatoria_id !== null) {
+                Convocatoria::query()->whereKey($matricula->convocatoria_id)->decrement('cupos_disponibles');
+            } else {
+                Curso::query()->whereKey($matricula->curso_id)->decrement('cupos_disponibles');
+            }
         }
 
         return $matricula;
@@ -60,7 +85,11 @@ final class MatriculasPanelTest extends PanelApiTestCase
 
     private function cupos(?Curso $curso = null): int
     {
-        return (int) ($curso ?? $this->curso)->fresh()->cupos_disponibles;
+        if ($curso !== null) {
+            return (int) $curso->fresh()->cupos_disponibles;
+        }
+
+        return (int) $this->convocatoria->fresh()->cupos_disponibles;
     }
 
     public function test_listado_con_filtros_busqueda_y_orden(): void
@@ -97,7 +126,6 @@ final class MatriculasPanelTest extends PanelApiTestCase
             ->assertJsonPath('message', 'La matrícula se registró correctamente.')
             ->assertJsonPath('data.estado', 'pendiente')
             ->assertJsonPath('data.monto_pagado', '0.00')
-            ->assertJsonPath('data.curso_cupos_disponibles', 1)
             ->json('data.id');
 
         $this->assertSame(1, $this->cupos());
@@ -118,9 +146,21 @@ final class MatriculasPanelTest extends PanelApiTestCase
             ->assertJsonPath('errors.estudiante_id.0', 'El estudiante ya está matriculado en este curso.');
 
         $lleno = $this->curso('LLENO', ['cupos_maximos' => 1, 'cupos_disponibles' => 0]);
-        $this->como($admin, 'POST', 'matriculas', $this->datos(['curso_id' => $lleno->id]))
+        $convLlena = Convocatoria::forceCreate([
+            'identificador' => (string) \Illuminate\Support\Str::uuid(),
+            'curso_id' => $lleno->id,
+            'codigo' => 'CONV-LLENA',
+            'nombre' => 'Convocatoria llena',
+            'modalidad' => 'virtual',
+            'fecha_inicio' => '2026-11-01',
+            'fecha_fin' => '2026-12-31',
+            'cupos_maximos' => 1,
+            'cupos_disponibles' => 0,
+            'estado' => 'abierta',
+        ]);
+        $this->como($admin, 'POST', 'matriculas', $this->datos(['curso_id' => $lleno->id, 'convocatoria' => $convLlena->identificador]))
             ->assertUnprocessable()
-            ->assertJsonPath('errors.curso_id.0', 'El curso no tiene cupos disponibles.');
+            ->assertJsonPath('errors.convocatoria.0', 'La convocatoria no tiene cupos disponibles.');
 
         $inactivo = $this->estudiante('33333333', ['estado' => 'inactivo']);
         $this->como($admin, 'POST', 'matriculas', $this->datos(['estudiante_id' => $inactivo->id]))
@@ -144,12 +184,12 @@ final class MatriculasPanelTest extends PanelApiTestCase
     public function test_cupo_agotado_entre_la_validacion_y_el_bloqueo_se_rechaza(): void
     {
         $admin = $this->usuarioConRol('admin', 'admin@horus.test');
-        // Otra transacción ocupa el último cupo justo después de que el Form Request leyera el curso.
-        $this->alPrimerCursoLeido(fn () => DB::table('cursos')->where('id', $this->curso->id)->update(['cupos_disponibles' => 0]));
+        // Otra transacción ocupa el último cupo justo después de que el Form Request leyera la convocatoria.
+        $this->alPrimerCursoLeido(fn () => DB::table('convocatorias')->where('id', $this->convocatoria->id)->update(['cupos_disponibles' => 0]));
 
         $this->como($admin, 'POST', 'matriculas', $this->datos())
             ->assertUnprocessable()
-            ->assertJsonPath('errors.curso_id.0', 'El curso no tiene cupos disponibles.');
+            ->assertJsonPath('errors.convocatoria.0', 'La convocatoria no tiene cupos disponibles.');
 
         $this->assertSame(0, Matricula::query()->count());
         $this->assertSame(0, $this->cupos());
@@ -229,7 +269,7 @@ final class MatriculasPanelTest extends PanelApiTestCase
 
         $this->como($coordinador, 'POST', "matriculas/{$matricula->id}/anular", ['motivo' => 'Intento sin permiso'])->assertForbidden();
         // Tampoco por PUT: pasar a anulada exige `matriculas.anular`, evaluado bajo bloqueo.
-        $this->como($coordinador, 'PUT', "matriculas/{$matricula->id}", $this->datos(['estado' => 'anulada', 'motivo' => 'Intento sin permiso']))->assertForbidden();
+        $this->como($coordinador, 'PUT', "matriculas/{$matricula->id}", array_diff_key($this->datos(['estado' => 'anulada', 'motivo' => 'Intento sin permiso']), ['convocatoria' => true]))->assertForbidden();
         $this->assertSame('pendiente', $matricula->fresh()->estado);
         $this->assertSame(1, $this->cupos());
 
@@ -246,14 +286,14 @@ final class MatriculasPanelTest extends PanelApiTestCase
     {
         $coordinador = $this->usuarioConRol('coordinador', 'coordinador@horus.test');
         $destino = $this->curso('CUR-2', ['cupos_maximos' => 5, 'cupos_disponibles' => 5]);
-        $matricula = $this->matricula();
+        $matricula = $this->matricula(['convocatoria_id' => null]);
 
-        $this->como($coordinador, 'PUT', "matriculas/{$matricula->id}", $this->datos(['curso_id' => $destino->id, 'observaciones' => 'Cambio de curso']))
+        $this->como($coordinador, 'PUT', "matriculas/{$matricula->id}", $this->datos(['curso_id' => $destino->id, 'convocatoria' => null, 'observaciones' => 'Cambio de curso']))
             ->assertOk()
             ->assertJsonPath('data.curso.codigo', 'CUR-2')
             ->assertJsonPath('data.estado', 'pendiente');
 
-        $this->assertSame(2, $this->cupos());
+        $this->assertSame(2, $this->cupos($this->curso));
         $this->assertSame(4, $this->cupos($destino));
         $this->assertSame('traslada', AuditLog::query()->where('action', 'matricula_actualizada')->sole()->changes['efecto_cupo']);
     }
@@ -268,13 +308,13 @@ final class MatriculasPanelTest extends PanelApiTestCase
         $this->assertSame(2, $this->cupos());
 
         // Sin cupo, la restauración se rechaza y no escribe.
-        DB::table('cursos')->where('id', $this->curso->id)->update(['cupos_disponibles' => 0]);
+        DB::table('convocatorias')->where('id', $this->convocatoria->id)->update(['cupos_disponibles' => 0]);
         $this->como($admin, 'POST', "matriculas/{$matricula->id}/restaurar")
             ->assertUnprocessable()
-            ->assertJsonPath('errors.curso_id.0', 'El curso no tiene cupos disponibles para restaurar esta matrícula.');
+            ->assertJsonPath('errors.convocatoria.0', 'La convocatoria no tiene cupos disponibles.');
         $this->assertSoftDeleted($matricula);
 
-        DB::table('cursos')->where('id', $this->curso->id)->update(['cupos_disponibles' => 2]);
+        DB::table('convocatorias')->where('id', $this->convocatoria->id)->update(['cupos_disponibles' => 2]);
         $this->como($admin, 'POST', "matriculas/{$matricula->id}/restaurar")->assertOk();
         $this->assertNotSoftDeleted($matricula);
         $this->assertSame(1, $this->cupos());
@@ -326,7 +366,7 @@ final class MatriculasPanelTest extends PanelApiTestCase
         $this->como($secretaria, 'GET', 'matriculas/opciones/cursos?contexto=crear')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.texto', 'CUR-1 · Curso CUR-1 (2 cupos)');
+            ->assertJsonPath('data.0.texto', 'CUR-1 · Curso CUR-1');
         $this->como($secretaria, 'GET', 'matriculas/opciones/estudiantes?contexto=crear&q=1111')
             ->assertOk()->assertJsonCount(1, 'data');
         $this->como($secretaria, 'GET', 'matriculas/opciones/estudiantes?contexto=crear&q=4444')
@@ -393,7 +433,7 @@ final class MatriculasPanelTest extends PanelApiTestCase
             'X-Horus-Web-Token' => self::TOKEN,
             'Idempotency-Key' => 'pago-parcial-001',
         ])->json('POST', "/api/panel/v1/academico/pagos/obligaciones/{$ob1}/pagos", [
-            'metodo' => 'yape',
+            'metodo' => 'efectivo',
             'monto' => 100,
             'fecha_pago' => '2026-11-10',
             'referencia' => 'Y-100',
@@ -435,7 +475,7 @@ final class MatriculasPanelTest extends PanelApiTestCase
     private function alPrimerCursoLeido(callable $accion): void
     {
         $hecho = false;
-        Event::listen('eloquent.retrieved: '.Curso::class, function () use (&$hecho, $accion): void {
+        Event::listen('eloquent.retrieved: '.Convocatoria::class, function () use (&$hecho, $accion): void {
             if (! $hecho) {
                 $hecho = true;
                 $accion();

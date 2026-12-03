@@ -54,9 +54,10 @@ final class ImportacionEstudiantesController extends Controller implements HasMi
 
     public function confirmar(Request $request): JsonResponse
     {
-        $datos = $request->validate(['huella' => ['required', 'string', 'size:64']], [
+        $datos = $request->validate(['huella' => ['required', 'string', 'size:64', 'regex:/\A[a-f0-9]{64}\z/i']], [
             'huella.required' => 'Primero revisa la vista previa.',
             'huella.size' => 'Primero revisa la vista previa.',
+            'huella.regex' => 'Primero revisa la vista previa.',
         ]);
         $ruta = $this->archivo($request);
         if (! hash_equals($this->huella($ruta), (string) $datos['huella'])) {

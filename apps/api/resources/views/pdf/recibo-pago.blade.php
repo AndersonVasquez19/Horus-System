@@ -74,7 +74,7 @@
                 <td>{{ $est?->dni ?? '—' }}</td>
             </tr>
             <tr>
-                <td class="font-semibold">Curso / Edición</td>
+                <td class="font-semibold">Curso / Convocatoria</td>
                 <td>
                     {{ $curso ? ($curso->codigo.' · '.$curso->nombre) : '—' }}
                     @if ($conv)

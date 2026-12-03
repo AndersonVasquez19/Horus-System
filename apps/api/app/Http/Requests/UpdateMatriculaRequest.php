@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use App\Models\Convocatoria;
 use App\Models\Matricula;
+use App\Rules\TextoSeguro;
 use App\Support\Entrada;
 use App\Support\HoraLocal;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
@@ -20,7 +22,7 @@ class UpdateMatriculaRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, list<string|Exists|In>> */
+    /** @return array<string, list<string|Exists|In|ValidationRule>> */
     public function rules(): array
     {
         return [
@@ -37,11 +39,11 @@ class UpdateMatriculaRequest extends FormRequest
             // La convocatoria queda fija desde el alta: no se cambia ni se quita al editar.
             'convocatoria' => ['prohibited'],
             // Mismos límites que al registrar: desde 2020 y nunca en el futuro (hoy en Lima).
-            'fecha_matricula' => ['required', 'date', 'after_or_equal:2020-01-01', 'before_or_equal:'.HoraLocal::hoy()],
+            'fecha_matricula' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:'.HoraLocal::hoy()],
             'estado' => ['required', Rule::in(['pendiente', 'pagada', 'anulada'])],
             'monto_pagado' => ['prohibited'],
-            'motivo' => ['nullable', 'string', 'min:3', 'max:200'],
-            'observaciones' => ['nullable', 'string', 'max:2000'],
+            'motivo' => ['nullable', 'string', 'min:3', 'max:200', new TextoSeguro],
+            'observaciones' => ['nullable', 'string', 'max:2000', new TextoSeguro(multilinea: true)],
         ];
     }
 
@@ -60,7 +62,7 @@ class UpdateMatriculaRequest extends FormRequest
                 }
                 $convocatoria = $matricula->convocatoria_id !== null ? Convocatoria::withTrashed()->find($matricula->convocatoria_id) : null;
                 if ($convocatoria !== null && Carbon::parse(Entrada::texto($this->input('fecha_matricula')))->toDateString() > $convocatoria->fecha_fin->toDateString()) {
-                    $validator->errors()->add('fecha_matricula', 'La fecha de matrícula no puede ser posterior al fin de la edición ('.$convocatoria->fecha_fin->format('d/m/Y').').');
+                    $validator->errors()->add('fecha_matricula', 'La fecha de matrícula no puede ser posterior al fin de la convocatoria ('.$convocatoria->fecha_fin->format('d/m/Y').').');
 
                     return;
                 }

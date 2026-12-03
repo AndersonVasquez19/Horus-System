@@ -58,7 +58,7 @@ class GestionConvocatorias
     }
 
     /**
-     * Abre una nueva edición copiando curso, modalidad (si es nueva), cupos y horarios de una edición existente.
+     * Abre una nueva edición copiando curso, modalidad (si es nueva), cupos y horarios de una convocatoria existente.
      *
      * @param  array<string, mixed>  $datos  `fecha_inicio`, `fecha_fin` y opcionales `nombre`, `cupos_maximos`, `abrir`
      */
@@ -75,7 +75,7 @@ class GestionConvocatorias
             $autor = $this->autorizar($request, 'convocatorias.crear');
 
             if ($curso === null || $curso->trashed() || $curso->estado !== 'activo') {
-                throw ValidationException::withMessages(['curso_id' => 'El curso de esta edición ya no está activo o disponible.']);
+                throw ValidationException::withMessages(['curso_id' => 'El curso de esta convocatoria ya no está activo o disponible.']);
             }
 
             $modalidad = $origen->modalidad;
@@ -86,7 +86,7 @@ class GestionConvocatorias
             $abrir = (bool) ($datos['abrir'] ?? false);
             $fechaFin = Entrada::texto($datos['fecha_fin'] ?? '');
             if ($abrir && $fechaFin < HoraLocal::hoy()) {
-                throw ValidationException::withMessages(['fecha_fin' => 'No se puede abrir una edición cuyo periodo ya terminó.']);
+                throw ValidationException::withMessages(['fecha_fin' => 'No se puede abrir una convocatoria cuyo periodo ya terminó.']);
             }
 
             $cupos = isset($datos['cupos_maximos']) ? max(1, Entrada::entero($datos['cupos_maximos'])) : $origen->cupos_maximos;
@@ -152,20 +152,20 @@ class GestionConvocatorias
                 return $convocatoria;
             }
 
-            // Una edición que admite matrículas no puede terminar en el pasado, y su inicio no se mueve una vez que empezó o
+            // Una convocatoria que admite matrículas no puede terminar en el pasado, y su inicio no se mueve una vez que empezó o
             // tiene matriculados (cambiaría el calendario que ya se les comunicó).
             if ($convocatoria->isDirty('fecha_fin') && in_array($convocatoria->estado, Convocatoria::MATRICULABLES, true)
                 && $convocatoria->fecha_fin->toDateString() < HoraLocal::hoy()) {
-                throw ValidationException::withMessages(['fecha_fin' => 'Una edición abierta o en curso no puede terminar en una fecha pasada. Ciérrala si ya terminó.']);
+                throw ValidationException::withMessages(['fecha_fin' => 'Una convocatoria abierta o en curso no puede terminar en una fecha pasada. Ciérrala si ya terminó.']);
             }
             if ($convocatoria->isDirty('fecha_inicio')) {
                 $conMatriculas = Matricula::query()->where('convocatoria_id', $convocatoria->id)->where('estado', '!=', 'anulada')->exists();
                 if ($convocatoria->estado === 'en_curso' || $conMatriculas) {
-                    throw ValidationException::withMessages(['fecha_inicio' => 'No se puede cambiar el inicio de una edición en curso o con matriculados.']);
+                    throw ValidationException::withMessages(['fecha_inicio' => 'No se puede cambiar el inicio de una convocatoria en curso o con matriculados.']);
                 }
             }
             if ($convocatoria->isDirty('modalidad') && ! in_array($convocatoria->modalidad, Convocatoria::MODALIDADES_NUEVAS, true)) {
-                throw ValidationException::withMessages(['modalidad' => 'No se puede cambiar una edición a una modalidad histórica (semipresencial o híbrida).']);
+                throw ValidationException::withMessages(['modalidad' => 'No se puede cambiar una convocatoria a una modalidad histórica (semipresencial o híbrida).']);
             }
             $convocatoria->revision++;
             $convocatoria->save();

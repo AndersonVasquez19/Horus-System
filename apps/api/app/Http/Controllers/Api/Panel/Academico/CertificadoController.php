@@ -52,7 +52,8 @@ final class CertificadoController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:certificados.ver', only: ['index', 'show', 'pdf', 'elegibilidad', 'exportar', 'exportarPdf']),
+            new Middleware('permission:certificados.ver', only: ['index', 'show', 'pdf', 'exportar', 'exportarPdf']),
+            new Middleware('permission:certificados.ver|certificados.emitir', only: ['elegibilidad']),
             new Middleware('permission:certificados.emitir', only: ['emitir', 'emitirLote', 'enviarCorreo']),
             new Middleware('permission:certificados.anular', only: ['anular']),
         ];
@@ -101,7 +102,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             'certificados',
             'Certificados',
             'xlsx',
-            ['Código', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Estado', 'Emitido', 'Enviado correo'],
+            ['Código', 'DNI', 'Estudiante', 'Curso', 'Convocatoria', 'Estado', 'Emitido', 'Enviado correo'],
             $filas,
             'certificados_exportados',
             Certificado::class,
@@ -135,7 +136,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             'certificados',
             'Registro Oficial de Certificados',
             'Diplomas institucionales emitidos y anulados',
-            ['Código', 'DNI', 'Estudiante', 'Curso', 'Edición', 'Emitido', 'Estado'],
+            ['Código', 'DNI', 'Estudiante', 'Curso', 'Convocatoria', 'Emitido', 'Estado'],
             $filas,
             ['center', 'center', 'left', 'left', 'center', 'center', 'center'],
             'certificados_pdf_exportados',
@@ -267,7 +268,7 @@ final class CertificadoController extends Controller implements HasMiddleware
 
         $mensaje = $resumen['emitidos'] > 0
             ? "Se emitieron {$resumen['emitidos']} certificado(s) nuevos."
-            : 'No hubo certificados nuevos por emitir en esta edición.';
+            : 'No hubo certificados nuevos por emitir en esta convocatoria.';
 
         return response()->json([
             'message' => $mensaje,

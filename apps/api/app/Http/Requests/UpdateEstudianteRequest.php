@@ -3,7 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Models\Estudiante;
+use App\Rules\SoloLetras;
+use App\Rules\TextoSeguro;
 use App\Support\Email;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
@@ -41,7 +44,7 @@ class UpdateEstudianteRequest extends FormRequest
         }
     }
 
-    /** @return array<string, list<string|Unique|In>> */
+    /** @return array<string, list<string|Unique|In|ValidationRule>> */
     public function rules(): array
     {
         $estudiante = $this->route('estudiante');
@@ -49,9 +52,9 @@ class UpdateEstudianteRequest extends FormRequest
 
         return [
             'dni' => ['required', 'digits:8', 'not_regex:/\A0{8}\z/', Rule::unique('estudiantes', 'dni')->ignore($id)],
-            'nombres' => ['required', 'string', 'min:2', 'max:100', 'regex:/\A[\p{L}\s\'\-\.]+\z/u'],
-            'apellidos' => ['required', 'string', 'min:2', 'max:100', 'regex:/\A[\p{L}\s\'\-\.]+\z/u'],
-            'email' => ['nullable', 'email', 'max:150', Rule::unique('estudiantes', 'email')->ignore($id)],
+            'nombres' => ['required', 'string', 'min:2', 'max:100', new SoloLetras('El nombre solo puede contener letras y espacios.')],
+            'apellidos' => ['required', 'string', 'min:2', 'max:100', new SoloLetras('Los apellidos solo pueden contener letras y espacios.')],
+            'email' => ['nullable', 'email:rfc', 'max:150', Rule::unique('estudiantes', 'email')->ignore($id)],
             'telefono' => ['nullable', 'string', 'regex:/\A9\d{8}\z/'],
             'fecha_nacimiento' => [
                 'nullable',
@@ -59,7 +62,7 @@ class UpdateEstudianteRequest extends FormRequest
                 'after_or_equal:'.StoreEstudianteRequest::FECHA_NACIMIENTO_MINIMA,
                 'before_or_equal:'.StoreEstudianteRequest::FECHA_NACIMIENTO_MAXIMA,
             ],
-            'direccion' => ['nullable', 'string', 'max:255', 'not_regex:/[<>]/u'],
+            'direccion' => ['nullable', 'string', 'max:255', new TextoSeguro],
             'estado' => ['required', Rule::in(['activo', 'inactivo'])],
         ];
     }

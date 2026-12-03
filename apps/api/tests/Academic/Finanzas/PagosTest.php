@@ -59,7 +59,9 @@ function pagoObligacion(object $t, $usuario, Matricula $m, string $plan = 'compl
 
 function pagoRegistrar(object $t, $usuario, string $obligacion, string $monto, string $clave, array $extra = [])
 {
-    return (fn () => $this->panelComo($usuario, 'POST', "academico/pagos/obligaciones/{$obligacion}/pagos", ['metodo' => 'yape', 'monto' => $monto, 'fecha_pago' => now('America/Lima')->toDateString(), 'referencia' => 'OP-12345', ...$extra], ['Idempotency-Key' => $clave]))->call($t);
+    $metodoDefecto = ($extra['confirmar'] ?? false) === true ? 'efectivo' : 'yape';
+
+    return (fn () => $this->panelComo($usuario, 'POST', "academico/pagos/obligaciones/{$obligacion}/pagos", ['metodo' => $metodoDefecto, 'monto' => $monto, 'fecha_pago' => now('America/Lima')->toDateString(), 'referencia' => 'OP-12345', ...$extra], ['Idempotency-Key' => $clave]))->call($t);
 }
 
 /** Adjunta una captura de comprobante (multipart, como lo hace el BFF) y devuelve la respuesta. */

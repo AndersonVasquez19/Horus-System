@@ -35,7 +35,7 @@ final class ReportesTabulares
     ];
 
     public const TITULOS = [
-        'ediciones' => 'Reporte de Ediciones',
+        'ediciones' => 'Reporte de Convocatorias',
         'certificados' => 'Reporte de Certificados',
         'estudiantes_sin_matricula' => 'Estudiantes sin matrícula',
     ];
@@ -66,7 +66,7 @@ final class ReportesTabulares
                 ...($montos ? [['titulo' => 'Recaudado', 'formato' => 'moneda']] : []),
             ],
             'certificados' => [
-                $texto('Código'), $texto('Estudiante'), $texto('DNI'), $texto('Curso'), $texto('Edición'),
+                $texto('Código'), $texto('Estudiante'), $texto('DNI'), $texto('Curso'), $texto('Convocatoria'),
                 ['titulo' => 'Emitido', 'formato' => 'fecha'], ['titulo' => 'Estado', 'formato' => 'estado_certificado'], ['titulo' => 'Anulado', 'formato' => 'fecha'],
             ],
             default => [$texto('DNI'), $texto('Estudiante'), $texto('Teléfono'), $texto('Correo'), ['titulo' => 'Registrado', 'formato' => 'fecha']],
@@ -146,7 +146,7 @@ final class ReportesTabulares
             $matriculados = DB::table('matriculas')->whereIn('convocatoria_id', $ids)->whereNull('deleted_at')->where('estado', '!=', 'anulada')->count();
 
             return [
-                $dato('Ediciones', $ids->count()),
+                $dato('Convocatorias', $ids->count()),
                 $dato('Cupos ofertados', $cupos),
                 $dato('Matriculados', $matriculados),
                 $dato('Ocupación', ($cupos > 0 ? (int) round($matriculados * 100 / $cupos) : 0).' %'),

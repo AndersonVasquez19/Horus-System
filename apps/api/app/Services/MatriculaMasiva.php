@@ -302,8 +302,8 @@ final class MatriculaMasiva
 
     private function comprobarEdicion(Convocatoria $c): void
     {
-        abort_unless(in_array($c->estado, Convocatoria::MATRICULABLES, true), 409, 'La edición no admite matrículas en su estado actual.');
+        abort_unless(in_array($c->estado, Convocatoria::MATRICULABLES, true), 409, 'La convocatoria no admite matrículas en su estado actual.');
         $curso = Curso::query()->find($c->curso_id);
-        abort_unless($curso !== null && $curso->estado === 'activo', 409, 'El curso de la edición no está activo.');
+        abort_unless($curso !== null && $curso->estado === 'activo', 409, 'El curso de la convocatoria no está activo.');
     }
 }

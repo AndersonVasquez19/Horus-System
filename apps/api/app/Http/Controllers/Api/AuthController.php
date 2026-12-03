@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\User;
+use App\Rules\SoloLetras;
 use App\Services\JwtTokenService;
 use App\Support\CredentialTiming;
 use App\Support\Email;
@@ -22,9 +23,12 @@ class AuthController extends Controller
     public function register(Request $request, JwtTokenService $tokens): JsonResponse
     {
         Email::normalizeRequest($request);
+        if ($request->has('name') && is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
+        }
         $data = $request->validate([
-            'name' => ['required', 'string', 'min:2', 'max:120', 'not_regex:/[<>]/u'],
-            'email' => ['required', 'string', 'email', 'max:255', Email::uniqueRule(null, 'Ya existe una cuenta con este correo.')],
+            'name' => ['required', 'string', 'min:2', 'max:120', new SoloLetras('El nombre solo puede contener letras y espacios.')],
+            'email' => ['required', 'string', 'email:rfc', 'max:255', Email::uniqueRule(null, 'Ya existe una cuenta con este correo.')],
             'password' => ['required', 'confirmed', PasswordPolicy::rule()],
         ]);
 

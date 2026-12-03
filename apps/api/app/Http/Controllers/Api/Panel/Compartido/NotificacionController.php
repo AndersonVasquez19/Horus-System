@@ -39,7 +39,6 @@ final class NotificacionController extends Controller
         'reclamacion_rebote' => 'Rebote de correo en reclamación',
         'contacto' => 'Mensaje de contacto',
         'recordatorio_cuota' => 'Cuota por vencer',
-        'recordatorio_sesion' => 'Clase programada hoy',
         'recordatorio_contacto' => 'Mensajes sin atender',
         'warning' => 'Aviso',
         'success' => 'Confirmación',

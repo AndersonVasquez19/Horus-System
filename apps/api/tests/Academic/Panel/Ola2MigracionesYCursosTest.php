@@ -109,38 +109,6 @@ test('enlace_grupo_whatsapp se valida, se expone en el panel y nunca entra en la
         ->and($log?->changes['campos'] ?? [])->toContain('enlace_grupo_whatsapp');
 });
 
-test('duplicar curso genera copia inactiva sin enlace de whatsapp y respeta permisos', function (): void {
-    $admin = $this->usuarioConRol('admin');
-    $visor = $this->usuarioConRol('secretaria');
-    $curso = Curso::create([
-        'codigo' => 'CUR-ORIG', 'nombre' => 'Python Base', 'descripcion' => 'Contenido', 'categoria' => 'tecnologia',
-        'duracion_horas' => 24, 'precio' => '320.00', 'modalidad' => 'virtual', 'horario' => 'Sáb 10:00',
-        'cupos_maximos' => 8, 'cupos_disponibles' => 3, 'estado' => 'activo',
-        'enlace_grupo_whatsapp' => 'https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv',
-    ]);
-
-    $this->panelComo($visor, 'POST', "academico/cursos/{$curso->id}/duplicar")->assertForbidden();
-
-    $copia = $this->panelComo($admin, 'POST', "academico/cursos/{$curso->id}/duplicar")
-        ->assertCreated()
-        ->json('data');
-
-    expect($copia['codigo'])->toBe('CUR-ORIG-COPIA')
-        ->and($copia['nombre'])->toBe('Python Base (copia)')
-        ->and($copia['estado'])->toBe('inactivo')
-        ->and($copia['cupos_maximos'])->toBe(8)
-        ->and($copia['cupos_disponibles'])->toBe(8)
-        ->and($copia['enlace_grupo_whatsapp'])->toBeNull();
-
-    // Segunda duplicación resuelve colisión de código
-    $segunda = $this->panelComo($admin, 'POST', "academico/cursos/{$curso->id}/duplicar")
-        ->assertCreated()
-        ->json('data');
-
-    expect($segunda['codigo'])->toStartWith('CUR-ORIG-C')
-        ->and(strlen($segunda['codigo']))->toBeLessThanOrEqual(20);
-});
-
 test('listado de cursos filtra por con_cupos y publicado y ordena por precio y duración', function (): void {
     $admin = $this->usuarioConRol('admin');
 
