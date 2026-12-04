@@ -195,7 +195,7 @@
       "answer": "Los cursos se ofrecen en modalidad presencial, semipresencial y virtual. La modalidad de cada curso figura en su ficha de la página de cursos; pregúntame por un curso y te la digo.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/educacion/cursos", "file": "../web/src/app/educacion/cursos/page.tsx", "checked_on": "2026-11-26"},
-      "keywords": ["modalidad", "modalidades", "presencial", "presenciales", "semipresencial", "virtual", "virtuales", "clases virtuales", "clases presenciales", "online", "a distancia", "clases grabadas", "desde casa", "modalidades de estudio", "modalidad de estudio"],
+      "keywords": ["modalidad", "modalidades", "presencial", "presenciales", "semipresencial", "clases grabadas", "ver la clase grabada", "grabaciones de las clases", "virtual", "virtuales", "clases virtuales", "clases presenciales", "online", "a distancia", "clases grabadas", "desde casa", "modalidades de estudio", "modalidad de estudio"],
       "examples": ["¿Los cursos son virtuales?", "¿Tienen clases online?", "¿Cómo funciona lo semipresencial?"],
       "topics": ["modalidades", "cursos", "formacion"],
       "related": ["cursos_certificados", "cursos_catalogo"],
@@ -813,7 +813,7 @@
       "answer": "Ofrecemos cursos con certificados físicos o digitales según cada programa (el formato específico figura en la ficha de cada curso) y con respaldo de colegios profesionales en las actividades bajo convenio. Al matricularte, el asesor te confirma la modalidad de entrega.",
       "status": "verified",
       "source": {"kind": "web_publica", "url_path": "/educacion/cursos", "file": "../web/src/app/educacion/cursos/page.tsx; ../web/src/app/educacion/capacitaciones/page.tsx", "checked_on": "2026-11-23"},
-      "keywords": ["como entregan el certificado", "certificado fisico o digital", "envian certificado a provincia", "envian el certificado fisico", "recoger mi certificado", "validez del certificado", "sirve para mi cv", "entrega de certificados", "envio de certificado", "el certificado tiene valor", "tiene valor el certificado", "cuando entregan el certificado", "tiempo de entrega del certificado", "entregan el certificado", "constancia de matricula"],
+      "keywords": ["como entregan el certificado", "es valido el certificado", "valido para trabajar", "valido para el estado", "tiene validez", "reconocido por el estado", "certificado fisico o digital", "envian certificado a provincia", "envian el certificado fisico", "recoger mi certificado", "validez del certificado", "sirve para mi cv", "entrega de certificados", "envio de certificado", "el certificado tiene valor", "tiene valor el certificado", "cuando entregan el certificado", "tiempo de entrega del certificado", "entregan el certificado", "constancia de matricula"],
       "examples": ["¿Cómo entregan el certificado?", "¿Envían el certificado físico a otras provincias?"],
       "topics": ["certificacion", "cursos"],
       "related": ["cursos_certificados", "faq_certificado_perdido", "convenios_resumen"]

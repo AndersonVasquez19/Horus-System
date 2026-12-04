@@ -8,11 +8,14 @@ cómo se lee su respuesta JSON estructurada. Ningún backend registra el conteni
 from __future__ import annotations
 
 import json
+import logging
 import time
 from typing import Protocol
 
 import httpx
 from pydantic import SecretStr
+
+logger = logging.getLogger("horus_ai.llm")
 
 TIMEOUT_STATUS = 408  # tiempo agotado (convención interna; no lo devuelve ningún proveedor)
 
@@ -71,7 +74,9 @@ def _stream_json(
         return json.loads(chunks), 200
     except httpx.TimeoutException:
         return None, TIMEOUT_STATUS
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError) as exc:
+        # Solo el tipo de error, nunca contenido: permite distinguir una conexión cortada de una respuesta ilegible.
+        logger.info("llm.http outcome=error tipo=%s", type(exc).__name__)
         return None, None
 
 

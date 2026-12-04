@@ -132,6 +132,9 @@ MODALITY_ASKED = {
 
 logger = logging.getLogger("horus_ai.engine")
 
+# Cortesías: nunca se redactan con la IA (sí se redactan las aclaraciones).
+_COURTESY_INTENTS = frozenset({"greeting", "farewell", "thanks", "acknowledgement"})
+
 # Intenciones que el intérprete no revisa: cortesía, seguridad, derivación y aclaraciones ya resueltas por reglas.
 _NOT_INTERPRETED_INTENTS = frozenset({
     "greeting", "farewell", "thanks", "acknowledgement", "sensitive_request", "human_handoff", "clarification",
@@ -1694,7 +1697,10 @@ class AdvisorEngine:
         if kind == "empty":
             return self._courtesy(glue.EMPTY_REPLY, message), message
         if kind == "help":
-            return self._courtesy(glue.HELP_REPLY, message), message
+            help_reply = self._courtesy(glue.HELP_REPLY, message)
+            if glue.starts_with_greeting(message):
+                help_reply.intent = "greeting"  # «Hola, ¿qué tal? Quería hacer unas consultas» es un saludo
+            return help_reply, message
         if kind == "rude":
             return self._courtesy(glue.RUDE_REPLY, message), message
         if kind == "time":
@@ -2648,6 +2654,10 @@ class AdvisorEngine:
         """Decide si invocar Gemini grounded según `gemini.mode` (`gemini_first` o `selective`)."""
         if self._safety(message) is not None or self._rules(message) is not None:
             return False
+        # Un saludo o una cortesía nunca se redacta: «Hola, ¿qué tal? Quería hacer unas consultas» se partía en dos
+        # «preguntas» por la coma y terminaba en una redacción con horarios y canales (medido 03/12/2026).
+        if reply.intent in _COURTESY_INTENTS:
+            return False
         # Una afirmación contrastada con la ficha (fechas, duraciones, cruces) ya tiene cálculo exacto.
         if self._course_claims(message) is not None:
             return False
@@ -2839,7 +2849,9 @@ class AdvisorEngine:
         if UNPUBLISHED_COURSE in reply.answer and record not in self._published_courses():
             return reply, False
         if record.status == "unavailable":
-            if reply.abstained:
+            # Cambiar una respuesta verificada por «ese dato no se publica» casi siempre empeora (medido: «quiero
+            # separar mi vacante» perdía los pasos de la matrícula). Solo se acepta si el motor no tenía fuentes.
+            if reply.abstained or reply.sources:
                 return reply, False
             hit = Hit(record=record, score=ANSWER_THRESHOLD)
             out = self._abstain_with_context(hit, [hit])
@@ -2870,7 +2882,8 @@ class AdvisorEngine:
                     profile.merge_from(prior.profile, self.generic)
             if not self._should_use_grounded_gemini(message, reply, profile):
                 return self._requested_detail(message, self._interpreted(message, reply, state)[0])
-            if (reply.needs_clarification or reply.intent == "out_of_scope") and self._interpretable(message, reply):
+            pre_draft = reply.needs_clarification or reply.intent == "out_of_scope" or UNPUBLISHED_COURSE in reply.answer
+            if pre_draft and self._interpretable(message, reply):
                 # Antes de redactar, la IA decide si es de Horus: fuera de alcance → aviso local; una ficha clara → su
                 # texto verificado. Solo si duda se redacta (medido: redactar lo ajeno citaba la descripción de Horus).
                 interpreted, out_of_scope = self._interpreted(message, reply, state)

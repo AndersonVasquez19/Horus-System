@@ -104,14 +104,22 @@ def test_si_coincide_con_el_motor_se_queda_la_respuesta_local() -> None:
     assert reply.answer == local.answer
 
 
-def test_un_dato_no_publicado_se_responde_con_la_abstencion_de_esa_ficha() -> None:
+def test_una_ficha_no_publicada_no_sustituye_una_respuesta_con_fuentes() -> None:
+    """Medido 03/12/2026: «quiero separar mi vacante» perdía los pasos de la matrícula por «ese dato no se publica»."""
+    local = AdvisorEngine(make_engine(CATALOGO_RONDA2).kb).chat(QUEJA)
+    assert local.sources, "premisa: el motor responde con una ficha"
     motor = _motor(_Azure({"fuente": "", "fuera_de_alcance": False}))
     no_publicada = next(r for r in motor.kb.records if r.status == "unavailable")
-    motor = _motor(_Azure({"fuente": no_publicada.id, "fuera_de_alcance": False}))
-    reply = motor.chat(QUEJA)
-    assert reply.abstained
-    assert reply.intent == "unavailable_info"
-    assert no_publicada.answer[:30] in reply.answer
+    reply = _motor(_Azure({"fuente": no_publicada.id, "fuera_de_alcance": False})).chat(QUEJA)
+    assert reply.answer == local.answer
+
+
+def test_un_saludo_con_coma_no_se_redacta() -> None:
+    """«Hola, ¿qué tal? Quería hacer unas consultas» se partía en dos preguntas y acababa redactado."""
+    azure = _Azure({"fuente": "", "fuera_de_alcance": False})
+    reply = _motor(azure).chat("Hola, ¿qué tal? Quería hacer unas consultas")
+    assert reply.intent == "greeting"
+    assert reply.generator is None
 
 
 def test_fuera_de_alcance_responde_con_el_aviso_local_sin_inventar() -> None:

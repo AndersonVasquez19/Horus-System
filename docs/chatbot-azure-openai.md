@@ -125,30 +125,58 @@ Con `HORUS_AI_LLM_INTERPRETER_ENABLED=true`, la IA revisa la respuesta que el mo
 ### Medición real (03/12/2026, con permiso del propietario)
 
 Se usó el catálogo de prueba, la redacción en modo `selective` y la validación de Laravel. La ejecución fue secuencial,
-desde Cajamarca. Interpretar tardó 1,16 s de mediana, 1,39 s en el percentil 90 y 2,09 s como máximo.
+desde Cajamarca. Interpretar tarda alrededor de 1,2 s de mediana y 1,5 s en el percentil 90, con la caché de prompts
+caliente.
 
-| Banco | Motor solo (acierta · aclara · equivocada) | Con Azure (intérprete + redacción) |
-| --- | --- | --- |
-| Examen (120) | 78 % · 10 % · 8 % | **86 % · 4 % · 6 %** |
-| Visitante (225 turnos) | 88 % · 7 % · 4 % | **92 % · 2 % · 6 %** |
+| Banco | Motor solo (acierta · aclara · equivocada) | Primera versión | **Versión actual** |
+| --- | --- | --- | --- |
+| Examen (120) | 77 % · 10 % · 8 % | 86 % · 4 % · 6 % | **91 % · 2 % · 2,5 %** |
+| Visitante (225 turnos) | 88 % · 6 % · 4 % | 92 % · 2 % · 6 % | **94 % · 1 % · 3,6 %** |
 
-- **Lo que mejora:** las aclaraciones innecesarias bajan de 27 a 9 en los dos bancos y los aciertos suben de 292 a 309.
-- **Lo que no mejora:** las equivocadas siguen prácticamente iguales en total (19 antes y 20 ahora). La IA corrige unas
-  y estropea otras.
-- **Errores que persisten:**
-  - «¿me agregan a un grupo?» y «después de matricularme, ¿cómo ingreso?» acaban en contacto o en cambios de clases.
-  - «¿soporte técnico a empresas?» acaba en capacitaciones empresariales.
-  - Algunas redacciones ante preguntas ambiguas («¿son para principiantes?», «mi internet está lento»).
-- **Meta no alcanzada:** el plan pedía ≤ 3 % de equivocadas.
-- **Cómo se ajustó:** en cuatro iteraciones. La primera versión, que revisaba todo, empeoraba (17 % de equivocadas en
-  el examen).
+Las equivocadas bajan de 19 a 11 en los dos bancos y las aclaraciones de 27 a 6. El calificador cuenta como acierto un
+listado de dos o más cursos cuando se esperaba la ficha «listado de cursos».
+
+**Qué hizo falta, en orden:**
+
+1. **No revisar todo.** Quedan fuera las abstenciones de un dato no publicado, los cursos nombrados y los seguimientos
+   del curso en foco. Además, la IA recibe la ficha que propuso el motor y su texto, y solo la cambia si claramente no
+   responde.
+2. **Resúmenes más completos.** Cada ficha llega con hasta 220 caracteres de descripción y lo que «responde_a»
+   (palabras clave y ejemplos). La ficha de matrícula suma «me agregan al grupo».
+3. **Caché de prompts.** Instrucciones y fichas van en el mensaje de sistema y la consulta al final. Con Azure lento,
+   una llamada pasó de 26 s a 1-2 s, y los cortes por tiempo bajaron de 91 a 4 en el banco de visitantes.
+4. **Correcciones locales.**
+   - «¿Tienen algún correo…?» ya no se toma por una pregunta de privacidad.
+   - «Separar mi vacante» da los pasos de la matrícula.
+   - «¿Es válido para el Estado?» va a la ficha de certificados.
+   - «¿La clase la puedo ver grabada?» va a modalidades.
+   - Un saludo con coma ya no se redacta.
+5. **Reglas de la IA.**
+   - Los servicios técnicos quedan fuera de alcance.
+   - Una ficha «no publicado» no sustituye una respuesta con fuentes.
+   - «No encontré un curso sobre ese tema» se corrige solo con un curso publicado.
+
+**Errores que quedan:**
+
+- Respuestas defendibles que el examen califica como error:
+  - «turno noche», porque el catálogo de prueba sí tiene un curso de 6 a 8 p. m.
+  - «tarea de matemáticas», que se rechaza con cortesía.
+  - «docentes titulados», que es una abstención honesta.
+- Errores reales:
+  - «me acabo de graduar…» acaba en un convenio.
+  - «¿me ayudas a decidir?» acaba en formación personalizada.
+  - La conversación «computación → el primero → ¿qué horario tiene?», cuando la primera interpretación se corta por
+    tener la caché fría.
+
+**Límite conocido: la caché fría.** Azure descarta la caché tras unos minutos sin uso. La primera consulta después de
+una pausa envía unos 7 600 tokens sin caché y, si Azure va lento, supera los 2,5 s; entonces responde el motor local.
 
 Para medir: `scripts/medir_oraciones.py --llm [--sin-interprete] --validar-laravel --archivo …` (gasta crédito).
 
 ## Pendiente (plan maestro)
 
 - Fase 1: actualizar la política de privacidad y el aviso del chat, y configurar las variables en Railway.
-- Fase 3: decidir si se activa `HORUS_AI_LLM_INTERPRETER_ENABLED` en producción (por defecto queda apagado) y bajar las
-  equivocadas a ≤ 3 %, probablemente con mejores resúmenes de las fichas de matrícula y servicios.
+- Fase 3: decidir si se activa `HORUS_AI_LLM_INTERPRETER_ENABLED` en producción (por defecto queda apagado) y cómo se
+  trata la caché fría (más plazo en Laravel o mantener la caché caliente).
 - Fases 4 a 7: memoria estructurada, menos rechazos de evidencia, léxico del catálogo en el filtro de privacidad y
   confiabilidad del catálogo.

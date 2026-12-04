@@ -430,9 +430,23 @@ _ENROLL_STEPS = re.compile(
 )
 
 
+# «Quiero separar mi vacante, ¿cómo funciona?»: pide cómo reservar (los pasos de la matrícula), no si quedan vacantes.
+_RESERVE_SEAT = re.compile(
+    r"\b(?:separ\w*|reserv\w*|apart\w*|asegur\w*)\s+(?:mi\s+|una\s+|el\s+|la\s+)?(?:vacante|cupo|lugar|sitio)\b"
+)
+
+
 def asks_how_to_enroll(message: str) -> bool:
     normalized = normalize(message)
-    return _HOW_TO_ENROLL.match(normalized) is not None or _ENROLL_STEPS.search(normalized) is not None
+    return (
+        _HOW_TO_ENROLL.match(normalized) is not None
+        or _ENROLL_STEPS.search(normalized) is not None
+        or _RESERVE_SEAT.search(normalized) is not None
+    )
+
+
+def starts_with_greeting(message: str) -> bool:
+    return _GREETING_PREFIX.match(normalize(message) + " ") is not None
 
 # Comparar cursos: «compáralos», «¿cuál es más corto?», «¿cuál empieza primero?», «¿cuál es mejor, redes u ofimática?».
 _COMPARE = re.compile(
