@@ -163,14 +163,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         app.state.slots = asyncio.Semaphore(settings.max_concurrent_requests)
         logger.info(
-            "horus_ai.startup gemini_enabled=%s model=%s fallback=%s grounded=%s classifier=%s catalog=%s",
-            engine is not None and engine.gemini is not None,
+            "horus_ai.startup llm=%s model=%s fallback=%s grounded=%s classifier=%s catalog=%s",
+            engine.gemini.provider if engine is not None and engine.gemini is not None else "ninguno",
             engine.gemini.model if engine is not None and engine.gemini is not None else "none",
             (engine.gemini.fallback_model or "none") if engine is not None and engine.gemini is not None else "none",
             engine.gemini.grounded if engine is not None and engine.gemini is not None else False,
             engine is not None and engine.classifier is not None,
             catalog_status,
         )
+        if engine is not None and engine.gemini is not None:
+            engine.gemini.start_keepalive(settings.llm_keepalive_seconds)
         if not settings.service_token_configured:
             logger.warning("HORUS_AI_SERVICE_TOKEN no configurado (>=32 caracteres): /api/v1 responderá 503.")
         try:

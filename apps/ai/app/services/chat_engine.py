@@ -16,6 +16,7 @@ los últimos MAX_CONTEXT_TURNS mensajes del USUARIO, volviendo a ejecutar el mot
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -128,6 +129,13 @@ MODALITY_ASKED = {
     "semipresencial": "semipresencial",
     "virtual": "virtual u online",
 }
+
+logger = logging.getLogger("horus_ai.engine")
+
+# Intenciones que el intérprete no revisa: cortesía, seguridad, derivación y aclaraciones ya resueltas por reglas.
+_NOT_INTERPRETED_INTENTS = frozenset({
+    "greeting", "farewell", "thanks", "acknowledgement", "sensitive_request", "human_handoff", "clarification",
+})
 
 CATEGORY_INTENTS = {
     "empresa": "company_info",
@@ -2755,6 +2763,93 @@ class AdvisorEngine:
             add(self.kb.get(core_id))
         return ordered
 
+    def _interpretable(self, message: str, reply: AdvisorReply) -> bool:
+        """Respuestas que el intérprete puede revisar. Quedan fuera las que ya resuelven reglas exactas y seguras.
+
+        Medido el 03/12/2026 contra Azure (examen de 120): revisar todo empeoraba. Por eso no se revisan las
+        abstenciones de un dato no publicado (la IA las cambiaba por una ficha genérica que no responde) ni las
+        preguntas que nombran un curso publicado (las cambiaba por la ficha general de modalidades o certificados).
+        """
+        if self.gemini is None or not self.gemini.interpreter_enabled:
+            return False
+        if reply.intent in _NOT_INTERPRETED_INTENTS:
+            return False
+        if reply.abstained and reply.intent in {"unavailable_info", "unverified_info"}:
+            return False
+        if self._course_by_title(self.corrected(message), set()) is not None:
+            return False
+        if self._safety(message) is not None or self._rules(message) is not None or self._course_claims(message) is not None:
+            return False
+        if glue.classify(message) in {"ack", "laugh", "empty", "rude", "time", "english", "foreign"}:
+            return False
+        if evaluate_office_hours_query(message) is not None:
+            return False
+        return not (
+            glue.is_identity_question(message)
+            or glue.is_data_sharing_question(message)
+            or glue.asks_trust_reliability(message)
+            or glue.asks_when_unknown(message)
+            or glue.asks_public_team(message)
+        )
+
+    def _interpreted(
+        self, message: str, reply: AdvisorReply, state: ConversationState | None
+    ) -> tuple[AdvisorReply, bool]:
+        """Fase 3: la IA elige la ficha que responde; si no coincide con la del motor, responde con el texto de esa ficha.
+
+        La IA nunca escribe el texto visible: solo elige entre fichas oficiales (verificadas o «no publicado»). Si no
+        está disponible, tarda o duda, queda la respuesta local. Devuelve (respuesta, la IA la juzgó fuera de alcance).
+        """
+        if not self._interpretable(message, reply):
+            return reply, False
+        # Seguimiento del curso en foco («¿es virtual?»): el motor ya responde con la ficha de ese curso.
+        if reply.intent == "followup_attribute" and state is not None and state.focus_ids:
+            return reply, False
+        assert self.gemini is not None
+        focus_titles = [
+            r.title for fid in (state.focus_ids if state is not None else [])
+            if (r := self.kb.get(fid)) is not None and r.status == "verified"
+        ]
+        candidates = [r for r in self.kb.records if r.status in {"verified", "unavailable"}]
+        proposed = [s.id for s in reply.sources][:3] if not reply.needs_clarification else []
+        interpretation = self.gemini.interpret(
+            message, candidates, focus_titles=focus_titles or None, proposed_ids=proposed or None,
+            proposed_answer=reply.answer if proposed else None,
+            timeout_seconds=self.gemini.interpreter_timeout_seconds,
+        )
+        if interpretation is None:
+            return reply, False
+        local_ids = {s.id for s in reply.sources} | {r.id for r in reply.recommendations}
+        if interpretation.out_of_scope:
+            if reply.intent == "out_of_scope" or reply.abstained:
+                return reply, True
+            logger.info("llm.interpret decision=fuera_de_alcance local=%s", reply.intent)
+            out = self._off_topic(message)
+            out.state = reply.state
+            return out, True
+        if interpretation.record_id is None or interpretation.record_id in local_ids:
+            return reply, False
+        record = self.kb.get(interpretation.record_id)
+        if record is None:
+            return reply, False
+        if record.status == "unavailable":
+            if reply.abstained:
+                return reply, False
+            hit = Hit(record=record, score=ANSWER_THRESHOLD)
+            out = self._abstain_with_context(hit, [hit])
+        else:
+            out = self._reply(
+                answer=record.answer,
+                intent=CATEGORY_INTENTS[record.category],
+                match_level="media",
+                sources=[self._source(record)],
+                context=reply.context,
+            )
+        logger.info("llm.interpret decision=cambio local=%s", reply.intent)
+        if reply.state is not None:
+            out.state = reply.state.model_copy(update={"focus_ids": [record.id], "focus_age": 0})
+        return out, False
+
     def _chat_reply(
         self, message: str, history: list[HistoryItem] | None, state: ConversationState | None
     ) -> AdvisorReply:
@@ -2768,7 +2863,17 @@ class AdvisorEngine:
                 if prior is not None and prior.profile is not None:
                     profile.merge_from(prior.profile, self.generic)
             if not self._should_use_grounded_gemini(message, reply, profile):
-                return self._requested_detail(message, reply)
+                return self._requested_detail(message, self._interpreted(message, reply, state)[0])
+            if (reply.needs_clarification or reply.intent == "out_of_scope") and self._interpretable(message, reply):
+                # Antes de redactar, la IA decide si es de Horus: fuera de alcance → aviso local; una ficha clara → su
+                # texto verificado. Solo si duda se redacta (medido: redactar lo ajeno citaba la descripción de Horus).
+                interpreted, out_of_scope = self._interpreted(message, reply, state)
+                if out_of_scope or interpreted is not reply:
+                    return self._requested_detail(message, interpreted)
+                # Lo que el motor juzgó ajeno no se redacta (medido 03/12/2026: «¿dan soporte técnico a empresas?» o
+                # «mi internet está lento» terminaban en una redacción que ofrecía servicios o consejos ajenos).
+                if reply.intent == "out_of_scope":
+                    return self._requested_detail(message, reply)
             records = self._grounded_context_records(message, state)
             focus_titles = [
                 r.title for fid in (state.focus_ids if state is not None else [])

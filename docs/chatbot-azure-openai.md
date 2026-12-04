@@ -95,10 +95,60 @@ Los ajustes `GEMINI_GROUNDED_ENABLED`, `GEMINI_MODE`, `GEMINI_FULL_CONTEXT`, `GE
   respaldo local si rechaza la redacción y trata un motor desconocido como local.
 - Una llamada real a Azure gasta crédito y requiere el permiso del propietario.
 
+## Conexión mantenida abierta
+
+Abrir la conexión con Azure (DNS, TCP y TLS) tarda hasta 2,5 s desde Cajamarca. Al arrancar, Horus AI hace una petición
+**sin clave** a la raíz del endpoint (`GET /`, responde al instante y no consume tokens) y la repite cada
+`HORUS_AI_LLM_KEEPALIVE_SECONDS` (40 s por defecto; 0 la desactiva). Así ningún visitante paga ese tiempo. httpx cierra
+por defecto una conexión con 5 s sin uso; el cliente de la IA la conserva hasta 90 s.
+
+## Fase 3: la IA interpreta, el motor responde
+
+Con `HORUS_AI_LLM_INTERPRETER_ENABLED=true`, la IA revisa la respuesta que el motor local iba a dar
+(`AdvisorEngine._interpreted`, `GeminiSelector.interpret`):
+
+- **Qué recibe:** la consulta y una lista compacta de las fichas oficiales (id, título, tema, un resumen de
+  110 caracteres y, si es el caso, `estado: no_publicado`), más la ficha que propuso el motor y su texto. Son unos
+  3 900 tokens por llamada (unos 0,0016 USD), la mitad que la redacción.
+- **Qué devuelve:** solo `{fuente, fuera_de_alcance}`, con `fuente` limitada por el esquema a los ids enviados.
+- **Qué se muestra:** el texto verificado de la ficha elegida, o la abstención de la ficha «no publicado», o el aviso
+  local de fuera de alcance. **La IA no escribe nada visible**, así que no puede inventar. Laravel lo valida como una
+  respuesta local.
+- **Cuándo no interviene:** cortesía, seguridad, afirmaciones sobre un curso, horario en vivo, identidad del asistente,
+  abstenciones de un dato no publicado, preguntas que nombran un curso publicado y seguimientos del curso en foco.
+- **Antes de redactar:** si el motor iba a pedir una aclaración o la juzgó fuera de alcance, la IA decide primero. Si
+  ve una ficha clara, se responde con su texto. Si confirma que es ajena, se da el aviso local. Lo que el motor juzgó
+  ajeno nunca se redacta.
+- **Si falla:** con tiempo agotado (`HORUS_AI_LLM_INTERPRETER_TIMEOUT_SECONDS`, 2,5 s), cuota o error, queda la
+  respuesta local.
+
+### Medición real (03/12/2026, con permiso del propietario)
+
+Se usó el catálogo de prueba, la redacción en modo `selective` y la validación de Laravel. La ejecución fue secuencial,
+desde Cajamarca. Interpretar tardó 1,16 s de mediana, 1,39 s en el percentil 90 y 2,09 s como máximo.
+
+| Banco | Motor solo (acierta · aclara · equivocada) | Con Azure (intérprete + redacción) |
+| --- | --- | --- |
+| Examen (120) | 78 % · 10 % · 8 % | **86 % · 4 % · 6 %** |
+| Visitante (225 turnos) | 88 % · 7 % · 4 % | **92 % · 2 % · 6 %** |
+
+- **Lo que mejora:** las aclaraciones innecesarias bajan de 27 a 9 en los dos bancos y los aciertos suben de 292 a 309.
+- **Lo que no mejora:** las equivocadas siguen prácticamente iguales en total (19 antes y 20 ahora). La IA corrige unas
+  y estropea otras.
+- **Errores que persisten:**
+  - «¿me agregan a un grupo?» y «después de matricularme, ¿cómo ingreso?» acaban en contacto o en cambios de clases.
+  - «¿soporte técnico a empresas?» acaba en capacitaciones empresariales.
+  - Algunas redacciones ante preguntas ambiguas («¿son para principiantes?», «mi internet está lento»).
+- **Meta no alcanzada:** el plan pedía ≤ 3 % de equivocadas.
+- **Cómo se ajustó:** en cuatro iteraciones. La primera versión, que revisaba todo, empeoraba (17 % de equivocadas en
+  el examen).
+
+Para medir: `scripts/medir_oraciones.py --llm [--sin-interprete] --validar-laravel --archivo …` (gasta crédito).
+
 ## Pendiente (plan maestro)
 
 - Fase 1: actualizar la política de privacidad y el aviso del chat, y configurar las variables en Railway.
-- Fase 3: el LLM interpreta todas las preguntas (`HORUS_AI_LLM_MODE=interprete`) y el motor responde con texto
-  verificado.
+- Fase 3: decidir si se activa `HORUS_AI_LLM_INTERPRETER_ENABLED` en producción (por defecto queda apagado) y bajar las
+  equivocadas a ≤ 3 %, probablemente con mejores resúmenes de las fichas de matrícula y servicios.
 - Fases 4 a 7: memoria estructurada, menos rechazos de evidencia, léxico del catálogo en el filtro de privacidad y
   confiabilidad del catálogo.

@@ -58,8 +58,13 @@ def _no_external_keys(monkeypatch: pytest.MonkeyPatch) -> None:
         "HORUS_AI_SEMANTIC_ENABLED",
         "GEMINI_API_KEY",
         "GEMINI_MODEL",
+        "HORUS_AI_LLM_PROVIDER",
+        "HORUS_AI_LLM_INTERPRETER_ENABLED",
     ):
         monkeypatch.delenv(name, raising=False)
+    # El apps/ai/.env local puede traer la clave real de Azure: una variable vacía manda sobre el archivo y deja Azure
+    # sin configurar en todas las pruebas (las de Azure pasan sus valores ficticios explícitamente).
+    monkeypatch.setenv("AZURE_OPENAI_API_KEY", "")
     get_settings.cache_clear()
 
 

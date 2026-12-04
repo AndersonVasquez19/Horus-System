@@ -256,3 +256,41 @@ def test_tiempo_agotado_devuelve_la_respuesta_local() -> None:
     selector = _selector(handler)
     assert _engine(selector).chat(PREGUNTA).generator is None
     assert selector.metrics_snapshot()["timeouts"] == 1
+
+
+# --- Conexión mantenida abierta --------------------------------------------------------------------------------------
+
+
+def test_mantener_la_conexion_no_envia_la_clave_ni_consume_tokens_y_se_detiene_al_cerrar() -> None:
+    import threading
+
+    pings: list[httpx.Request] = []
+    primero = threading.Event()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        pings.append(request)
+        primero.set()
+        return httpx.Response(404)
+
+    selector = _selector(handler)
+    selector.start_keepalive(0.05)
+    selector.start_keepalive(0.05)  # una sola hebra aunque se llame dos veces
+    assert primero.wait(2), "el primer ping se hace al arrancar"
+    selector.close()
+    hechos = len(pings)
+    threading.Event().wait(0.2)
+    assert len(pings) <= hechos + 1, "se detiene al cerrar"
+    for ping in pings:
+        assert ping.method == "GET"
+        assert ping.url == httpx.URL("https://horus-prueba.openai.azure.com/")
+        assert "api-key" not in ping.headers
+        assert not ping.content
+
+
+def test_sin_intervalo_no_hay_mantenimiento() -> None:
+    def handler(_request: httpx.Request) -> httpx.Response:
+        raise AssertionError("no debe haber peticiones")
+
+    selector = _selector(handler)
+    selector.start_keepalive(0)
+    selector.close()

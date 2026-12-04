@@ -154,6 +154,15 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("AZURE_OPENAI_MAX_RPM", "azure_openai_max_rpm"),
     )
 
+    # Fase 3 del plan del chatbot: la IA interpreta cada pregunta que el motor respondería solo y elige la ficha
+    # verificada que la responde; la respuesta se arma con el texto de esa ficha (la IA no escribe nada visible).
+    llm_interpreter_enabled: bool = False
+    # Plazo de la interpretación (incluye abrir la conexión si hiciera falta). Cabe en los 4,5 s de Laravel.
+    llm_interpreter_timeout_seconds: float = Field(default=2.5, gt=0.3, le=4.0)
+
+    # Cada cuántos segundos se renueva la conexión con el proveedor de IA (sin clave ni costo). 0 = desactivado.
+    llm_keepalive_seconds: float = Field(default=40.0, ge=0, le=85)
+
     def resolved_llm_provider(self) -> Literal["azure", "gemini", "ninguno"]:
         def _set(secret: SecretStr | None) -> bool:
             return secret is not None and bool(secret.get_secret_value().strip())

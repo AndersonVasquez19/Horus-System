@@ -25,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -65,12 +66,25 @@ def resultado_bloqueo(caso: dict) -> str:
 
 
 CLASIFICADOR = False  # --clasificador: activa el respaldo de app/services/intent_classifier.py
+# --llm: IA generativa REAL según apps/ai/.env (gasta crédito; requiere permiso del propietario). Un solo selector
+# para toda la medición, con una pausa entre consultas para no superar el límite por minuto del proveedor.
+LLM = None
+PAUSA_LLM = 1.3
 
 
 def motor():
     engine = make_engine(json.loads(CATALOGO.read_text(encoding="utf-8"))["items"])
     if CLASIFICADOR:
         engine.classifier = IntentClassifier.load(RAIZ / "data" / "clasificador.json")
+    if LLM is not None:
+        engine.gemini = LLM
+        original = engine.chat
+
+        def chat_con_pausa(*args, **kwargs):  # type: ignore[no-untyped-def]
+            time.sleep(PAUSA_LLM)
+            return original(*args, **kwargs)
+
+        engine.chat = chat_con_pausa  # type: ignore[method-assign]
     return engine
 
 
@@ -177,10 +191,21 @@ def main() -> None:
                         help="terminar con código distinto de 0 si Laravel rechaza alguna respuesta o estado")
     parser.add_argument("--detalle", action="store_true", help="mostrar cada caso que no acierta")
     parser.add_argument("--clasificador", action="store_true", help="activar el clasificador de respaldo")
+    parser.add_argument("--llm", action="store_true", help="usar la IA REAL de apps/ai/.env (gasta crédito)")
+    parser.add_argument("--sin-interprete", action="store_true", help="con --llm: solo redacción, sin intérprete")
     parser.add_argument("--guardar", type=Path, help="escribir cada caso con su resultado en este JSON (fuera del repo)")
     args = parser.parse_args()
-    global CLASIFICADOR
+    global CLASIFICADOR, LLM
     CLASIFICADOR = args.clasificador
+    if args.llm:
+        from app.core.config import Settings
+        from app.services.gemini import GeminiSelector
+
+        ajustes = Settings().model_copy(update={"llm_interpreter_enabled": not args.sin_interprete})
+        LLM = GeminiSelector.from_settings(ajustes)
+        if LLM is None:
+            raise SystemExit("--llm: no hay proveedor de IA configurado en apps/ai/.env")
+        LLM.start_keepalive(ajustes.llm_keepalive_seconds)
     sys.stdout.reconfigure(encoding="utf-8")
 
     usar_filtro = args.filtro or args.validar_laravel
@@ -234,6 +259,14 @@ def main() -> None:
                     print(f"   motivo: {f['motivo']}")
                 else:
                     print(f"   obtuvo: {f['intent']} {f['fuentes']} · {f['respuesta'][:140]!r}")
+    if LLM is not None:
+        m = LLM.metrics_snapshot()
+        claves = ("provider", "model", "interpreter", "interpret_calls", "interpret_answered", "interpret_cache_hits",
+                  "interpret_unavailable", "calls", "answered", "rejected_guardrail", "rejected_evidence",
+                  "rejected_schema", "timeouts", "rpm_skips", "cooldown_skips")
+        print()
+        print("IA:", {k: m.get(k) for k in claves})
+        LLM.close()
     if args.estricto and rechazadas_laravel:
         sys.exit(1)
 

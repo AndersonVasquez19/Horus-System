@@ -25,6 +25,9 @@ class LlmBackend(Protocol):
     provider: str
     # Tope para abrir la conexión (DNS, TCP y TLS). El resto del plazo lo impone GeminiSelector.
     connect_timeout_seconds: float
+    # Dirección que se pide SIN clave para abrir y mantener la conexión TLS (responde 404 al instante; no consume
+    # tokens ni crédito). Así ningún visitante paga el tiempo de abrir la conexión.
+    warmup_url: str
 
     def post_json(
         self,
@@ -85,6 +88,7 @@ def _thinking_config(model: str) -> dict[str, object] | None:
 class GeminiBackend:
     provider = "gemini"
     connect_timeout_seconds = 0.5
+    warmup_url = "https://generativelanguage.googleapis.com/"
 
     def __init__(self, key: SecretStr) -> None:
         self._key = key
@@ -164,6 +168,7 @@ class AzureOpenAIBackend:
 
     def __init__(self, endpoint: str, key: SecretStr, api_version: str) -> None:
         self._endpoint = endpoint.rstrip("/")
+        self.warmup_url = f"{self._endpoint}/"
         self._key = key
         self._api_version = api_version
 
