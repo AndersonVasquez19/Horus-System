@@ -48,6 +48,31 @@ class HorusRespaldoGenerativoTest extends TestCase
         $this->assertSame('gemini', $client->motorRespuesta());
     }
 
+    /** Azure OpenAI (03/12/2026) usa el mismo contrato: su redacción trae respaldo local y Laravel la valida igual. */
+    public function test_azure_se_reconoce_como_motor_generativo_con_respaldo(): void
+    {
+        $this->fake(['generator' => 'azure'] + $this->generativa(self::GENERATIVA));
+        $client = app(HorusAdvisorClient::class);
+        $this->assertSame(self::GENERATIVA, $client->orientar('Orientame sobre cursos')['respuesta'] ?? null);
+        $this->assertSame('azure', $client->motorRespuesta());
+    }
+
+    public function test_si_rechaza_la_redaccion_de_azure_responde_con_la_local(): void
+    {
+        $this->fake(['generator' => 'azure'] + $this->generativa('Hay cupos disponibles.'));
+        $client = app(HorusAdvisorClient::class);
+        $this->assertSame(self::LOCAL, $client->orientar('Orientame sobre cursos')['respuesta'] ?? null);
+        $this->assertSame('local_por_rechazo', $client->motorRespuesta());
+    }
+
+    public function test_un_motor_desconocido_se_trata_como_local_sin_respaldo(): void
+    {
+        $this->fake(['generator' => 'otro'] + $this->generativa(self::GENERATIVA));
+        $client = app(HorusAdvisorClient::class);
+        $client->orientar('Orientame sobre cursos');
+        $this->assertNotSame('otro', $client->motorRespuesta());
+    }
+
     public static function redaccionesRechazadas(): iterable
     {
         yield 'afirma cupos' => ['Hay cupos disponibles.', 'disponibilidad_no_evidenciada'];

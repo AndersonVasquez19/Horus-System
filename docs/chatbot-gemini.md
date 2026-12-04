@@ -1,5 +1,7 @@
 # Gemini en Horus AI
 
+> **03/12/2026:** el proveedor elegido para producción es **Azure OpenAI** ([chatbot-azure-openai.md](chatbot-azure-openai.md)). Gemini queda como adaptador alternativo; varios valores de este documento (tiempos, límites, caché, número de fuentes) están desactualizados: los vigentes están en `apps/ai/app/core/config.py` y `apps/ai/.env.example`.
+
 Estado del código al 29/11/2026. Sustituye la descripción anterior, que solo explicaba el selector de fuentes y afirmaba que Google no recibía el mensaje original: **con la redacción activa (predeterminada cuando hay clave) sí lo recibe y Gemini redacta texto para el visitante.**
 
 > Los cambios del 29/11 (plazo de 2 s, controles ampliados, respaldo local, modelos, prompt v5, presentación del asistente, registro del motor y privacidad) están publicados desde los commits `03a5c96c` y `24fcd230`. Lo observado en producción está en «Comprobado en producción»; el resto se ha probado en local. El 28/11 producción ejecutaba la redacción con el prompt v2.

@@ -170,11 +170,14 @@ class HorusAdvisorClient
     /** Identificador aleatorio de la consulta en curso, común con Horus AI; no deriva de la sesión ni del mensaje. */
     private ?string $consultaId = null;
 
-    /** Motor de la última respuesta aceptada: local, gemini, gemini_cache o local_por_rechazo. */
+    /** Motor de la última respuesta aceptada: local, gemini, gemini_cache, azure, azure_cache o local_por_rechazo. */
     private ?string $motor = null;
 
     /** Intención de la última respuesta aceptada (vocabulario cerrado), solo para las métricas del registro. */
     private ?string $intencion = null;
+
+    /** Valores de `generator` que marcan una redacción generativa (trae `fallback` local). */
+    private const MOTORES_GENERATIVOS = ['gemini', 'gemini_cache', 'azure', 'azure_cache'];
 
     private const CLAVE_FALLOS = 'horus-advisor.circuito.fallos';
 
@@ -460,7 +463,7 @@ class HorusAdvisorClient
             return null;
         }
         $this->fuentesCatalogo = $catalogoCaducado ? [] : $this->fuentesDelMensaje();
-        $motor = in_array($reply['generator'] ?? null, ['gemini', 'gemini_cache'], true) ? Entrada::texto($reply['generator']) : 'local';
+        $motor = in_array($reply['generator'] ?? null, self::MOTORES_GENERATIVOS, true) ? Entrada::texto($reply['generator']) : 'local';
         if (! $this->respuestaValida($reply)) {
             $respaldo = $motor === 'local' ? null : $this->respaldoAceptado($reply['fallback'] ?? null);
             if ($respaldo === null) {

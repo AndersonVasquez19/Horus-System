@@ -115,6 +115,59 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices("GEMINI_CACHE_MAX_ENTRIES", "gemini_cache_max_entries"),
     )
 
+    # Proveedor de IA generativa: «auto» usa Azure OpenAI si está configurado; si no, Gemini si hay clave; si no, ninguno.
+    # Las variables GEMINI_GROUNDED_ENABLED, GEMINI_MODE, GEMINI_FULL_CONTEXT, GEMINI_MAX_SOURCES, los tiempos, la
+    # pausa y la caché GEMINI_* se aplican al proveedor activo, sea cual sea.
+    llm_provider: Literal["auto", "azure", "gemini", "ninguno"] = "auto"
+
+    # Azure OpenAI. La clave solo vive en el entorno de este servicio (nunca en Laravel ni en el navegador). El endpoint
+    # se limita a dominios de Azure para que una mala configuración no envíe la clave a otro sitio.
+    azure_openai_endpoint: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("AZURE_OPENAI_ENDPOINT", "azure_openai_endpoint"),
+        pattern=r"^https://[a-z0-9][a-z0-9-]{0,62}\.(?:openai\.azure\.com|cognitiveservices\.azure\.com|services\.ai\.azure\.com)/?$",
+    )
+    azure_openai_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("AZURE_OPENAI_API_KEY", "azure_openai_api_key"), repr=False
+    )
+    # Nombre de la implementación (deployment) en el recurso, no el del modelo.
+    azure_openai_deployment: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("AZURE_OPENAI_DEPLOYMENT", "azure_openai_deployment"),
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+    )
+    azure_openai_fallback_deployment: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("AZURE_OPENAI_FALLBACK_DEPLOYMENT", "azure_openai_fallback_deployment"),
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+    )
+    azure_openai_api_version: str = Field(
+        default="2025-01-01-preview",
+        validation_alias=AliasChoices("AZURE_OPENAI_API_VERSION", "azure_openai_api_version"),
+        pattern=r"^\d{4}-\d{2}-\d{2}(?:-preview)?$",
+    )
+    # Por debajo del límite de la implementación en Azure (60 solicitudes por minuto) para no recibir 429.
+    azure_openai_max_rpm: int = Field(
+        default=50,
+        ge=1,
+        le=600,
+        validation_alias=AliasChoices("AZURE_OPENAI_MAX_RPM", "azure_openai_max_rpm"),
+    )
+
+    def resolved_llm_provider(self) -> Literal["azure", "gemini", "ninguno"]:
+        def _set(secret: SecretStr | None) -> bool:
+            return secret is not None and bool(secret.get_secret_value().strip())
+
+        azure_ready = bool(self.azure_openai_endpoint and self.azure_openai_deployment) and _set(self.azure_openai_api_key)
+        gemini_ready = _set(self.gemini_api_key)
+        if self.llm_provider == "azure":
+            return "azure" if azure_ready else "ninguno"
+        if self.llm_provider == "gemini":
+            return "gemini" if gemini_ready else "ninguno"
+        if self.llm_provider == "ninguno":
+            return "ninguno"
+        return "azure" if azure_ready else ("gemini" if gemini_ready else "ninguno")
+
     knowledge_path: Path = DATA_DIR / "knowledge.json"
     intents_path: Path = DATA_DIR / "intents.json"
 

@@ -199,7 +199,7 @@ class AdvisorReply(BaseModel):
         description="Siguientes pasos útiles (claves cerradas) según el curso en foco y lo ya respondido.",
     )
     # Solo viajan cuando la respuesta es generativa: la respuesta local no cambia de forma.
-    generator: Literal["gemini", "gemini_cache"] | None = Field(
+    generator: Literal["gemini", "gemini_cache", "azure", "azure_cache"] | None = Field(
         default=None, exclude_if=lambda v: v is None, description="Presente si la redacción es generativa."
     )
     fallback: AdvisorReply | None = Field(

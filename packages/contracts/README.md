@@ -18,7 +18,7 @@ contra el validador de Python y PHPUnit (`apps/api/tests/Feature/HorusCorpusVali
 completa de Laravel. Regla: lo que Python acepta, Laravel también. Un rechazo nuevo en cualquiera de los dos lados se
 añade primero aquí. El corpus no demuestra paridad total: el filtro de nombres personales solo existe en Laravel.
 
-Por eso `POST /api/v1/chat` añade, **solo cuando la redacción es generativa**, `generator` (`gemini` o `gemini_cache`) y
+Por eso `POST /api/v1/chat` añade, **solo cuando la redacción es generativa**, `generator` (`gemini`, `gemini_cache`, `azure` o `azure_cache`, según el proveedor activo) y
 `fallback` (la respuesta local equivalente). Si Laravel rechaza la redacción, valida `fallback` con la misma compuerta y
 la usa si la supera. Laravel envía además `X-Horus-Request-Id` (32 caracteres hexadecimales al azar) para cruzar ambos
 registros sin texto del visitante.

@@ -191,7 +191,7 @@ def test_no_external_http_during_requests(client: TestClient, auth: dict[str, st
 
 
 def test_source_has_no_network_or_execution_primitives() -> None:
-    """Solo el adaptador Gemini autorizado puede importar HTTPX; el resto permanece sin red."""
+    """Solo los adaptadores de IA autorizados pueden importar HTTPX; el resto permanece sin red."""
     forbidden_modules = {
         "openai",
         "resend",
@@ -218,7 +218,9 @@ def test_source_has_no_network_or_execution_primitives() -> None:
                 raise AssertionError(f"{path.name} usa {node.func.id}()")
             else:
                 continue
-            allowed = {"httpx"} if path == PROJECT_ROOT / "app/services/gemini.py" else set()
+            # Solo los adaptadores de IA generativa autorizados (Gemini y Azure OpenAI) hablan HTTP.
+            adaptadores = {PROJECT_ROOT / "app/services/gemini.py", PROJECT_ROOT / "app/services/llm_backends.py"}
+            allowed = {"httpx"} if path in adaptadores else set()
             assert not names & (forbidden_modules - allowed), (
                 f"{path.relative_to(PROJECT_ROOT)} importa {names & (forbidden_modules - allowed)}"
             )

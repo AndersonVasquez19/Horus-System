@@ -2826,7 +2826,7 @@ class AdvisorEngine:
                 out.state = reply.state.model_copy(
                     update={"focus_ids": new_focus or reply.state.focus_ids, "focus_age": 0 if new_focus else reply.state.focus_age}
                 )
-            out.generator = "gemini_cache" if grounded.from_cache else "gemini"
+            out.generator = f"{self.gemini.provider}_cache" if grounded.from_cache else self.gemini.provider  # type: ignore[assignment]
             out.fallback = self._requested_detail(message, reply)
             return out
 
