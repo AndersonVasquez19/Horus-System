@@ -1378,6 +1378,13 @@ button.hc-action:disabled {
   text-align: center;
 }
 
+.hc-privacy-link {
+  color: #235496;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
 /* El escudo va dentro de la frase: acompaña a la primera palabra aunque el aviso ocupe dos líneas. */
 .hc-privacy-hint svg {
   display: inline-block;

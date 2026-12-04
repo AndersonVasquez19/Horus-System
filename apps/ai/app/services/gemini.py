@@ -350,7 +350,8 @@ class GeminiSelector:
         cache_ttl_seconds: int = 900,
         cache_max_entries: int = 512,
         interpreter_enabled: bool = False,
-        interpreter_timeout_seconds: float = 2.0,
+        interpreter_timeout_seconds: float = 4.0,
+        llm_budget_seconds: float = 5.0,
     ) -> None:
         if backend is None:
             if key is None:
@@ -360,6 +361,7 @@ class GeminiSelector:
         self._backend = backend
         self.interpreter_enabled = interpreter_enabled
         self.interpreter_timeout_seconds = interpreter_timeout_seconds
+        self.llm_budget_seconds = llm_budget_seconds
         self.provider = backend.provider
         self.model = model
         self.fallback_model = fallback_model if fallback_model and fallback_model != model else None
@@ -467,6 +469,7 @@ class GeminiSelector:
             "cache_max_entries": settings.gemini_cache_max_entries,
             "interpreter_enabled": settings.llm_interpreter_enabled,
             "interpreter_timeout_seconds": settings.llm_interpreter_timeout_seconds,
+            "llm_budget_seconds": settings.llm_budget_seconds,
         }
         if provider == "azure":
             assert settings.azure_openai_endpoint and settings.azure_openai_api_key and settings.azure_openai_deployment
@@ -816,6 +819,7 @@ class GeminiSelector:
         unavailable_topics: tuple[str, ...] | list[str] | None = None,
         catalog_version: str | None = None,
         contact: PublicContact | None = None,
+        budget_seconds: float | None = None,
     ) -> GroundedAnswer | None:
         """Redacta una respuesta estrictamente anclada a fuentes verificadas, con caché, cooldown y paridad Laravel."""
         verified = [r for r in records if r.status == "verified"][: self.max_sources]
@@ -921,7 +925,8 @@ class GeminiSelector:
 
         for idx, model_name in enumerate(models_available):
             elapsed = time.monotonic() - overall_started
-            remaining = self._total_timeout - elapsed
+            total = self._total_timeout if budget_seconds is None else min(self._total_timeout, budget_seconds)
+            remaining = total - elapsed
             if idx > 0 and remaining < 0.7:
                 self._inc("unavailable")
                 logger.info("gemini.grounded outcome=budget_exhausted")

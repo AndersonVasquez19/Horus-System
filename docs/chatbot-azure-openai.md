@@ -173,10 +173,44 @@ una pausa envía unos 7 600 tokens sin caché y, si Azure va lento, supera los 2
 
 Para medir: `scripts/medir_oraciones.py --llm [--sin-interprete] --validar-laravel --archivo …` (gasta crédito).
 
+## Plazos (decisión del propietario, 04/12/2026)
+
+Para no perder la IA cuando la caché de prompts está fría, se dio más plazo en lugar de pagar por mantenerla caliente:
+
+| Capa | Plazo |
+| --- | --- |
+| Intérprete (`HORUS_AI_LLM_INTERPRETER_TIMEOUT_SECONDS`) | 4 s |
+| Presupuesto de IA de una consulta (`HORUS_AI_LLM_BUDGET_SECONDS`): intérprete y redacción seguidos lo comparten | 5 s |
+| Python por consulta (`HORUS_AI_REQUEST_TIMEOUT_SECONDS`) | 6 s |
+| Laravel → Horus AI (`HORUS_ADVISOR_TIMEOUT`, en `horus-api`) | **6,5 s** (hoy 4,5 s en producción) |
+| BFF de Next (`apps/web/src/lib/horus-chat.ts`) | 8 s, sin cambios |
+| Widget del chat | 12 s, sin cambios |
+
+Con la caché caliente la respuesta sigue llegando en 1 o 2 s; solo la primera consulta tras una pausa puede tardar 3 o
+4 s.
+
+## Activación en producción (checklist)
+
+1. **Política de privacidad publicada** con la sección «Asistente Virtual (Chat)», que nombra a Microsoft Azure, y el
+   enlace «Más información» del widget (`apps/web`, desplegado en Vercel).
+2. **Variables de `horus-ai`:**
+   - `HORUS_AI_LLM_PROVIDER=azure`
+   - `AZURE_OPENAI_ENDPOINT`
+   - `AZURE_OPENAI_API_KEY`
+   - `AZURE_OPENAI_DEPLOYMENT=horus-chat`
+   - `AZURE_OPENAI_API_VERSION=2025-01-01-preview`
+   - `HORUS_AI_LLM_INTERPRETER_ENABLED=true`
+   - **Quitar `GEMINI_API_KEY`:** hoy producción envía las preguntas a Gemini.
+3. **Variable de `horus-api`:** `HORUS_ADVISOR_TIMEOUT=6.5`.
+4. **Comprobar:**
+   - La línea de arranque de `horus-ai` dice `llm=azure`.
+   - `/api/v1/metrics` muestra `provider: azure` e `interpreter: true`.
+   - Una conversación de prueba en la web responde bien.
+   - Una semana después, revisar en los registros los valores de `motor` y `subcausa` y el gasto en Azure Cost
+     Management.
+
 ## Pendiente (plan maestro)
 
-- Fase 1: actualizar la política de privacidad y el aviso del chat, y configurar las variables en Railway.
-- Fase 3: decidir si se activa `HORUS_AI_LLM_INTERPRETER_ENABLED` en producción (por defecto queda apagado) y cómo se
-  trata la caché fría (más plazo en Laravel o mantener la caché caliente).
+- Activar en producción siguiendo la lista de arriba (pendiente de la aprobación del propietario).
 - Fases 4 a 7: memoria estructurada, menos rechazos de evidencia, léxico del catálogo en el filtro de privacidad y
   confiabilidad del catálogo.

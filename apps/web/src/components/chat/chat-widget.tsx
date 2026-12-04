@@ -1676,7 +1676,10 @@ export function ChatWidget() {
                 <div className="hc-compose-foot">
                   <p className="hc-privacy-hint">
                     <Shield aria-hidden="true" />
-                    Horus usa inteligencia artificial y puede cometer errores. No compartas datos personales en el chat.
+                    Horus usa inteligencia artificial y puede cometer errores. No compartas datos personales en el chat.{' '}
+                    <Link href="/legales/politicas-privacidad#asistente-virtual" className="hc-privacy-link">
+                      Más información
+                    </Link>
                   </p>
                   {draft.length > 150 && <span className="hc-count">{draft.length} / 2000</span>}
                 </div>

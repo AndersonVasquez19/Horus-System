@@ -157,8 +157,12 @@ class Settings(BaseSettings):
     # Fase 3 del plan del chatbot: la IA interpreta cada pregunta que el motor respondería solo y elige la ficha
     # verificada que la responde; la respuesta se arma con el texto de esa ficha (la IA no escribe nada visible).
     llm_interpreter_enabled: bool = False
-    # Plazo de la interpretación (incluye abrir la conexión si hiciera falta). Cabe en los 4,5 s de Laravel.
-    llm_interpreter_timeout_seconds: float = Field(default=2.5, gt=0.3, le=4.0)
+    # Plazo de la interpretación. 4 s cubren la primera consulta tras una pausa, cuando Azure ya descartó la caché de
+    # prompts (decisión del propietario, 04/12/2026: más plazo antes que pagar por mantener la caché caliente).
+    llm_interpreter_timeout_seconds: float = Field(default=4.0, gt=0.3, le=5.0)
+    # Presupuesto de IA de una consulta cuando el intérprete y la redacción van seguidos. Debe caber en
+    # HORUS_AI_REQUEST_TIMEOUT_SECONDS (6 s) y este en HORUS_ADVISOR_TIMEOUT de Laravel (6,5 s).
+    llm_budget_seconds: float = Field(default=5.0, gt=1.0, le=8.0)
 
     # Cada cuántos segundos se renueva la conexión con el proveedor de IA (sin clave ni costo). 0 = desactivado.
     llm_keepalive_seconds: float = Field(default=40.0, ge=0, le=85)
@@ -202,7 +206,7 @@ class Settings(BaseSettings):
     max_message_chars: int = Field(default=2000, ge=1, le=4000)
     max_history_items: int = Field(default=10, ge=0, le=30)
     max_body_bytes: int = Field(default=32768, ge=1024, le=262144)
-    request_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+    request_timeout_seconds: float = Field(default=6.0, gt=0, le=30)
     max_concurrent_requests: int = Field(default=4, ge=1, le=64)
 
     log_level: str = "INFO"

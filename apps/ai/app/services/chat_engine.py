@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Literal
@@ -2883,7 +2884,9 @@ class AdvisorEngine:
             if not self._should_use_grounded_gemini(message, reply, profile):
                 return self._requested_detail(message, self._interpreted(message, reply, state)[0])
             pre_draft = reply.needs_clarification or reply.intent == "out_of_scope" or UNPUBLISHED_COURSE in reply.answer
+            draft_budget: float | None = None
             if pre_draft and self._interpretable(message, reply):
+                started = time.monotonic()
                 # Antes de redactar, la IA decide si es de Horus: fuera de alcance → aviso local; una ficha clara → su
                 # texto verificado. Solo si duda se redacta (medido: redactar lo ajeno citaba la descripción de Horus).
                 interpreted, out_of_scope = self._interpreted(message, reply, state)
@@ -2892,6 +2895,10 @@ class AdvisorEngine:
                 # Lo que el motor juzgó ajeno no se redacta (medido 03/12/2026: «¿dan soporte técnico a empresas?» o
                 # «mi internet está lento» terminaban en una redacción que ofrecía servicios o consejos ajenos).
                 if reply.intent == "out_of_scope":
+                    return self._requested_detail(message, reply)
+                # Intérprete y redacción seguidos comparten el presupuesto de IA de la consulta.
+                draft_budget = self.gemini.llm_budget_seconds - (time.monotonic() - started)
+                if draft_budget < 1.0:
                     return self._requested_detail(message, reply)
             records = self._grounded_context_records(message, state)
             focus_titles = [
@@ -2919,6 +2926,7 @@ class AdvisorEngine:
                 unavailable_topics=unavailable_topics or None,
                 catalog_version=catalog_version,
                 contact=self.contact,
+                budget_seconds=draft_budget,
             )
             if grounded is None:
                 return self._requested_detail(message, reply)

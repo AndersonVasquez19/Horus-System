@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Lock, Shield, Eye, FileText } from 'lucide-react';
+import { Bot, Lock, Shield, Eye, FileText } from 'lucide-react';
 import { CONTACT_INFO } from '@/data/contactos';
 
 export const metadata: Metadata = {
@@ -63,10 +63,34 @@ export default function PoliticasPrivacidadPage() {
             </p>
           </div>
 
+          <div id="asistente-virtual" className="scroll-mt-32">
+            <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
+              <Bot className="h-5 w-5 text-gold" />
+              <span>4. Asistente Virtual (Chat)</span>
+            </h2>
+            <p>
+              El chat del sitio responde con la información publicada por Horus Group SRL. Para entender algunas consultas y redactar sus respuestas usamos el servicio Azure OpenAI de Microsoft, que trata la información solo por encargo nuestro.
+            </p>
+            <ul className="list-disc list-inside space-y-1.5 pl-2 mt-2">
+              <li>
+                <strong>Qué se envía:</strong> solo el texto de tu pregunta. No se envía tu nombre ni el historial de la conversación. Si un mensaje contiene datos personales (por ejemplo DNI, teléfono, correo, dirección o datos bancarios), el chat no lo procesa ni lo envía.
+              </li>
+              <li>
+                <strong>Dónde se procesa:</strong> la consulta puede procesarse en servidores ubicados fuera del Perú. Microsoft puede conservarla hasta 30 días solo para detectar usos indebidos del servicio y no la usa para entrenar sus modelos.
+              </li>
+              <li>
+                <strong>Qué guardamos:</strong> no guardamos el texto de tus mensajes. Conservamos la respuesta del asistente y datos técnicos de la consulta (el tema detectado, la fecha y un identificador seudónimo de la sesión) para revisar y mejorar el servicio.
+              </li>
+              <li>
+                <strong>Límites:</strong> las respuestas pueden contener errores. Para confirmar precios, fechas o vacantes, escríbenos por nuestros canales oficiales.
+              </li>
+            </ul>
+          </div>
+
           <div>
             <h2 className="text-xl font-bold text-white mb-2 flex items-center gap-2">
               <FileText className="h-5 w-5 text-gold" />
-              <span>4. Ejercicio de Derechos ARCO</span>
+              <span>5. Ejercicio de Derechos ARCO</span>
             </h2>
             <p>
               Como titular de tus datos, puedes ejercer tus derechos de Acceso, Rectificación, Cancelación y Oposición (ARCO) dirigiendo una solicitud formal al correo <a href={`mailto:${CONTACT_INFO.email}`} className="text-gold underline">{CONTACT_INFO.email}</a> adjuntando copia de tu DNI.

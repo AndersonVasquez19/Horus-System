@@ -201,3 +201,23 @@ def test_no_encontre_curso_se_corrige_solo_con_un_curso_publicado() -> None:
     # Una ficha que no es un curso no sustituye la abstención.
     reply = _motor(_Azure({"fuente": "contacto_canales", "fuera_de_alcance": False})).chat(mensaje)
     assert reply.answer == local.answer
+
+
+def test_la_redaccion_respeta_el_presupuesto_que_le_queda() -> None:
+    """Intérprete y redacción seguidos comparten el presupuesto de IA: la redacción no espera más de lo que queda."""
+    import time as _time
+
+    def lento(_request: httpx.Request) -> httpx.Response:
+        _time.sleep(1.5)
+        return httpx.Response(500)
+
+    selector = GeminiSelector(
+        None, "horus-chat", httpx.MockTransport(lento),
+        backend=AzureOpenAIBackend("https://horus-prueba.openai.azure.com", SecretStr("k" * 40), "2025-01-01-preview"),
+        grounded=True, cooldown_seconds=0, cache_ttl_seconds=0, total_timeout_seconds=3.8,
+    )
+    registros = [r for r in make_engine(CATALOGO_RONDA2).kb.records if r.status == "verified"][:5]
+    inicio = _time.monotonic()
+    assert selector.respond("¿Qué cursos tienen?", registros, office_status="abierto", budget_seconds=0.4) is None
+    assert _time.monotonic() - inicio < 1.2, "cortó con el presupuesto (0,4 s), no con el plazo propio (3,8 s)"
+    selector.close()
