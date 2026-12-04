@@ -10,7 +10,7 @@ from pydantic import SecretStr
 
 from app.core.config import Settings
 from app.services.chat_engine import AdvisorEngine
-from app.services.gemini import GeminiSelector
+from app.services.gemini import GeminiSelector, sent_sources
 from app.services.prompts import PROMPT_VERSION
 from tests.test_phase_c import make_engine
 from tests.test_ronda2_jurado import CATALOGO_RONDA2, KEY_TEST, _gemini_json_response
@@ -135,7 +135,8 @@ def test_gemini_first_envia_contexto_completo_politicas_y_conserva_fallback() ->
     schema = body["generationConfig"]["responseJsonSchema"]
 
     # Envía todas las fichas verified (>40) + catálogo vigente
-    assert len(user_payload["fuentes"]) >= 40
+    assert len(sent_sources(system_text)) >= 40
+    assert list(user_payload)[-1] == "consulta", "lo variable al final (caché de prompts)"
     assert "<POLITICAS_NO_PUBLICADAS>" in system_text
     assert schema["properties"]["source_ids"]["maxItems"] == 5
     assert body["generationConfig"]["maxOutputTokens"] == 600

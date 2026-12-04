@@ -34,9 +34,13 @@ class _Azure:
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
-        if body["messages"][0]["content"] != INTERPRETER_PROMPT:
+        sistema = body["messages"][0]["content"]
+        if not sistema.startswith(INTERPRETER_PROMPT):
             return httpx.Response(500)
-        self.consultas.append(json.loads(body["messages"][1]["content"]))
+        entrada = json.loads(body["messages"][1]["content"])
+        entrada["fichas"] = json.loads(sistema[sistema.index("FICHAS OFICIALES"):].split("\n", 1)[1])
+        entrada["_sistema"] = sistema
+        self.consultas.append(entrada)
         if self.interpretacion is None:
             return httpx.Response(429)
         return _respuesta(self.interpretacion)
@@ -82,9 +86,15 @@ def test_lo_que_recibe_la_ia_son_fichas_compactas_y_la_consulta_como_dato() -> N
     fichas = enviado["fichas"]
     assert isinstance(fichas, list) and fichas
     for ficha in fichas:
-        assert set(ficha) <= {"id", "titulo", "tema", "resumen", "estado"}
-        assert len(ficha["resumen"]) <= 110
+        assert set(ficha) <= {"id", "titulo", "tema", "resumen", "responde_a", "estado"}
+        assert len(ficha["resumen"]) <= 220
+        assert len(ficha["responde_a"]) <= 200
+    matricula = next(f for f in fichas if f["id"] == "proceso_matricula_pasos")
+    assert "grupo" in matricula["resumen"] or "grupo" in matricula["responde_a"], "llega lo que la ficha cubre"
     assert any(f.get("estado") == "no_publicado" for f in fichas), "también se ofrecen los datos no publicados"
+    # Caché de Azure: lo fijo (instrucciones y fichas) va en el sistema; la consulta, al final del mensaje del usuario.
+    assert QUEJA not in enviado["_sistema"]
+    assert list(k for k in enviado if not k.startswith("_") and k != "fichas")[-1] == "consulta"
 
 
 def test_si_coincide_con_el_motor_se_queda_la_respuesta_local() -> None:
@@ -170,3 +180,16 @@ def test_si_el_motor_la_juzga_ajena_y_la_ia_no_ve_ficha_no_se_redacta() -> None:
     reply = _motor(azure).chat(mensaje)
     assert reply.intent == "out_of_scope", "sin ficha clara no se redacta lo que el motor juzgó ajeno"
     assert len(azure.consultas) == 1
+
+
+def test_no_encontre_curso_se_corrige_solo_con_un_curso_publicado() -> None:
+    mensaje = "quiero estudiar algo de computación"
+    local = AdvisorEngine(make_engine(CATALOGO_RONDA2).kb).chat(mensaje)
+    if "un curso o capacitación sobre ese tema" not in local.answer:
+        return  # el catálogo de esta prueba ya lo resuelve sin IA
+    curso = AdvisorEngine(make_engine(CATALOGO_RONDA2).kb)._published_courses()[0]
+    reply = _motor(_Azure({"fuente": curso.id, "fuera_de_alcance": False})).chat(mensaje)
+    assert [s.id for s in reply.sources] == [curso.id]
+    # Una ficha que no es un curso no sustituye la abstención.
+    reply = _motor(_Azure({"fuente": "contacto_canales", "fuera_de_alcance": False})).chat(mensaje)
+    assert reply.answer == local.answer

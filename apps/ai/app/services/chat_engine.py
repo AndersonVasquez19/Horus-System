@@ -2774,7 +2774,9 @@ class AdvisorEngine:
             return False
         if reply.intent in _NOT_INTERPRETED_INTENTS:
             return False
-        if reply.abstained and reply.intent in {"unavailable_info", "unverified_info"}:
+        # Excepción: «No encontré un curso sobre ese tema» sí se revisa, porque la búsqueda por palabras no relaciona
+        # «computación» con «Ofimática»; ahí solo se acepta un curso publicado (ver _interpreted).
+        if reply.abstained and reply.intent in {"unavailable_info", "unverified_info"} and UNPUBLISHED_COURSE not in reply.answer:
             return False
         if self._course_by_title(self.corrected(message), set()) is not None:
             return False
@@ -2820,6 +2822,8 @@ class AdvisorEngine:
         if interpretation is None:
             return reply, False
         local_ids = {s.id for s in reply.sources} | {r.id for r in reply.recommendations}
+        if UNPUBLISHED_COURSE in reply.answer:
+            local_ids = set()  # sus fuentes son alternativas ofrecidas, no la respuesta
         if interpretation.out_of_scope:
             if reply.intent == "out_of_scope" or reply.abstained:
                 return reply, True
@@ -2831,6 +2835,8 @@ class AdvisorEngine:
             return reply, False
         record = self.kb.get(interpretation.record_id)
         if record is None:
+            return reply, False
+        if UNPUBLISHED_COURSE in reply.answer and record not in self._published_courses():
             return reply, False
         if record.status == "unavailable":
             if reply.abstained:

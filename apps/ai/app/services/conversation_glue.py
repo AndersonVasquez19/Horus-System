@@ -1545,7 +1545,9 @@ _CHAT_HANDLING = re.compile(
     r"\b(?:compart\w*|recib\w*|envi\w*|mand\w*|pas\w*|guard\w*|almacen\w*|graba\w*|registr\w*|lee|leen|leer|ve|ven|"
     r"vend\w*|terceros?|google|gemini|quien)\b"
 )
-_AI_PROVIDER = re.compile(r"\b(?:google|gemini)\b")
+_AI_PROVIDER = re.compile(r"\b(?:google|gemini|microsoft|azure|openai|chatgpt)\b")
+# «¿Tienen algún correo al que pueda escribir mis consultas?» pide un canal, no pregunta qué pasa con el chat.
+_CONTACT_CHANNEL = re.compile(r"\b(?:correo|email|e-mail|mail|whatsapp|wsp|telefono|celular|numero)\b")
 _AI_PROVIDER_CONTENT = re.compile(r"\b(?:mensajes?|escrib\w*|datos|consultas?|preguntas?|conversacion|chat|lee|leen|recib\w*)\b")
 
 
@@ -1554,6 +1556,8 @@ def is_data_sharing_question(message: str) -> bool:
     text = normalize(message)
     if _AI_PROVIDER.search(text) and _AI_PROVIDER_CONTENT.search(text):
         return True
+    if _CONTACT_CHANNEL.search(text):
+        return False
     return bool(_CHAT_CONTENT.search(text) and _CHAT_HANDLING.search(_CHAT_CONTENT.sub(" ", text)))
 
 

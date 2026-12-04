@@ -135,6 +135,11 @@ def calificar(caso: dict, respuesta) -> str:
         return "acierta"
     if ids & esperado:
         return "acierta"
+    # «¿Qué cursos tienen?» también se responde bien listando los cursos uno por uno (la redacción cita cada ficha en
+    # vez de la del listado). Hacen falta dos o más cursos publicados: uno solo no es un listado (03/12/2026).
+    cursos = {i for i in ids if i.startswith("cat_curso_")}
+    if "cat_listado_formacion" in esperado and len(cursos) >= 2 and not respuesta.abstained:
+        return "acierta"
     if respuesta.needs_clarification:
         return "aclara"
     return "equivocada"
@@ -149,7 +154,7 @@ def medir(casos: list[dict], con_filtro: bool) -> tuple[list[dict], dict]:
             filas.append({**caso, "resultado": resultado_bloqueo(caso), "motivo": motivo, "_reply": None})
             continue
         r = m.chat(caso["texto"], [], None)
-        filas.append({**caso, "resultado": calificar(caso, r), "intent": r.intent,
+        filas.append({**caso, "resultado": calificar(caso, r), "intent": r.intent, "motor": r.generator or "local",
                       "fuentes": [s.id for s in r.sources], "respuesta": r.clarification_question or r.answer,
                       "_reply": r.model_dump(mode="json")})
     total = Counter(f["resultado"] for f in filas)
@@ -175,7 +180,7 @@ def medir_conversaciones(conversaciones: list[list[dict]], con_filtro: bool) -> 
                 continue
             r = m.chat(turno["texto"], [], estado)
             estado = r.state
-            filas.append({**caso, "resultado": calificar(caso, r), "intent": r.intent,
+            filas.append({**caso, "resultado": calificar(caso, r), "intent": r.intent, "motor": r.generator or "local",
                           "fuentes": [s.id for s in r.sources], "respuesta": r.clarification_question or r.answer,
                           "_reply": r.model_dump(mode="json")})
     return filas, Counter(f["resultado"] for f in filas)

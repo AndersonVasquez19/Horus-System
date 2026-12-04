@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 from pydantic import SecretStr
 
-from app.services.gemini import GeminiSelector
+from app.services.gemini import GeminiSelector, sent_sources
 from scripts import evaluar_gemini
 from scripts.evaluar_gemini import evaluar, resumen
 from tests.test_ronda2_jurado import KEY_TEST, _gemini_json_response
@@ -27,9 +27,10 @@ def test_el_conjunto_llega_a_gemini_y_sin_red_no_hay_redacciones() -> None:
 def _evaluar_con_redaccion(monkeypatch, tmp_path: Path, texto: str) -> list[dict]:
     def crear(_real: bool) -> GeminiSelector:
         def handler(request: httpx.Request) -> httpx.Response:
-            enviado = json.loads(json.loads(request.content)["contents"][0]["parts"][0]["text"])
+            cuerpo = json.loads(request.content)
+            fuentes = sent_sources(cuerpo["systemInstruction"]["parts"][0]["text"])
             return _gemini_json_response({
-                "answer": texto, "source_ids": [enviado["fuentes"][0]["id"]], "recommended_ids": [],
+                "answer": texto, "source_ids": [fuentes[0]["id"]], "recommended_ids": [],
                 "intent": "faq", "abstained": False,
             })
 

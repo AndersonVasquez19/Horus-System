@@ -21,7 +21,7 @@ from app.core.config import Settings
 from app.main import create_app
 from app.services.chat_engine import AdvisorEngine
 from app.services.contact import PublicContact
-from app.services.gemini import ABSTENTION_INTENTS, GeminiSelector, _validate_grounded_text
+from app.services.gemini import ABSTENTION_INTENTS, GeminiSelector, _validate_grounded_text, sent_sources
 from app.services.prompts import (
     PROMPT_VERSION,
     build_grounded_system_prompt,
@@ -149,7 +149,10 @@ def test_el_prompt_explica_todos_los_campos_que_envia_el_motor() -> None:
     enviados: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        enviados.append(json.loads(json.loads(request.content)["contents"][0]["parts"][0]["text"]))
+        cuerpo = json.loads(request.content)
+        entrada = json.loads(cuerpo["contents"][0]["parts"][0]["text"])
+        entrada["fuentes"] = sent_sources(cuerpo["systemInstruction"]["parts"][0]["text"])
+        enviados.append(entrada)
         return httpx.Response(500)
 
     selector = GeminiSelector(SecretStr(KEY_TEST), "gemini-3.1-flash-lite", httpx.MockTransport(handler), grounded=True,
