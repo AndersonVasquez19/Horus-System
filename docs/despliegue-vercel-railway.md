@@ -38,7 +38,7 @@ Railway ───► horus-api (Laravel, FrankenPHP) ──► Postgres (Railway
 | [`apps/api/railway.json`](../apps/api/railway.json) | Servicio `horus-api`, con chequeo de salud en `/up` |
 | [`apps/api/railway.worker.json`](../apps/api/railway.worker.json) | Servicios `horus-worker` y `horus-scheduler` (misma imagen, sin chequeo HTTP) |
 | [`apps/ai/Dockerfile`](../apps/ai/Dockerfile), [`apps/ai/railway.json`](../apps/ai/railway.json) | Horus AI en modo léxico (sin PyTorch ni modelo), chequeo de salud en `/health` |
-| [`apps/web/vercel.json`](../apps/web/vercel.json) | Next.js en Vercel. Omite el build si el commit no toca `apps/web` y usa la región `iad1` |
+| [`apps/web/vercel.json`](../apps/web/vercel.json) | Next.js en Vercel. Omite el build si el commit no toca `apps/web` y usa la región `sfo1` (San Francisco, junto a Railway) |
 
 Cambio de código asociado: Horus AI acepta ahora nombres de host adicionales con `HORUS_AI_EXTRA_ALLOWED_HOSTS`
 (vacío por defecto y sin comodines). Solo surte efecto con `HORUS_AI_ALLOW_NON_LOOPBACK=true`. Sin él,
