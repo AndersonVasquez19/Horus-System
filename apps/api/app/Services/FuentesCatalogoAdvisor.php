@@ -52,14 +52,33 @@ class FuentesCatalogoAdvisor
         return rtrim(trim($texto), '.');
     }
 
+    private bool $versionDada = false;
+
+    private mixed $versionEsperada = null;
+
+    /** Versión esperada ya leída en el mensaje en curso: la próxima llamada a actuales() no vuelve a leer la caché. */
+    public function conVersionEsperada(mixed $version): static
+    {
+        $this->versionEsperada = $version;
+        $this->versionDada = true;
+
+        return $this;
+    }
+
     /** @return array<string, array{title: string, url_path: string|null, answer: string, fragments?: list<string>}> */
     public function actuales(): array
     {
+        $versionDada = $this->versionDada;
+        $esperada = $this->versionEsperada;
+        $this->versionDada = false;
+        $this->versionEsperada = null;
         if (! config('horus-catalog.sync_enabled', false)) {
             return [];
         }
         try {
-            $esperada = Cache::get(Entrada::texto(config('horus-catalog.expected_version_cache_key', 'horus-ai.catalog.expected-version')));
+            if (! $versionDada) {
+                $esperada = Cache::get(Entrada::texto(config('horus-catalog.expected_version_cache_key', 'horus-ai.catalog.expected-version')));
+            }
             if (! is_string($esperada)) {
                 return [];
             }

@@ -140,18 +140,38 @@ class HorusAdvisorClient
      */
     private ?array $fuentesMensaje = null;
 
-    /** Inicio de un mensaje del visitante: descarta las fichas memorizadas del anterior. */
+    /**
+     * Versión esperada del catálogo, leída una sola vez por mensaje: antes se consultaba la caché (la base de datos en
+     * producción) hasta cuatro veces por mensaje. Se descarta con las fichas al empezar y al terminar cada consulta.
+     */
+    private bool $versionLeida = false;
+
+    private mixed $versionMensaje = null;
+
+    /** Inicio de un mensaje del visitante: descarta las fichas y la versión memorizadas del anterior. */
     public function iniciarMensaje(): void
     {
         $this->fuentesMensaje = null;
+        $this->versionLeida = false;
+        $this->versionMensaje = null;
+    }
+
+    public function versionCatalogoEsperada(): mixed
+    {
+        if (! $this->versionLeida) {
+            $this->versionMensaje = Cache::get(Entrada::texto(config('horus-catalog.expected_version_cache_key', 'horus-ai.catalog.expected-version')));
+            $this->versionLeida = true;
+        }
+
+        return $this->versionMensaje;
     }
 
     /** @return array<string, array{title: string, url_path: string|null, answer: string, fragments?: list<string>}> */
     private function fuentesDelMensaje(): array
     {
-        $version = Cache::get(Entrada::texto(config('horus-catalog.expected_version_cache_key', 'horus-ai.catalog.expected-version')));
+        $version = $this->versionCatalogoEsperada();
         if ($this->fuentesMensaje === null || $this->fuentesMensaje['version'] !== $version) {
-            $this->fuentesMensaje = ['version' => $version, 'fuentes' => app(FuentesCatalogoAdvisor::class)->actuales()];
+            $this->fuentesMensaje = ['version' => $version, 'fuentes' => app(FuentesCatalogoAdvisor::class)->conVersionEsperada($version)->actuales()];
         }
 
         return $this->fuentesMensaje['fuentes'];
@@ -415,8 +435,8 @@ class HorusAdvisorClient
         } finally {
             $this->latenciaMs = intdiv(hrtime(true) - $inicioMedicion, 1_000_000);
             $this->registrarResultadoCircuito();
-            // Las fichas memorizadas no sobreviven a la consulta (ni a llamadas directas a orientar()).
-            $this->fuentesMensaje = null;
+            // Las fichas y la versión memorizadas no sobreviven a la consulta (ni a llamadas directas a orientar()).
+            $this->iniciarMensaje();
         }
     }
 
@@ -440,7 +460,7 @@ class HorusAdvisorClient
             $estadoCatalogoValido = is_string($versionActiva)
                 && preg_match('/\\A[a-f0-9]{40}\\z/D', $versionActiva) === 1;
             if ($sincronizacion) {
-                $esperada = Cache::get(Entrada::texto(config('horus-catalog.expected_version_cache_key', 'horus-ai.catalog.expected-version')));
+                $esperada = $this->versionCatalogoEsperada();
                 $estadoCatalogoValido = $estadoCatalogoValido && is_string($esperada)
                     && preg_match('/\\A[a-f0-9]{40}\\z/D', $esperada) === 1
                     && hash_equals($esperada, $versionActiva);

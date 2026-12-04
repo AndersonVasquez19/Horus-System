@@ -69,6 +69,8 @@ class AsistenteVirtualService
 
             return $result;
         }
+        // Abre el mensaje antes de leer la versión del catálogo: el cliente la memoriza para todo el mensaje.
+        $this->advisor->iniciarMensaje();
         $politica = $this->firmaPoliticaArchivos([
             __FILE__,
             app_path('Support/FiltroPrivacidadChat.php'),
@@ -78,7 +80,7 @@ class AsistenteVirtualService
             Entrada::texto(config('horus-knowledge.path')),
         ]);
         $version = hash('sha256', 'privacy-before-cache-v2|'.$politica.serialize(config('horus-advisor')).serialize(config('chatbot.max_answer_chars', 1800))
-            .serialize(Cache::get(Entrada::texto(config('horus-catalog.expected_version_cache_key', 'horus-ai.catalog.expected-version')))));
+            .serialize($this->advisor->versionCatalogoEsperada()));
         // La deduplicación identifica bytes exactos, sin conservar el mensaje.
         $key = 'chat:reply:'.hash_hmac('sha256', $session.'|'.$mensaje.'|'.$version, Entrada::texto(config('app.key')));
         $lock = Cache::lock('chat:lock:'.$session, 30);
@@ -88,9 +90,12 @@ class AsistenteVirtualService
             return $this->reply('Tu consulta anterior sigue en proceso. Espera un momento antes de volver a enviarla.', null, 'ocupado');
         }
         try {
-            $this->advisor->iniciarMensaje();
             $focoKey = 'chat:focus:'.hash_hmac('sha256', $session.'|'.$version, Entrada::texto(config('app.key')));
-            $focoGuardado = Cache::get($focoKey);
+            // Estado conversacional (22/11/2026): temas, nivel, modalidad y registro en foco, sin texto del usuario.
+            $estadoKey = 'chat:state:'.hash_hmac('sha256', $session.'|'.$version, Entrada::texto(config('app.key')));
+            // Foco y estado en una sola lectura de caché.
+            $memoria = Cache::many([$focoKey, $estadoKey]);
+            $focoGuardado = $memoria[$focoKey] ?? null;
             $foco = [];
             if (is_array($focoGuardado) && is_array($focoGuardado['ids'] ?? null)
                 && array_is_list($focoGuardado['ids']) && count($focoGuardado['ids']) <= 2
@@ -98,9 +103,7 @@ class AsistenteVirtualService
                 && hash_equals(hash_hmac('sha256', $focoKey.serialize($focoGuardado['ids']), Entrada::texto(config('app.key'))), $focoGuardado['mac'])) {
                 $foco = array_values(array_filter($focoGuardado['ids'], 'is_string'));
             }
-            // Estado conversacional (22/11/2026): temas, nivel, modalidad y registro en foco, sin texto del usuario.
-            $estadoKey = 'chat:state:'.hash_hmac('sha256', $session.'|'.$version, Entrada::texto(config('app.key')));
-            $estado = $this->leerFirmado($estadoKey, 'state');
+            $estado = $this->leerFirmado($estadoKey, 'state', $memoria[$estadoKey] ?? null);
             $consulta = $foco === [] ? $mensaje : $this->advisor->resolverSeguimiento($mensaje, $foco, $estado !== []);
             // La misma frase con otro contexto es otra consulta: el estado entra en la clave de deduplicación.
             $clave = static fn (string $texto, array $contexto): string => 'chat:reply:'.hash_hmac('sha256',
@@ -112,15 +115,12 @@ class AsistenteVirtualService
                 && hash_equals(hash_hmac('sha256', $key.serialize($cached['reply']), Entrada::texto(config('app.key'))), $cached['mac'])
                 && $this->advisor->respuestaCacheValida($cached['reply'])) {
                 $focoCache = $cached['focus'] ?? [];
-                if (is_array($focoCache) && array_is_list($focoCache) && count($focoCache) <= 2
+                $focoValido = is_array($focoCache) && array_is_list($focoCache) && count($focoCache) <= 2
                     && is_string($cached['focus_mac'] ?? null)
-                    && hash_equals(hash_hmac('sha256', $key.serialize($focoCache), Entrada::texto(config('app.key'))), $cached['focus_mac'])) {
-                    $this->guardarFoco($focoKey, array_values(array_filter($focoCache, 'is_string')));
-                } else {
-                    Cache::forget($focoKey);
-                }
+                    && hash_equals(hash_hmac('sha256', $key.serialize($focoCache), Entrada::texto(config('app.key'))), $cached['focus_mac']);
                 $estadoCache = $cached['state'] ?? [];
-                $this->guardarFirmado($estadoKey, 'state', is_array($estadoCache)
+                $this->guardarMemoria($focoKey, $focoValido ? array_values(array_filter($focoCache, 'is_string')) : [],
+                    $estadoKey, is_array($estadoCache)
                     && is_string($cached['state_mac'] ?? null)
                     && hash_equals(hash_hmac('sha256', $key.serialize($estadoCache), Entrada::texto(config('app.key'))), $cached['state_mac'])
                     ? $estadoCache : []);
@@ -138,9 +138,8 @@ class AsistenteVirtualService
                 Log::info('chatbot.consulta', ['rid' => $this->advisor->consultaId(), 'motor' => $this->advisor->motorRespuesta() ?? 'ninguno']);
             }
             $nuevoFoco = $result['fuente'] === 'advisor' ? $this->advisor->focoConversacional() : [];
-            $this->guardarFoco($focoKey, $nuevoFoco);
             $nuevoEstado = $result['fuente'] === 'advisor' ? $this->advisor->estadoConversacional() : [];
-            $this->guardarFirmado($estadoKey, 'state', $nuevoEstado);
+            $this->guardarMemoria($focoKey, $nuevoFoco, $estadoKey, $nuevoEstado);
             if ($result['fuente'] === 'respaldo') {
                 $motivo = $this->advisor->motivoContingencia();
                 Log::info('chatbot.contingencia', ['motivo' => $motivo ?? 'no_disponible']);
@@ -163,11 +162,13 @@ class AsistenteVirtualService
             ];
             $registro['fuente'] = $result['fuente'];
             $this->registrarSinInterrumpir($registro);
-            $this->guardarRespuesta($key, $result, $nuevoFoco, $nuevoEstado);
+            $respuestas = [$key => $this->respuestaParaCache($key, $result, $nuevoFoco, $nuevoEstado)];
             if ($consulta === $mensaje && $nuevoEstado !== $estado) {
                 // Doble envío: al repetir el mensaje el estado ya es el de esta respuesta; también se deduplica.
-                $this->guardarRespuesta($clave($mensaje, $nuevoEstado), $result, $nuevoFoco, $nuevoEstado);
+                $claveRepeticion = $clave($mensaje, $nuevoEstado);
+                $respuestas[$claveRepeticion] = $this->respuestaParaCache($claveRepeticion, $result, $nuevoFoco, $nuevoEstado);
             }
+            Cache::putMany($respuestas, Entrada::entero(config('chatbot.duplicate_seconds', 60)));
             $this->metric($result['fuente']);
 
             return $result;
@@ -176,32 +177,47 @@ class AsistenteVirtualService
         }
     }
 
-    /** @param list<string> $ids */
-    private function guardarFoco(string $key, array $ids): void
+    /**
+     * Foco y estado de la sesión con una sola escritura (los vacíos se borran).
+     *
+     * @param  list<string>  $foco
+     * @param  array<mixed>  $estado
+     */
+    private function guardarMemoria(string $focoKey, array $foco, string $estadoKey, array $estado): void
     {
-        if ($ids === []) {
-            Cache::forget($key);
-
-            return;
+        $secreto = Entrada::texto(config('app.key'));
+        $poner = [];
+        if ($foco === []) {
+            Cache::forget($focoKey);
+        } else {
+            $poner[$focoKey] = ['ids' => $foco, 'mac' => hash_hmac('sha256', $focoKey.serialize($foco), $secreto)];
         }
-        Cache::put($key, ['ids' => $ids,
-            'mac' => hash_hmac('sha256', $key.serialize($ids), Entrada::texto(config('app.key')))], self::MEMORIA_SEGUNDOS);
+        if ($estado === []) {
+            Cache::forget($estadoKey);
+        } else {
+            $poner[$estadoKey] = ['state' => $estado, 'mac' => hash_hmac('sha256', $estadoKey.serialize($estado), $secreto)];
+        }
+        if ($poner !== []) {
+            Cache::putMany($poner, self::MEMORIA_SEGUNDOS);
+        }
     }
 
     /**
      * @param  array<string, mixed>  $result
      * @param  list<string>  $foco
      * @param  array<string, mixed>  $estado
+     * @return array<string, mixed>
      */
-    private function guardarRespuesta(string $key, array $result, array $foco, array $estado): void
+    private function respuestaParaCache(string $key, array $result, array $foco, array $estado): array
     {
         $secreto = Entrada::texto(config('app.key'));
-        Cache::put($key, ['reply' => $result, 'focus' => $foco,
+
+        return ['reply' => $result, 'focus' => $foco,
             'focus_mac' => hash_hmac('sha256', $key.serialize($foco), $secreto),
             'state' => $estado,
             'ref' => $this->referencia,
             'state_mac' => hash_hmac('sha256', $key.serialize($estado), $secreto),
-            'mac' => hash_hmac('sha256', $key.serialize($result), $secreto)], Entrada::entero(config('chatbot.duplicate_seconds', 60)));
+            'mac' => hash_hmac('sha256', $key.serialize($result), $secreto)];
     }
 
     /**
@@ -209,9 +225,8 @@ class AsistenteVirtualService
      *
      * @return array<string, mixed>
      */
-    private function leerFirmado(string $key, string $campo): array
+    private function leerFirmado(string $key, string $campo, mixed $guardado): array
     {
-        $guardado = Cache::get($key);
         if (! is_array($guardado) || ! is_array($guardado[$campo] ?? null) || ! is_string($guardado['mac'] ?? null)
             || ! hash_equals(hash_hmac('sha256', $key.serialize($guardado[$campo]), Entrada::texto(config('app.key'))), $guardado['mac'])) {
             return [];
@@ -219,18 +234,6 @@ class AsistenteVirtualService
 
         /** @var array<string, mixed> */
         return $guardado[$campo];
-    }
-
-    /** @param array<mixed> $valor */
-    private function guardarFirmado(string $key, string $campo, array $valor): void
-    {
-        if ($valor === []) {
-            Cache::forget($key);
-
-            return;
-        }
-        Cache::put($key, [$campo => $valor,
-            'mac' => hash_hmac('sha256', $key.serialize($valor), Entrada::texto(config('app.key')))], self::MEMORIA_SEGUNDOS);
     }
 
     /** Diagnóstico histórico; no participa en procesarMensaje ni en rutas del chat. */
