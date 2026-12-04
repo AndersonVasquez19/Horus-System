@@ -1,6 +1,6 @@
 # Horus AI con Azure OpenAI
 
-Estado al 03/12/2026: **adaptador implementado y probado sin red; no activado en producción.** Sustituye a Gemini como
+Estado al 04/12/2026: **activo en producción** (`horus-ai` arranca con `llm=azure`, intérprete encendido, sin clave de Gemini; `HORUS_ADVISOR_TIMEOUT=6.5` en `horus-api`). Prueba de humo en la web: 4 consultas correctas, intérprete en menos de 1,1 s desde Railway. Sustituye a Gemini como
 proveedor de IA generativa por decisión del propietario (plan maestro del chatbot, fase 2). Gemini queda como adaptador
 alternativo.
 
@@ -211,6 +211,8 @@ Con la caché caliente la respuesta sigue llegando en 1 o 2 s; solo la primera c
 
 ## Pendiente (plan maestro)
 
-- Activar en producción siguiendo la lista de arriba (pendiente de la aprobación del propietario).
+- Revisar a la semana los registros (`llm.interpret decision=…`, `chatbot.consulta motor=…`) y el gasto en Azure.
+- «Quiero poner una pastelería» queda como «no tengo información confirmada»: lo que el motor juzga ajeno ya no se redacta y la IA no lo asoció al asesoramiento empresarial.
+- Laravel registra `motor=local` también cuando el intérprete cambió la ficha; para medirlo en producción hace falta una marca propia.
 - Fases 4 a 7: memoria estructurada, menos rechazos de evidencia, léxico del catálogo en el filtro de privacidad y
   confiabilidad del catálogo.
