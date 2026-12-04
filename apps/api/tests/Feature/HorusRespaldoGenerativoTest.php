@@ -65,6 +65,23 @@ class HorusRespaldoGenerativoTest extends TestCase
         $this->assertSame('local_por_rechazo', $client->motorRespuesta());
     }
 
+    /** El intérprete de Horus AI (04/12/2026) cambia la ficha sin redactar: se registra como motor «interprete». */
+    public function test_el_cambio_del_interprete_se_registra_como_motor_propio(): void
+    {
+        $this->fake(['interpreted' => 'cambio'] + $this->local(self::LOCAL));
+        $client = app(HorusAdvisorClient::class);
+        $this->assertSame(self::LOCAL, $client->orientar('Orientame sobre cursos')['respuesta'] ?? null);
+        $this->assertSame('interprete', $client->motorRespuesta());
+    }
+
+    public function test_una_marca_de_interprete_desconocida_no_cambia_el_motor(): void
+    {
+        $this->fake(['interpreted' => 'otra'] + $this->local(self::LOCAL));
+        $client = app(HorusAdvisorClient::class);
+        $client->orientar('Orientame sobre cursos');
+        $this->assertSame('local', $client->motorRespuesta());
+    }
+
     public function test_un_motor_desconocido_se_trata_como_local_sin_respaldo(): void
     {
         $this->fake(['generator' => 'otro'] + $this->generativa(self::GENERATIVA));

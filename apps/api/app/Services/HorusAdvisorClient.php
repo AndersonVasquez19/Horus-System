@@ -170,7 +170,7 @@ class HorusAdvisorClient
     /** Identificador aleatorio de la consulta en curso, común con Horus AI; no deriva de la sesión ni del mensaje. */
     private ?string $consultaId = null;
 
-    /** Motor de la última respuesta aceptada: local, gemini, gemini_cache, azure, azure_cache o local_por_rechazo. */
+    /** Motor de la última respuesta aceptada: local, interprete, gemini, gemini_cache, azure, azure_cache o local_por_rechazo. */
     private ?string $motor = null;
 
     /** Intención de la última respuesta aceptada (vocabulario cerrado), solo para las métricas del registro. */
@@ -474,6 +474,10 @@ class HorusAdvisorClient
             }
             $reply = $respaldo;
             $motor = 'local_por_rechazo';
+        }
+        // El intérprete de Horus AI cambió la ficha (el texto sigue siendo verificado): se registra aparte para medirlo.
+        if ($motor === 'local' && in_array($reply['interpreted'] ?? null, ['cambio', 'fuera_de_alcance'], true)) {
+            $motor = 'interprete';
         }
         $this->motor = $motor;
         $this->motivoContingencia = null;

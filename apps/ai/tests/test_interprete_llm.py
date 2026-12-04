@@ -74,6 +74,8 @@ def test_si_la_ia_elige_otra_ficha_responde_con_el_texto_verificado_de_esa_ficha
     assert ficha is not None
     assert reply.answer.startswith(ficha.answer[:40]), "el texto visible es el de la ficha, no de la IA"
     assert reply.generator is None, "no es redacción generativa: Laravel lo valida como respuesta local"
+    assert reply.interpreted == "cambio", "marca para que Laravel lo registre como motor «interprete»"
+    assert reply.model_dump()["interpreted"] == "cambio"
     assert reply.state is not None and reply.state.focus_ids == ["libro_reclamaciones"]
     assert len(azure.consultas) == 1
 
@@ -102,6 +104,8 @@ def test_si_coincide_con_el_motor_se_queda_la_respuesta_local() -> None:
     elegida = local.sources[0].id
     reply = _motor(_Azure({"fuente": elegida, "fuera_de_alcance": False})).chat(QUEJA)
     assert reply.answer == local.answer
+    assert reply.interpreted is None
+    assert "interpreted" not in reply.model_dump(), "sin cambio, la respuesta local no cambia de forma"
 
 
 def test_una_ficha_no_publicada_no_sustituye_una_respuesta_con_fuentes() -> None:
@@ -124,6 +128,7 @@ def test_un_saludo_con_coma_no_se_redacta() -> None:
 
 def test_fuera_de_alcance_responde_con_el_aviso_local_sin_inventar() -> None:
     reply = _motor(_Azure({"fuente": "", "fuera_de_alcance": True})).chat(QUEJA)
+    assert reply.interpreted == "fuera_de_alcance"
     assert reply.intent == "out_of_scope"
     assert reply.abstained
     assert reply.sources == []

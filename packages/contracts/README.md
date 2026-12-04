@@ -23,6 +23,10 @@ Por eso `POST /api/v1/chat` añade, **solo cuando la redacción es generativa**,
 la usa si la supera. Laravel envía además `X-Horus-Request-Id` (32 caracteres hexadecimales al azar) para cruzar ambos
 registros sin texto del visitante.
 
+Cuando el intérprete de Horus AI cambió la respuesta del motor (sin redactar: el texto sigue siendo el de una ficha
+verificada), la respuesta trae además `interpreted` (`cambio` o `fuera_de_alcance`). Laravel la valida igual que una
+respuesta local y la registra en `chatbot.consulta` con `motor=interprete`. Sin cambio, el campo no viaja.
+
 ## Qué deja fuera, a propósito
 
 - `/api/v1/catalog/*`, `/api/v1/info` y `/api/v1/recommend`: sincronización firmada y diagnóstico entre servicios.

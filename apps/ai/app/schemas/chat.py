@@ -198,6 +198,11 @@ class AdvisorReply(BaseModel):
         default_factory=list, max_length=4,
         description="Siguientes pasos útiles (claves cerradas) según el curso en foco y lo ya respondido.",
     )
+    # Solo viaja cuando el intérprete cambió la respuesta del motor (el texto sigue siendo de una ficha verificada):
+    # Laravel lo registra como motor «interprete» para medirlo en producción, sin texto del visitante.
+    interpreted: Literal["cambio", "fuera_de_alcance"] | None = Field(
+        default=None, exclude_if=lambda v: v is None, description="Presente si el intérprete cambió la respuesta."
+    )
     # Solo viajan cuando la respuesta es generativa: la respuesta local no cambia de forma.
     generator: Literal["gemini", "gemini_cache", "azure", "azure_cache"] | None = Field(
         default=None, exclude_if=lambda v: v is None, description="Presente si la redacción es generativa."

@@ -130,10 +130,11 @@ caliente.
 
 | Banco | Motor solo (acierta · aclara · equivocada) | Primera versión | **Versión actual** |
 | --- | --- | --- | --- |
-| Examen (120) | 77 % · 10 % · 8 % | 86 % · 4 % · 6 % | **91 % · 2 % · 2,5 %** |
-| Visitante (225 turnos) | 88 % · 6 % · 4 % | 92 % · 2 % · 6 % | **94 % · 1 % · 3,6 %** |
+| Examen (120) | 77 % · 10 % · 8 % | 86 % · 4 % · 6 % | **95 % · 0 % · 1 %** |
+| Visitante (225 turnos) | 88 % · 6 % · 4 % | 92 % · 2 % · 6 % | **96 % · 0 % · 3,1 %** |
 
-Las equivocadas bajan de 19 a 11 en los dos bancos y las aclaraciones de 27 a 6. El calificador cuenta como acierto un
+Las equivocadas bajan de 19 a 8 en los dos bancos y las aclaraciones de 27 a 0. Medición del 04/12/2026, sin cortes
+por tiempo. El calificador cuenta como acierto un
 listado de dos o más cursos cuando se esperaba la ficha «listado de cursos».
 
 **Qué hizo falta, en orden:**
@@ -154,7 +155,12 @@ listado de dos o más cursos cuando se esperaba la ficha «listado de cursos».
 5. **Reglas de la IA.**
    - Los servicios técnicos quedan fuera de alcance.
    - Una ficha «no publicado» no sustituye una respuesta con fuentes.
-   - «No encontré un curso sobre ese tema» se corrige solo con un curso publicado.
+   - «No encontré un curso sobre ese tema» se corrige solo con un curso publicado o una ficha de asesoramiento
+     («tengo un taller de costura y quiero que crezca»).
+   - Emprender un negocio de cualquier rubro es asesoramiento empresarial, no algo ajeno («quiero abrir una bodega»).
+6. **Aclaraciones por el intérprete.** Antes de redactar una aclaración, la IA busca una ficha clara: «necesito
+   factura» → comprobantes; «quiero que borren mis datos» → privacidad. Arregló 9 casos sin estropear ninguno y redujo
+   las redacciones a la mitad.
 
 **Errores que quedan:**
 
@@ -212,7 +218,6 @@ Con la caché caliente la respuesta sigue llegando en 1 o 2 s; solo la primera c
 ## Pendiente (plan maestro)
 
 - Revisar a la semana los registros (`llm.interpret decision=…`, `chatbot.consulta motor=…`) y el gasto en Azure.
-- «Quiero poner una pastelería» queda como «no tengo información confirmada»: lo que el motor juzga ajeno ya no se redacta y la IA no lo asoció al asesoramiento empresarial.
-- Laravel registra `motor=local` también cuando el intérprete cambió la ficha; para medirlo en producción hace falta una marca propia.
+- Medir en producción con `chatbot.consulta motor=interprete` (respuestas que el intérprete cambió) frente a `motor=local`.
 - Fases 4 a 7: memoria estructurada, menos rechazos de evidencia, léxico del catálogo en el filtro de privacidad y
   confiabilidad del catálogo.

@@ -192,6 +192,8 @@ INTERPRETER_PROMPT = (
     "devuelve «fuente» vacía y «fuera_de_alcance» falso.\n"
     "- Si la consulta no tiene relación con Horus Group (comida, clima, reparaciones, deportes, política, tareas "
     "escolares…), devuelve «fuente» vacía y «fuera_de_alcance» verdadero.\n"
+    "- Quien quiere abrir, emprender, formalizar o hacer crecer un negocio de cualquier rubro (pastelería, bodega, "
+    "taller, tienda…) busca asesoramiento empresarial: elige esa ficha; no es fuera de alcance.\n"
     "- El asistente solo atiende educación, capacitación, asesoramiento y convenios. Los servicios técnicos (soporte "
     "técnico, problemas de internet o de computadoras, cámaras, cableado, mantenimiento, reparaciones) están fuera de "
     "alcance aunque los pida una empresa: «fuente» vacía y «fuera_de_alcance» verdadero.\n"

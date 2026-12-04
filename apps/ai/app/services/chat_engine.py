@@ -2774,7 +2774,7 @@ class AdvisorEngine:
             add(self.kb.get(core_id))
         return ordered
 
-    def _interpretable(self, message: str, reply: AdvisorReply) -> bool:
+    def _interpretable(self, message: str, reply: AdvisorReply, *, clarification: bool = False) -> bool:
         """Respuestas que el intérprete puede revisar. Quedan fuera las que ya resuelven reglas exactas y seguras.
 
         Medido el 03/12/2026 contra Azure (examen de 120): revisar todo empeoraba. Por eso no se revisan las
@@ -2783,7 +2783,8 @@ class AdvisorEngine:
         """
         if self.gemini is None or not self.gemini.interpreter_enabled:
             return False
-        if reply.intent in _NOT_INTERPRETED_INTENTS:
+        # Una aclaración solo se revisa justo antes de redactarla (ver _chat_reply).
+        if reply.intent in _NOT_INTERPRETED_INTENTS and not (clarification and reply.intent == "clarification"):
             return False
         # Excepción: «No encontré un curso sobre ese tema» sí se revisa, porque la búsqueda por palabras no relaciona
         # «computación» con «Ofimática»; ahí solo se acepta un curso publicado (ver _interpreted).
@@ -2806,14 +2807,14 @@ class AdvisorEngine:
         )
 
     def _interpreted(
-        self, message: str, reply: AdvisorReply, state: ConversationState | None
+        self, message: str, reply: AdvisorReply, state: ConversationState | None, *, clarification: bool = False
     ) -> tuple[AdvisorReply, bool]:
         """Fase 3: la IA elige la ficha que responde; si no coincide con la del motor, responde con el texto de esa ficha.
 
         La IA nunca escribe el texto visible: solo elige entre fichas oficiales (verificadas o «no publicado»). Si no
         está disponible, tarda o duda, queda la respuesta local. Devuelve (respuesta, la IA la juzgó fuera de alcance).
         """
-        if not self._interpretable(message, reply):
+        if not self._interpretable(message, reply, clarification=clarification):
             return reply, False
         # Seguimiento del curso en foco («¿es virtual?»): el motor ya responde con la ficha de ese curso.
         if reply.intent == "followup_attribute" and state is not None and state.focus_ids:
@@ -2841,13 +2842,16 @@ class AdvisorEngine:
             logger.info("llm.interpret decision=fuera_de_alcance local=%s", reply.intent)
             out = self._off_topic(message)
             out.state = reply.state
+            out.interpreted = "fuera_de_alcance"
             return out, True
         if interpretation.record_id is None or interpretation.record_id in local_ids:
             return reply, False
         record = self.kb.get(interpretation.record_id)
         if record is None:
             return reply, False
-        if UNPUBLISHED_COURSE in reply.answer and record not in self._published_courses():
+        # Tras «no encontré un curso sobre ese tema» solo vale un curso publicado o el asesoramiento («tengo un taller
+        # de costura y quiero que crezca» → asesoramiento empresarial), no una ficha genérica cualquiera.
+        if UNPUBLISHED_COURSE in reply.answer and record not in self._published_courses() and record.category != "asesoramiento":
             return reply, False
         if record.status == "unavailable":
             # Cambiar una respuesta verificada por «ese dato no se publica» casi siempre empeora (medido: «quiero
@@ -2865,6 +2869,7 @@ class AdvisorEngine:
                 context=reply.context,
             )
         logger.info("llm.interpret decision=cambio local=%s", reply.intent)
+        out.interpreted = "cambio"
         if reply.state is not None:
             out.state = reply.state.model_copy(update={"focus_ids": [record.id], "focus_age": 0})
         return out, False
@@ -2885,11 +2890,11 @@ class AdvisorEngine:
                 return self._requested_detail(message, self._interpreted(message, reply, state)[0])
             pre_draft = reply.needs_clarification or reply.intent == "out_of_scope" or UNPUBLISHED_COURSE in reply.answer
             draft_budget: float | None = None
-            if pre_draft and self._interpretable(message, reply):
+            if pre_draft and self._interpretable(message, reply, clarification=True):
                 started = time.monotonic()
                 # Antes de redactar, la IA decide si es de Horus: fuera de alcance → aviso local; una ficha clara → su
                 # texto verificado. Solo si duda se redacta (medido: redactar lo ajeno citaba la descripción de Horus).
-                interpreted, out_of_scope = self._interpreted(message, reply, state)
+                interpreted, out_of_scope = self._interpreted(message, reply, state, clarification=True)
                 if out_of_scope or interpreted is not reply:
                     return self._requested_detail(message, interpreted)
                 # Lo que el motor juzgó ajeno no se redacta (medido 03/12/2026: «¿dan soporte técnico a empresas?» o
