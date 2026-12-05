@@ -286,3 +286,198 @@ Etiqueta, cifra grande tabular, detalle en pizarra y, si aplica, tendencia o spa
 - **Don't** poner el oro en controles, estados o texto.
 - **Don't** usar la sombra elevada en tarjetas del flujo de la página.
 - **Don't** usar animaciones de carga orquestadas; con movimiento reducido, todo cambio de estado es instantáneo.
+
+---
+
+## Web pública — Tejido cajamarquino
+
+> Alcance: el sitio público de `apps/web` (grupo `(sitio)`: inicio, barra de navegación, pie y bloque de horario y ubicación). Es un sistema **separado** del panel descrito arriba. Sus valores viven en `apps/web/src/app/globals.css` (bloque `@theme` y clases `.listas-manta`, `.listas-fina`, `.trama-rombos`, `.subrayado-hilo`, `.hilo-tenso`, `.superficie-clara`); las fuentes se cargan en `components/layout/documento-sitio.tsx`. **No mezcles tokens de la web con los del panel** (`styles/panel.css`): el azul tinta del panel (#1b4469) y el de la web (#0A2540) son tintas distintas, el oro del panel (#c9a24b) no es el oro de la web (#C9A961), y cada raíz carga su propio documento. Registrado del código entregado el 04/12/2026 (inicio rediseñado); las páginas internas aún no se han pasado a este mundo.
+
+Tokens normativos de la web (la cabecera YAML de este archivo pertenece al panel; estos se mantienen aparte a propósito):
+
+```yaml
+colors:
+  ink: "#0A2540"          # --color-ink
+  ink-light: "#153A59"    # --color-ink-light
+  ink-dark: "#0A1929"     # --color-ink-dark
+  gold: "#C9A961"         # --color-gold
+  gold-text: "#856424"    # --color-gold-text
+  gold-light: "#E8DCC4"   # --color-gold-light
+  niebla: "#EEF1F5"       # --color-niebla
+  hilo: "#D5DCE5"         # --color-hilo
+  tinta-suave: "#44546A"  # --color-tinta-suave
+  sobre-tinta: "#BFCBDA"  # --color-sobre-tinta
+  white: "#FFFFFF"
+typography:
+  display:  { fontFamily: "Montserrat, sans-serif", fontSize: "clamp(2.4rem, 5.2vw, 4.5rem)", fontWeight: 800, lineHeight: 1.02, letterSpacing: "-0.035em" }
+  headline: { fontFamily: "Montserrat, sans-serif", fontSize: "clamp(2rem, 4vw, 3rem)", fontWeight: 800, lineHeight: 1.05, letterSpacing: "-0.03em" }
+  figure:   { fontFamily: "Montserrat, sans-serif", fontSize: "2.25rem", fontWeight: 800, letterSpacing: "-0.02em", fontFeature: "tnum" }
+  title:    { fontFamily: "Montserrat, sans-serif", fontSize: "1.25rem", fontWeight: 700, lineHeight: 1.375 }
+  body:     { fontFamily: "Poppins, sans-serif", fontSize: "1.125rem", fontWeight: 400, lineHeight: 1.625 }
+  label:    { fontFamily: "Montserrat, sans-serif", fontSize: "0.875rem", fontWeight: 700, letterSpacing: "0.14em" }
+  link:     { fontFamily: "Poppins, sans-serif", fontSize: "0.875rem", fontWeight: 600 }
+rounded:
+  sm: "4px"   # rounded-sm
+  md: "6px"   # rounded-md
+spacing:
+  section-y: "80px"       # py-20; 112px desde lg (py-28)
+  gutter: "16px / 24px / 32px"  # px-4, sm:px-6, lg:px-8
+  container: "1280px"     # max-w-7xl
+components:
+  button-primary:       { backgroundColor: "{colors.ink}", textColor: "{colors.white}", rounded: "{rounded.md}", padding: "14px 24px" }
+  button-primary-hover: { backgroundColor: "{colors.ink-light}" }
+  button-outline:       { textColor: "{colors.ink}", rounded: "{rounded.md}", padding: "14px 24px" }
+  button-outline-hover: { backgroundColor: "{colors.niebla}" }
+  button-on-field:      { textColor: "{colors.white}", rounded: "{rounded.md}", padding: "12px 20px" }
+  button-on-field-hover: { backgroundColor: "{colors.gold}", textColor: "{colors.ink-dark}" }
+  card-curso:           { backgroundColor: "{colors.white}", rounded: "{rounded.md}", padding: "24px" }
+  icon-button:          { rounded: "{rounded.md}", size: "44px" }
+  navbar:               { backgroundColor: "{colors.ink-dark}", height: "72px" }
+```
+
+### Overview
+
+**Creative North Star: "Tejido cajamarquino"**
+
+La formación como una manta de Cajamarca: la página es una urdimbre de franjas azul y oro, ordenada y precisa. Las secciones alternan papel blanco, gris niebla y campos azul tinta que ocupan bandas completas; entre un campo y otro corre la franja de listas de manta, y el oro aparece como hilo (listas finas, sello tejido, subrayados, foco), nunca como relleno de superficie en reposo.
+
+Cada sección se abre con el sello tejido (un rombo escalonado de 24 × 24 dibujado punto a punto) sobre un titular Montserrat 800 grande y apretado; el texto corre en Poppins. Las fotos reales de certificaciones y convenios van en un marco tejido (paspartú azul tinta con listas de oro arriba y abajo), sin velos ni degradados encima. El único momento de movimiento orquestado es la entrada de la portada: los hilos de oro se tensan una vez.
+
+Se rechazó expresamente la portada de academia con foto a sangre, velo azul y botón dorado sobre una rejilla de tarjetas iguales.
+
+**Key Characteristics:**
+- Bandas completas: blanco, niebla y campo azul tinta se alternan; la franja de manta marca la entrada a cada campo azul.
+- El oro es hilo, no pintura: listas de 1 a 3 px, sello, subrayado y foco.
+- Montserrat 800 con tracking negativo en titulares; Poppins en el cuerpo.
+- Esquinas casi rectas (4 a 6 px); sin cristal, brillos ni sombras de color.
+- Un sello tejido por sección y ninguna etiqueta encima del titular.
+
+### Colors
+
+Dos azules tinta profundos, un oro de hilo y neutros fríos; el contraste se resuelve por superficie, no por tono.
+
+#### Primary
+- **Azul tinta** (`ink`): campos azules de sección (Capacitaciones, Cierre), botón principal sobre fondo claro, titulares y texto fuerte sobre claro, paspartú de los marcos tejidos. Al pasar el cursor, **Tinta media** (`ink-light`).
+- **Azul noche** (`ink-dark`): barra de navegación, pie, banda de cifras de la portada, sección de convenios y fondo de las franjas de manta.
+
+#### Secondary
+- **Oro hilo** (`gold`): listas de manta y listas finas, sello sobre campo azul, subrayado del titular y de los enlaces, flecha del botón principal, borde de los botones sobre campo azul, filete del enlace activo y anillo de foco sobre campo azul. Sobre campo azul también colorea rótulos de lista, siglas y numerales de los pasos (6,9:1 sobre tinta; 7,9:1 sobre noche).
+- **Oro texto** (`gold-text`): la única versión del oro que puede ir como texto sobre blanco (siglas en el detalle del convenio, 5,5:1).
+- **Oro claro** (`gold-light`): solo el hover del botón blanco del cierre.
+
+#### Neutral
+- **Papel** (`white`): superficie clara principal y tarjetas.
+- **Gris niebla** (`niebla`): secciones claras alternas, hover de botones contorneados, caja de beneficios del diálogo.
+- **Hilo gris** (`hilo`): bordes de tarjeta, separadores de filas en fondo claro, armazón de carga.
+- **Tinta suave** (`tinta-suave`): párrafos y metadatos sobre claro (7,7:1 sobre blanco; 6,8:1 sobre niebla).
+- **Sobre tinta** (`sobre-tinta`): párrafos y etiquetas sobre campo azul (más de 9:1).
+
+#### Named Rules
+**The Thread Not Paint Rule.** El oro corre como hilo: listas, sello, subrayado, foco, borde. Ninguna superficie en reposo se rellena de oro; el relleno de oro solo aparece como respuesta al cursor (botón sobre campo azul) o en el enlace activo de Reclamaciones.
+
+**The Gold Text On Light Rule.** Sobre blanco o niebla, el oro como texto es siempre `gold-text`, nunca `gold`.
+
+**The Full Band Rule.** Un campo azul ocupa todo el ancho y entra con la franja de manta (`FranjaManta`); nunca es una tarjeta azul flotando sobre fondo claro.
+
+### Typography
+
+**Display Font:** Montserrat (500 a 800; `--font-heading`)
+**Body Font:** Poppins (300 a 700; `--font-sans`)
+
+**Character:** Montserrat extrabold, grande y apretado, da la voz de cartel de los titulares; Poppins, redonda y abierta, sostiene la lectura en celular.
+
+#### Hierarchy
+- **Display** (800, `clamp(2.4rem, 5.2vw, 4.5rem)`, 1,02, −0,035 em): el H1 de la portada, con `text-balance`. El H2 del cierre usa la misma voz a `clamp(2.25rem, 5vw, 4rem)`.
+- **Headline** (800, `clamp(2rem, 4vw, 3rem)`, 1,05, −0,03 em): todo H2 de sección (`EncabezadoSeccion` y sus equivalentes en línea).
+- **Figure** (800, 1,875 rem a 2,25 rem desde `sm`, −0,02 em, cifras tabulares): las cuatro cifras de la banda de la portada.
+- **Title** (700, 1,125 a 1,5 rem, interlineado ajustado): títulos de tarjeta, de área (800, hasta 2,25 rem en el paño grande), de programa y de paso.
+- **Body** (400, 1 rem; 1,125 rem desde `sm`; interlineado 1,625): párrafos, con medida de 50 a 62 ch.
+- **Label** (Montserrat 700, 0,875 rem, mayúsculas, tracking 0,14 em): rótulo de una lista o bloque de datos (convenios, horario, dirección, cómo inscribirte, columnas del pie). Siempre encabeza la lista; nunca va encima de otro titular.
+- **Link** (Poppins 600, 0,875 a 0,95 rem): enlaces de texto con subrayado de oro.
+
+#### Named Rules
+**The No Kicker Rule.** El titular de una sección no lleva etiqueta encima: su lugar lo ocupa el sello tejido.
+
+**The Tabular Figures Rule.** Cifras de la portada, rango del carrusel, numerales de pasos, horarios y RUC llevan cifras tabulares.
+
+### Layout
+
+- **Contenedor:** 1280 px (`max-w-7xl`) centrado, con márgenes de 16, 24 y 32 px (`px-4`, `sm:px-6`, `lg:px-8`).
+- **Retícula:** 12 columnas desde `lg`; las secciones se reparten 7/5, 5/7 o 6/6. Debajo de `lg` todo se apila en una columna.
+- **Ritmo vertical:** cada sección mide 80 px arriba y abajo (112 px desde `lg`); 48 a 64 px entre el encabezado y su contenido. Los valores siguen múltiplos de 4 px (14, 28 y 36 px aparecen en botones y márgenes), no una retícula estricta de 8 px.
+- **Secuencia de superficies del inicio:** blanco (portada) → noche (banda de cifras) → niebla → blanco → niebla → tinta (Capacitaciones) → blanco → niebla → noche (Convenios) → blanco (Horario) → tinta (Cierre) → noche (pie).
+- **Listas en filas, no rejillas de tarjetas:** convenios, programas, beneficios, horario y pasos se escriben como filas separadas por hilos (borde superior de 2 px en tinta u oro, separadores de 1 px). Las tarjetas se reservan para cursos y convenios con imagen.
+- **Portada:** titular a 7 columnas y marco tejido a 5; debajo, la banda de cifras en 2 × 2 (móvil) o 4 columnas.
+- **Barra fija** de 72 px; el contenido de la portada compensa 75 px.
+
+### Elevation & Depth
+
+Plano por bandas: la profundidad la da el cambio de superficie (blanco, niebla, tinta, noche) y el marco tejido, no la sombra.
+
+#### Shadow Vocabulary
+- **Reposo** (`--shadow-reposo`: `0 1px 2px rgba(10, 37, 64, 0.06), 0 8px 24px -12px rgba(10, 37, 64, 0.18)`): botón principal de la portada, marco tejido, tarjeta de curso y botón de cierre del diálogo.
+- **Flotante** (familia `rgba(3, 12, 22, …)`, valores en línea): menú desplegable de la barra, barra al desplazarse, panel móvil y diálogo de convenio. Solo lo que se superpone.
+
+#### Named Rules
+**The Band Before Shadow Rule.** Para separar un bloque, cambia la superficie o pon un hilo; la sombra de reposo es la única permitida en el flujo de la página.
+
+### Shapes
+
+Esquinas casi rectas: 6 px (`rounded-md`) en botones, tarjetas, diálogos y marcos de imagen; 4 px (`rounded-sm`) en la etiqueta de modalidad. Las píldoras solo existen en los indicadores del carrusel. Los marcos tejidos no tienen radio. El sello tejido se dibuja con `shape-rendering: crispEdges`, en celdas rectas, como el punto de una manta. Íconos lucide de 16 a 20 px.
+
+### Components
+
+#### Buttons
+Firmes y rectos.
+- **Primario sobre claro:** azul tinta, texto blanco semibold, 14 × 24 px de relleno, 6 px de radio, sombra de reposo en la portada; flecha en oro que avanza 2 px al pasar el cursor; hover a tinta media.
+- **Secundario sobre claro:** borde de tinta al 25 %, texto tinta; al pasar el cursor, borde tinta pleno y fondo niebla. Lleva el ícono de WhatsApp cuando abre WhatsApp.
+- **Sobre campo azul:** borde de oro y texto blanco; al pasar el cursor se rellena de oro con texto noche. En el cierre, el principal es blanco con texto tinta (hover oro claro).
+- **Botón de ícono:** 44 × 44 px, 6 px de radio, borde hilo (claro) o blanco al 25 % (campo azul); controles del carrusel y del menú móvil.
+- **Focus:** contorno de 3 px a 3 px de separación con `--foco`: oro sobre campo azul y tinta dentro de `.superficie-clara`.
+
+#### Enlace con hilo
+Texto tinta semibold con subrayado de oro de 2 px a 6 o 7 px de separación y flecha; al pasar el cursor, el subrayado pasa a tinta (a blanco sobre campo azul). Es la acción secundaria de cada sección.
+
+#### Cards / Containers
+- **Tarjeta de curso:** papel, borde hilo, 6 px de radio, sombra de reposo; imagen 16:10 con etiqueta de modalidad blanca de 4 px; cuerpo de 24 px; datos (inicio, duración, horario) en filas bajo un hilo; enlace con hilo al pie. Sin imagen, la trama de rombos con el sello.
+- **Tarjeta de convenio:** sobre noche, fondo tinta con borde blanco al 12 %, lista fina de oro bajo la imagen, logo en una placa blanca de 56 px y siglas en oro.
+- **Estado vacío y armazón:** caja de papel con borde hilo y sello tinta; el armazón repite la forma de la tarjeta en hilo con pulso.
+
+#### Navigation
+- **Barra:** noche, 72 px, marca (logo, «Horus Group» en Montserrat 800 y «Formación profesional» en oro) a la izquierda; enlaces Poppins 500 de 0,92 rem en sobre tinta, blancos al pasar el cursor, con un filete de oro de 2 px que se tensa desde la izquierda (activo, fijo). Bajo la barra, una lista fina de 3 px. Reclamaciones es un botón de borde oro.
+- **Menú móvil:** panel lateral noche desde la derecha (Radix Dialog), ítems de 48 px; el activo en oro con fondo blanco al 10 % y filete.
+- **Pie:** noche, abre con la franja de manta; rótulos de columna en oro; enlaces en sobre tinta con subrayado de oro al pasar el cursor.
+
+#### Franja de manta (firma)
+Banda de 16 px de listas horizontales (noche, oro 2 px, tinta, oro 1 px, tinta, oro 2 px, noche) en la entrada de cada campo azul y del pie; con `conTrama`, debajo, una cenefa de rombos de oro de 24 × 12 px al 70 %. La lista fina (oro 2 px, hueco 2 px, oro 1 px) es su versión de borde: marcos de foto, base de la barra y separadores de imagen.
+
+#### Marco tejido (firma)
+La foto real dentro de un paspartú azul tinta de 6 a 8 px con listas finas de oro arriba y abajo. Sin radio ni velo sobre la imagen; al pasar el cursor, la foto escala al 103 % en 700 ms con `--ease-salida`.
+
+#### Sello tejido (firma)
+Rombo escalonado de 24 unidades (`SelloTejido`), de 32 px sobre cada titular de sección; oro sobre campo azul y tinta sobre claro. Decorativo (`aria-hidden`).
+
+#### Hilo tenso (movimiento firma)
+En la portada, el subrayado del titular (`.subrayado-hilo`, 1,2 s con 0,2 s de retraso) y los filetes de las cifras (`.hilo-tenso`, 1,1 s escalonados 120 ms) se dibujan una sola vez con `--ease-salida` (`cubic-bezier(0.16, 1, 0.3, 1)`). Con movimiento reducido quedan quietos y completos.
+
+#### Carruseles
+Portada (7 s) y convenios (6 s, pista con desplazamiento por pasos): siempre con anterior, siguiente y pausa, y se detienen al pasar el cursor, al enfocar, con el detalle abierto o con movimiento reducido.
+
+### Do's and Don'ts
+
+#### Do:
+- **Do** usar los tokens de `globals.css` (`bg-ink`, `text-tinta-suave`, `border-hilo`, `bg-niebla`, `shadow-reposo`) y las clases de tejido (`listas-manta`, `listas-fina`, `trama-rombos`).
+- **Do** envolver toda sección clara en `.superficie-clara` para que el foco y el texto pasen a tinta.
+- **Do** abrir cada sección con `EncabezadoSeccion` o con el sello tejido sobre el H2.
+- **Do** entrar a cada campo azul con `FranjaManta`.
+- **Do** mostrar fotos reales en el marco tejido, sin velo encima.
+- **Do** dar a cada carrusel controles de anterior, siguiente y pausa, y detenerlo con movimiento reducido.
+
+#### Don't:
+- **Don't** mezclar tokens del panel (`styles/panel.css`) con los de la web, ni a la inversa.
+- **Don't** poner `gold` como texto sobre fondo claro; usa `gold-text`.
+- **Don't** rellenar superficies de oro en reposo ni usar degradados o brillos de oro.
+- **Don't** poner etiquetas o antetítulos encima de un titular de sección.
+- **Don't** volver a la portada de foto a sangre con velo azul y rejilla de tarjetas iguales.
+- **Don't** añadir animaciones de aparición al desplazarse; el único movimiento orquestado es la entrada de la portada.
+- **Don't** usar en piezas nuevas las clases heredadas de `globals.css` (`animate-line-shine`, `card-hover-border`, `animate-mover-horizontal`, `fade-in-up`, `--shadow-gold`): son del sitio anterior y no forman parte de este mundo.

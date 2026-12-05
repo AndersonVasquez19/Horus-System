@@ -4,38 +4,136 @@
   "title": "Design System: Horus Group · Panel administrativo",
   "extensions": {
     "colorMeta": {
-      "primary": { "role": "primary", "displayName": "Azul tinta Horus", "canonical": "#1b4469", "tonalRamp": ["#081a30", "#0d2744", "#133354", "#1b4469", "#265684", "#5586b6", "#b4cde6", "#eaf1f8"] },
-      "ring": { "role": "primary", "displayName": "Azul foco", "canonical": "#346a9e" },
-      "brand-gold": { "role": "secondary", "displayName": "Oro Horus", "canonical": "#c9a24b" },
-      "background": { "role": "neutral", "displayName": "Niebla fría", "canonical": "#f4f6f9" },
-      "card": { "role": "neutral", "displayName": "Papel", "canonical": "#ffffff" },
-      "sidebar": { "role": "neutral", "displayName": "Riel «Azul niebla»", "canonical": "#e4ecf5" },
-      "foreground": { "role": "neutral", "displayName": "Tinta de texto", "canonical": "#0f1b2d" },
-      "muted-foreground": { "role": "neutral", "displayName": "Pizarra", "canonical": "#4a5a70" },
-      "border": { "role": "neutral", "displayName": "Filo", "canonical": "#e2e7ee" },
-      "input": { "role": "neutral", "displayName": "Contorno de control", "canonical": "#8792a3" }
+      "primary": {
+        "role": "primary",
+        "displayName": "Azul tinta Horus",
+        "canonical": "#1b4469",
+        "tonalRamp": [
+          "#081a30",
+          "#0d2744",
+          "#133354",
+          "#1b4469",
+          "#265684",
+          "#5586b6",
+          "#b4cde6",
+          "#eaf1f8"
+        ]
+      },
+      "ring": {
+        "role": "primary",
+        "displayName": "Azul foco",
+        "canonical": "#346a9e"
+      },
+      "brand-gold": {
+        "role": "secondary",
+        "displayName": "Oro Horus",
+        "canonical": "#c9a24b"
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Niebla fría",
+        "canonical": "#f4f6f9"
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#ffffff"
+      },
+      "sidebar": {
+        "role": "neutral",
+        "displayName": "Riel «Azul niebla»",
+        "canonical": "#e4ecf5"
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Tinta de texto",
+        "canonical": "#0f1b2d"
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Pizarra",
+        "canonical": "#4a5a70"
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Filo",
+        "canonical": "#e2e7ee"
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Contorno de control",
+        "canonical": "#8792a3"
+      }
     },
     "typographyMeta": {
-      "headline": { "displayName": "Título de página", "purpose": "H1 de cada página (CabeceraPagina)." },
-      "figure": { "displayName": "Cifra", "purpose": "Valor de las tarjetas KPI, con cifras tabulares." },
-      "title": { "displayName": "Título de sección", "purpose": "Secciones y tarjetas." },
-      "body": { "displayName": "Cuerpo", "purpose": "Texto, celdas, campos y botones." },
-      "label": { "displayName": "Etiqueta", "purpose": "Estados, metadatos y ayudas." },
-      "micro": { "displayName": "Micro", "purpose": "Contadores de la barra lateral y notas de gráfico." },
-      "code": { "displayName": "Código", "purpose": "Comprobantes, certificados, libro de reclamaciones y referencias." }
+      "headline": {
+        "displayName": "Título de página",
+        "purpose": "H1 de cada página (CabeceraPagina)."
+      },
+      "figure": {
+        "displayName": "Cifra",
+        "purpose": "Valor de las tarjetas KPI, con cifras tabulares."
+      },
+      "title": {
+        "displayName": "Título de sección",
+        "purpose": "Secciones y tarjetas."
+      },
+      "body": {
+        "displayName": "Cuerpo",
+        "purpose": "Texto, celdas, campos y botones."
+      },
+      "label": {
+        "displayName": "Etiqueta",
+        "purpose": "Estados, metadatos y ayudas."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Contadores de la barra lateral y notas de gráfico."
+      },
+      "code": {
+        "displayName": "Código",
+        "purpose": "Comprobantes, certificados, libro de reclamaciones y referencias."
+      }
     },
     "shadows": [
-      { "name": "card", "value": "0 1px 2px 0 rgb(15 27 45 / 0.05)", "purpose": "Reposo de tarjetas, tablas y botones con fondo." },
-      { "name": "raised", "value": "0 2px 6px -2px rgb(15 27 45 / 0.08), 0 10px 28px -8px rgb(15 27 45 / 0.16)", "purpose": "Solo lo que flota: menús, paleta ⌘K, popovers, listas emergentes y diálogos." }
+      {
+        "name": "card",
+        "value": "0 1px 2px 0 rgb(15 27 45 / 0.05)",
+        "purpose": "Reposo de tarjetas, tablas y botones con fondo."
+      },
+      {
+        "name": "raised",
+        "value": "0 2px 6px -2px rgb(15 27 45 / 0.08), 0 10px 28px -8px rgb(15 27 45 / 0.16)",
+        "purpose": "Solo lo que flota: menús, paleta ⌘K, popovers, listas emergentes y diálogos."
+      }
     ],
     "motion": [
-      { "name": "estado", "value": "150ms–200ms ease-out", "purpose": "Abrir menús y paneles, cambiar de fila. Con movimiento reducido, 1 ms." },
-      { "name": "panel-derecha-entra", "value": "220ms ease-out, translateX(2rem) → 0", "purpose": "Entrada del diálogo lateral." }
+      {
+        "name": "estado",
+        "value": "150ms–200ms ease-out",
+        "purpose": "Abrir menús y paneles, cambiar de fila. Con movimiento reducido, 1 ms."
+      },
+      {
+        "name": "panel-derecha-entra",
+        "value": "220ms ease-out, translateX(2rem) → 0",
+        "purpose": "Entrada del diálogo lateral."
+      }
     ],
     "breakpoints": [
-      { "name": "sm", "value": "640px" },
-      { "name": "md", "value": "768px", "note": "Las tablas pasan de tarjetas a filas." },
-      { "name": "lg", "value": "1024px", "note": "Barra lateral fija; debajo, Sheet. Acceso a dos columnas." }
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "note": "Las tablas pasan de tarjetas a filas."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "note": "Barra lateral fija; debajo, Sheet. Acceso a dos columnas."
+      }
     ]
   },
   "components": [
@@ -99,12 +197,36 @@
       "Las acciones de una fila viven en su menú «⋯»; la acción principal de la página, en su cabecera."
     ],
     "rules": [
-      { "name": "The One Blue Rule", "body": "El azul tinta es la única tinta de acción. Si dos botones de una pantalla son azules, uno de ellos sobra.", "section": "colors" },
-      { "name": "The Gold Signature Rule", "body": "El oro es firma, no interfaz: una regla, un detalle de logotipo. Jamás un botón, un estado ni un texto.", "section": "colors" },
-      { "name": "The Tinted State Rule", "body": "Un estado se pinta con fondo tintado y texto oscuro del mismo tono, acompañado por un punto sólido. Nunca texto de color sobre blanco ni fondos saturados.", "section": "colors" },
-      { "name": "The Tabular Figures Rule", "body": "Montos, DNI, fechas, cupos y contadores llevan cifras tabulares (`tabular`), para que las columnas se alineen sin esfuerzo.", "section": "typography" },
-      { "name": "The Mono Is For Codes Rule", "body": "Geist Mono solo para identificadores que se copian o se dictan. Un teléfono o una fecha no son un código.", "section": "typography" },
-      { "name": "The Float Only Rule", "body": "La sombra elevada es para lo que se superpone. Una tarjeta en el flujo de la página nunca la usa.", "section": "elevation" }
+      {
+        "name": "The One Blue Rule",
+        "body": "El azul tinta es la única tinta de acción. Si dos botones de una pantalla son azules, uno de ellos sobra.",
+        "section": "colors"
+      },
+      {
+        "name": "The Gold Signature Rule",
+        "body": "El oro es firma, no interfaz: una regla, un detalle de logotipo. Jamás un botón, un estado ni un texto.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tinted State Rule",
+        "body": "Un estado se pinta con fondo tintado y texto oscuro del mismo tono, acompañado por un punto sólido. Nunca texto de color sobre blanco ni fondos saturados.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Montos, DNI, fechas, cupos y contadores llevan cifras tabulares (`tabular`), para que las columnas se alineen sin esfuerzo.",
+        "section": "typography"
+      },
+      {
+        "name": "The Mono Is For Codes Rule",
+        "body": "Geist Mono solo para identificadores que se copian o se dictan. Un teléfono o una fecha no son un código.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float Only Rule",
+        "body": "La sombra elevada es para lo que se superpone. Una tarjeta en el flujo de la página nunca la usa.",
+        "section": "elevation"
+      }
     ],
     "dos": [
       "Do usar los tokens semánticos (`bg-primary`, `text-muted-foreground`, `bg-warning-bg`); los valores viven en `styles/panel.css`.",
@@ -120,5 +242,305 @@
       "Don't usar la sombra elevada en tarjetas del flujo de la página.",
       "Don't usar animaciones de carga orquestadas; con movimiento reducido, todo cambio de estado es instantáneo."
     ]
+  },
+  "webPublica": {
+    "title": "Design System: Horus Group · Web pública — Tejido cajamarquino",
+    "scope": "Sitio público de apps/web (grupo (sitio)). Sistema separado del panel: tokens en apps/web/src/app/globals.css; no se mezclan con apps/web/src/styles/panel.css.",
+    "source": "apps/web/src/app/globals.css",
+    "generatedAt": "2026-12-04T00:00:00-05:00",
+    "extensions": {
+      "colorMeta": {
+        "ink": {
+          "role": "primary",
+          "displayName": "Azul tinta",
+          "canonical": "#0A2540",
+          "tonalRamp": [
+            "#04101c",
+            "#0A1929",
+            "#0A2540",
+            "#153A59",
+            "#2e5578",
+            "#5f7f9e",
+            "#a9bccf",
+            "#e3eaf1"
+          ]
+        },
+        "ink-light": {
+          "role": "primary",
+          "displayName": "Tinta media",
+          "canonical": "#153A59"
+        },
+        "ink-dark": {
+          "role": "primary",
+          "displayName": "Azul noche",
+          "canonical": "#0A1929"
+        },
+        "gold": {
+          "role": "secondary",
+          "displayName": "Oro hilo",
+          "canonical": "#C9A961",
+          "tonalRamp": [
+            "#3d3016",
+            "#5e4a20",
+            "#856424",
+            "#B8956A",
+            "#C9A961",
+            "#d8c08a",
+            "#E8DCC4",
+            "#f6f0e4"
+          ]
+        },
+        "gold-text": {
+          "role": "secondary",
+          "displayName": "Oro texto",
+          "canonical": "#856424"
+        },
+        "gold-light": {
+          "role": "secondary",
+          "displayName": "Oro claro",
+          "canonical": "#E8DCC4"
+        },
+        "niebla": {
+          "role": "neutral",
+          "displayName": "Gris niebla",
+          "canonical": "#EEF1F5"
+        },
+        "hilo": {
+          "role": "neutral",
+          "displayName": "Hilo gris",
+          "canonical": "#D5DCE5"
+        },
+        "tinta-suave": {
+          "role": "neutral",
+          "displayName": "Tinta suave",
+          "canonical": "#44546A"
+        },
+        "sobre-tinta": {
+          "role": "neutral",
+          "displayName": "Sobre tinta",
+          "canonical": "#BFCBDA"
+        },
+        "white": {
+          "role": "neutral",
+          "displayName": "Papel",
+          "canonical": "#FFFFFF"
+        }
+      },
+      "typographyMeta": {
+        "display": {
+          "displayName": "Titular de portada",
+          "purpose": "H1 de la portada y H2 del cierre. Montserrat 800, clamp(2.4rem, 5.2vw, 4.5rem), 1.02, -0.035em."
+        },
+        "headline": {
+          "displayName": "Titular de sección",
+          "purpose": "H2 de cada sección. Montserrat 800, clamp(2rem, 4vw, 3rem), 1.05, -0.03em."
+        },
+        "figure": {
+          "displayName": "Cifra",
+          "purpose": "Cifras de la banda de la portada, tabulares. Montserrat 800, 1.875–2.25rem."
+        },
+        "title": {
+          "displayName": "Título",
+          "purpose": "Tarjetas, áreas, programas y pasos. Montserrat 700–800, 1.125–1.5rem."
+        },
+        "body": {
+          "displayName": "Cuerpo",
+          "purpose": "Párrafos. Poppins 400, 1rem (1.125rem desde sm), interlineado 1.625, 50–62ch."
+        },
+        "label": {
+          "displayName": "Rótulo de lista",
+          "purpose": "Encabeza una lista o bloque de datos; nunca va sobre otro titular. Montserrat 700, 0.875rem, mayúsculas, 0.14em."
+        },
+        "link": {
+          "displayName": "Enlace con hilo",
+          "purpose": "Acción secundaria con subrayado de oro. Poppins 600, 0.875–0.95rem."
+        }
+      },
+      "shadows": [
+        {
+          "name": "reposo",
+          "value": "0 1px 2px rgba(10, 37, 64, 0.06), 0 8px 24px -12px rgba(10, 37, 64, 0.18)",
+          "purpose": "Única sombra en el flujo: botón principal de la portada, marco tejido, tarjeta de curso."
+        },
+        {
+          "name": "flotante (en línea, sin token)",
+          "value": "0 24px 64px -12px rgba(3, 12, 22, 0.55)",
+          "purpose": "Diálogo de convenio. El menú desplegable (0 18px 40px -12px rgba(3,12,22,0.7)), la barra al desplazarse y el panel móvil usan variantes de la misma familia."
+        }
+      ],
+      "motion": [
+        {
+          "name": "ease-salida",
+          "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+          "purpose": "Curva de la entrada de la portada y del zoom de las fotos."
+        },
+        {
+          "name": "subrayado-hilo",
+          "value": "1.2s ease-salida 0.2s, background-size 0% → 100%",
+          "purpose": "El subrayado doble del titular se tensa una vez."
+        },
+        {
+          "name": "hilo-tenso",
+          "value": "1.1s ease-salida, scaleX(0) → 1, retraso 300ms + 120ms por cifra",
+          "purpose": "Filetes de oro de las cifras de la portada."
+        },
+        {
+          "name": "estado",
+          "value": "200ms (colores), 300ms (filete del enlace de la barra)",
+          "purpose": "Hover y foco."
+        },
+        {
+          "name": "foto",
+          "value": "700ms ease-salida, scale 1.03",
+          "purpose": "Foto del marco tejido al pasar el cursor."
+        },
+        {
+          "name": "reduced-motion",
+          "value": "0.01ms",
+          "purpose": "Todo queda quieto y completo; los carruseles no avanzan solos."
+        }
+      ],
+      "breakpoints": [
+        {
+          "name": "sm",
+          "value": "640px"
+        },
+        {
+          "name": "md",
+          "value": "768px"
+        },
+        {
+          "name": "lg",
+          "value": "1024px",
+          "note": "Retícula de 12 columnas, barra de escritorio, secciones a 112px de alto de relleno."
+        }
+      ]
+    },
+    "components": [
+      {
+        "name": "Botón principal (web)",
+        "kind": "button",
+        "refersTo": "button-primary",
+        "description": "Acción principal sobre fondo claro; flecha de oro.",
+        "html": "<a class=\"ds-web-btn\" href=\"#\">Ver cursos disponibles <svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#C9A961\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a>",
+        "css": ".ds-web-btn { display: inline-flex; align-items: center; gap: 10px; font-family: Poppins, sans-serif; font-weight: 600; font-size: 0.95rem; padding: 14px 24px; border-radius: 6px; background: #0A2540; color: #fff; text-decoration: none; box-shadow: 0 1px 2px rgba(10,37,64,0.06), 0 8px 24px -12px rgba(10,37,64,0.18); transition: background-color 200ms; } .ds-web-btn svg { transition: transform 200ms; } .ds-web-btn:hover { background: #153A59; } .ds-web-btn:hover svg { transform: translateX(2px); } .ds-web-btn:focus-visible { outline: 3px solid #0A2540; outline-offset: 3px; }"
+      },
+      {
+        "name": "Botón secundario (web)",
+        "kind": "button",
+        "refersTo": "button-outline",
+        "description": "Acción secundaria sobre fondo claro (WhatsApp, contacto).",
+        "html": "<a class=\"ds-web-btn-outline\" href=\"#\">Escríbenos por WhatsApp</a>",
+        "css": ".ds-web-btn-outline { display: inline-flex; align-items: center; font-family: Poppins, sans-serif; font-weight: 600; font-size: 0.95rem; padding: 14px 24px; border: 1px solid rgba(10,37,64,0.25); border-radius: 6px; color: #0A2540; text-decoration: none; transition: border-color 200ms, background-color 200ms; } .ds-web-btn-outline:hover { border-color: #0A2540; background: #EEF1F5; } .ds-web-btn-outline:focus-visible { outline: 3px solid #0A2540; outline-offset: 3px; }"
+      },
+      {
+        "name": "Botón sobre campo azul",
+        "kind": "button",
+        "refersTo": "button-on-field",
+        "description": "Borde de oro sobre tinta; se rellena de oro al pasar el cursor.",
+        "html": "<div class=\"ds-web-field\"><a class=\"ds-web-btn-field\" href=\"#\">Ver las capacitaciones</a></div>",
+        "css": ".ds-web-field { background: #0A2540; padding: 24px; } .ds-web-btn-field { display: inline-flex; font-family: Poppins, sans-serif; font-weight: 600; font-size: 0.875rem; padding: 12px 20px; border: 1px solid #C9A961; border-radius: 6px; color: #fff; text-decoration: none; transition: background-color 200ms, color 200ms; } .ds-web-btn-field:hover { background: #C9A961; color: #0A1929; } .ds-web-btn-field:focus-visible { outline: 3px solid #C9A961; outline-offset: 3px; }"
+      },
+      {
+        "name": "Enlace con hilo",
+        "kind": "custom",
+        "refersTo": "link",
+        "description": "Acción secundaria de cada sección: subrayado de oro que pasa a tinta.",
+        "html": "<a class=\"ds-web-link\" href=\"#\">Conoce quiénes somos →</a>",
+        "css": ".ds-web-link { font-family: Poppins, sans-serif; font-weight: 600; font-size: 0.95rem; color: #0A2540; text-decoration: underline; text-decoration-color: #C9A961; text-decoration-thickness: 2px; text-underline-offset: 7px; transition: text-decoration-color 200ms; } .ds-web-link:hover { text-decoration-color: #0A2540; } .ds-web-link:focus-visible { outline: 3px solid #0A2540; outline-offset: 3px; border-radius: 6px; }"
+      },
+      {
+        "name": "Tarjeta de curso",
+        "kind": "card",
+        "refersTo": "card-curso",
+        "description": "Ficha publicada: imagen 16:10, modalidad, datos en filas y enlace con hilo.",
+        "html": "<article class=\"ds-web-card\"><div class=\"ds-web-card-img\"><span>Presencial</span></div><div class=\"ds-web-card-body\"><h3>Gestión pública</h3><p>Resumen de la ficha publicada.</p><dl><div><dt>Inicio</dt><dd>15 ene. 2027</dd></div></dl></div></article>",
+        "css": ".ds-web-card { width: 320px; overflow: hidden; border: 1px solid #D5DCE5; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgba(10,37,64,0.06), 0 8px 24px -12px rgba(10,37,64,0.18); } .ds-web-card-img { position: relative; aspect-ratio: 16/10; background: #0A2540; } .ds-web-card-img span { position: absolute; left: 16px; top: 16px; padding: 4px 10px; border-radius: 4px; background: #fff; color: #0A2540; font-family: Poppins, sans-serif; font-size: 12px; font-weight: 600; } .ds-web-card-body { padding: 24px; } .ds-web-card-body h3 { margin: 0; font-family: Montserrat, sans-serif; font-weight: 700; font-size: 1.25rem; line-height: 1.375; color: #0A2540; } .ds-web-card-body p { margin: 12px 0 0; font-family: Poppins, sans-serif; font-size: 0.95rem; line-height: 1.625; color: #44546A; } .ds-web-card-body dl { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid #D5DCE5; font-family: Poppins, sans-serif; font-size: 14px; } .ds-web-card-body dl div { display: flex; gap: 12px; } .ds-web-card-body dt { width: 80px; color: #44546A; } .ds-web-card-body dd { margin: 0; font-weight: 500; color: #0A2540; }"
+      },
+      {
+        "name": "Franja de manta",
+        "kind": "custom",
+        "refersTo": "listas-manta",
+        "description": "Firma: listas horizontales noche, tinta y oro en la entrada de cada campo azul y del pie.",
+        "html": "<div class=\"ds-web-manta\"></div><div class=\"ds-web-campo\"></div>",
+        "css": ".ds-web-manta { height: 16px; background-image: linear-gradient(to bottom, #0A1929 0 3px, #C9A961 3px 5px, #0A2540 5px 9px, #C9A961 9px 10px, #0A2540 10px 14px, #C9A961 14px 16px, #0A1929 16px 100%); } .ds-web-campo { height: 48px; background: #0A2540; }"
+      },
+      {
+        "name": "Encabezado de sección con sello",
+        "kind": "custom",
+        "refersTo": "headline",
+        "description": "Sello tejido sobre el H2; sin etiqueta encima del titular.",
+        "html": "<div class=\"ds-web-head\"><svg viewBox=\"0 0 24 24\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><g fill=\"#0A2540\"><rect x=\"10\" y=\"0\" width=\"4\" height=\"3\"/><rect x=\"7\" y=\"3\" width=\"10\" height=\"3\"/><rect x=\"4\" y=\"6\" width=\"5\" height=\"3\"/><rect x=\"15\" y=\"6\" width=\"5\" height=\"3\"/><rect x=\"1\" y=\"9\" width=\"5\" height=\"6\"/><rect x=\"18\" y=\"9\" width=\"5\" height=\"6\"/><rect x=\"10\" y=\"10\" width=\"4\" height=\"4\"/><rect x=\"4\" y=\"15\" width=\"5\" height=\"3\"/><rect x=\"15\" y=\"15\" width=\"5\" height=\"3\"/><rect x=\"7\" y=\"18\" width=\"10\" height=\"3\"/><rect x=\"10\" y=\"21\" width=\"4\" height=\"3\"/></g></svg><h2>Cursos disponibles</h2><p>Fichas publicadas y vigentes.</p></div>",
+        "css": ".ds-web-head svg { display: block; width: 32px; height: 32px; margin-bottom: 32px; } .ds-web-head h2 { margin: 0; font-family: Montserrat, sans-serif; font-weight: 800; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.05; letter-spacing: -0.03em; color: #0A2540; } .ds-web-head p { margin: 16px 0 0; font-family: Poppins, sans-serif; font-size: 1.125rem; line-height: 1.625; color: #44546A; }"
+      },
+      {
+        "name": "Barra de navegación (web)",
+        "kind": "nav",
+        "refersTo": "navbar",
+        "description": "Noche, enlaces en sobre tinta con filete de oro que se tensa; lista fina debajo.",
+        "html": "<nav class=\"ds-web-nav\"><a class=\"is-active\" href=\"#\">Inicio</a><a href=\"#\">Educación</a><a href=\"#\">Contactos</a></nav><div class=\"ds-web-fina\"></div>",
+        "css": ".ds-web-nav { display: flex; gap: 4px; align-items: center; height: 72px; padding: 0 16px; background: #0A1929; } .ds-web-nav a { position: relative; display: inline-flex; align-items: center; height: 44px; padding: 0 14px; border-radius: 6px; font-family: Poppins, sans-serif; font-size: 0.92rem; font-weight: 500; color: #BFCBDA; text-decoration: none; transition: color 200ms; } .ds-web-nav a::after { content: \"\"; position: absolute; left: 14px; right: 14px; bottom: 6px; height: 2px; background: #C9A961; transform: scaleX(0); transform-origin: left; transition: transform 300ms; } .ds-web-nav a:hover, .ds-web-nav a.is-active { color: #fff; } .ds-web-nav a:hover::after, .ds-web-nav a.is-active::after { transform: scaleX(1); } .ds-web-nav a:focus-visible { outline: 3px solid #C9A961; outline-offset: 3px; } .ds-web-fina { height: 3px; opacity: 0.8; background-image: linear-gradient(to bottom, #C9A961 0 2px, transparent 2px 4px, #C9A961 4px 5px); background-color: #0A1929; }"
+      }
+    ],
+    "narrative": {
+      "northStar": "Tejido cajamarquino",
+      "overview": "La formación como una manta de Cajamarca: la página es una urdimbre de franjas azul y oro, ordenada y precisa. Las secciones alternan papel blanco, gris niebla y campos azul tinta que ocupan bandas completas; entre un campo y otro corre la franja de listas de manta, y el oro aparece como hilo (listas finas, sello tejido, subrayados, foco), nunca como relleno de superficie en reposo. Cada sección se abre con el sello tejido sobre un titular Montserrat 800 grande y apretado; el texto corre en Poppins. Las fotos reales van en un marco tejido, sin velos. El único movimiento orquestado es la entrada de la portada: los hilos de oro se tensan una vez.",
+      "keyCharacteristics": [
+        "Bandas completas: blanco, niebla y campo azul tinta se alternan; la franja de manta marca la entrada a cada campo azul.",
+        "El oro es hilo, no pintura: listas de 1 a 3 px, sello, subrayado y foco.",
+        "Montserrat 800 con tracking negativo en titulares; Poppins en el cuerpo.",
+        "Esquinas casi rectas (4 a 6 px); sin cristal, brillos ni sombras de color.",
+        "Un sello tejido por sección y ninguna etiqueta encima del titular."
+      ],
+      "rules": [
+        {
+          "name": "The Thread Not Paint Rule",
+          "body": "El oro corre como hilo: listas, sello, subrayado, foco, borde. Ninguna superficie en reposo se rellena de oro; el relleno de oro solo aparece como respuesta al cursor (botón sobre campo azul) o en el enlace activo de Reclamaciones.",
+          "section": "colors"
+        },
+        {
+          "name": "The Gold Text On Light Rule",
+          "body": "Sobre blanco o niebla, el oro como texto es siempre `gold-text`, nunca `gold`.",
+          "section": "colors"
+        },
+        {
+          "name": "The Full Band Rule",
+          "body": "Un campo azul ocupa todo el ancho y entra con la franja de manta (`FranjaManta`); nunca es una tarjeta azul flotando sobre fondo claro.",
+          "section": "colors"
+        },
+        {
+          "name": "The No Kicker Rule",
+          "body": "El titular de una sección no lleva etiqueta encima: su lugar lo ocupa el sello tejido.",
+          "section": "typography"
+        },
+        {
+          "name": "The Tabular Figures Rule",
+          "body": "Cifras de la portada, rango del carrusel, numerales de pasos, horarios y RUC llevan cifras tabulares.",
+          "section": "typography"
+        },
+        {
+          "name": "The Band Before Shadow Rule",
+          "body": "Para separar un bloque, cambia la superficie o pon un hilo; la sombra de reposo es la única permitida en el flujo de la página.",
+          "section": "elevation"
+        }
+      ],
+      "dos": [
+        "Do usar los tokens de `globals.css` (`bg-ink`, `text-tinta-suave`, `border-hilo`, `bg-niebla`, `shadow-reposo`) y las clases de tejido (`listas-manta`, `listas-fina`, `trama-rombos`).",
+        "Do envolver toda sección clara en `.superficie-clara` para que el foco y el texto pasen a tinta.",
+        "Do abrir cada sección con `EncabezadoSeccion` o con el sello tejido sobre el H2.",
+        "Do entrar a cada campo azul con `FranjaManta`.",
+        "Do mostrar fotos reales en el marco tejido, sin velo encima.",
+        "Do dar a cada carrusel controles de anterior, siguiente y pausa, y detenerlo con movimiento reducido."
+      ],
+      "donts": [
+        "Don't mezclar tokens del panel (`styles/panel.css`) con los de la web, ni a la inversa.",
+        "Don't poner `gold` como texto sobre fondo claro; usa `gold-text`.",
+        "Don't rellenar superficies de oro en reposo ni usar degradados o brillos de oro.",
+        "Don't poner etiquetas o antetítulos encima de un titular de sección.",
+        "Don't volver a la portada de foto a sangre con velo azul y rejilla de tarjetas iguales.",
+        "Don't añadir animaciones de aparición al desplazarse; el único movimiento orquestado es la entrada de la portada.",
+        "Don't usar en piezas nuevas las clases heredadas de `globals.css` (`animate-line-shine`, `card-hover-border`, `animate-mover-horizontal`, `fade-in-up`, `--shadow-gold`): son del sitio anterior y no forman parte de este mundo."
+      ]
+    }
   }
 }
