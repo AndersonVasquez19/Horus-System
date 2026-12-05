@@ -233,7 +233,8 @@ export default function QuienesSomosPage() {
             </p>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-2 max-w-4xl mx-auto">
+          {/* items-start: cada tarjeta conserva su propia altura; sin él, abrir una estiraba la vecina con espacio vacío. */}
+          <div className="grid items-start gap-8 sm:grid-cols-2 max-w-4xl mx-auto">
             {equipo.map((persona) => {
               const isActiva = activeCard === persona.id;
 
