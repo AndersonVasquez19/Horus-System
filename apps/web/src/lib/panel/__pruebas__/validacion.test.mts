@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import {
   aplicarFiltroEntrada,
-  esCodigo2faValido,
-  esCodigoTotpValido,
   esCorreoValido,
   esFechaCalendarioValida,
   esNombreRol,
@@ -23,7 +21,6 @@ test('filtros de entrada bloquean caracteres indebidos', () => {
   assert.equal(aplicarFiltroEntrada('125,456abc', 'decimal'), '125.45');
   assert.equal(aplicarFiltroEntrada('-50,5x', 'decimal_signo'), '-50.5');
   assert.equal(aplicarFiltroEntrada('CUR 01@#', 'codigo'), 'CUR01');
-  assert.equal(aplicarFiltroEntrada('ABCD-1234!@#', 'codigo_2fa'), 'ABCD-1234');
   assert.equal(aplicarFiltroEntrada('+51 987-abc-654', 'telefono_peru'), '+51 987--654');
 });
 
@@ -48,7 +45,7 @@ test('validadores puros de nombres, roles, correos y teléfonos', () => {
   assert.equal(esTelefonoPeruValido('812345678'), false);
 });
 
-test('fechas calendario, contraseñas, texto seguro, 2FA y xlsx', () => {
+test('fechas calendario, contraseñas, texto seguro y xlsx', () => {
   assert.equal(esFechaCalendarioValida('2000-02-29'), true);
   assert.equal(esFechaCalendarioValida('2000-02-31'), false);
   assert.equal(esFechaCalendarioValida('2001-02-29'), false);
@@ -63,11 +60,6 @@ test('fechas calendario, contraseñas, texto seguro, 2FA y xlsx', () => {
   assert.equal(esTextoSeguro('Hola <script>'), false);
   assert.equal(esTextoSeguro('Línea 1\nLínea 2', true), true);
   assert.equal(esTextoSeguro('Línea 1\nLínea 2', false), false);
-
-  assert.equal(esCodigoTotpValido('123456'), true);
-  assert.equal(esCodigoTotpValido('12345a'), false);
-  assert.equal(esCodigo2faValido('ABCD-1234'), true);
-  assert.equal(esCodigo2faValido('ABCD 1234'), false);
 
   assert.equal(validarArchivoXlsx({ name: 'lista.xlsx', size: 1024 }), null);
   assert.notEqual(validarArchivoXlsx({ name: 'lista.csv', size: 1024 }), null);

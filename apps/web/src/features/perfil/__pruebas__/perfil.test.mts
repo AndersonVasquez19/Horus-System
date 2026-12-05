@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crearEsquemaCuenta, cuerpoCuenta, cuerpoPreferencias, esquemaDesactivar2fa, esquemaPreferencias, PREFERENCIAS_POR_DEFECTO } from '../esquemas';
+import { crearEsquemaCuenta, cuerpoCuenta } from '../esquemas';
 import { describirNavegador } from '../navegador';
 
 const CORREO = 'admin@example.test';
@@ -26,25 +26,9 @@ describe('crearEsquemaCuenta', () => {
   });
 });
 
-describe('esquemaPreferencias', () => {
-  const base = { ...PREFERENCIAS_POR_DEFECTO, telefono: '' };
-
-  it('WhatsApp exige teléfono y consentimiento', () => {
-    expect(errores(esquemaPreferencias.safeParse({ ...base, whatsapp: true }))).toEqual(['telefono', 'whatsapp_consentimiento']);
-  });
-
-  it('normaliza el teléfono y envía null si está vacío', () => {
-    expect(cuerpoPreferencias({ ...base, telefono: '' }).telefono).toBeNull();
-    expect(cuerpoPreferencias({ ...base, telefono: '+51 999 000 111' }).telefono).toMatch(/999000111$/);
-  });
-});
-
-describe('2FA y navegador', () => {
-  it('desactivar 2FA exige contraseña y un código válido', () => {
-    expect(errores(esquemaDesactivar2fa.safeParse({ current_password: '', codigo: '12' }))).toEqual(['current_password', 'codigo']);
-  });
-
+describe('navegador', () => {
   it('resume el User-Agent', () => {
+    expect(describirNavegador('Mozilla/5.0 (Windows NT 10.0; Win64; Win64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36')).toBe('Google Chrome · Windows');
     expect(describirNavegador('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36')).toBe('Google Chrome · Windows');
     expect(describirNavegador(null)).toBe('Navegador desconocido');
   });

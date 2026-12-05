@@ -1,25 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { crearEsquemaLogin, cuerpoLogin, cuerpoRegistro, esquemaRecuperar, esquemaRegistro, esquemaRestablecer } from '../esquemas';
+import { cuerpoLogin, cuerpoRegistro, esquemaLogin, esquemaRecuperar, esquemaRegistro, esquemaRestablecer } from '../esquemas';
 
 const rutas = (r: { success: boolean; error?: { issues: { path: (string | number)[] }[] } }) => (r.success ? [] : r.error!.issues.map((i) => i.path.join('.')));
 
 describe('login', () => {
-  const base = { email: 'ana@example.test', password: 'x', codigo_2fa: '' };
+  const base = { email: 'ana@example.test', password: 'x' };
 
-  it('sin 2FA pedido ignora el código; con 2FA lo exige y valida su forma', () => {
-    expect(crearEsquemaLogin(false).safeParse(base).success).toBe(true);
-    expect(rutas(crearEsquemaLogin(true).safeParse(base))).toEqual(['codigo_2fa']);
-    expect(rutas(crearEsquemaLogin(true).safeParse({ ...base, codigo_2fa: '12<' }))).toEqual(['codigo_2fa']);
-    expect(crearEsquemaLogin(true).safeParse({ ...base, codigo_2fa: '123456' }).success).toBe(true);
+  it('acepta correo y contraseña válidos', () => {
+    expect(esquemaLogin.safeParse(base).success).toBe(true);
   });
 
   it('exige correo válido y contraseña', () => {
-    expect(rutas(crearEsquemaLogin(false).safeParse({ ...base, email: 'ana', password: '' }))).toEqual(['email', 'password']);
+    expect(rutas(esquemaLogin.safeParse({ email: 'ana', password: '' }))).toEqual(['email', 'password']);
   });
 
-  it('el cuerpo recorta el correo y solo lleva el código si se escribió', () => {
+  it('el cuerpo recorta el correo', () => {
     expect(cuerpoLogin({ ...base, email: ' ana@example.test ' })).toEqual({ email: 'ana@example.test', password: 'x' });
-    expect(cuerpoLogin({ ...base, codigo_2fa: ' 123456 ' }).codigo_2fa).toBe('123456');
   });
 });
 

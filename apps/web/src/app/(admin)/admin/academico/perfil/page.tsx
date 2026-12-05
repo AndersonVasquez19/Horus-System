@@ -4,8 +4,6 @@ import { EstadoError, EstadoProhibido } from '@/components/panel/estados-vista';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { PerfilPropio, SesionActiva } from '@/features/notificaciones/tipos';
 import { CuentaPerfil } from '@/features/perfil/cuenta';
-import { PreferenciasPerfil } from '@/features/perfil/preferencias';
-import { Seguridad2fa } from '@/features/perfil/seguridad-2fa';
 import { SesionesPerfil } from '@/features/perfil/sesiones';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { fechaHora } from '@/lib/panel/formato';
@@ -16,7 +14,7 @@ export const metadata = { title: 'Mi perfil' };
 export default function PerfilPage() {
   return (
     <>
-      <CabeceraPagina titulo="Mi perfil" descripcion="Tus datos de acceso, avisos, verificación en dos pasos y dispositivos con sesión abierta." />
+      <CabeceraPagina titulo="Mi perfil" descripcion="Tus datos de acceso y dispositivos con sesión abierta." />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando tu perfil" />}>
         <Contenido />
       </Suspense>
@@ -38,8 +36,6 @@ async function Contenido() {
     <div className="grid items-start gap-6 xl:grid-cols-2">
       <CuentaPerfil perfil={p} />
       <SesionesPerfil disponible={disponible} sesiones={lista.map((s) => ({ ...s, ultima_local: fechaHora(s.ultima_actividad) }))} />
-      <PreferenciasPerfil telefono={p.telefono} preferencias={p.preferencias_notificacion} />
-      <Seguridad2fa activo={Boolean(p.two_factor_habilitado)} />
     </div>
   );
 }

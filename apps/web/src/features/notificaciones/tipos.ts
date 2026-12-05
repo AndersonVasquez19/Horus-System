@@ -17,25 +17,11 @@ export interface Notificacion {
   enlace_texto?: string;
 }
 
-export interface PreferenciasNotificacion {
-  interno: boolean;
-  email: boolean;
-  whatsapp: boolean;
-  whatsapp_consentimiento: boolean;
-  recordatorio_cuotas: boolean;
-  recordatorio_sesiones: boolean;
-  recordatorio_reclamaciones: boolean;
-  alerta_accesos: boolean;
-}
-
 export interface PerfilPropio {
   id: number;
   nombre: string;
   email: string;
-  telefono?: string | null;
   roles: string[];
-  preferencias_notificacion?: PreferenciasNotificacion;
-  two_factor_habilitado?: boolean;
   debe_cambiar_clave?: boolean;
 }
 

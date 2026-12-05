@@ -103,7 +103,7 @@ export const ATAJOS_EXTRA: readonly ElementoNavegacion[] = [
   { id: 'nueva-matricula', etiqueta: 'Nueva matrícula', href: rutas.matriculas.nueva(), icono: 'nuevaMatricula', permisosRequeridos: ['matriculas.crear'], palabras: 'nueva matricula inscribir pago comprobante' },
   { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: rutas.aprobaciones(), icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'], palabras: 'aprobaciones solicitudes compras' },
   { id: 'notificaciones', etiqueta: 'Notificaciones', href: rutas.notificaciones, icono: 'notificaciones', palabras: 'notificaciones avisos alertas' },
-  { id: 'perfil', etiqueta: 'Mi perfil', href: rutas.perfil, icono: 'perfil', palabras: 'perfil cuenta contrasena 2fa sesiones' },
+  { id: 'perfil', etiqueta: 'Mi perfil', href: rutas.perfil, icono: 'perfil', palabras: 'perfil cuenta contrasena sesiones' },
 ];
 
 /** Deja solo las entradas cuyos permisos tiene el usuario y descarta los grupos vacíos. */

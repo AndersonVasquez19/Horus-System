@@ -3,14 +3,9 @@
  * Los campos usan los nombres de Laravel para que sus errores 422 caigan en el mismo campo.
  */
 import { z } from 'zod';
-import type { PreferenciasNotificacion } from '@/features/notificaciones/tipos';
 import {
-  esCodigo2faValido,
-  esCodigoTotpValido,
   esCorreoValido,
   esSoloLetras,
-  esTelefonoPeruValido,
-  normalizarTelefonoPeru,
   validarClavePolitica,
 } from '@/lib/panel/validacion';
 
@@ -64,60 +59,5 @@ export function cuerpoCuenta(d: DatosCuenta): Record<string, string> {
   };
 }
 
-export const PREFERENCIAS_POR_DEFECTO: PreferenciasNotificacion = {
-  interno: true,
-  email: false,
-  whatsapp: false,
-  whatsapp_consentimiento: false,
-  recordatorio_cuotas: true,
-  recordatorio_sesiones: true,
-  recordatorio_reclamaciones: true,
-  alerta_accesos: true,
-};
-
-/** Preferencias de aviso. WhatsApp exige teléfono y consentimiento expreso (Ley N.º 29733). */
-export const esquemaPreferencias = z
-  .object({
-    telefono: z.string().trim().max(16, 'Hasta 16 caracteres.'),
-    interno: z.boolean(),
-    email: z.boolean(),
-    whatsapp: z.boolean(),
-    whatsapp_consentimiento: z.boolean(),
-    recordatorio_cuotas: z.boolean(),
-    recordatorio_sesiones: z.boolean(),
-    recordatorio_reclamaciones: z.boolean(),
-    alerta_accesos: z.boolean(),
-  })
-  .superRefine((d, ctx) => {
-    if (d.telefono !== '' && !esTelefonoPeruValido(d.telefono, true)) {
-      ctx.addIssue({ code: 'custom', path: ['telefono'], message: 'Ingresa un teléfono peruano válido de 9 dígitos que inicie con 9.' });
-    } else if (d.whatsapp && d.telefono === '') {
-      ctx.addIssue({ code: 'custom', path: ['telefono'], message: 'Registra tu número de teléfono para recibir avisos por WhatsApp.' });
-    }
-    if (d.whatsapp && !d.whatsapp_consentimiento) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['whatsapp_consentimiento'],
-        message: 'Debes autorizar expresamente el envío de recordatorios por WhatsApp (Ley N.º 29733).',
-      });
-    }
-  });
-
-export type DatosPreferencias = z.infer<typeof esquemaPreferencias>;
-
-export function cuerpoPreferencias({ telefono, ...preferencias }: DatosPreferencias): PreferenciasNotificacion & { telefono: string | null } {
-  const limpio = telefono.trim();
-  return { telefono: limpio === '' ? null : normalizarTelefonoPeru(limpio), ...preferencias };
-}
-
-/** Confirmar con la contraseña actual (iniciar 2FA, cerrar sesiones). */
+/** Confirmar con la contraseña actual (cerrar sesiones). */
 export const esquemaClaveActual = z.object({ current_password: z.string().min(1, MENSAJE_CLAVE_ACTUAL).max(1024) });
-
-export const esquemaCodigoTotp = z.object({
-  codigo: z.string().trim().refine(esCodigoTotpValido, 'El código debe tener exactamente 6 dígitos.'),
-});
-
-export const esquemaDesactivar2fa = z.object({
-  current_password: z.string().min(1, MENSAJE_CLAVE_ACTUAL).max(1024),
-  codigo: z.string().trim().refine(esCodigo2faValido, 'Ingresa un código de 6 dígitos o un código de recuperación válido.'),
-});

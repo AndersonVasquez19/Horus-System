@@ -3,7 +3,7 @@
  * aplica `PasswordPolicy`. Los campos usan los nombres de Laravel para que sus errores 422 caigan en el mismo campo.
  */
 import { z } from 'zod';
-import { esCodigo2faValido, esCorreoValido, esSoloLetras, validarClavePolitica } from '@/lib/panel/validacion';
+import { esCorreoValido, esSoloLetras, validarClavePolitica } from '@/lib/panel/validacion';
 
 const correo = z.string().trim().max(255, 'Hasta 255 caracteres.').refine(esCorreoValido, 'Ingresa un correo electrónico válido.');
 
@@ -16,29 +16,16 @@ const conClaveNueva = <T extends { password: string; password_confirmation: stri
   }
 };
 
-/** Inicio de sesión. El código 2FA solo se exige cuando Laravel lo pidió (`2fa_requerido`). */
-export function crearEsquemaLogin(requiere2fa: boolean) {
-  return z
-    .object({
-      email: correo,
-      password: z.string().min(1, 'Ingresa tu contraseña.').max(1024),
-      codigo_2fa: z.string().trim().max(32),
-    })
-    .superRefine((d, ctx) => {
-      if (!requiere2fa) return;
-      if (d.codigo_2fa === '') {
-        ctx.addIssue({ code: 'custom', path: ['codigo_2fa'], message: 'Ingresa el código de verificación de 6 dígitos o uno de recuperación.' });
-      } else if (!esCodigo2faValido(d.codigo_2fa)) {
-        ctx.addIssue({ code: 'custom', path: ['codigo_2fa'], message: 'El código solo puede contener letras, números y guiones (6 a 32 caracteres).' });
-      }
-    });
-}
+/** Inicio de sesión. */
+export const esquemaLogin = z.object({
+  email: correo,
+  password: z.string().min(1, 'Ingresa tu contraseña.').max(1024),
+});
 
-export type DatosLogin = z.infer<ReturnType<typeof crearEsquemaLogin>>;
+export type DatosLogin = z.infer<typeof esquemaLogin>;
 
 export function cuerpoLogin(d: DatosLogin): Record<string, string> {
-  const codigo = d.codigo_2fa.trim();
-  return { email: d.email.trim(), password: d.password, ...(codigo !== '' ? { codigo_2fa: codigo } : {}) };
+  return { email: d.email.trim(), password: d.password };
 }
 
 export const esquemaRegistro = z

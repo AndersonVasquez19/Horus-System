@@ -12,7 +12,6 @@ export type FiltroEntrada =
   | 'decimal'
   | 'decimal_signo'
   | 'codigo'
-  | 'codigo_2fa'
   | 'telefono_peru';
 
 /** Normaliza un importe decimal al escribir o pegar: convierte coma en punto, conserva solo dígitos y hasta 2 decimales. */
@@ -44,8 +43,6 @@ export function aplicarFiltroEntrada(valor: string, filtro: FiltroEntrada): stri
       return filtrarDecimal(valor, true);
     case 'codigo':
       return valor.replace(/[^A-Za-z0-9_-]/g, '');
-    case 'codigo_2fa':
-      return valor.replace(/[^A-Za-z0-9-]/g, '');
     case 'telefono_peru': {
       const tieneMas = valor.trimStart().startsWith('+');
       const cuerpo = valor.replace(/[^0-9\s()-]/g, '');
@@ -121,16 +118,6 @@ export function validarArchivoXlsx(archivo: { name: string; size: number } | nul
   if (!archivo.name.toLowerCase().endsWith('.xlsx')) return 'La planilla debe tener extensión .xlsx.';
   if (archivo.size > 1024 * 1024) return 'La planilla supera el límite de 1 MB.';
   return null;
-}
-
-/** Código 2FA (TOTP 6 dígitos o código de recuperación alfanumérico con guiones). */
-export function esCodigo2faValido(valor: string): boolean {
-  return /^[A-Za-z0-9-]{6,32}$/.test(valor.trim());
-}
-
-/** Código TOTP estricto de 6 dígitos (usado al confirmar la activación 2FA). */
-export function esCodigoTotpValido(valor: string): boolean {
-  return /^\d{6}$/.test(valor.trim());
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

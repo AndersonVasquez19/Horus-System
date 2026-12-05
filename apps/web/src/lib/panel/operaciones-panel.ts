@@ -97,10 +97,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: /^compartido\/notificaciones\/leidas$/ },
   { metodo: 'POST', patron: new RegExp(`^compartido/notificaciones/${ID}/leida$`) },
   { metodo: 'PUT', patron: /^compartido\/perfil$/, campos: ['name', 'email', 'password', 'password_confirmation', 'current_password'] },
-  { metodo: 'PUT', patron: /^compartido\/perfil\/preferencias$/, campos: ['telefono', 'interno', 'email', 'whatsapp', 'whatsapp_consentimiento', 'recordatorio_cuotas', 'recordatorio_sesiones', 'recordatorio_reclamaciones', 'alerta_accesos'] },
-  { metodo: 'POST', patron: /^compartido\/perfil\/2fa\/iniciar$/, campos: ['current_password'] },
-  { metodo: 'POST', patron: /^compartido\/perfil\/2fa\/confirmar$/, campos: ['codigo'] },
-  { metodo: 'POST', patron: /^compartido\/perfil\/2fa\/desactivar$/, campos: ['current_password', 'codigo'] },
   { metodo: 'POST', patron: /^compartido\/auditoria\/exportar$/, consulta: ['accion', 'modelo', 'usuario', 'desde', 'hasta', 'formato'], archivo: ['application/json', XLSX] },
   { metodo: 'POST', patron: /^compartido\/respaldo\/exportar$/, consulta: ['tablas', 'desde', 'hasta'], archivo: ['application/zip'] },
   // Copia local de la base de datos (`horus:respaldo`): nombre con patrón cerrado; Laravel exige `respaldo.exportar` y verifica la suma
