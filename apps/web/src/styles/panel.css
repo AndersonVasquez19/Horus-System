@@ -39,9 +39,12 @@
   --color-ring: var(--panel-ring);
 
   --color-sidebar: var(--panel-sidebar);
-  --color-sidebar-foreground: var(--panel-foreground);
+  --color-sidebar-foreground: var(--panel-sidebar-foreground);
   --color-sidebar-accent: var(--panel-sidebar-accent);
-  --color-sidebar-border: var(--panel-border);
+  --color-sidebar-border: var(--panel-sidebar-border);
+  --color-sidebar-hover: var(--panel-sidebar-hover);
+  --color-sidebar-label: var(--panel-sidebar-label);
+  --color-sidebar-icon: var(--panel-sidebar-icon);
 
   /* Estados: fondo tintado, texto y borde del mismo tono; `solid` para barras y puntos. */
   --color-success-bg: var(--panel-success-bg);
@@ -110,8 +113,14 @@
     --panel-primary-soft: #eaf1f8;
     --panel-brand: #c9a24b;
 
-    --panel-sidebar: #eef1f5;
+    /* Barra lateral «Azul niebla»: tinte claro del azul tinta; se distingue del fondo sin pesar. */
+    --panel-sidebar: #e4ecf5;
     --panel-sidebar-accent: #ffffff;
+    --panel-sidebar-border: #d3dfec;
+    --panel-sidebar-hover: #d6e2ef;
+    --panel-sidebar-foreground: #3f5068;
+    --panel-sidebar-label: #2b5580;
+    --panel-sidebar-icon: #4f6584;
 
     --panel-success-bg: #ecf8f1;
     --panel-success-fg: #146c3a;

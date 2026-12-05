@@ -9,7 +9,7 @@
       "brand-gold": { "role": "secondary", "displayName": "Oro Horus", "canonical": "#c9a24b" },
       "background": { "role": "neutral", "displayName": "Niebla fría", "canonical": "#f4f6f9" },
       "card": { "role": "neutral", "displayName": "Papel", "canonical": "#ffffff" },
-      "sidebar": { "role": "neutral", "displayName": "Riel", "canonical": "#eef1f5" },
+      "sidebar": { "role": "neutral", "displayName": "Riel «Azul niebla»", "canonical": "#e4ecf5" },
       "foreground": { "role": "neutral", "displayName": "Tinta de texto", "canonical": "#0f1b2d" },
       "muted-foreground": { "role": "neutral", "displayName": "Pizarra", "canonical": "#4a5a70" },
       "border": { "role": "neutral", "displayName": "Filo", "canonical": "#e2e7ee" },
@@ -85,12 +85,12 @@
       "refersTo": "sidebar",
       "description": "Riel claro con grupos, ítem activo en papel y contadores.",
       "html": "<nav class=\"ds-nav\"><p>Académico</p><a class=\"is-active\" href=\"#\">Matrículas</a><a href=\"#\">Convocatorias <em>2</em></a><a href=\"#\">Cursos</a></nav>",
-      "css": ".ds-nav { display: grid; gap: 2px; width: 232px; padding: 12px; background: #eef1f5; font: 400 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; } .ds-nav p { margin: 8px 8px 4px; font-size: 11px; font-weight: 500; color: #5f6e83; } .ds-nav a { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 8px; color: #4a5a70; text-decoration: none; transition: background-color 150ms; } .ds-nav a:hover { background: rgb(255 255 255 / 0.7); color: #0f1b2d; } .ds-nav a.is-active { background: #fff; color: #0f1b2d; font-weight: 500; box-shadow: 0 1px 2px 0 rgb(15 27 45 / 0.05); } .ds-nav em { font: 500 11px/16px inherit; font-style: normal; padding: 0 6px; border-radius: 9999px; background: #fff6e5; color: #8a4b05; }"
+      "css": ".ds-nav { display: grid; gap: 2px; width: 232px; padding: 12px; background: #e4ecf5; font: 400 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; } .ds-nav p { margin: 8px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #2b5580; } .ds-nav a { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 8px; position: relative; color: #3f5068; text-decoration: none; transition: background-color 150ms; } .ds-nav a:hover { background: #d6e2ef; color: #0f1b2d; } .ds-nav a.is-active { background: #fff; color: #1b4469; font-weight: 500; box-shadow: 0 1px 2px 0 rgb(15 27 45 / 0.05); } .ds-nav a.is-active::before { content: \"\"; position: absolute; inset-block: 6px; left: 0; width: 3px; border-radius: 9999px; background: #1b4469; } .ds-nav em { font: 500 11px/16px inherit; font-style: normal; padding: 0 6px; border-radius: 9999px; background: #1b4469; color: #fff; }"
     }
   ],
   "narrative": {
     "northStar": "El tablero de cupos",
-    "overview": "La oficina académica leída de un vistazo. Quien entra ve primero lo que le toca hoy y entiende cada convocatoria por sus asientos ocupados frente a libres, antes que por cualquier lista. Tablero SaaS claro y sobrio: fondo gris frío, papel blanco con borde fino, barra lateral un tono más fría y el azul tinta de Horus solo para la acción, la selección y el foco.",
+    "overview": "La oficina académica leída de un vistazo. Quien entra ve primero lo que le toca hoy y entiende cada convocatoria por sus asientos ocupados frente a libres, antes que por cualquier lista. Tablero SaaS claro y sobrio: fondo gris frío, papel blanco con borde fino, barra lateral en «Azul niebla» y el azul tinta de Horus solo para la acción, la selección y el foco.",
     "keyCharacteristics": [
       "Claro, frío y quieto; nada compite con el dato.",
       "Un solo azul de acción; los estados hablan con fondos tintados, no con colores puros.",

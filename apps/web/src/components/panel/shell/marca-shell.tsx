@@ -9,7 +9,7 @@ export function MarcaShell({ subtitulo, compacta = false }: { subtitulo: string;
       <LogoHorus className="h-7 w-auto shrink-0" prioridad />
       <span className={compacta ? 'sr-only' : 'min-w-0 leading-tight'}>
         <span className="block text-sm font-semibold tracking-tight text-foreground">Horus Group</span>
-        <span className="block truncate text-xs text-muted-foreground">{subtitulo}</span>
+        <span className="block truncate text-xs text-sidebar-foreground">{subtitulo}</span>
       </span>
     </Link>
   );

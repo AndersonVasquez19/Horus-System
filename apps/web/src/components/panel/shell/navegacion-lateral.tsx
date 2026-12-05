@@ -42,7 +42,7 @@ export function NavegacionLateral({ titulo, modelo, insignias = {}, plegada = fa
         return (
           <div key={grupo.id}>
             {grupo.etiqueta ? (
-              <p id={idGrupo} className={cn('mb-1 px-2 text-xs font-medium text-subtle-foreground', plegada && 'sr-only')}>
+              <p id={idGrupo} className={cn('mb-1 px-2 text-micro font-semibold tracking-[0.06em] text-sidebar-label uppercase', plegada && 'sr-only')}>
                 {grupo.etiqueta}
               </p>
             ) : null}
@@ -61,18 +61,19 @@ export function NavegacionLateral({ titulo, modelo, insignias = {}, plegada = fa
                     className={cn(
                       'relative flex h-9 items-center gap-2.5 rounded-control px-2 text-sm transition-colors duration-150',
                       activa
-                        ? 'bg-sidebar-accent font-medium text-foreground shadow-card'
-                        : 'text-muted-foreground hover:bg-sidebar-accent/70 hover:text-foreground',
+                        ? 'bg-sidebar-accent font-medium text-primary shadow-card'
+                        : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-foreground',
+                      activa && !plegada && 'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary',
                       plegada && 'justify-center px-0',
                     )}
                   >
-                    <Icono className={cn('size-4 shrink-0', activa ? 'text-primary' : 'text-subtle-foreground')} aria-hidden="true" />
+                    <Icono className={cn('size-4 shrink-0', activa ? 'text-primary' : 'text-sidebar-icon')} aria-hidden="true" />
                     <span className={cn('min-w-0 flex-1 truncate', plegada && 'sr-only')}>{elemento.etiqueta}</span>
                     {insignia > 0 ? (
                       plegada ? (
                         <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-sidebar" aria-hidden="true" />
                       ) : (
-                        <span className="rounded-full bg-primary-soft px-1.5 text-xs leading-5 font-medium text-primary tabular" aria-hidden="true">
+                        <span className="rounded-full bg-primary px-1.5 text-xs leading-5 font-medium text-primary-foreground tabular" aria-hidden="true">
                           {textoInsignia}
                         </span>
                       )

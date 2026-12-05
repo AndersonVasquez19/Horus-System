@@ -9,7 +9,7 @@ colors:
   brand-gold: "#c9a24b"
   background: "#f4f6f9"
   card: "#ffffff"
-  sidebar: "#eef1f5"
+  sidebar: "#e4ecf5"
   muted: "#f1f4f8"
   accent: "#eef2f7"
   foreground: "#0f1b2d"
@@ -147,7 +147,7 @@ components:
 
 La oficina académica leída de un vistazo. Quien entra ve primero lo que le toca hoy (cobros vencidos, reclamaciones por vencer, matrículas por confirmar) y entiende cada convocatoria por sus asientos ocupados frente a libres, antes que por cualquier lista. Es una herramienta de trabajo diario para el personal de Horus (admin, coordinación y secretaría), así que la expresión vive en la precisión, no en el adorno.
 
-El mundo es el de un tablero SaaS claro y sobrio, ejecutado con el estándar de la categoría: fondo gris frío muy claro, superficies blancas con borde fino y sombra apenas perceptible, una barra lateral un tono más fría que el contenido. El azul tinta de Horus manda en la acción principal, la selección y el foco; el oro aparece solo como firma de marca. Se rechazó expresamente el panel anterior: oscuro, con tarjetas genéricas e íconos sueltos en cada fila.
+El mundo es el de un tablero SaaS claro y sobrio, ejecutado con el estándar de la categoría: fondo gris frío muy claro, superficies blancas con borde fino y sombra apenas perceptible, una barra lateral en «Azul niebla», un tinte claro del azul tinta que la separa del contenido sin pesar. El azul tinta de Horus manda en la acción principal, la selección y el foco; el oro aparece solo como firma de marca. Se rechazó expresamente el panel anterior: oscuro, con tarjetas genéricas e íconos sueltos en cada fila.
 
 La densidad es de oficina: filas de tabla de 56 px, controles de 36 px y texto de cuerpo de 14 px, con aire suficiente para leer sin fatiga durante una jornada.
 
@@ -172,7 +172,7 @@ Neutros fríos con un único azul de acción, un oro de firma y cinco familias d
 ### Neutral
 - **Niebla fría** (#f4f6f9): fondo de página.
 - **Papel** (#ffffff): tarjetas, tablas, diálogos y menús.
-- **Riel** (#eef1f5): barra lateral y columna de marca del acceso.
+- **Riel «Azul niebla»** (#e4ecf5): barra lateral y columna de marca del acceso. Acompañan: borde #d3dfec, hover #d6e2ef, texto #3f5068 (6,9:1), títulos de grupo #2b5580 (6,5:1) e íconos #4f6584.
 - **Tinta de texto** (#0f1b2d): texto principal (17,3:1).
 - **Pizarra** (#4a5a70): texto secundario y descripciones (6,2:1).
 - **Pizarra clara** (#5f6e83): placeholders y metadatos menores (4,6:1 sobre el riel).
@@ -261,7 +261,7 @@ Contenidos y firmes.
 - **Error / Disabled:** borde rojo sólido y mensaje de error enlazado por `aria-describedby`; el error se borra en cuanto la persona edita el campo. Deshabilitado: opacidad del 60 %.
 
 ### Navigation
-- **Barra lateral:** grupos con título en micro, ítems de 14 px con ícono, contador a la derecha (píldora) y el usuario al pie. El ítem activo es una ficha de papel con sombra de reposo sobre el riel, texto en tinta e ícono en azul tinta.
+- **Barra lateral:** grupos con título en micro, mayúsculas, semibold y tracking 0,06em en azul tinta suave; ítems de 14 px con ícono; contador a la derecha (píldora azul tinta con texto blanco). El ítem activo es una ficha de papel con sombra de reposo sobre el riel, un filete de 3 px en azul tinta a la izquierda (no se dibuja con la barra plegada), y texto e ícono en azul tinta.
 - **Pestañas:** subrayadas, de 40 px, con borde inferior azul en la activa. `PestanasEnlace` cuando cada pestaña es una URL (`aria-current="page"`) y `Pestanas` cuando cambian contenido en la misma página (`tablist`). En móvil la fila se desliza y la activa queda siempre a la vista.
 - **Menú de fila «⋯»:** todas las acciones secundarias de una fila, con nombre accesible «Más acciones para …».
 

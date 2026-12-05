@@ -61,7 +61,7 @@ export function ColumnaMarca() {
         <span aria-hidden="true" className="mb-6 block h-0.5 w-10 rounded-full bg-brand" />
         <p className="text-3xl font-semibold tracking-tight text-balance text-foreground">{c.titulo}</p>
         <p className="mt-4 text-sm leading-6 text-muted-foreground">{c.descripcion}</p>
-        <p className="mt-8 flex items-start gap-2.5 border-t border-border pt-5 text-sm text-muted-foreground">
+        <p className="mt-8 flex items-start gap-2.5 border-t border-sidebar-border pt-5 text-sm text-muted-foreground">
           <c.Icono className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
           {c.nota}
         </p>

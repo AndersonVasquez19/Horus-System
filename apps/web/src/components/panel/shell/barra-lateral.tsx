@@ -56,7 +56,7 @@ export function BarraLateral({ titulo, modelo, insignias, plegadaInicial }: Barr
               onClick={alternar}
               aria-label={plegada ? textoBoton : undefined}
               aria-expanded={!plegada}
-              className={cn(!plegada && 'w-full justify-start')}
+              className={cn('text-sidebar-foreground hover:bg-sidebar-hover hover:text-foreground', !plegada && 'w-full justify-start')}
             >
               <Icono aria-hidden="true" />
               {plegada ? null : textoBoton}
