@@ -79,8 +79,6 @@ function pvEscenario(): void
 it('avisa una sola vez al día de los pagos vencidos, sin nombres, y enlaza a Pagos filtrado por cuotas vencidas', function (): void {
     pvEscenario();
     $admin = $this->usuarioConRol('admin');
-    $sinAvisos = $this->usuarioConRol('secretaria');
-    $sinAvisos->forceFill(['notificacion_preferencias' => ['interno' => false]])->save();
     config(['recordatorios.internos_enabled' => true]);
 
     $this->artisan('horus:recordatorios-diarios --dry-run')->expectsOutputToContain('Pagos vencidos: 4')->assertSuccessful();
@@ -92,7 +90,6 @@ it('avisa una sola vez al día de los pagos vencidos, sin nombres, y enlaza a Pa
     $delAdmin = $avisos->where('user_id', $admin->id);
 
     expect($delAdmin)->toHaveCount(1)
-        ->and($avisos->where('user_id', $sinAvisos->id))->toHaveCount(0)
         ->and($delAdmin->first()->titulo)->toBe('Pagos vencidos: 4 obligación(es)')
         ->and($delAdmin->first()->mensaje)->toBe('4 obligación(es) con cuotas vencidas por S/ 440.00.')
         ->and($delAdmin->first()->vinculo)->toBe('/admin/academico/pagos?estado=vencidas');

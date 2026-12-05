@@ -50,7 +50,7 @@ class VigilarSalud extends Command
                 $yaAvisado = NotificacionInterna::query()
                     ->where('user_id', $admin->id)->where('tipo', 'danger')->where('titulo', $titulo)
                     ->whereDate('created_at', $hoy)->exists();
-                if ($yaAvisado || ! ($admin->preferenciasNotificacion()['interno'] ?? true)) {
+                if ($yaAvisado) {
                     continue;
                 }
                 NotificacionInterna::crearPersonal($admin->id, [

@@ -54,22 +54,8 @@ it('rechaza números en nombre de usuario y en nombre de rol', function (): void
         ->assertJsonValidationErrors(['name']);
 });
 
-it('rechaza teléfono sin dígitos en preferencias y solo signos en nombres de estudiante', function (): void {
+it('rechaza solo signos en nombres de estudiante', function (): void {
     $admin = User::factory()->create(['name' => 'Administrador Principal'])->assignRole('admin');
-
-    $this->panelComo($admin, 'PUT', 'compartido/perfil/preferencias', [
-        'telefono' => '------',
-        'interno' => true,
-        'email' => false,
-        'whatsapp' => false,
-        'whatsapp_consentimiento' => false,
-        'recordatorio_cuotas' => true,
-        'recordatorio_sesiones' => true,
-        'recordatorio_reclamaciones' => true,
-        'alerta_accesos' => true,
-    ])
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['telefono']);
 
     $this->panelComo($admin, 'POST', 'academico/estudiantes', [
         'dni' => '71234567',

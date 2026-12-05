@@ -224,7 +224,7 @@ class EnvioAvisosExternosService
     }
 
     /**
-     * Motivo para no enviar un aviso ya encolado (cuenta dada de baja o suspendida, canal o consentimiento retirados, teléfono cambiado).
+     * Motivo para no enviar un aviso ya encolado (cuenta dada de baja o suspendida, teléfono cambiado).
      *
      * @param  array<string, mixed>  $payload
      */
@@ -239,13 +239,8 @@ class EnvioAvisosExternosService
             return 'cuenta_no_disponible';
         }
 
-        $prefs = $user->preferenciasNotificacion();
         if ($row->canal === 'email') {
-            return ($prefs['email'] ?? false) ? null : 'canal_desactivado';
-        }
-
-        if (! ($prefs['whatsapp'] ?? false) || ! ($prefs['whatsapp_consentimiento'] ?? false)) {
-            return 'sin_consentimiento';
+            return null;
         }
 
         return trim(Entrada::texto($user->telefono)) !== '' && trim(Entrada::texto($user->telefono)) === trim(Entrada::texto(($payload['telefono'] ?? '')))

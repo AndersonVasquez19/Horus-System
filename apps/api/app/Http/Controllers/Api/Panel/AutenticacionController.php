@@ -15,14 +15,12 @@ use App\Support\PasswordPolicy;
 use App\Support\RestablecimientoContrasena;
 use App\Support\SeguridadCuentas;
 use App\Support\SesionPanel;
-use App\Support\Totp;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -47,12 +45,10 @@ final class AutenticacionController extends Controller
         $credenciales = $request->validate([
             'email' => ['required', 'email:rfc', 'max:255'],
             'password' => ['required', 'string', 'max:1024'],
-            'codigo_2fa' => ['nullable', 'string', 'max:32', 'regex:/\A[A-Za-z0-9\-]{6,32}\z/D'],
         ], [
             'email.required' => 'El correo electrónico es obligatorio.',
             'email.email' => 'Ingresa un correo electrónico válido.',
             'password.required' => 'La contraseña es obligatoria.',
-            'codigo_2fa.regex' => 'El código de verificación solo puede contener letras, números y guiones.',
         ]);
 
         // Igualar el trabajo de hash cuando la cuenta no existe: no revelar por latencia qué cuentas hay.
@@ -72,59 +68,6 @@ final class AutenticacionController extends Controller
             }
 
             throw ValidationException::withMessages(['email' => self::CREDENCIALES_INVALIDAS]);
-        }
-
-        if ($user->tiene2faActivo()) {
-            $codigo = trim((string) ($credenciales['codigo_2fa'] ?? ''));
-            if ($codigo === '') {
-                return response()->json([
-                    'message' => 'Ingresa el código de verificación en dos pasos.',
-                    'code' => '2fa_requerido',
-                    'errors' => ['codigo_2fa' => ['Ingresa tu código TOTP o un código de recuperación.']],
-                ], 422);
-            }
-
-            // Límite propio de intentos de 2FA por cuenta (además del `throttle:login`): 5 fallos cada 5 minutos.
-            $claveLimite = '2fa-login:'.$user->id;
-            if (RateLimiter::tooManyAttempts($claveLimite, 5)) {
-                return response()->json([
-                    'message' => 'Demasiados intentos con el código de verificación. Espera unos minutos e inténtalo de nuevo.',
-                    'code' => '2fa_limite',
-                ], 429, ['Retry-After' => (string) RateLimiter::availableIn($claveLimite)]);
-            }
-
-            // Un código TOTP no puede usarse dos veces: solo se acepta un paso posterior al último usado (actualización atómica).
-            $paso = Totp::pasoValido((string) $user->two_factor_secret, $codigo);
-            $validoTotp = $paso !== null && User::query()->whereKey($user->id)
-                ->where(fn ($q) => $q->whereNull('two_factor_last_step')->orWhere('two_factor_last_step', '<', $paso))
-                ->update(['two_factor_last_step' => $paso]) === 1;
-            $recuperacionRestante = null;
-            if (! $validoTotp && is_array($user->two_factor_recovery_codes)) {
-                $recuperacionRestante = Totp::consumirCodigoRecuperacion($user->two_factor_recovery_codes, $codigo);
-            }
-
-            if (! $validoTotp && $recuperacionRestante === null) {
-                AuditLog::record('login_failed', User::class, null, [
-                    'canal' => 'panel',
-                    'cuenta_existente' => true,
-                    'motivo' => '2fa_invalido',
-                    'huella_correo' => substr(hash_hmac('sha256', $credenciales['email'], Entrada::texto(config('app.key'))), 0, 16),
-                ], null);
-                SeguridadCuentas::registrarFalloParaCuentaExistente($credenciales['email']);
-                RateLimiter::hit($claveLimite, 300);
-
-                return response()->json([
-                    'message' => 'El código de verificación no es válido.',
-                    'code' => '2fa_requerido',
-                    'errors' => ['codigo_2fa' => ['El código de verificación en dos pasos no es válido.']],
-                ], 422);
-            }
-
-            RateLimiter::clear($claveLimite);
-            if ($recuperacionRestante !== null) {
-                $user->forceFill(['two_factor_recovery_codes' => $recuperacionRestante])->save();
-                AuditLog::record('two_factor_recovery_used', User::class, $user->id, [], $user->id);
-            }
         }
 
         Auth::guard('web')->login($user);

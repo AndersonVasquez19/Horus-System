@@ -35,15 +35,7 @@ class EnvioAvisosRevalidacionTest extends TestCase
         $registrar = fn (string $clave) => $servicio->registrar('whatsapp', 'recordatorio_cuota', $clave, [
             'telefono' => '999888777', 'plantilla' => 'horus_recordatorio_cuota', 'parametros' => ['1', '2026-11-20'], 'consentimiento' => true,
         ], (int) $user->id);
-        $prefs = fn (bool $consentimiento): array => ['whatsapp' => true, 'whatsapp_consentimiento' => $consentimiento];
-
-        $user->forceFill(['telefono' => '999888777', 'notificacion_preferencias' => $prefs(false)])->save();
-        $a = $registrar('wa-retirado');
-        $servicio->send($a->id);
-        $this->assertSame('skipped', $a->fresh()->status);
-        $this->assertSame('sin_consentimiento', $a->fresh()->last_error);
-
-        $user->forceFill(['telefono' => '911111111', 'notificacion_preferencias' => $prefs(true)])->save();
+        $user->forceFill(['telefono' => '911111111'])->save();
         $b = $registrar('wa-telefono');
         $servicio->send($b->id);
         $this->assertSame('telefono_cambiado', $b->fresh()->last_error);

@@ -259,7 +259,6 @@ final class UsuarioController extends Controller implements HasMiddleware
             'bloqueado_hasta' => $usuario->bloqueado_hasta?->toIso8601String(),
             'motivo_bloqueo' => $usuario->motivo_bloqueo,
             'debe_cambiar_clave' => (bool) $usuario->debe_cambiar_password,
-            'two_factor_habilitado' => $usuario->tiene2faActivo(),
             'eliminado' => $usuario->estaDadoDeBaja(),
             'creado_en' => $usuario->created_at?->toIso8601String(),
         ];

@@ -18,15 +18,8 @@ use Tests\Support\PreparaReclamaciones;
 
 uses(PreparaReclamaciones::class);
 
-test('horus:recordatorios-diarios queda apagado por defecto y genera recordatorios deduped al activarse', function (): void {
+test('horus:recordatorios-diarios queda apagado por defecto y genera recordatorios internos deduped al activarse', function (): void {
     $admin = $this->usuarioConRol('admin', 'rec-admin@example.test');
-    $admin->forceFill([
-        'telefono' => '+51999111222',
-        'notificacion_preferencias' => [
-            'interno' => true, 'email' => true, 'whatsapp' => true, 'whatsapp_consentimiento' => true,
-            'recordatorio_cuotas' => true, 'recordatorio_sesiones' => true, 'recordatorio_reclamaciones' => true, 'alerta_accesos' => true,
-        ],
-    ])->save();
 
     $curso = Curso::create([
         'codigo' => 'REC3-1', 'nombre' => 'Curso Recordatorios', 'descripcion' => 'x', 'categoria' => 'tecnologia',
@@ -74,27 +67,16 @@ test('horus:recordatorios-diarios queda apagado por defecto y genera recordatori
     $this->artisan('horus:recordatorios-diarios --dry-run')->assertSuccessful();
     expect(NotificacionInterna::count())->toBe(0);
 
-    // 3) Ejecución real con email y whatsapp activos -> crea 2 notificaciones internas y 4 avisos externos (2x2) sin exponer mensaje del visitante
-    config([
-        'recordatorios.mail_enabled' => true,
-        'recordatorios.whatsapp.enabled' => true,
-        'recordatorios.whatsapp.phone_number_id' => '1234567890',
-        'recordatorios.whatsapp.token' => 'wa-token-test',
-        'recordatorios.queue_connection' => 'database',
-        'services.resend.key' => 're_test_1234',
-        'mail.from.address' => 'notificaciones@horus.pe',
-        'mail.from.name' => 'Horus',
-    ]);
+    // 3) Ejecución real -> crea 2 notificaciones internas sin exponer el mensaje del visitante ni encolar avisos externos
     $this->artisan('horus:recordatorios-diarios')->assertSuccessful();
 
     expect(NotificacionInterna::where('user_id', $admin->id)->count())->toBe(2)
-        ->and(AvisoExterno::count())->toBe(4)
+        ->and(AvisoExterno::count())->toBe(0)
         ->and(NotificacionInterna::pluck('mensaje')->implode(' '))->not->toContain('Consulta secreta del visitante');
 
     // 4) Segunda corrida en el mismo día es idempotente (no duplica)
     $this->artisan('horus:recordatorios-diarios')->assertSuccessful();
-    expect(NotificacionInterna::where('user_id', $admin->id)->count())->toBe(2)
-        ->and(AvisoExterno::count())->toBe(4);
+    expect(NotificacionInterna::where('user_id', $admin->id)->count())->toBe(2);
 });
 
 test('EnvioAvisosExternosService retiene cuando el canal está deshabilitado y no despacha dentro de una transacción abierta', function (): void {

@@ -42,12 +42,7 @@ test('webhook de Resend: un evento atrasado no degrada el estado y un reintento 
     firmarResend('email.bounced', 're_orden_1', 'msg_a', $crudo)->assertOk()->assertJsonPath('duplicado', true);
 });
 
-test('el login JWT rechaza cuentas con 2FA activo o cambio de contraseña pendiente', function (): void {
-    $con2fa = $this->usuarioConRol('coordinador', 'jwt-2fa@example.test');
-    $con2fa->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now()])->save();
-    $this->postJson('/api/auth/login', ['email' => 'jwt-2fa@example.test', 'password' => 'password'])
-        ->assertForbidden()->assertJsonPath('code', '2fa_requerido');
-
+test('el login JWT rechaza cuentas con cambio de contraseña pendiente', function (): void {
     $cambio = $this->usuarioConRol('coordinador', 'jwt-clave@example.test');
     $cambio->forceFill(['debe_cambiar_password' => true])->save();
     $this->postJson('/api/auth/login', ['email' => 'jwt-clave@example.test', 'password' => 'password'])

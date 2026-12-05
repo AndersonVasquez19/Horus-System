@@ -77,7 +77,6 @@ final class SesionPanel
                 'academico' => in_array(RolesAndPermissionsSeeder::PANEL_ACADEMICO, $permisos, true),
             ],
             'debe_cambiar_clave' => (bool) $user->debe_cambiar_password,
-            'two_factor_habilitado' => $user->tiene2faActivo(),
             'csrf_token' => $request->session()->token(),
             'expira_en' => self::expiraEn($request),
         ];

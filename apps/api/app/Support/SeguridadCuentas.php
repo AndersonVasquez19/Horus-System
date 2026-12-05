@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\DB;
  *  - Bloquea solo al **alcanzar** el umbral dentro de la ventana, así que al terminar el bloqueo (o desbloquear) hace falta una
  *    ráfaga nueva completa para volver a bloquear.
  *  - Las cuentas **administradoras no se bloquean** automáticamente (un bloqueo masivo dejaría el panel sin administración; las
- *    protegen el límite de intentos del login y, si se activa, el 2FA). Se desbloquea además por consola: `horus:desbloquear-usuario`.
+ *    protegen el límite de intentos del login). Se desbloquea además por consola: `horus:desbloquear-usuario`.
  */
 final class SeguridadCuentas
 {

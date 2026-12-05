@@ -17,17 +17,16 @@ use Illuminate\Support\Collection;
 use Spatie\Permission\Models\Permission;
 
 /**
- * Recordatorios operativos del scheduler (Ola 3): cuotas por vencer y mensajes de contacto sin atender.
+ * Recordatorios operativos del scheduler (Ola 3): cuotas por vencer, mora, lista de espera y mensajes de contacto sin atender.
  * Los plazos del Libro de Reclamaciones corren en {@see ProcesarVencimientosReclamaciones}.
  *
- * Primero registra {@see NotificacionInterna}; solo refleja por correo/WhatsApp cuando las banderas globales y las
- * preferencias/consentimiento del destinatario están activos. Apagado por defecto (`recordatorios.internos_enabled=false`).
+ * Registra {@see NotificacionInterna} en la campana del panel para el personal con el permiso correspondiente.
+ * Apagado por defecto (`recordatorios.internos_enabled=false`).
  */
 class RecordatoriosService
 {
     public function __construct(
         private readonly GestionPagos $pagos,
-        private readonly EnvioAvisosExternosService $externos,
     ) {}
 
     /**
@@ -114,16 +113,12 @@ class RecordatoriosService
             $nombreEst = $est ? trim($est->nombres.' '.$est->apellidos) : 'Estudiante';
             $mensaje = "{$nombreEst} tiene la cuota #{$cuota->numero} por S/ {$proxima['saldo']} con vencimiento el {$proxima['vence']}.";
 
-            $conteos['externos'] += $this->notificarUsuarios(
+            $this->notificarUsuarios(
                 $destinatarios,
                 'recordatorio_cuota',
-                'recordatorio_cuotas',
                 $titulo,
                 $mensaje,
                 $vinculo,
-                "cuota-{$cuota->id}-{$hoyIso}",
-                'horus_recordatorio_cuota',
-                [(string) $cuota->numero, $proxima['vence']], // genérico: sin nombre del estudiante ni montos hacia terceros (Resend/Meta)
             );
         }
     }
@@ -153,15 +148,12 @@ class RecordatoriosService
 
         $mensaje = "{$r['obligaciones']} obligación(es) con cuotas vencidas por S/ {$r['monto_vencido']}.";
         foreach ($this->usuariosConPermiso('pagos.ver') as $usuario) {
-            $prefs = $usuario->preferenciasNotificacion();
-            if (($prefs['recordatorio_cuotas'] ?? true) && ($prefs['interno'] ?? true)) {
-                NotificacionInterna::crearPersonal($usuario->id, [
-                    'titulo' => "Pagos vencidos: {$r['obligaciones']} obligación(es)",
-                    'mensaje' => $mensaje,
-                    'tipo' => 'recordatorio_mora',
-                    'vinculo' => $vinculo,
-                ]);
-            }
+            NotificacionInterna::crearPersonal($usuario->id, [
+                'titulo' => "Pagos vencidos: {$r['obligaciones']} obligación(es)",
+                'mensaje' => $mensaje,
+                'tipo' => 'recordatorio_mora',
+                'vinculo' => $vinculo,
+            ]);
         }
     }
 
@@ -191,15 +183,12 @@ class RecordatoriosService
         $codigos = implode(', ', array_map(fn (array $e): string => $e['codigo'], array_slice($ediciones, 0, 5)));
         $n = count($ediciones);
         foreach ($this->usuariosConPermiso('matriculas.crear') as $usuario) {
-            $prefs = $usuario->preferenciasNotificacion();
-            if (($prefs['recordatorio_sesiones'] ?? true) && ($prefs['interno'] ?? true)) {
-                NotificacionInterna::crearPersonal($usuario->id, [
-                    'titulo' => "Lista de espera: {$n} convocatoria(s) con cupo libre",
-                    'mensaje' => "Hay cupo y personas esperando en: {$codigos}. Matricula a quien sigue en la lista.",
-                    'tipo' => 'recordatorio_espera',
-                    'vinculo' => $vinculo,
-                ]);
-            }
+            NotificacionInterna::crearPersonal($usuario->id, [
+                'titulo' => "Lista de espera: {$n} convocatoria(s) con cupo libre",
+                'mensaje' => "Hay cupo y personas esperando en: {$codigos}. Matricula a quien sigue en la lista.",
+                'tipo' => 'recordatorio_espera',
+                'vinculo' => $vinculo,
+            ]);
         }
     }
 
@@ -232,86 +221,33 @@ class RecordatoriosService
         $destinatarios = $this->usuariosConPermiso('reclamaciones.ver');
         $mensaje = "Hay {$pendientes} mensaje(s) desde Contáctanos con más de {$horas} horas sin atender.";
 
-        $conteos['externos'] += $this->notificarUsuarios(
+        $this->notificarUsuarios(
             $destinatarios,
             'recordatorio_contacto',
-            'recordatorio_reclamaciones',
             $titulo,
             $mensaje,
             $vinculo,
-            "contacto-resumen-{$hoyIso}",
-            'horus_recordatorio_contacto',
-            [(string) $pendientes, (string) $horas],
         );
     }
 
     /**
      * @param  Collection<int, User>  $usuarios
-     * @param  list<string>  $parametrosWa
      */
     private function notificarUsuarios(
         Collection $usuarios,
         string $tipoNotificacion,
-        string $clavePreferencia,
         string $titulo,
         string $mensaje,
         string $vinculo,
-        string $baseClaveExterna,
-        string $plantillaWa,
-        array $parametrosWa,
-    ): int {
-        $encolados = 0;
-
+    ): void {
         foreach ($usuarios as $usuario) {
-            $prefs = $usuario->preferenciasNotificacion();
-            if (! ($prefs[$clavePreferencia] ?? true)) {
-                continue;
-            }
-
-            if ($prefs['interno'] ?? true) {
-                NotificacionInterna::crearPersonal($usuario->id, [
-                    'titulo' => $titulo,
-                    'mensaje' => $mensaje,
-                    'tipo' => $tipoNotificacion,
-                    'vinculo' => $vinculo,
-                ]);
-            }
-
-            if (($prefs['email'] ?? false) && config('recordatorios.mail_enabled') === true && filter_var($usuario->email, FILTER_VALIDATE_EMAIL)) {
-                $this->externos->registrar(
-                    'email',
-                    $tipoNotificacion,
-                    "email:{$baseClaveExterna}:u{$usuario->id}",
-                    ['to' => $usuario->email, 'subject' => $titulo, 'text' => 'Tienes un aviso pendiente en Horus Academic. Ingresa al panel para ver el detalle.'],
-                    $usuario->id,
-                );
-                $encolados++;
-            }
-
-            if (
-                ($prefs['whatsapp'] ?? false)
-                && ($prefs['whatsapp_consentimiento'] ?? false)
-                && is_string($usuario->telefono)
-                && trim($usuario->telefono) !== ''
-                && config('recordatorios.whatsapp.enabled') === true
-            ) {
-                $this->externos->registrar(
-                    'whatsapp',
-                    $tipoNotificacion,
-                    "wa:{$baseClaveExterna}:u{$usuario->id}",
-                    [
-                        'telefono' => $usuario->telefono,
-                        'plantilla' => $plantillaWa,
-                        'parametros' => $parametrosWa,
-                        'consentimiento' => true,
-                    ],
-                    $usuario->id,
-                );
-                $encolados++;
-            }
+            NotificacionInterna::crearPersonal($usuario->id, [
+                'titulo' => $titulo,
+                'mensaje' => $mensaje,
+                'tipo' => $tipoNotificacion,
+                'vinculo' => $vinculo,
+            ]);
         }
-
-        return $encolados;
     }
 
     /** @return Collection<int, User> */

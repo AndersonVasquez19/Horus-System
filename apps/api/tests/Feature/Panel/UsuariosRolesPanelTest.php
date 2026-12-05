@@ -108,7 +108,7 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         }
         $this->assertSame([
             'bloqueado_hasta', 'creado_en', 'debe_cambiar_clave', 'eliminado',
-            'email', 'id', 'motivo_bloqueo', 'nombre', 'roles', 'suspendido', 'two_factor_habilitado', 'verificado',
+            'email', 'id', 'motivo_bloqueo', 'nombre', 'roles', 'suspendido', 'verificado',
         ], collect($todos->json('data.0'))->keys()->sort()->values()->all());
     }
 

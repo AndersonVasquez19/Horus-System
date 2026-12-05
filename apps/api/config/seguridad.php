@@ -11,5 +11,4 @@ return [
     'bloqueo_minutos' => max(5, (int) env('SEGURIDAD_BLOQUEO_MINUTOS', 15)),
     'bloqueo_auto_enabled' => (bool) env('SEGURIDAD_BLOQUEO_AUTO_ENABLED', false),
     'alertas_login_enabled' => (bool) env('SEGURIDAD_ALERTAS_LOGIN_ENABLED', false),
-    'totp_issuer' => env('APP_NAME', 'Horus Academic'),
 ];

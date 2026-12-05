@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 
 /**
  * Desbloquea una cuenta suspendida o bloqueada desde la consola del servidor. Es la vía de recuperación cuando no queda ninguna
- * persona administradora con acceso al panel. Solo quita el bloqueo (no cambia contraseñas, roles ni 2FA) y deja registro.
+ * persona administradora con acceso al panel. Solo quita el bloqueo (no cambia contraseñas ni roles) y deja registro.
  */
 final class DesbloquearUsuario extends Command
 {

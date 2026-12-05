@@ -91,17 +91,3 @@ test('horus:desbloquear-usuario quita el bloqueo, lo registra y rechaza correos 
     expect($coord->fresh()->bloqueado_hasta)->toBeNull()
         ->and(AuditLog::where('action', 'user_unlocked')->count())->toBe(1);
 });
-
-test('horus:reiniciar-2fa desactiva el segundo factor, revoca JWT y lo audita', function (): void {
-    $coord = $this->usuarioConRol('coordinador', 'coord-2fa@example.test');
-    $coord->forceFill(['two_factor_secret' => 'JBSWY3DPEHPK3PXP', 'two_factor_confirmed_at' => now(), 'two_factor_last_step' => 123])->save();
-    $version = (int) $coord->jwt_version;
-
-    $this->artisan('horus:reiniciar-2fa', ['email' => 'coord-2fa@example.test'])->assertSuccessful();
-
-    $coord->refresh();
-    expect($coord->tiene2faActivo())->toBeFalse()
-        ->and($coord->two_factor_last_step)->toBeNull()
-        ->and((int) $coord->jwt_version)->toBe($version + 1)
-        ->and(AuditLog::where('action', 'two_factor_reset_console')->count())->toBe(1);
-});

@@ -70,13 +70,11 @@ class AuthController extends Controller
             return response()->json(['message' => 'Las credenciales no son válidas.'], 422);
         }
 
-        // Esta vía no tiene segundo factor ni cambio de contraseña: las cuentas que los exigen deben entrar por el panel.
-        if ($user->tiene2faActivo() || $user->debe_cambiar_password) {
+        // Esta vía no tiene cambio de contraseña: las cuentas que lo exigen deben entrar por el panel.
+        if ($user->debe_cambiar_password) {
             return response()->json([
-                'message' => $user->tiene2faActivo()
-                    ? 'Esta cuenta usa verificación en dos pasos: inicia sesión desde el panel.'
-                    : 'Esta cuenta debe cambiar su contraseña: inicia sesión desde el panel.',
-                'code' => $user->tiene2faActivo() ? '2fa_requerido' : 'cambio_clave_requerido',
+                'message' => 'Esta cuenta debe cambiar su contraseña: inicia sesión desde el panel.',
+                'code' => 'cambio_clave_requerido',
             ], 403);
         }
 
