@@ -39,7 +39,7 @@ export function BotonNuevoUsuario({ roles }: { roles: readonly string[] }) {
       </Button>
       <Dialogo
         abierto={abierto}
-        lado="derecha"
+        lado="centro"
         titulo="Registrar usuario"
         descripcion="La cuenta queda con el correo verificado y puede entrar de inmediato."
         onCerrar={() => setAbierto(false)}
@@ -181,7 +181,7 @@ export function MenuFilaUsuario({ usuario, roles }: { usuario: UsuarioPanel; rol
     <>
       <MenuFila etiqueta={`Más acciones para usuario ${usuario.email}`} elementos={elementos} cargando={ocupado && confirmacion === null} />
 
-      <Dialogo abierto={editando} lado="derecha" titulo="Editar usuario" onCerrar={() => setEditando(false)} bloqueado={ocupado}>
+      <Dialogo abierto={editando} lado="centro" titulo="Editar usuario" onCerrar={() => setEditando(false)} bloqueado={ocupado}>
         <FormularioUsuario
           usuario={usuario}
           roles={roles}

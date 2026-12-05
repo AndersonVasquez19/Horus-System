@@ -5,7 +5,6 @@ import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
 import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
-import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,9 +14,8 @@ import { TablaReclamaciones } from '@/features/reclamaciones/tabla';
 import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { opcionesEstado } from '@/lib/panel/estados';
-import { fecha, hoyLima, plural } from '@/lib/panel/formato';
+import { fecha, hoyLima } from '@/lib/panel/formato';
 import { definirListado, parametro, type ParametrosUrl } from '@/lib/panel/listado';
-import { RECLAMACION_DIAS_POR_VENCER } from '@/lib/panel/reglas';
 import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: RECLAMACIONES_EN_PANEL ? 'Libro de reclamaciones' : 'Mensajes de contacto' };
@@ -125,13 +123,10 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
   if (resultado.estado !== 'ok') return <><Cabecera />{pestanas}<EstadoError texto="Inténtalo de nuevo en unos minutos." /></>;
 
   const { data: filas, meta } = resultado.datos;
-  const plazos = meta.plazos ?? { vencidas: 0, vencen_hoy: 0, por_vencer: 0 };
   const responsables = meta.responsables ?? [];
   const opcionesResponsable: Record<string, string> = { mio: 'Mis casos', sin_asignar: 'Sin asignar', ...Object.fromEntries(responsables.map((r) => [String(r.id), r.name])) };
   const estados = opcionesEstado('reclamacion');
   const tipos = opcionesEstado('reclamacionTipo');
-  /** Cada cifra filtra el libro (conservando los demás filtros). */
-  const filtrarPor = (cambio: Record<string, string>) => rutas.reclamaciones.listado({ ...l.actuales, ...cambio });
 
   const aplicados = l.aplicados({
     busqueda: (v) => `Búsqueda: ${v}`,
@@ -148,18 +143,6 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
     <>
       <Cabecera codigoLibro={meta.codigo_libro} />
       {pestanas}
-
-      <section aria-label="Cifras del libro" className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <TarjetaKpi
-          etiqueta="Abiertas"
-          valor={String(meta.metricas.abiertos)}
-          detalle={`De ${meta.metricas.total}: ${plural(meta.metricas.reclamos, 'reclamo')} y ${plural(meta.metricas.quejas, 'queja')}.`}
-          href={filtrarPor({ estado: 'abierto' })}
-        />
-        <TarjetaKpi etiqueta="Vencidas" valor={String(plazos.vencidas)} detalle="Fuera del plazo legal." href={filtrarPor({ plazo: 'vencidas' })} />
-        <TarjetaKpi etiqueta="Vencen hoy" valor={String(plazos.vencen_hoy)} detalle="Responder hoy." href={filtrarPor({ plazo: 'vencen_hoy' })} />
-        <TarjetaKpi etiqueta="Por vencer" valor={String(plazos.por_vencer)} detalle={`En ${RECLAMACION_DIAS_POR_VENCER} días o menos.`} href={filtrarPor({ plazo: 'por_vencer' })} />
-      </section>
 
       <BarraFiltros
         ruta={RUTA}

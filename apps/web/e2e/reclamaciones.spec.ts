@@ -4,7 +4,7 @@ import { abrir, capturar, limpiarPeticiones, peticiones, pulsarBotonDeMenu } fro
 const UUID = '00000000-0000-4000-8000-000000000001';
 
 test.describe('Libro de reclamaciones', () => {
-  test('muestra cifras que filtran, el semáforo del plazo y el menú de cada hoja', async ({ page }, info) => {
+  test('muestra el libro sin tarjetas de cifras, el menú de cada hoja y filtra por estado', async ({ page }, info) => {
     await abrir(page, '/admin/academico/reclamaciones');
     await expect(page.getByRole('heading', { level: 1, name: 'Libro de reclamaciones' })).toBeVisible();
     await expect(page.getByText('LRV-PRUEBA-001')).toBeVisible();
@@ -16,8 +16,9 @@ test.describe('Libro de reclamaciones', () => {
     await expect(page.getByRole('menuitem')).toHaveText(['Ver expediente', 'Vista imprimible', 'Copiar n.º de hoja']);
     await page.keyboard.press('Escape');
 
-    await page.getByRole('link', { name: /Abiertas/ }).click();
-    await expect(page).toHaveURL(/estado=abierto/);
+    await expect(page.getByRole('region', { name: 'Cifras del libro' })).toHaveCount(0);
+
+    await abrir(page, '/admin/academico/reclamaciones?estado=abierto');
     await expect(page.getByRole('link', { name: '2026-000002' })).toHaveCount(0);
   });
 
