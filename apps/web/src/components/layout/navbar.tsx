@@ -1,449 +1,296 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, ChevronDown, PhoneCall, BookOpen } from 'lucide-react';
+import { Dialog, NavigationMenu, VisuallyHidden } from 'radix-ui';
+import { ChevronDown, Menu, MessageCircle, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { CONTACT_INFO } from '@/data/contactos';
 import { TECNOLOGIAS_VISIBLES } from '@/lib/funciones';
 
-export function Navbar() {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
-  const [scrolled, setScrolled] = useState(false);
+interface Enlace {
+  href: string;
+  etiqueta: string;
+  descripcion?: string;
+}
 
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const navRef = useRef<HTMLElement>(null);
+const EDUCACION: Enlace[] = [
+  { href: '/educacion/cursos', etiqueta: 'Cursos', descripcion: 'Cursos publicados por modalidad' },
+  { href: '/educacion/capacitaciones', etiqueta: 'Capacitaciones', descripcion: 'Programas para personas y equipos' },
+  { href: '/educacion/asesoramiento', etiqueta: 'Asesoramiento', descripcion: 'Acompañamiento para tu tesis o proyecto' },
+];
+
+/** Solo se muestra si el área «Tecnologías» está visible (`@/lib/funciones`); hoy está oculta. */
+const TECNOLOGIAS: Enlace[] = [
+  { href: '/tecnologias/cableado-estructurado', etiqueta: 'Cableado Estructurado' },
+  { href: '/tecnologias/camaras-seguridad', etiqueta: 'Cámaras de Seguridad' },
+  { href: '/tecnologias/soporte-mantenimiento', etiqueta: 'Soporte y Mantenimiento' },
+];
+
+const ANTES: Enlace[] = [
+  { href: '/', etiqueta: 'Inicio' },
+  { href: '/quienes-somos', etiqueta: 'Quiénes somos' },
+];
+
+const DESPUES: Enlace[] = [
+  { href: '/galeria', etiqueta: 'Galería' },
+  { href: '/contactos', etiqueta: 'Contactos' },
+];
+
+const RECLAMACIONES = '/legales/libro-reclamaciones';
+
+function estaActivo(pathname: string, href: string) {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function Navbar() {
+  const pathname = usePathname() ?? '/';
+  const [conSombra, setConSombra] = useState(false);
+  const [menuAbierto, setMenuAbierto] = useState(false);
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    const alDesplazar = () => setConSombra(window.scrollY > 8);
+    alDesplazar();
+    window.addEventListener('scroll', alDesplazar, { passive: true });
+    return () => window.removeEventListener('scroll', alDesplazar);
   }, []);
 
-  // Close menus on route change: se ajusta durante el render al cambiar `pathname` (patrón recomendado por React en vez de un efecto).
+  // Al cambiar de ruta se cierra el menú móvil (ajuste durante el render, patrón recomendado por React).
   const [rutaAnterior, setRutaAnterior] = useState(pathname);
   if (rutaAnterior !== pathname) {
     setRutaAnterior(pathname);
-    setMobileOpen(false);
-    setOpenDropdown(null);
+    setMenuAbierto(false);
   }
 
-  // Click outside to close dropdowns
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setOpenDropdown(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  const handleMouseEnter = (menu: string) => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setOpenDropdown(menu);
-  };
-
-  const handleMouseLeave = () => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => {
-      setOpenDropdown(null);
-    }, 200);
-  };
-
-  const handleToggle = (menu: string) => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setOpenDropdown((prev) => (prev === menu ? null : menu));
-  };
-
-  const isActive = (path: string) => {
-    if (path === '/') return pathname === '/';
-    return pathname.startsWith(path);
-  };
+  const educacionActiva = pathname.startsWith('/educacion');
+  const tecnologiasActiva = pathname.startsWith('/tecnologias');
 
   return (
     <header
       className={cn(
-        'fixed top-0 left-0 right-0 z-50 transition-all duration-300 px-4 py-3 sm:py-4',
-        scrolled ? 'bg-[#0A2540]/90 backdrop-blur-md shadow-xl py-2 sm:py-3' : 'bg-transparent'
+        'fixed inset-x-0 top-0 z-50 bg-ink-dark text-white transition-shadow duration-200',
+        conSombra && 'shadow-[0_8px_24px_-12px_rgba(3,12,22,0.6)]',
       )}
     >
-      <div className="mx-auto max-w-7xl">
-        <nav
-          ref={navRef}
-          className="flex items-center justify-between rounded-full border border-white/10 bg-white/5 backdrop-blur-lg px-4 py-2 sm:px-6 shadow-2xl relative"
-        >
-          {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="relative h-10 w-10 sm:h-11 sm:w-11 overflow-hidden transition-transform group-hover:scale-105">
-              <Image
-                src="/images/index/logos/logo-horus.png"
-                alt="Horus Group Logo"
-                fill
-                sizes="44px"
-                className="object-contain"
-                priority
-              />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base sm:text-lg font-bold tracking-wide text-white group-hover:text-gold transition-colors">
-                Horus Group
-              </span>
-              <span className="text-[10px] tracking-wider text-gold font-semibold uppercase hidden sm:block">
-                Tecnología & Educación
-              </span>
-            </div>
-          </Link>
+      <div className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <Marca />
 
-          {/* Desktop Navigation Links */}
-          <ul className="hidden lg:flex items-center gap-1 xl:gap-2">
-            <li>
-              <Link
-                href="/"
-                className={cn(
-                  'px-3 py-1.5 rounded-full text-sm font-medium transition-all',
-                  isActive('/')
-                    ? 'text-gold bg-gold/10 font-semibold'
-                    : 'text-stone-200 hover:text-gold hover:bg-white/5'
-                )}
-              >
-                Inicio
-              </Link>
-            </li>
+        <NavigationMenu.Root aria-label="Navegación principal" className="relative hidden lg:block" delayDuration={120}>
+          <NavigationMenu.List className="flex items-center gap-1">
+            {ANTES.map((e) => (
+              <ItemSimple key={e.href} enlace={e} activo={estaActivo(pathname, e.href)} />
+            ))}
 
-            <li>
-              <Link
-                href="/quienes-somos"
-                className={cn(
-                  'px-3 py-1.5 rounded-full text-sm font-medium transition-all',
-                  isActive('/quienes-somos')
-                    ? 'text-gold bg-gold/10 font-semibold'
-                    : 'text-stone-200 hover:text-gold hover:bg-white/5'
-                )}
-              >
-                Quiénes Somos
-              </Link>
-            </li>
-
-            {/* Tecnologías Dropdown con Hover Bridge + Click Toggle + Debounce */}
             {TECNOLOGIAS_VISIBLES && (
-            <li
-              className="relative"
-              onMouseEnter={() => handleMouseEnter('tecnologias')}
-              onMouseLeave={handleMouseLeave}
-            >
-              <button
-                type="button"
-                onClick={() => handleToggle('tecnologias')}
-                aria-expanded={openDropdown === 'tecnologias'}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer',
-                  isActive('/tecnologias') || openDropdown === 'tecnologias'
-                    ? 'text-gold bg-gold/10 font-semibold'
-                    : 'text-stone-200 hover:text-gold hover:bg-white/5'
-                )}
-              >
-                <span>Tecnologías</span>
-                <ChevronDown
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform duration-200',
-                    openDropdown === 'tecnologias' && 'rotate-180 text-gold'
-                  )}
-                />
-              </button>
+              <ItemDesplegable etiqueta="Tecnologías" enlaces={TECNOLOGIAS} activo={tecnologiasActiva} pathname={pathname} />
+            )}
+            <ItemDesplegable etiqueta="Educación" enlaces={EDUCACION} activo={educacionActiva} pathname={pathname} />
 
-              {openDropdown === 'tecnologias' && (
-                <div
-                  className="absolute top-full left-0 pt-2 z-50 w-64"
-                  onMouseEnter={() => handleMouseEnter('tecnologias')}
-                  onMouseLeave={handleMouseLeave}
-                >
-                  <div className="rounded-2xl border border-gold/30 bg-[#0A2540] p-2 text-white shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
-                    <Link
-                      href="/tecnologias/cableado-estructurado"
-                      onClick={() => setOpenDropdown(null)}
-                      className="block rounded-xl px-3.5 py-2 text-sm text-stone-200 hover:text-gold hover:bg-white/10 transition-colors"
-                    >
-                      Cableado Estructurado
-                    </Link>
-                    <Link
-                      href="/tecnologias/camaras-seguridad"
-                      onClick={() => setOpenDropdown(null)}
-                      className="block rounded-xl px-3.5 py-2 text-sm text-stone-200 hover:text-gold hover:bg-white/10 transition-colors"
-                    >
-                      Cámaras de Seguridad
-                    </Link>
-                    <Link
-                      href="/tecnologias/soporte-mantenimiento"
-                      onClick={() => setOpenDropdown(null)}
-                      className="block rounded-xl px-3.5 py-2 text-sm text-stone-200 hover:text-gold hover:bg-white/10 transition-colors"
-                    >
-                      Soporte y Mantenimiento
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </li>
+            {DESPUES.map((e) => (
+              <ItemSimple key={e.href} enlace={e} activo={estaActivo(pathname, e.href)} />
+            ))}
+          </NavigationMenu.List>
+        </NavigationMenu.Root>
+
+        <MenuMovil
+          abierto={menuAbierto}
+          onAbiertoCambia={setMenuAbierto}
+          pathname={pathname}
+          educacionActiva={educacionActiva}
+        />
+      </div>
+      <div aria-hidden="true" className="h-[3px] listas-fina opacity-80" />
+    </header>
+  );
+}
+
+function Marca() {
+  return (
+    <Link href="/" className="group flex shrink-0 items-center gap-3 rounded-md" aria-label="Horus Group SRL, ir al inicio">
+      <span className="relative h-10 w-12">
+        <Image src="/images/index/logos/logo-horus.png" alt="" fill sizes="48px" className="object-contain" priority />
+      </span>
+      <span className="flex flex-col leading-none">
+        <span className="font-heading text-lg font-extrabold tracking-[-0.01em] text-white">Horus Group</span>
+        <span className="mt-1 text-[0.7rem] font-medium tracking-[0.08em] text-gold">Formación profesional</span>
+      </span>
+    </Link>
+  );
+}
+
+const claseEnlace = (activo: boolean) =>
+  cn(
+    'relative inline-flex h-11 items-center rounded-md px-3.5 text-[0.92rem] font-medium transition-colors duration-200',
+    activo ? 'text-white' : 'text-sobre-tinta hover:text-white',
+    'after:absolute after:inset-x-3.5 after:bottom-1.5 after:h-0.5 after:origin-left after:bg-gold after:transition-transform after:duration-300',
+    activo ? 'after:scale-x-100' : 'after:scale-x-0 hover:after:scale-x-100',
+  );
+
+function ItemSimple({ enlace, activo }: { enlace: Enlace; activo: boolean }) {
+  return (
+    <NavigationMenu.Item>
+      <NavigationMenu.Link asChild active={activo}>
+        <Link href={enlace.href} aria-current={activo ? 'page' : undefined} className={claseEnlace(activo)}>
+          {enlace.etiqueta}
+        </Link>
+      </NavigationMenu.Link>
+    </NavigationMenu.Item>
+  );
+}
+
+function ItemDesplegable({
+  etiqueta,
+  enlaces,
+  activo,
+  pathname,
+}: {
+  etiqueta: string;
+  enlaces: Enlace[];
+  activo: boolean;
+  pathname: string;
+}) {
+  return (
+    <NavigationMenu.Item className="relative">
+      <NavigationMenu.Trigger className={cn(claseEnlace(activo), 'group gap-1.5 data-[state=open]:text-white')}>
+        {etiqueta}
+        <ChevronDown
+          aria-hidden="true"
+          className="h-3.5 w-3.5 transition-transform duration-200 group-data-[state=open]:rotate-180"
+        />
+      </NavigationMenu.Trigger>
+      <NavigationMenu.Content className="absolute left-0 top-full z-50 pt-2">
+        <ul className="w-72 overflow-hidden rounded-md border border-white/10 bg-ink p-2 shadow-[0_18px_40px_-12px_rgba(3,12,22,0.7)]">
+          {enlaces.map((e) => {
+            const actual = estaActivo(pathname, e.href);
+            return (
+              <li key={e.href}>
+                <NavigationMenu.Link asChild active={actual}>
+                  <Link
+                    href={e.href}
+                    aria-current={actual ? 'page' : undefined}
+                    className={cn(
+                      'flex flex-col gap-0.5 rounded-sm px-3.5 py-3 transition-colors duration-150',
+                      actual ? 'bg-white/10' : 'hover:bg-white/5',
+                    )}
+                  >
+                    <span className={cn('text-[0.92rem] font-semibold', actual ? 'text-gold' : 'text-white')}>
+                      {e.etiqueta}
+                    </span>
+                    {e.descripcion && <span className="text-[0.8rem] leading-snug text-sobre-tinta">{e.descripcion}</span>}
+                  </Link>
+                </NavigationMenu.Link>
+              </li>
+            );
+          })}
+        </ul>
+      </NavigationMenu.Content>
+    </NavigationMenu.Item>
+  );
+}
+
+function MenuMovil({
+  abierto,
+  onAbiertoCambia,
+  pathname,
+  educacionActiva,
+}: {
+  abierto: boolean;
+  onAbiertoCambia: (abierto: boolean) => void;
+  pathname: string;
+  educacionActiva: boolean;
+}) {
+  const cerrar = () => onAbiertoCambia(false);
+  const enlaceMovil = (e: Enlace, sangrado = false) => {
+    const activo = estaActivo(pathname, e.href);
+    return (
+      <li key={e.href}>
+        <Link
+          href={e.href}
+          onClick={cerrar}
+          aria-current={activo ? 'page' : undefined}
+          className={cn(
+            'flex min-h-12 items-center justify-between rounded-md px-4 transition-colors',
+            sangrado ? 'text-[0.98rem]' : 'font-heading text-lg font-bold',
+            activo ? 'bg-white/10 text-gold' : 'text-white hover:bg-white/5',
+          )}
+        >
+          {e.etiqueta}
+          {activo && <span aria-hidden="true" className="h-0.5 w-5 bg-gold" />}
+        </Link>
+      </li>
+    );
+  };
+
+  return (
+    <Dialog.Root open={abierto} onOpenChange={onAbiertoCambia}>
+      <Dialog.Trigger
+        aria-label="Abrir menú"
+        className="grid h-11 w-11 place-items-center rounded-md border border-white/20 text-white transition-colors hover:border-gold lg:hidden"
+      >
+        <Menu aria-hidden="true" className="h-5 w-5" />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[70] bg-ink-dark/70 lg:hidden" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed inset-y-0 right-0 z-[71] flex w-[min(22rem,88vw)] flex-col bg-ink-dark text-white shadow-[-16px_0_40px_-12px_rgba(3,12,22,0.6)] focus:outline-none lg:hidden"
+        >
+          <VisuallyHidden.Root asChild>
+            <Dialog.Title>Menú de navegación</Dialog.Title>
+          </VisuallyHidden.Root>
+          <div className="flex h-[4.5rem] items-center justify-between border-b border-white/10 px-4">
+            <span className="font-heading text-lg font-extrabold">Horus Group</span>
+            <Dialog.Close
+              aria-label="Cerrar menú"
+              className="grid h-11 w-11 place-items-center rounded-md border border-white/20 transition-colors hover:border-gold"
+            >
+              <X aria-hidden="true" className="h-5 w-5" />
+            </Dialog.Close>
+          </div>
+          <div aria-hidden="true" className="h-[3px] listas-fina opacity-80" />
+
+          <nav aria-label="Navegación principal" className="flex-1 overflow-y-auto px-3 py-5">
+            <ul className="space-y-1">
+              {ANTES.map((e) => enlaceMovil(e))}
+            </ul>
+
+            {TECNOLOGIAS_VISIBLES && (
+              <div className="mt-5 border-t border-white/10 pt-4">
+                <p className="px-4 text-xs font-semibold uppercase tracking-[0.12em] text-gold">Tecnologías</p>
+                <ul className="mt-2 space-y-1">{TECNOLOGIAS.map((e) => enlaceMovil(e, true))}</ul>
+              </div>
             )}
 
-            {/* Educación Dropdown con Hover Bridge + Click Toggle + Debounce */}
-            <li
-              className="relative"
-              onMouseEnter={() => handleMouseEnter('educacion')}
-              onMouseLeave={handleMouseLeave}
-            >
-              <button
-                type="button"
-                onClick={() => handleToggle('educacion')}
-                aria-expanded={openDropdown === 'educacion'}
-                className={cn(
-                  'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all cursor-pointer',
-                  isActive('/educacion') || openDropdown === 'educacion'
-                    ? 'text-gold bg-gold/10 font-semibold'
-                    : 'text-stone-200 hover:text-gold hover:bg-white/5'
-                )}
-              >
-                <span>Educación</span>
-                <ChevronDown
-                  className={cn(
-                    'h-3.5 w-3.5 transition-transform duration-200',
-                    openDropdown === 'educacion' && 'rotate-180 text-gold'
-                  )}
-                />
-              </button>
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <p className={cn('px-4 text-xs font-semibold uppercase tracking-[0.12em]', educacionActiva ? 'text-gold' : 'text-sobre-tinta')}>
+                Educación
+              </p>
+              <ul className="mt-2 space-y-1">{EDUCACION.map((e) => enlaceMovil(e, true))}</ul>
+            </div>
 
-              {openDropdown === 'educacion' && (
-                <div
-                  className="absolute top-full left-0 pt-2 z-50 w-60"
-                  onMouseEnter={() => handleMouseEnter('educacion')}
-                  onMouseLeave={handleMouseLeave}
-                >
-                  <div className="rounded-2xl border border-gold/30 bg-[#0A2540] p-2 text-white shadow-2xl backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
-                    <Link
-                      href="/educacion/asesoramiento"
-                      onClick={() => setOpenDropdown(null)}
-                      className="block rounded-xl px-3.5 py-2 text-sm text-stone-200 hover:text-gold hover:bg-white/10 transition-colors"
-                    >
-                      Asesoramiento
-                    </Link>
-                    <Link
-                      href="/educacion/capacitaciones"
-                      onClick={() => setOpenDropdown(null)}
-                      className="block rounded-xl px-3.5 py-2 text-sm text-stone-200 hover:text-gold hover:bg-white/10 transition-colors"
-                    >
-                      Capacitaciones
-                    </Link>
-                    <Link
-                      href="/educacion/cursos"
-                      onClick={() => setOpenDropdown(null)}
-                      className="block rounded-xl px-3.5 py-2 text-sm text-stone-200 hover:text-gold hover:bg-white/10 transition-colors"
-                    >
-                      Cursos
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </li>
-
-            <li>
-              <Link
-                href="/galeria"
-                className={cn(
-                  'px-3 py-1.5 rounded-full text-sm font-medium transition-all',
-                  isActive('/galeria')
-                    ? 'text-gold bg-gold/10 font-semibold'
-                    : 'text-stone-200 hover:text-gold hover:bg-white/5'
-                )}
-              >
-                Galería
-              </Link>
-            </li>
-
-            <li>
-              <Link
-                href="/contactos"
-                className={cn(
-                  'px-3 py-1.5 rounded-full text-sm font-medium transition-all',
-                  isActive('/contactos')
-                    ? 'text-gold bg-gold/10 font-semibold'
-                    : 'text-stone-200 hover:text-gold hover:bg-white/5'
-                )}
-              >
-                Contáctanos
-              </Link>
-            </li>
-
-            <li>
-              <Link
-                href="/legales/libro-reclamaciones"
-                className={cn(
-                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition-all',
-                  isActive('/legales/libro-reclamaciones')
-                    ? 'border-gold bg-gold text-ink-dark shadow-gold'
-                    : 'border-gold/40 bg-gold/10 text-gold hover:border-gold hover:bg-gold/20'
-                )}
-              >
-                <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reclamaciones</span>
-              </Link>
-            </li>
-          </ul>
-
-          {/* Mobile Hamburger Toggle */}
-          <button
-            type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white lg:hidden hover:bg-white/20 transition-colors cursor-pointer"
-            aria-label={mobileOpen ? 'Cerrar menú' : 'Abrir menú'}
-            aria-expanded={mobileOpen}
-          >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </nav>
-
-        {/* Mobile Dropdown Panel */}
-        {mobileOpen && (
-          <div className="mt-2 rounded-3xl border border-white/10 bg-[#0A1929]/95 backdrop-blur-2xl p-5 shadow-2xl lg:hidden animate-in fade-in slide-in-from-top-3 duration-200">
-            <ul className="space-y-1.5">
-              <li>
-                <Link
-                  href="/"
-                  className={cn(
-                    'block rounded-xl px-4 py-2 text-sm font-medium transition-colors',
-                    isActive('/') ? 'text-gold bg-gold/10 font-semibold' : 'text-stone-200 hover:bg-white/5'
-                  )}
-                >
-                  Inicio
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/quienes-somos"
-                  className={cn(
-                    'block rounded-xl px-4 py-2 text-sm font-medium transition-colors',
-                    isActive('/quienes-somos') ? 'text-gold bg-gold/10 font-semibold' : 'text-stone-200 hover:bg-white/5'
-                  )}
-                >
-                  Quiénes Somos
-                </Link>
-              </li>
-
-              {TECNOLOGIAS_VISIBLES && (
-              <li className="pt-2 pb-1 border-t border-white/5">
-                <span className="px-4 text-[11px] font-semibold uppercase tracking-wider text-gold">Tecnologías</span>
-                <div className="mt-1 space-y-1 pl-2">
-                  <Link
-                    href="/tecnologias/cableado-estructurado"
-                    className="block rounded-lg px-3 py-1.5 text-xs text-stone-300 hover:text-gold hover:bg-white/5"
-                  >
-                    Cableado Estructurado
-                  </Link>
-                  <Link
-                    href="/tecnologias/camaras-seguridad"
-                    className="block rounded-lg px-3 py-1.5 text-xs text-stone-300 hover:text-gold hover:bg-white/5"
-                  >
-                    Cámaras de Seguridad
-                  </Link>
-                  <Link
-                    href="/tecnologias/soporte-mantenimiento"
-                    className="block rounded-lg px-3 py-1.5 text-xs text-stone-300 hover:text-gold hover:bg-white/5"
-                  >
-                    Soporte y Mantenimiento
-                  </Link>
-                </div>
-              </li>
-              )}
-
-              <li className="pt-2 pb-1 border-t border-white/5">
-                <span className="px-4 text-[11px] font-semibold uppercase tracking-wider text-gold">Educación</span>
-                <div className="mt-1 space-y-1 pl-2">
-                  <Link
-                    href="/educacion/asesoramiento"
-                    className="block rounded-lg px-3 py-1.5 text-xs text-stone-300 hover:text-gold hover:bg-white/5"
-                  >
-                    Asesoramiento
-                  </Link>
-                  <Link
-                    href="/educacion/capacitaciones"
-                    className="block rounded-lg px-3 py-1.5 text-xs text-stone-300 hover:text-gold hover:bg-white/5"
-                  >
-                    Capacitaciones
-                  </Link>
-                  <Link
-                    href="/educacion/cursos"
-                    className="block rounded-lg px-3 py-1.5 text-xs text-stone-300 hover:text-gold hover:bg-white/5"
-                  >
-                    Cursos
-                  </Link>
-                </div>
-              </li>
-
-              <li className="pt-2 border-t border-white/5">
-                <Link
-                  href="/galeria"
-                  className={cn(
-                    'block rounded-xl px-4 py-2 text-sm font-medium transition-colors',
-                    isActive('/galeria') ? 'text-gold bg-gold/10 font-semibold' : 'text-stone-200 hover:bg-white/5'
-                  )}
-                >
-                  Galería
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/contactos"
-                  className={cn(
-                    'block rounded-xl px-4 py-2 text-sm font-medium transition-colors',
-                    isActive('/contactos') ? 'text-gold bg-gold/10 font-semibold' : 'text-stone-200 hover:bg-white/5'
-                  )}
-                >
-                  Contáctanos
-                </Link>
-              </li>
-
-              <li>
-                <Link
-                  href="/legales/libro-reclamaciones"
-                  className={cn(
-                    'flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors',
-                    isActive('/legales/libro-reclamaciones')
-                      ? 'border-gold bg-gold/20 text-gold'
-                      : 'border-gold/30 bg-gold/10 text-gold hover:bg-gold/15'
-                  )}
-                >
-                  <BookOpen className="h-4 w-4" aria-hidden="true" />
-                  <span>Libro de Reclamaciones</span>
-                </Link>
-              </li>
-
-              <li className="pt-3">
-                <a
-                  href={CONTACT_INFO.socials.whatsapp}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-gold to-gold-dark py-2.5 text-center text-sm font-semibold text-ink-dark shadow-gold"
-                >
-                  <PhoneCall className="h-4 w-4" />
-                  <span>Escribir por WhatsApp</span>
-                </a>
-              </li>
+            <ul className="mt-5 space-y-1 border-t border-white/10 pt-4">
+              {DESPUES.map((e) => enlaceMovil(e))}
+              {enlaceMovil({ href: RECLAMACIONES, etiqueta: 'Libro de Reclamaciones' }, true)}
             </ul>
+          </nav>
+
+          <div className="border-t border-white/10 p-4">
+            <a
+              href={CONTACT_INFO.socials.whatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-12 items-center justify-center gap-2 rounded-md bg-gold text-[0.95rem] font-semibold text-ink-dark transition-colors hover:bg-gold-light"
+            >
+              <MessageCircle aria-hidden="true" className="h-4 w-4" />
+              Escribir por WhatsApp
+              <span className="sr-only"> (se abre en una pestaña nueva)</span>
+            </a>
           </div>
-        )}
-      </div>
-    </header>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

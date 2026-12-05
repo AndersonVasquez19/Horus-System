@@ -2,6 +2,8 @@ import { TECNOLOGIAS_VISIBLES } from '@/lib/funciones';
 
 export interface HeroSlide {
   image: string;
+  /** Texto alternativo de la fotografía (rediseño 04/12/2026). */
+  alt?: string;
   position: string;
   icon: string;
   eyebrow: string;
@@ -32,6 +34,7 @@ const TODOS_LOS_SLIDES: (HeroSlide & { tecnologia?: true })[] = [
   },
   {
     image: '/images/index/hero/hero-capacitaciones.jpg',
+    alt: 'Grupo de participantes de una capacitación de Horus Group en un aula',
     position: 'center 68%',
     icon: 'GraduationCap',
     eyebrow: 'Educación y capacitación',
@@ -43,6 +46,7 @@ const TODOS_LOS_SLIDES: (HeroSlide & { tecnologia?: true })[] = [
   },
   {
     image: '/images/index/hero/hero-convenios.jpg',
+    alt: 'Participantes muestran sus certificados en una ceremonia de certificación de Horus Group',
     position: 'center 55%',
     icon: 'Handshake',
     eyebrow: 'Convenios estratégicos',
@@ -54,6 +58,7 @@ const TODOS_LOS_SLIDES: (HeroSlide & { tecnologia?: true })[] = [
   },
   {
     image: '/images/index/hero/hero-asesoramiento.jpg',
+    alt: 'Participantes de una jornada de formación junto al estandarte de Horus Group',
     position: 'center 62%',
     icon: 'Briefcase',
     eyebrow: 'Asesoría profesional',

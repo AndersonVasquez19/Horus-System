@@ -1,326 +1,306 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Play,
-  Pause,
-  ArrowRight,
-  X,
-  Award,
-  CheckCircle2,
-} from 'lucide-react';
+import { Dialog } from 'radix-ui';
+import { useReducedMotion } from 'framer-motion';
+import { ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { CONVENIOS, type Convenio } from '@/data/convenios';
+import { EncabezadoSeccion, FranjaManta } from './tejido';
 
+const INTERVALO_MS = 6000;
+
+/**
+ * Convenios reales (`data/convenios.ts`). El carrusel es una pista con desplazamiento por pasos (se arrastra en el
+ * celular) y conserva sus controles: anterior, siguiente y pausa; la rotación automática se detiene al pasar el
+ * puntero, al enfocar, con el detalle abierto o con movimiento reducido. El detalle usa el diálogo de Radix: atrapa
+ * el foco, cierra con Escape y lo devuelve al botón que lo abrió.
+ */
 export function ConveniosSection({
-  title = 'Convenios estratégicos',
-  intro = 'Alianzas con colegios profesionales e instituciones que respaldan la validez de nuestras certificaciones a nivel nacional.',
+  title = 'Convenios con colegios profesionales',
+  intro = 'Alianzas con colegios profesionales e instituciones que respaldan nuestras certificaciones.',
 }: {
   title?: string;
   intro?: string;
 }) {
-  const [activeConvenio, setActiveConvenio] = useState<Convenio | null>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const trackRef = useRef<HTMLDivElement>(null);
-
   const total = CONVENIOS.length;
-  // Responsive visible count: 3 on desktop, 2 on tablet, 1 on mobile
-  const [visibleCount, setVisibleCount] = useState(3);
+  const pistaRef = useRef<HTMLUListElement>(null);
+  const [indice, setIndice] = useState(0);
+  const [visibles, setVisibles] = useState(1);
+  const [pausadoPorUsuario, setPausadoPorUsuario] = useState(false);
+  const [enInteraccion, setEnInteraccion] = useState(false);
+  const [activo, setActivo] = useState<Convenio | null>(null);
+  // Botón que abrió el detalle: el foco vuelve a él al cerrar (con varios disparadores Radix no sabría a cuál).
+  const disparadorRef = useRef<HTMLButtonElement | null>(null);
+  const movimientoReducido = useReducedMotion();
+  const enMovimiento = !pausadoPorUsuario && !enInteraccion && activo === null && !movimientoReducido;
 
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth < 768) setVisibleCount(1);
-      else if (window.innerWidth < 1024) setVisibleCount(2);
-      else setVisibleCount(3);
-    };
-    handleResize();
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+  const paso = useCallback(() => {
+    const pista = pistaRef.current;
+    const primera = pista?.firstElementChild as HTMLElement | null;
+    if (!pista || !primera) return 0;
+    const separacion = parseFloat(getComputedStyle(pista).columnGap || '0') || 0;
+    return primera.offsetWidth + separacion;
   }, []);
 
-  const maxIndex = Math.max(0, total - visibleCount);
+  const irA = useCallback(
+    (i: number) => {
+      const pista = pistaRef.current;
+      if (!pista) return;
+      pista.scrollTo({ left: i * paso(), behavior: movimientoReducido ? 'auto' : 'smooth' });
+    },
+    [paso, movimientoReducido],
+  );
 
-  const nextSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev >= maxIndex ? 0 : prev + 1));
-  }, [maxIndex]);
+  const ultimo = Math.max(0, total - visibles);
+  const siguiente = useCallback(() => irA(indice >= ultimo ? 0 : indice + 1), [irA, indice, ultimo]);
+  const anterior = useCallback(() => irA(indice <= 0 ? ultimo : indice - 1), [irA, indice, ultimo]);
 
-  const prevSlide = useCallback(() => {
-    setCurrentIndex((prev) => (prev <= 0 ? maxIndex : prev - 1));
-  }, [maxIndex]);
-
-  // Autoplay
+  // `contain: paint` en la pista: sin él, Chrome sumaba el ancho de la pista al documento y la página se desplazaba
+  // en horizontal.
+  // El índice y las tarjetas visibles salen de la propia pista (sirve para el arrastre táctil y el redimensionado).
   useEffect(() => {
-    if (isPaused) return;
-    const timer = setInterval(() => {
-      nextSlide();
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [isPaused, nextSlide]);
-
-  // Scroll track when currentIndex changes
-  useEffect(() => {
-    if (trackRef.current) {
-      const cardWidth = trackRef.current.scrollWidth / total;
-      trackRef.current.scrollTo({
-        left: currentIndex * cardWidth,
-        behavior: 'smooth',
-      });
-    }
-  }, [currentIndex, total]);
-
-  // Handle ESC for modal
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveConvenio(null);
+    const pista = pistaRef.current;
+    if (!pista) return;
+    const medir = () => {
+      const p = paso();
+      if (p <= 0) return;
+      setIndice(Math.round(pista.scrollLeft / p));
+      setVisibles(Math.max(1, Math.round(pista.clientWidth / p)));
     };
-    if (activeConvenio) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    medir();
+    pista.addEventListener('scroll', medir, { passive: true });
+    window.addEventListener('resize', medir);
     return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
+      pista.removeEventListener('scroll', medir);
+      window.removeEventListener('resize', medir);
     };
-  }, [activeConvenio]);
+  }, [paso]);
 
-  const rangeText = `${currentIndex + 1}–${Math.min(total, currentIndex + visibleCount)} de ${total}`;
+  useEffect(() => {
+    if (!enMovimiento || ultimo === 0) return;
+    const temporizador = setInterval(siguiente, INTERVALO_MS);
+    return () => clearInterval(temporizador);
+  }, [enMovimiento, siguiente, ultimo]);
+
+  const primero = Math.min(indice + 1, total);
+  const final = Math.min(total, indice + visibles);
+  const rango = primero === final ? `${primero} de ${total}` : `${primero}–${final} de ${total}`;
 
   return (
-    <section id="convenios" className="scroll-mt-6 py-16 md:py-20 bg-gradient-to-b from-[#0A2540] to-[#0A1929]">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        {/* Header con título y controles exactos de Blade */}
-        <div className="flex flex-wrap items-end justify-between gap-6 mb-10">
-          <div>
-            <h2 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-white leading-tight">
-              {title}
-            </h2>
-            <div className="mt-4 h-[3px] w-14 rounded-full bg-gold"></div>
-            {intro && (
-              <p className="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-white/80">
-                {intro}
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2.5 self-start md:self-auto">
-            <span className="min-w-[5.5ch] text-right text-xs sm:text-sm font-semibold text-white/80 font-mono mr-1">
-              {rangeText}
-            </span>
-
-            <button
-              type="button"
-              onClick={prevSlide}
-              aria-label="Convenios anteriores"
-              className="inline-flex h-[2.9rem] w-[2.9rem] items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-gold hover:text-ink hover:border-gold transition-colors focus-visible:outline-3 focus-visible:outline-gold"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={nextSlide}
-              aria-label="Convenios siguientes"
-              className="inline-flex h-[2.9rem] w-[2.9rem] items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-gold hover:text-ink hover:border-gold transition-colors focus-visible:outline-3 focus-visible:outline-gold"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsPaused(!isPaused)}
-              aria-label={isPaused ? 'Reanudar rotación automática' : 'Pausar rotación automática'}
-              className="inline-flex h-[2.9rem] w-[2.9rem] items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white hover:bg-gold hover:text-ink hover:border-gold transition-colors focus-visible:outline-3 focus-visible:outline-gold"
-            >
-              {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Carrusel Track con scroll-snap */}
-        <div
-          ref={trackRef}
-          onMouseEnter={() => setIsPaused(true)}
-          onMouseLeave={() => setIsPaused(false)}
-          className="flex gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-6"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {CONVENIOS.map((item, index) => {
-            const isDim = index < currentIndex || index >= currentIndex + visibleCount;
-            return (
-              <div
-                key={item.id}
-                className={`snap-start flex-shrink-0 w-[85%] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] transition-all duration-400 ${
-                  isDim ? 'opacity-50 saturate-75' : 'opacity-100'
-                }`}
+    <section id="convenios" aria-labelledby="convenios-titulo" className="scroll-mt-20 bg-ink-dark text-white">
+      <FranjaManta conTrama />
+      <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
+        <EncabezadoSeccion
+          id="convenios-titulo"
+          titulo={title}
+          oscuro
+          accion={
+            <div className="flex items-center gap-2">
+              <span aria-live="polite" className="mr-2 min-w-[6ch] text-sm font-medium tabular-nums text-sobre-tinta">
+                {rango}
+              </span>
+              <BotonPista etiqueta="Convenios anteriores" onClick={anterior}>
+                <ChevronLeft className="h-5 w-5" />
+              </BotonPista>
+              <BotonPista etiqueta="Convenios siguientes" onClick={siguiente}>
+                <ChevronRight className="h-5 w-5" />
+              </BotonPista>
+              <BotonPista
+                etiqueta={pausadoPorUsuario ? 'Reanudar la rotación automática' : 'Pausar la rotación automática'}
+                onClick={() => setPausadoPorUsuario((p) => !p)}
+                presionado={pausadoPorUsuario}
               >
-                <article className="flex flex-col w-full h-full overflow-hidden rounded-[1.1rem] border border-white/12 bg-[#153A59] text-white text-left transition-all duration-300 hover:border-gold hover:shadow-[0_18px_44px_rgba(3,12,22,0.28)] group">
-                  {/* Foto con aspect-ratio 16/10 y gradiente */}
-                  {item.imagen ? (
-                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#0A2540]">
-                      <Image
-                        src={item.imagen}
-                        alt={item.nombre}
-                        fill
-                        sizes="400px"
-                        className="object-cover group-hover:scale-105 transition-transform duration-700"
-                        style={{ objectPosition: item.posicion || 'center' }}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-[#153A59] via-transparent to-transparent pointer-events-none"></div>
-                    </div>
-                  ) : (
-                    <div className="relative aspect-[16/10] w-full grid place-items-center bg-gradient-to-br from-[#0A2540] to-[#153A59]">
-                      <b className="relative z-10 text-3xl font-bold text-white/90">{item.siglas}</b>
-                    </div>
-                  )}
+                {pausadoPorUsuario ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+              </BotonPista>
+            </div>
+          }
+        >
+          {intro && <p>{intro}</p>}
+        </EncabezadoSeccion>
 
-                  {/* Cuerpo de la tarjeta con logo elevado */}
-                  <div className="flex flex-1 flex-col p-6 pt-0">
-                    <div className="relative z-10 flex items-end justify-between gap-3 -mt-8 mb-4">
-                      <div className="grid place-items-center w-[4.25rem] h-[4.25rem] p-2 rounded-2xl bg-white shadow-[0_8px_22px_rgba(3,12,22,0.25)] flex-none">
-                        <Image
-                          src={item.logo}
-                          alt={`Logo ${item.siglas}`}
-                          width={56}
-                          height={56}
-                          className="w-full h-full object-contain"
-                        />
-                      </div>
-                      <span className="pb-1 text-xs font-bold tracking-wider text-gold">
-                        {item.siglas}
-                      </span>
-                    </div>
+        <Dialog.Root open={activo !== null} onOpenChange={(abierto) => !abierto && setActivo(null)}>
+          <ul
+            ref={pistaRef}
+            aria-label="Convenios"
+            onMouseEnter={() => setEnInteraccion(true)}
+            onMouseLeave={() => setEnInteraccion(false)}
+            onFocusCapture={() => setEnInteraccion(true)}
+            onBlurCapture={() => setEnInteraccion(false)}
+            className="-mx-4 mt-12 flex snap-x [contain:paint] snap-mandatory gap-5 overflow-x-auto scroll-px-4 px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:mt-16 lg:scroll-px-0 lg:gap-6 lg:px-0 [&::-webkit-scrollbar]:hidden"
+          >
+            {CONVENIOS.map((convenio) => (
+              <li
+                key={convenio.id}
+                className="w-[82%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc((100%-48px)/3)]"
+              >
+                <TarjetaConvenio
+                  convenio={convenio}
+                  onAbrir={(boton) => {
+                    disparadorRef.current = boton;
+                    setActivo(convenio);
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
 
-                    <h3 className="text-lg font-semibold text-white leading-snug line-clamp-2 min-h-[2.8em] group-hover:text-gold transition-colors">
-                      {item.nombre}
-                    </h3>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-[60] bg-ink-dark/80" />
+            <Dialog.Content
+              className="superficie-clara fixed left-1/2 top-1/2 z-[61] flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-md bg-white text-ink shadow-[0_24px_64px_-12px_rgba(3,12,22,0.55)] focus:outline-none"
+              aria-describedby="convenio-detalle-alcance"
+              onCloseAutoFocus={(evento) => {
+                evento.preventDefault();
+                disparadorRef.current?.focus();
+              }}
+            >
+              {activo && <DetalleConvenio convenio={activo} />}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      </div>
+    </section>
+  );
+}
 
-                    <button
-                      type="button"
-                      onClick={() => setActiveConvenio(item)}
-                      className="inline-flex self-start items-center gap-2 mt-5 py-1 text-sm font-semibold text-gold hover:underline underline-offset-4 group/btn"
-                    >
-                      <span>Ver convenio</span>
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover/btn:translate-x-1" />
-                    </button>
-                  </div>
-                </article>
-              </div>
-            );
-          })}
-        </div>
+function TarjetaConvenio({
+  convenio,
+  onAbrir,
+}: {
+  convenio: Convenio;
+  onAbrir: (boton: HTMLButtonElement) => void;
+}) {
+  return (
+    <article className="group flex h-full flex-col overflow-hidden rounded-md border border-white/12 bg-ink">
+      <div className="relative aspect-[16/10] bg-ink-light">
+        {convenio.imagen ? (
+          <Image
+            src={convenio.imagen}
+            alt=""
+            fill
+            sizes="(min-width: 1024px) 30vw, (min-width: 640px) 48vw, 82vw"
+            className="object-cover"
+            style={{ objectPosition: convenio.posicion || 'center' }}
+          />
+        ) : (
+          <div aria-hidden="true" className="grid h-full place-items-center trama-rombos opacity-50" />
+        )}
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 listas-fina" />
       </div>
 
-      {/* Modal de Detalle Completo 1:1 con section.blade.php */}
-      {activeConvenio && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setActiveConvenio(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-300"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="convenio-modal-title"
+      <div className="flex flex-1 flex-col p-6">
+        <div className="grid h-14 w-14 shrink-0 place-items-center rounded-md bg-white p-1.5">
+          <Image src={convenio.logo} alt="" width={48} height={48} className="h-full w-full object-contain" />
+        </div>
+        <h3 className="mt-5 font-heading text-lg font-bold leading-snug text-white text-balance">{convenio.nombre}</h3>
+        {/* Sin sigla propia (el nombre ya la contiene) no se repite. */}
+        {!convenio.nombre.includes(convenio.siglas) && (
+          <p className="mt-1.5 text-sm font-medium text-gold">{convenio.siglas}</p>
+        )}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={(evento) => onAbrir(evento.currentTarget)}
+          className="mt-auto inline-flex items-center gap-2 self-start pt-6 text-sm font-semibold text-white underline decoration-gold decoration-2 underline-offset-[6px] hover:decoration-white"
         >
-          <div className="relative w-full max-w-2xl max-h-[90vh] flex flex-col bg-white text-slate-900 rounded-3xl shadow-2xl border border-slate-100 overflow-hidden animate-in zoom-in-95 duration-300">
-            {/* Botón de Cierre */}
-            <button
-              type="button"
-              onClick={() => setActiveConvenio(null)}
-              className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 flex items-center justify-center shadow-md border border-slate-200/80 transition-all hover:rotate-90 focus:outline-none focus:ring-2 focus:ring-[#0A2540]"
-              aria-label="Cerrar detalle del convenio"
-            >
-              <X className="h-5 w-5" />
-            </button>
+          Ver convenio
+          <span className="sr-only">: {convenio.nombre}</span>
+          <ArrowRight aria-hidden="true" className="h-3.5 w-3.5 text-gold transition-transform group-hover:translate-x-0.5" />
+        </button>
+      </div>
+    </article>
+  );
+}
 
-            {/* Cabecera con Foto o Banner Institucional */}
-            <div className="relative w-full shrink-0 overflow-hidden">
-              {activeConvenio.imagen ? (
-                <div className="w-full h-56 sm:h-72 bg-slate-900 relative">
-                  <Image
-                    src={activeConvenio.imagen}
-                    alt={activeConvenio.nombre}
-                    fill
-                    sizes="800px"
-                    className="object-cover"
-                    style={{ objectPosition: activeConvenio.posicion || 'center' }}
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent"></div>
-                </div>
-              ) : (
-                <div className="w-full h-44 sm:h-52 bg-gradient-to-br from-[#0A2540] via-[#102d49] to-[#153a59] flex items-center justify-center p-6 relative overflow-hidden">
-                  <div className="w-20 h-20 rounded-2xl bg-white p-3 shadow-xl flex items-center justify-center">
-                    <Image
-                      src={activeConvenio.logo}
-                      alt={activeConvenio.nombre}
-                      width={64}
-                      height={64}
-                      className="w-full h-full object-contain"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Cuerpo Desplazable del Modal */}
-            <div className="p-6 sm:p-8 overflow-y-auto space-y-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="px-3 py-1 rounded-full text-xs sm:text-sm font-bold tracking-wide bg-slate-100 text-[#0A2540] border border-slate-200">
-                  {activeConvenio.siglas}
-                </span>
-              </div>
-
-              <h3 id="convenio-modal-title" className="text-xl sm:text-2xl font-bold text-slate-900 leading-snug">
-                {activeConvenio.nombre}
-              </h3>
-
-              {/* Garantías Destacadas */}
-              <div className="bg-slate-50 rounded-2xl p-4 sm:p-5 border border-slate-200">
-                <h4 className="text-sm sm:text-base font-semibold text-slate-900 mb-2.5 flex items-center gap-2">
-                  <Award className="h-5 w-5 text-[#0A2540]" />
-                  <span>Beneficios para participantes</span>
-                </h4>
-                <ul className="text-xs sm:text-sm text-slate-700 space-y-2">
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#0A2540] mt-0.5 shrink-0" />
-                    <span>Certificados oficiales con firma y sello de Decanatura y representantes de Horus Group.</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-[#0A2540] mt-0.5 shrink-0" />
-                    <span>Validez acreditada para postulaciones y convocatorias en entidades públicas y privadas a nivel nacional.</span>
-                  </li>
-                </ul>
-              </div>
-
-              {/* Descripción Oficial Completa */}
-              <div>
-                <h4 className="text-sm sm:text-base font-semibold text-slate-900 mb-2">Alcance del convenio</h4>
-                <p className="text-xs sm:text-sm leading-relaxed text-slate-600">
-                  {activeConvenio.descripcion}
-                </p>
-              </div>
-
-              {/* Footer del Modal */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                <div className="text-xs text-slate-500">
-                  Horus Group SRL &copy; 2026 Alianzas Estratégicas
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveConvenio(null)}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#0A2540] text-white hover:bg-slate-800 transition-colors shadow-sm"
-                >
-                  Entendido
-                </button>
-              </div>
+function DetalleConvenio({ convenio }: { convenio: Convenio }) {
+  return (
+    <>
+      <div className="relative shrink-0">
+        {convenio.imagen ? (
+          <div className="relative h-52 bg-ink sm:h-64">
+            <Image
+              src={convenio.imagen}
+              alt={`Firma del convenio con ${convenio.nombre}`}
+              fill
+              sizes="(min-width: 672px) 672px, 100vw"
+              className="object-cover"
+              style={{ objectPosition: convenio.posicion || 'center' }}
+            />
+          </div>
+        ) : (
+          <div className="grid h-40 place-items-center bg-ink">
+            <div className="grid h-20 w-20 place-items-center rounded-md bg-white p-3">
+              <Image src={convenio.logo} alt="" width={64} height={64} className="h-full w-full object-contain" />
             </div>
           </div>
+        )}
+        <div aria-hidden="true" className="h-1.5 listas-fina bg-ink" />
+        <Dialog.Close
+          aria-label="Cerrar detalle del convenio"
+          className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-md bg-white text-ink shadow-reposo transition-colors hover:bg-niebla"
+        >
+          <X aria-hidden="true" className="h-5 w-5" />
+        </Dialog.Close>
+      </div>
+
+      <div className="space-y-5 overflow-y-auto p-6 sm:p-8">
+        <div>
+          <Dialog.Title className="font-heading text-xl font-bold leading-snug sm:text-2xl">{convenio.nombre}</Dialog.Title>
+          <p className="mt-1.5 text-sm font-semibold text-gold-text">{convenio.siglas}</p>
         </div>
-      )}
-    </section>
+
+        <div className="rounded-md bg-niebla p-5">
+          <h4 className="font-heading text-sm font-bold">Beneficios para participantes</h4>
+          <ul className="mt-3 space-y-2 text-sm text-tinta-suave">
+            <li className="flex items-start gap-2">
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
+              <span>Certificados oficiales con firma y sello de Decanatura y representantes de Horus Group.</span>
+            </li>
+            <li className="flex items-start gap-2">
+              <CheckCircle2 aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ink" />
+              <span>Validez acreditada para postulaciones y convocatorias en entidades públicas y privadas a nivel nacional.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 className="font-heading text-sm font-bold">Alcance del convenio</h4>
+          <Dialog.Description id="convenio-detalle-alcance" className="mt-2 text-sm leading-relaxed text-tinta-suave">
+            {convenio.descripcion}
+          </Dialog.Description>
+        </div>
+
+        <div className="flex justify-end border-t border-hilo pt-5">
+          <Dialog.Close className="rounded-md bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-ink-light">
+            Entendido
+          </Dialog.Close>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function BotonPista({
+  etiqueta,
+  onClick,
+  presionado,
+  children,
+}: {
+  etiqueta: string;
+  onClick: () => void;
+  presionado?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={etiqueta}
+      aria-pressed={presionado}
+      className="grid h-11 w-11 place-items-center rounded-md border border-white/25 text-white transition-colors duration-200 hover:border-gold hover:bg-gold hover:text-ink-dark"
+    >
+      <span aria-hidden="true">{children}</span>
+    </button>
   );
 }
