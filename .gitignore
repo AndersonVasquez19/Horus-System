@@ -3,3 +3,9 @@ node_modules/
 .env
 *.log
 ops/gateway/.runtime/
+
+# Configuración local de agentes (Impeccable y otros); no se versiona
+/.claude/
+
+# Caché local del detector de Impeccable
+/.impeccable/hook.cache.json

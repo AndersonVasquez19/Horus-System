@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T00:00:00-05:00",
+  "title": "Design System: Horus Group · Panel administrativo",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Azul tinta Horus", "canonical": "#1b4469", "tonalRamp": ["#081a30", "#0d2744", "#133354", "#1b4469", "#265684", "#5586b6", "#b4cde6", "#eaf1f8"] },
+      "ring": { "role": "primary", "displayName": "Azul foco", "canonical": "#346a9e" },
+      "brand-gold": { "role": "secondary", "displayName": "Oro Horus", "canonical": "#c9a24b" },
+      "background": { "role": "neutral", "displayName": "Niebla fría", "canonical": "#f4f6f9" },
+      "card": { "role": "neutral", "displayName": "Papel", "canonical": "#ffffff" },
+      "sidebar": { "role": "neutral", "displayName": "Riel", "canonical": "#eef1f5" },
+      "foreground": { "role": "neutral", "displayName": "Tinta de texto", "canonical": "#0f1b2d" },
+      "muted-foreground": { "role": "neutral", "displayName": "Pizarra", "canonical": "#4a5a70" },
+      "border": { "role": "neutral", "displayName": "Filo", "canonical": "#e2e7ee" },
+      "input": { "role": "neutral", "displayName": "Contorno de control", "canonical": "#8792a3" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Título de página", "purpose": "H1 de cada página (CabeceraPagina)." },
+      "figure": { "displayName": "Cifra", "purpose": "Valor de las tarjetas KPI, con cifras tabulares." },
+      "title": { "displayName": "Título de sección", "purpose": "Secciones y tarjetas." },
+      "body": { "displayName": "Cuerpo", "purpose": "Texto, celdas, campos y botones." },
+      "label": { "displayName": "Etiqueta", "purpose": "Estados, metadatos y ayudas." },
+      "micro": { "displayName": "Micro", "purpose": "Contadores de la barra lateral y notas de gráfico." },
+      "code": { "displayName": "Código", "purpose": "Comprobantes, certificados, libro de reclamaciones y referencias." }
+    },
+    "shadows": [
+      { "name": "card", "value": "0 1px 2px 0 rgb(15 27 45 / 0.05)", "purpose": "Reposo de tarjetas, tablas y botones con fondo." },
+      { "name": "raised", "value": "0 2px 6px -2px rgb(15 27 45 / 0.08), 0 10px 28px -8px rgb(15 27 45 / 0.16)", "purpose": "Solo lo que flota: menús, paleta ⌘K, popovers, listas emergentes y diálogos." }
+    ],
+    "motion": [
+      { "name": "estado", "value": "150ms–200ms ease-out", "purpose": "Abrir menús y paneles, cambiar de fila. Con movimiento reducido, 1 ms." },
+      { "name": "panel-derecha-entra", "value": "220ms ease-out, translateX(2rem) → 0", "purpose": "Entrada del diálogo lateral." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px", "note": "Las tablas pasan de tarjetas a filas." },
+      { "name": "lg", "value": "1024px", "note": "Barra lateral fija; debajo, Sheet. Acceso a dos columnas." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botón principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "La acción principal de una página o un formulario. Una por pantalla.",
+      "html": "<button class=\"ds-btn-primary\">Nueva matrícula</button>",
+      "css": ".ds-btn-primary { font: 500 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; height: 36px; padding: 8px 16px; border: 0; border-radius: 8px; background: #1b4469; color: #fff; box-shadow: 0 1px 2px 0 rgb(15 27 45 / 0.05); cursor: pointer; transition: background-color 150ms; } .ds-btn-primary:hover { background: #133354; } .ds-btn-primary:focus-visible { outline: 2px solid #346a9e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Botón secundario",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Acciones secundarias junto a la principal.",
+      "html": "<button class=\"ds-btn-outline\">Exportar</button>",
+      "css": ".ds-btn-outline { font: 500 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; height: 36px; padding: 8px 16px; border: 1px solid #cbd4df; border-radius: 8px; background: #fff; color: #0f1b2d; box-shadow: 0 1px 2px 0 rgb(15 27 45 / 0.05); cursor: pointer; transition: background-color 150ms; } .ds-btn-outline:hover { background: #eef2f7; } .ds-btn-outline:focus-visible { outline: 2px solid #346a9e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo de formulario con etiqueta visible encima.",
+      "html": "<label class=\"ds-field\"><span>Correo electrónico</span><input class=\"ds-input\" placeholder=\"tu@correo.com\"></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font: 500 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; color: #0f1b2d; } .ds-input { font: 400 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; padding: 8px 12px; border: 1px solid #8792a3; border-radius: 8px; background: #fff; color: #0f1b2d; box-shadow: 0 1px 1px rgb(15 27 45 / 0.04); } .ds-input::placeholder { color: #5f6e83; } .ds-input:focus-visible { border-color: #346a9e; outline: 2px solid #346a9e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Etiqueta de estado",
+      "kind": "chip",
+      "refersTo": "badge-success",
+      "description": "Estado de dominio con fondo tintado y punto sólido.",
+      "html": "<span class=\"ds-badge ds-badge-ok\"><i></i>Pagada</span> <span class=\"ds-badge ds-badge-warn\"><i></i>Pendiente</span> <span class=\"ds-badge ds-badge-bad\"><i></i>Anulada</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid; border-radius: 9999px; font: 500 12px/16px Geist, ui-sans-serif, system-ui, sans-serif; } .ds-badge i { width: 6px; height: 6px; border-radius: 9999px; background: currentColor; } .ds-badge-ok { background: #ecf8f1; color: #146c3a; border-color: #bfe6cf; } .ds-badge-warn { background: #fff6e5; color: #8a4b05; border-color: #f6d9a3; } .ds-badge-bad { background: #fdf0ef; color: #a8251a; border-color: #f5c9c4; }"
+    },
+    {
+      "name": "Tarjeta KPI",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Cifra principal que enlaza al listado filtrado.",
+      "html": "<a class=\"ds-kpi\" href=\"#\"><span>Vencidas</span><strong>3</strong><small>Fuera del plazo legal.</small></a>",
+      "css": ".ds-kpi { display: grid; gap: 4px; padding: 20px; border: 1px solid #e2e7ee; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px 0 rgb(15 27 45 / 0.05); color: #0f1b2d; text-decoration: none; font-family: Geist, ui-sans-serif, system-ui, sans-serif; transition: border-color 150ms; } .ds-kpi:hover { border-color: #cbd4df; } .ds-kpi:focus-visible { outline: 2px solid #346a9e; outline-offset: 2px; } .ds-kpi span { font: 500 14px/20px inherit; color: #4a5a70; } .ds-kpi strong { font: 600 30px/36px inherit; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; } .ds-kpi small { font: 400 12px/16px inherit; color: #4a5a70; }"
+    },
+    {
+      "name": "Navegación lateral",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Riel claro con grupos, ítem activo en papel y contadores.",
+      "html": "<nav class=\"ds-nav\"><p>Académico</p><a class=\"is-active\" href=\"#\">Matrículas</a><a href=\"#\">Convocatorias <em>2</em></a><a href=\"#\">Cursos</a></nav>",
+      "css": ".ds-nav { display: grid; gap: 2px; width: 232px; padding: 12px; background: #eef1f5; font: 400 14px/20px Geist, ui-sans-serif, system-ui, sans-serif; } .ds-nav p { margin: 8px 8px 4px; font-size: 11px; font-weight: 500; color: #5f6e83; } .ds-nav a { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 8px; color: #4a5a70; text-decoration: none; transition: background-color 150ms; } .ds-nav a:hover { background: rgb(255 255 255 / 0.7); color: #0f1b2d; } .ds-nav a.is-active { background: #fff; color: #0f1b2d; font-weight: 500; box-shadow: 0 1px 2px 0 rgb(15 27 45 / 0.05); } .ds-nav em { font: 500 11px/16px inherit; font-style: normal; padding: 0 6px; border-radius: 9999px; background: #fff6e5; color: #8a4b05; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "El tablero de cupos",
+    "overview": "La oficina académica leída de un vistazo. Quien entra ve primero lo que le toca hoy y entiende cada convocatoria por sus asientos ocupados frente a libres, antes que por cualquier lista. Tablero SaaS claro y sobrio: fondo gris frío, papel blanco con borde fino, barra lateral un tono más fría y el azul tinta de Horus solo para la acción, la selección y el foco.",
+    "keyCharacteristics": [
+      "Claro, frío y quieto; nada compite con el dato.",
+      "Un solo azul de acción; los estados hablan con fondos tintados, no con colores puros.",
+      "Geist en todo, con cifras tabulares en montos, DNI y fechas.",
+      "La rejilla de cupos como firma recurrente.",
+      "Las acciones de una fila viven en su menú «⋯»; la acción principal de la página, en su cabecera."
+    ],
+    "rules": [
+      { "name": "The One Blue Rule", "body": "El azul tinta es la única tinta de acción. Si dos botones de una pantalla son azules, uno de ellos sobra.", "section": "colors" },
+      { "name": "The Gold Signature Rule", "body": "El oro es firma, no interfaz: una regla, un detalle de logotipo. Jamás un botón, un estado ni un texto.", "section": "colors" },
+      { "name": "The Tinted State Rule", "body": "Un estado se pinta con fondo tintado y texto oscuro del mismo tono, acompañado por un punto sólido. Nunca texto de color sobre blanco ni fondos saturados.", "section": "colors" },
+      { "name": "The Tabular Figures Rule", "body": "Montos, DNI, fechas, cupos y contadores llevan cifras tabulares (`tabular`), para que las columnas se alineen sin esfuerzo.", "section": "typography" },
+      { "name": "The Mono Is For Codes Rule", "body": "Geist Mono solo para identificadores que se copian o se dictan. Un teléfono o una fecha no son un código.", "section": "typography" },
+      { "name": "The Float Only Rule", "body": "La sombra elevada es para lo que se superpone. Una tarjeta en el flujo de la página nunca la usa.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar los tokens semánticos (`bg-primary`, `text-muted-foreground`, `bg-warning-bg`); los valores viven en `styles/panel.css`.",
+      "Do resolver cada estado de dominio con `estado(dominio, valor)` y pintarlo con `EtiquetaEstado`.",
+      "Do escribir las rutas con `rutas.*` (`lib/panel/rutas.ts`), nunca a mano.",
+      "Do mostrar la carga con `Skeleton` (o `EsqueletoListado`) en la forma del contenido que llega.",
+      "Do usar 150 a 200 ms de transición, y solo para comunicar un cambio de estado (abrir un menú o un panel, cambiar de fila)."
+    ],
+    "donts": [
+      "Don't volver al panel oscuro con tarjetas genéricas e íconos sueltos por fila.",
+      "Don't usar colores crudos de la paleta de Tailwind ni hexadecimales en los componentes.",
+      "Don't poner el oro en controles, estados o texto.",
+      "Don't usar la sombra elevada en tarjetas del flujo de la página.",
+      "Don't usar animaciones de carga orquestadas; con movimiento reducido, todo cambio de estado es instantáneo."
+    ]
+  }
+}

@@ -18,7 +18,7 @@
 
 Consumidores verificados con búsqueda de referencias (16/11/2026) de los literales `docente`/`lugar` en `apps/api/app`,
 `apps/web/src` y `apps/ai/app`: `Models\ConvocatoriaHorario`, `Services\GestionConvocatorias` (copia ambos campos al guardar
-horarios), `Api\Panel\Academico\ConvocatoriaController` y `apps/web/src/components/academico/acciones-convocatoria.tsx`.
+horarios), `Api\Panel\Academico\ConvocatoriaController` y `apps/web/src/features/academico/convocatorias/acciones-convocatoria.tsx`.
 (`Support\FiltroPrivacidadChat` y `Privacidad/lexico-publico.php` solo contienen la palabra como léxico del filtro de
 privacidad del chat.) **No** lo leen el catálogo público, `apps/ai`, reportes ni el acta. La búsqueda debe repetirse al
 iniciar la Fase 3 por si el código cambió.
