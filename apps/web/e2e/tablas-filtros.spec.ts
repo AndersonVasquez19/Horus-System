@@ -9,14 +9,17 @@ test.describe('Filtros del listado de estudiantes', () => {
 
   test('en móvil están plegados detrás de «Filtros» y siguen funcionando', async ({ page }, info) => {
     test.skip(!esMovil(info), 'El plegado solo existe en pantallas pequeñas.');
+    // La búsqueda queda siempre a la vista; el resto de filtros, detrás de «Filtros».
     const buscar = page.getByLabel('Buscar', { exact: true });
-    await expect(buscar).toBeHidden();
+    await expect(buscar).toBeVisible();
+    const orden = page.getByLabel('Ordenar por');
+    await expect(orden).toBeHidden();
 
     const alternar = page.getByRole('button', { name: /^Filtros/ });
     await expect(alternar).toHaveAttribute('aria-expanded', 'false');
     await alternar.click();
     await expect(alternar).toHaveAttribute('aria-expanded', 'true');
-    await expect(buscar).toBeVisible();
+    await expect(orden).toBeVisible();
     await capturar(page, info, 'filtros-abiertos');
 
     // Se aplica solo, tras una pausa al escribir: no hay botón «Aplicar» que pulsar.
@@ -44,11 +47,11 @@ test.describe('Filtros del listado de estudiantes', () => {
 });
 
 test.describe('Tabla de estudiantes en móvil', () => {
-  test('la columna de acciones sigue a la vista sin desplazar la tabla', async ({ page }, info) => {
+  test('cada fila es una tarjeta con su menú ⋯ a la vista, sin desplazar', async ({ page }, info) => {
     test.skip(!esMovil(info), 'Comprobación propia de la vista móvil.');
     await abrir(page, '/admin/academico/estudiantes');
     const primeraFila = page.getByRole('row').nth(1);
-    await expect(primeraFila.getByRole('link', { name: /^Ver al estudiante / })).toBeInViewport({ ratio: 1 });
+    await expect(primeraFila.getByRole('button', { name: /^Más acciones para estudiante / })).toBeInViewport({ ratio: 1 });
     await capturar(page, info, 'tabla-movil');
   });
 });
@@ -79,7 +82,8 @@ test.describe('Menú lateral en móvil', () => {
   test('se cierra al pulsar fuera, en el fondo atenuado', async ({ page }) => {
     await page.getByRole('button', { name: /^Menú de/ }).click();
     await expect(page.getByRole('link', { name: 'Cursos' })).toBeVisible();
-    await page.mouse.click(180, 725);
+    // El panel lateral mide 18rem (288 px): se pulsa el fondo atenuado, a su derecha.
+    await page.mouse.click(370, 725);
     await expect(page.getByRole('link', { name: 'Cursos' })).toBeHidden();
   });
 

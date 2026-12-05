@@ -18,7 +18,7 @@ test.describe('Impresión de una página del panel', () => {
     await expect(page.getByLabel('Buscar', { exact: true })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Nuevo estudiante' })).toBeHidden();
     await expect(page.getByRole('navigation', { name: 'Paginación' })).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Acciones para Luis Torres Díaz' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Más acciones para estudiante 70000002' })).toBeHidden();
   });
 
   test('la tabla se imprime completa, sin recorte ni ancho mínimo', async ({ page }, info) => {

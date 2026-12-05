@@ -64,3 +64,37 @@ test.describe('Botones de exportación', () => {
     await expect(page.getByRole('button', { name: 'Vista previa' })).toBeVisible();
   });
 });
+
+test.describe('Tipos de reporte', () => {
+  test('las pestañas cambian de tipo y conservan «pagos» en la dirección', async ({ page }) => {
+    await abrir(page, '/admin/academico/reportes');
+    const tipos = page.getByRole('navigation', { name: 'Tipo de reporte' });
+    await expect(tipos.getByRole('link', { name: 'Matrículas' })).toHaveAttribute('aria-current', 'page');
+    await tipos.getByRole('link', { name: 'Pagos' }).click();
+    await expect(page).toHaveURL(/\/admin\/academico\/reportes\?tipo=pagos$/);
+    await expect(tipos.getByRole('link', { name: 'Pagos' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('row').filter({ hasText: 'Ana Quispe Rojas' }).getByText('Parcial', { exact: true })).toBeVisible();
+  });
+
+  test('un reporte tabular toma las columnas del servidor, con estado y enlace en la primera celda', async ({ page }, info) => {
+    await abrir(page, '/admin/academico/reportes?tipo=certificados');
+    await expect(page.getByRole('columnheader', { name: 'Emisión' })).toBeVisible();
+    const emitido = page.getByRole('row').filter({ hasText: 'HORUS-2026-0001' });
+    await expect(emitido.getByRole('link', { name: 'HORUS-2026-0001' })).toBeVisible();
+    await expect(emitido.getByText('Emitido', { exact: true })).toBeVisible();
+    // Sin enlace, el código va como texto.
+    const anulado = page.getByRole('row').filter({ hasText: 'HORUS-2026-0002' });
+    await expect(anulado.getByRole('link')).toHaveCount(0);
+    await expect(anulado.getByText('Anulado', { exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Resumen del reporte' }).getByText('Anulados')).toBeVisible();
+    await capturar(page, info, 'reporte-certificados');
+  });
+
+  test('el filtro de estado sale del tipo y se ve como ficha quitable', async ({ page }) => {
+    await abrir(page, '/admin/academico/reportes?tipo=pagos&estado=parcial');
+    await expect(page.getByText('Estado: Parcial')).toBeVisible();
+    // La ficha conserva el tipo al quitarse.
+    await page.getByRole('link', { name: /Quitar.*Estado: Parcial/ }).click();
+    await expect(page).toHaveURL(/\/admin\/academico\/reportes\?tipo=pagos$/);
+  });
+});

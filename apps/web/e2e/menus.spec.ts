@@ -45,7 +45,8 @@ test.describe('Menú ⋯ de una fila', () => {
 
     // El panel va en un portal fuera de la tabla: la última columna es `sticky` y cada celda crea su propio contexto de
     // apilamiento, así que un menú que viviera dentro de una celda quedaría tapado por las celdas siguientes.
-    expect(await menu.evaluate((el) => el.parentElement === document.body)).toBe(true);
+    // Radix lo monta en un portal colgado de <body>, fuera de la tabla.
+    expect(await menu.evaluate((el) => el.closest('table') === null && el.closest('body > [data-radix-popper-content-wrapper]') !== null)).toBe(true);
     const tapados = await menu.getByRole('menuitem').evaluateAll((items) =>
       items
         .filter((item) => {

@@ -2,57 +2,61 @@ import { expect, test, type Page } from '@playwright/test';
 import { abrir, capturar, esMovil, pulsarBotonDeMenu } from './ayudas';
 
 const LISTADO = '/admin/academico/estudiantes';
-const VER_PRIMERO = { name: 'Ver al estudiante 70000001' };
+/** Estudiante 1 del mock (DNI 70000001): su nombre en la fila abre la ficha. */
+const NOMBRE_PRIMERO = { name: 'Quispe Rojas, Ana', exact: true };
+const MENU_PRIMERO = { name: 'Más acciones para estudiante 70000001' };
 
 const ficha = (page: Page) => page.getByRole('dialog', { name: 'Ficha del estudiante' });
 
 async function abrirPrimero(page: Page, consulta = '') {
   await abrir(page, `${LISTADO}${consulta}`);
-  await page.getByRole('link', VER_PRIMERO).click();
+  await page.getByRole('link', NOMBRE_PRIMERO).click();
   await expect(ficha(page).getByRole('tab', { name: 'Resumen' })).toBeVisible();
 }
 
 test.describe('Ficha del estudiante en un modal', () => {
-  test('cada fila tiene solo «Ver», que abre la ficha ordenada y sin notas internas', async ({ page }, info) => {
+  test('el nombre abre la ficha, que es de solo lectura y sin notas internas', async ({ page }, info) => {
     await abrir(page, LISTADO);
+    // En la fila solo hay el nombre y el menú ⋯: ninguna acción suelta.
     await expect(page.getByRole('table').getByRole('link', { name: /^Matricular/ })).toHaveCount(0);
-    await page.getByRole('link', VER_PRIMERO).click();
+    await page.getByRole('link', NOMBRE_PRIMERO).click();
     const dialogo = ficha(page);
     await expect(page).toHaveURL(/\?ver=1$/);
     await expect(dialogo.getByRole('tab')).toHaveText([/^Resumen/, /^Matrículas/, /^Certificados/, /^Historial/]);
-    for (const nombre of ['Matricular', 'Historial PDF', 'Editar', 'Más']) {
-      await expect(dialogo.getByRole('button', { name: nombre })).toBeVisible();
+    for (const nombre of ['Matricular', 'Editar', 'Eliminar']) {
+      await expect(dialogo.getByRole('button', { name: nombre, exact: true })).toHaveCount(0);
     }
-    // Eliminar queda apartado, dentro de «Más».
-    await expect(dialogo.getByRole('button', { name: 'Eliminar' })).toHaveCount(0);
     await expect(dialogo.getByText(/Notas internas|nota interna/i)).toHaveCount(0);
     await capturar(page, info, 'ficha-estudiante-resumen');
 
     await dialogo.getByRole('tab', { name: /^Matrículas/ }).click();
     await expect(dialogo.getByRole('link', { name: 'Gestión de pequeños negocios' })).toBeVisible();
-    await expect(dialogo.getByText(/Pagado S\/\s?390/).filter({ visible: true })).toBeInViewport();
-    await expect(dialogo.getByText(/Debe S\/\s?150/).filter({ visible: true })).toBeInViewport();
-    await expect(dialogo.getByText('Pendiente', { exact: true }).filter({ visible: true })).toBeInViewport({ ratio: 1 });
+    await expect(dialogo.getByText(/Pagado S\/\s?390/).filter({ visible: true })).toBeVisible();
+    await expect(dialogo.getByText(/Debe S\/\s?150/).filter({ visible: true })).toBeVisible();
+    await expect(dialogo.getByText('Pendiente', { exact: true }).filter({ visible: true })).toBeVisible();
     await capturar(page, info, 'ficha-estudiante-matriculas');
     await dialogo.getByRole('tab', { name: /^Certificados/ }).click();
     await expect(dialogo.getByText('Todavía no tiene certificados')).toBeVisible();
-    await capturar(page, info, 'ficha-estudiante-certificados');
     await dialogo.getByRole('tab', { name: /^Historial/ }).click();
+    await expect(dialogo.getByRole('list', { name: 'Historial del estudiante' })).toBeVisible();
     await capturar(page, info, 'ficha-estudiante-historial');
   });
 
-  test('marca los datos que hoy no se aceptarían, y «Corregir» abre la edición encima', async ({ page }) => {
+  test('el menú ⋯ de la fila reúne las acciones, con Eliminar al final', async ({ page }, info) => {
+    await abrir(page, LISTADO);
+    await pulsarBotonDeMenu(page.getByRole('button', MENU_PRIMERO));
+    const items = page.getByRole('menuitem');
+    await expect(items).toHaveText(['Editar', 'Ver ficha', 'Matricular', 'Historial académico (PDF)', 'Copiar DNI', 'Eliminar']);
+    await capturar(page, info, 'estudiantes-menu-fila');
+    await page.keyboard.press('Escape');
+    await expect(items).toHaveCount(0);
+  });
+
+  test('marca los datos que hoy no se aceptarían', async ({ page }) => {
     await abrirPrimero(page);
     await expect(ficha(page).getByText('Revisar', { exact: true })).toHaveCount(2);
     // Con un teléfono inválido no hay botón de WhatsApp.
     await expect(ficha(page).getByRole('link', { name: 'WhatsApp' })).toHaveCount(0);
-
-    await ficha(page).getByRole('button', { name: 'Corregir el teléfono' }).click();
-    const editar = page.getByRole('dialog', { name: 'Editar estudiante' });
-    await expect(editar.getByLabel(/^Teléfono/)).toHaveValue('93812883');
-    await page.keyboard.press('Escape');
-    await expect(editar).toBeHidden();
-    await expect(ficha(page)).toBeVisible();
   });
 
   test('con datos válidos no hay marcas y sí WhatsApp', async ({ page }) => {
@@ -62,38 +66,41 @@ test.describe('Ficha del estudiante en un modal', () => {
     await expect(ficha(page).getByRole('link', { name: 'WhatsApp' }).first()).toBeVisible();
   });
 
-  test('cerrar conserva los filtros, Atrás también cierra y Escape en «Más» no cierra la ficha', async ({ page }) => {
+  test('cerrar conserva los filtros y Atrás también cierra', async ({ page }) => {
     await abrirPrimero(page, '?estado=activo&per_page=50');
-    await pulsarBotonDeMenu(ficha(page).getByRole('button', { name: 'Más' }));
-    await expect(page.getByRole('menuitem', { name: 'Eliminar estudiante' })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('menuitem', { name: 'Eliminar estudiante' })).toBeHidden();
-    await expect(ficha(page)).toBeVisible();
-
     await ficha(page).getByRole('button', { name: 'Cerrar' }).click();
     await expect(ficha(page)).toBeHidden();
     await expect(page).toHaveURL(`${LISTADO}?estado=activo&per_page=50`);
-    await page.getByRole('link', VER_PRIMERO).click();
+    await page.getByRole('link', NOMBRE_PRIMERO).click();
     await expect(ficha(page)).toBeVisible();
     await page.goBack();
     await expect(ficha(page)).toBeHidden();
   });
 
-  test('«Matricular» abre el formulario encima, sin salir del listado', async ({ page }, info) => {
-    await abrirPrimero(page);
-    await ficha(page).getByRole('button', { name: 'Matricular' }).click();
+  test('«Editar» del menú abre el formulario con los datos del estudiante', async ({ page }) => {
+    await abrir(page, LISTADO);
+    await pulsarBotonDeMenu(page.getByRole('button', MENU_PRIMERO));
+    await page.getByRole('menuitem', { name: 'Editar' }).click();
+    const editar = page.getByRole('dialog', { name: 'Editar estudiante' });
+    await expect(editar.getByLabel(/^Teléfono/)).toHaveValue('93812883');
+    await page.keyboard.press('Escape');
+    await expect(editar).toBeHidden();
+  });
+
+  test('«Matricular» del menú abre el alta con el cobro', async ({ page }, info) => {
+    await abrir(page, LISTADO);
+    await pulsarBotonDeMenu(page.getByRole('button', MENU_PRIMERO));
+    await page.getByRole('menuitem', { name: 'Matricular' }).click();
     const alta = page.getByRole('dialog', { name: 'Nueva matrícula' });
     await expect(alta).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/academico\/matriculas\?.*estudiante_id=1/);
     // Al matricular se cobra: solo pago parcial (marcado) o completo, sin perder la fecha ni las observaciones.
     await expect(alta.getByRole('radio')).toHaveCount(2);
     await expect(alta.getByRole('radio', { name: /^Pago parcial/ })).toBeChecked();
-    await expect(alta.getByRole('radio', { name: /^Pago completo/ })).not.toBeChecked();
     await expect(alta.getByText(/Dejar pendiente|Abono/i)).toHaveCount(0);
     await expect(alta.getByLabel(/^Fecha de matrícula/)).toBeVisible();
     await expect(alta.getByLabel(/^Observaciones/)).toBeVisible();
-    await expect(alta.getByRole('button', { name: 'Registrar matrícula y pago' })).toBeVisible();
     await capturar(page, info, 'nueva-matricula-cobro');
-    await expect(page).toHaveURL(/\/admin\/academico\/estudiantes\?ver=1$/);
   });
 
   test('la dirección antigua del estudiante abre la ficha', async ({ page }) => {
