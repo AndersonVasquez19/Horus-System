@@ -1,136 +1,96 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { Suspense } from 'react';
-import {
-  AccionesMatricula,
-  TarjetaContactoMatricula,
-} from '@/components/academico/acciones-matricula';
-import { BotonEmitirCertificadoMatricula } from '@/components/academico/acciones-certificado';
-import {
-  AccionesObligacion,
-  BotonCrearObligacion,
-  BotonReciboPdf,
-  COLOR_COBRO,
-  ETIQUETA_COBRO,
-  ResumenFinancieroMatricula,
-} from '@/components/academico/paneles-pagos';
+import { AccionesMatricula, TarjetaContactoMatricula } from '@/features/academico/matriculas/acciones';
+import { BotonEmitirCertificadoMatricula } from '@/features/academico/certificados/emision';
+import { AccionesObligacion } from '@/features/academico/pagos/acciones-obligacion';
+import { BotonReciboPdf } from '@/features/academico/pagos/caja-y-documentos';
+import { BotonCrearObligacion } from '@/features/academico/pagos/crear-obligacion';
+import { ResumenFinanciero } from '@/features/academico/pagos/resumen-financiero';
+import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
+import { EstadoError, EstadoNoEncontrado, EstadoProhibido } from '@/components/panel/estados-vista';
+import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado';
+import { LineaTiempo, type EventoLinea } from '@/components/panel/linea-tiempo';
+import { ListaDatos, Seccion } from '@/components/panel/seccion';
 import { Alerta } from '@/components/shared/ui/alerta';
-import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
-import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/shared/ui/estados';
-import { parametro } from '@/components/shared/ui/filtros-listado';
-import { Insignia, colorEstado } from '@/components/shared/ui/insignia';
-import { ListaDatos, Seccion } from '@/components/shared/ui/tabla';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { EventoHistorial, MatriculaDetalle, ObligacionDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
-import { etiqueta, fecha } from '@/lib/panel/formato';
+import { estado } from '@/lib/panel/estados';
+import { etiqueta, fecha, fechaHora } from '@/lib/panel/formato';
+import { parametro, type ParametrosUrl } from '@/lib/panel/listado';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Matrícula · Gestión académica' };
 
-// Ver la nota de cursos/[id]: la Navbar pública del layout raíz bloquea el prerender de rutas dinámicas.
+// Rutas dinámicas sin prerender (ver la nota de cursos/[id]).
 export const instant = false;
 
-const LISTADO = '/admin/academico/matriculas';
-const FECHA_HORA = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
+const LISTADO = rutas.matriculas.listado();
 
-type Parametros = Record<string, string | string[] | undefined>;
-
-export default function MatriculaDetallePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<Parametros>;
-}) {
+export default function MatriculaDetallePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<ParametrosUrl> }) {
   return (
-    <Suspense fallback={<EsqueletoDetalleMatricula />}>
+    <Suspense fallback={<EsqueletoFicha />}>
       <Ficha params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Parametros> }) {
+async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<ParametrosUrl> }) {
   const { id } = await params;
-  const query = await searchParams;
-  const abrirEditarInicial = parametro(query, 'editar') === '1';
+  const consulta = await searchParams;
+  if (!/^\d{1,10}$/.test(id)) return <EstadoNoEncontrado volver={LISTADO} />;
 
-  const volver = (
-    <Link href={LISTADO} className="inline-flex items-center gap-1 text-sm font-semibold text-academico-700 hover:underline">
-      <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Volver a matrículas
-    </Link>
-  );
+  const resultado = await consultarPanel<{ data: MatriculaDetalle }>(`academico/matriculas/${id}`, rutas.matriculas.detalle(id));
+  if (resultado.estado === 'prohibido') return <EstadoProhibido />;
+  if (resultado.estado === 'no_encontrado') return <EstadoNoEncontrado volver={LISTADO} />;
+  if (resultado.estado !== 'ok') return <EstadoError />;
 
-  if (!/^\d{1,10}$/.test(id)) return <EstadoSinResultados titulo="La matrícula no existe" accion={volver} />;
-
-  const resultado = await consultarPanel<{ data: MatriculaDetalle }>(`academico/matriculas/${id}`, `${LISTADO}/${id}`);
-  if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin/academico" />;
-  if (resultado.estado === 'no_encontrado') return <EstadoSinResultados titulo="La matrícula no existe" accion={volver} />;
-  if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." accion={volver} />;
-
-  const matricula = resultado.datos.data;
-  const mostrarPagos = (!matricula.eliminado && matricula.estado !== 'anulada') || Boolean(matricula.obligacion_identificador);
-  const textoBienvenida = mensajeBienvenida({
-    nombre: matricula.estudiante?.nombre ?? 'estudiante',
-    curso: matricula.curso?.nombre ?? 'nuestro curso',
-    edicion: matricula.convocatoria?.codigo,
-  });
+  const m = resultado.datos.data;
+  const vigente = !m.eliminado && m.estado !== 'anulada';
+  const mostrarPagos = vigente || Boolean(m.obligacion_identificador);
+  const bienvenida = mensajeBienvenida({ nombre: m.estudiante?.nombre ?? 'estudiante', curso: m.curso?.nombre ?? 'nuestro curso', edicion: m.convocatoria?.codigo });
 
   return (
-    <>
-      <EncabezadoPagina
-        titulo={`Matrícula #${matricula.id}`}
-        descripcion={[matricula.estudiante?.nombre, matricula.curso?.nombre].filter(Boolean).join(' · ')}
-        migas={[
-          { etiqueta: 'Inicio', href: '/admin/academico' },
-          { etiqueta: 'Matrículas', href: LISTADO },
-          { etiqueta: `#${matricula.id}` },
-        ]}
+    <div className="space-y-6">
+      <CabeceraPagina
+        titulo={`Matrícula #${m.id}`}
+        descripcion={[m.estudiante?.nombre, m.curso?.nombre].filter(Boolean).join(' · ')}
+        migas={[{ etiqueta: 'Matrículas', href: LISTADO }, { etiqueta: `#${m.id}` }]}
+        meta={
+          <>
+            <EtiquetaEstado dominio="matricula" valor={m.estado} />
+            <EtiquetaEstado dominio="cobro" valor={m.estado_cobro ?? 'sin_obligacion'} />
+            {m.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminada" /> : null}
+          </>
+        }
         acciones={
           <AccionesMatricula
-            matricula={matricula}
-            abrirEditarInicial={abrirEditarInicial}
-            accionCertificado={
-              !matricula.eliminado && matricula.estado !== 'anulada' ? (
-                <BotonEmitirCertificadoMatricula matriculaId={matricula.id} />
-              ) : null
-            }
+            matricula={m}
+            abrirEditarInicial={parametro(consulta, 'editar') === '1'}
+            accionCertificado={vigente ? <BotonEmitirCertificadoMatricula matriculaId={m.id} /> : null}
           />
         }
       />
 
-      {/* Banda compacta de estado e indicadores clave */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Insignia color={colorEstado(matricula.estado)}>{etiqueta('estadoMatricula', matricula.estado)}</Insignia>
-        {matricula.estado_cobro && matricula.estado_cobro !== 'sin_obligacion' ? (
-          <Insignia color={COLOR_COBRO[matricula.estado_cobro] ?? 'gris'}>
-            Cobro: {ETIQUETA_COBRO[matricula.estado_cobro] ?? matricula.estado_cobro}
-          </Insignia>
-        ) : (
-          <Insignia color="gris">Sin obligación</Insignia>
-        )}
-        {matricula.eliminado ? <Insignia color="rojo">Eliminada</Insignia> : null}
-      </div>
-
-      {/* Alertas contextuales de estado excepcional */}
-      {matricula.eliminado || matricula.motivo_anulacion ? (
-        <div className="mb-6 space-y-3">
-          {matricula.eliminado ? (
-            <Alerta tipo="aviso">Esta matrícula está eliminada y no ocupa cupo.</Alerta>
-          ) : null}
-          {matricula.motivo_anulacion ? (
-            <Alerta tipo="aviso" titulo={matricula.eliminado ? 'Motivo de eliminación' : 'Motivo de anulación'}>
-              {matricula.motivo_anulacion}
+      {m.eliminado || m.motivo_anulacion ? (
+        <div className="space-y-3">
+          {m.eliminado ? <Alerta tipo="aviso">Esta matrícula está eliminada y no ocupa cupo.</Alerta> : null}
+          {m.motivo_anulacion ? (
+            <Alerta tipo="aviso" titulo={m.eliminado ? 'Motivo de eliminación' : 'Motivo de anulación'}>
+              {m.motivo_anulacion}
             </Alerta>
           ) : null}
         </div>
       ) : null}
 
-      {/* Layout balanceado de 2 columnas (7 / 5) sin huecos huérfanos */}
-      <div className="grid items-start gap-6 xl:grid-cols-12">
-        <div className="space-y-6 xl:col-span-7">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        <div className="min-w-0 space-y-6 xl:col-span-7">
           {mostrarPagos ? (
-            <Suspense fallback={<EsqueletoPagosMatricula />}>
-              <PagosDeLaMatricula matriculaId={matricula.id} permiteCrear={!matricula.eliminado && matricula.estado !== 'anulada'} />
+            <Suspense fallback={<Skeleton className="h-56 rounded-card" aria-label="Cargando pagos y comprobantes" />}>
+              <Pagos matriculaId={m.id} permiteCrear={vigente} />
             </Suspense>
           ) : null}
 
@@ -139,10 +99,9 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
               filas={[
                 [
                   'Curso',
-                  matricula.curso ? (
-                    <Link href={`/admin/academico/cursos/${matricula.curso.id}`} className="inline-flex items-center gap-1 text-academico-800 hover:underline">
-                      <span>{matricula.curso.nombre}</span>
-                      <span className="font-mono text-xs text-panel-muted">({matricula.curso.codigo})</span>
+                  m.curso ? (
+                    <Link href={rutas.cursos.detalle(m.curso.id)} className="hover:text-primary">
+                      {m.curso.nombre} <span className="font-panel-mono text-xs font-normal text-muted-foreground">{m.curso.codigo}</span>
                     </Link>
                   ) : (
                     '—'
@@ -150,63 +109,84 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
                 ],
                 [
                   'Convocatoria',
-                  matricula.convocatoria ? (
-                    <Link
-                      href={`/admin/academico/convocatorias/${matricula.convocatoria.identificador}`}
-                      className="font-mono text-academico-800 hover:underline"
-                    >
-                      {matricula.convocatoria.codigo}
+                  m.convocatoria ? (
+                    <Link href={rutas.convocatorias.detalle(m.convocatoria.identificador)} className="font-panel-mono hover:text-primary">
+                      {m.convocatoria.codigo}
                     </Link>
                   ) : (
-                    <span className="font-normal text-panel-muted">Sin convocatoria asignada</span>
+                    <span className="font-normal text-muted-foreground">Sin convocatoria asignada</span>
                   ),
                 ],
-                ['Fecha de matrícula', <span key="fecha" className="tabular-nums">{fecha(matricula.fecha)}</span>],
+                ['Fecha de matrícula', <span key="fecha" className="tabular">{fecha(m.fecha)}</span>],
               ]}
             />
           </Seccion>
         </div>
 
-        <div className="space-y-6 xl:col-span-5">
+        <div className="min-w-0 space-y-6 xl:col-span-5">
           <Seccion
             id="titulo-estudiante"
             titulo="Estudiante y contacto"
             acciones={
-              matricula.estudiante ? (
-                <Link
-                  href={`/admin/academico/estudiantes/${matricula.estudiante.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-academico-700 hover:underline"
-                >
-                  Ver perfil
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+              m.estudiante ? (
+                <Button variant="link" size="sm" asChild>
+                  <Link href={rutas.estudiantes.detalle(m.estudiante.id)}>
+                    Ver perfil
+                    <ArrowUpRight aria-hidden="true" />
+                  </Link>
+                </Button>
               ) : null
             }
           >
             <TarjetaContactoMatricula
-              estudiante={matricula.estudiante}
-              mensajeWa={textoBienvenida}
-              asuntoCorreo={`Bienvenida · ${matricula.curso?.nombre ?? 'Horus Group'}`}
-              cuerpoCorreo={textoBienvenida}
+              estudiante={m.estudiante}
+              mensajeWa={bienvenida}
+              asuntoCorreo={`Bienvenida · ${m.curso?.nombre ?? 'Horus Group'}`}
+              cuerpoCorreo={bienvenida}
             />
           </Seccion>
 
-          <Seccion
-            id="titulo-historial"
-            titulo="Historial de actividad"
-            descripcion={`Registrada ${fecha(matricula.creado_en)} · Actualizada ${fecha(matricula.actualizado_en)}`}
-          >
-            <Historial eventos={matricula.historial ?? []} />
+          <Seccion id="titulo-historial" titulo="Historial" descripcion={`Registrada ${fecha(m.creado_en)} · actualizada ${fecha(m.actualizado_en)}`}>
+            {(m.historial ?? []).length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">Sin operaciones registradas.</p>
+            ) : (
+              <LineaTiempo etiqueta="Historial de la matrícula" eventos={(m.historial ?? []).map(aEvento)} />
+            )}
           </Seccion>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
-/** Obligación de pago y comprobantes de la matrícula (solo se muestra a quien tiene `pagos.ver`). */
-async function PagosDeLaMatricula({ matriculaId, permiteCrear }: { matriculaId: number; permiteCrear: boolean }) {
-  const r = await consultarPanel<{ data: ObligacionDetalle | null }>(`academico/matriculas/${matriculaId}/obligacion`, `${LISTADO}/${matriculaId}`);
+/** Un cambio del historial como evento de la línea de tiempo: el tono es el del estado al que llegó. */
+function aEvento(e: EventoHistorial): EventoLinea {
+  const campos = e.campos.map((c) => etiqueta('campoMatricula', c));
+  const detalle = [
+    e.estado_anterior && e.estado_nuevo
+      ? `${etiqueta('estadoMatricula', e.estado_anterior)} → ${etiqueta('estadoMatricula', e.estado_nuevo)}`
+      : e.estado_nuevo
+        ? `Estado: ${etiqueta('estadoMatricula', e.estado_nuevo)}`
+        : null,
+    e.efecto_cupo ? etiqueta('efectoCupo', e.efecto_cupo) : null,
+    campos.length > 0 && e.accion === 'matricula_actualizada' ? `Cambios en: ${campos.join(', ')}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    id: e.id,
+    titulo: etiqueta('accionMatricula', e.accion),
+    cuando: fechaHora(e.fecha),
+    fechaIso: e.fecha,
+    detalle: detalle || undefined,
+    autor: e.usuario ?? undefined,
+    tono: e.estado_nuevo ? estado('matricula', e.estado_nuevo).tono : 'neutro',
+  };
+}
+
+/** Obligación de pago y comprobantes (solo con `pagos.ver`: sin permiso, Laravel responde 403 y la sección no aparece). */
+async function Pagos({ matriculaId, permiteCrear }: { matriculaId: number; permiteCrear: boolean }) {
+  const r = await consultarPanel<{ data: ObligacionDetalle | null }>(`academico/matriculas/${matriculaId}/obligacion`, rutas.matriculas.detalle(matriculaId));
   if (r.estado === 'prohibido') return null;
   if (r.estado !== 'ok') {
     return (
@@ -222,7 +202,7 @@ async function PagosDeLaMatricula({ matriculaId, permiteCrear }: { matriculaId: 
     return (
       <Seccion id="titulo-pagos" titulo="Pagos y comprobantes" descripcion="Obligación de pago en soles (PEN).">
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-          <p className="text-sm text-panel-muted">Esta matrícula todavía no tiene una obligación de pago asignada.</p>
+          <p className="text-sm text-muted-foreground">Esta matrícula todavía no tiene una obligación de pago.</p>
           <BotonCrearObligacion matriculaId={matriculaId} lado="centro" ancho="lg" />
         </div>
       </Seccion>
@@ -233,16 +213,12 @@ async function PagosDeLaMatricula({ matriculaId, permiteCrear }: { matriculaId: 
     <Seccion
       id="titulo-pagos"
       titulo="Pagos y comprobantes"
-      descripcion="Estado financiero en soles (PEN) y comprobantes registrados."
-      acciones={
-        <div className="flex flex-wrap items-center gap-2">
-          <BotonReciboPdf identificador={o.identificador} />
-        </div>
-      }
+      descripcion="Estado del cobro en soles (PEN) y comprobantes registrados."
+      acciones={<BotonReciboPdf identificador={o.identificador} />}
     >
       <div className="space-y-5">
-        <ResumenFinancieroMatricula obligacion={o} />
-        <div className="border-t border-panel-border pt-4">
+        <ResumenFinanciero obligacion={o} />
+        <div className="border-t border-border pt-4">
           <AccionesObligacion obligacion={o} />
         </div>
       </div>
@@ -250,62 +226,20 @@ async function PagosDeLaMatricula({ matriculaId, permiteCrear }: { matriculaId: 
   );
 }
 
-function EsqueletoPagosMatricula() {
-  return (
-    <div className="h-56 animate-pulse rounded-xl border border-panel-border bg-panel-surface" aria-busy="true" aria-label="Cargando pagos y comprobantes" />
-  );
-}
-
-function EsqueletoDetalleMatricula() {
+function EsqueletoFicha() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Cargando la matrícula">
-      <div className="h-16 animate-pulse rounded-xl bg-panel-surface" />
-      <div className="grid items-start gap-6 xl:grid-cols-12">
+      <Skeleton className="h-16 w-80" />
+      <div className="grid gap-6 xl:grid-cols-12">
         <div className="space-y-6 xl:col-span-7">
-          <div className="h-56 animate-pulse rounded-xl border border-panel-border bg-panel-surface" />
-          <div className="h-64 animate-pulse rounded-xl border border-panel-border bg-panel-surface" />
+          <Skeleton className="h-56 rounded-card" />
+          <Skeleton className="h-40 rounded-card" />
         </div>
         <div className="space-y-6 xl:col-span-5">
-          <div className="h-52 animate-pulse rounded-xl border border-panel-border bg-panel-surface" />
-          <div className="h-64 animate-pulse rounded-xl border border-panel-border bg-panel-surface" />
+          <Skeleton className="h-52 rounded-card" />
+          <Skeleton className="h-64 rounded-card" />
         </div>
       </div>
     </div>
-  );
-}
-
-function Historial({ eventos }: { eventos: EventoHistorial[] }) {
-  if (eventos.length === 0) return <p className="py-6 text-center text-sm text-panel-muted">Sin operaciones registradas.</p>;
-
-  return (
-    <ol className="relative ml-1.5 space-y-5 border-l border-panel-border pl-5">
-      {eventos.map((evento) => {
-        const campos = evento.campos.map((campo) => etiqueta('campoMatricula', campo));
-        return (
-          <li key={evento.id} className="relative">
-            <span
-              className="absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-panel-surface bg-academico-600"
-              aria-hidden="true"
-            />
-            <p className="text-sm font-semibold text-panel-text">{etiqueta('accionMatricula', evento.accion)}</p>
-            <p className="text-xs text-panel-muted">
-              <time dateTime={evento.fecha}>{FECHA_HORA.format(new Date(evento.fecha))}</time>
-              {evento.usuario ? ` · ${evento.usuario}` : ''}
-            </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-panel-muted">
-              {evento.estado_anterior && evento.estado_nuevo ? (
-                <span>
-                  {etiqueta('estadoMatricula', evento.estado_anterior)} → {etiqueta('estadoMatricula', evento.estado_nuevo)}
-                </span>
-              ) : evento.estado_nuevo ? (
-                <span>Estado: {etiqueta('estadoMatricula', evento.estado_nuevo)}</span>
-              ) : null}
-              {evento.efecto_cupo ? <Insignia color="gris">{etiqueta('efectoCupo', evento.efecto_cupo)}</Insignia> : null}
-              {campos.length > 0 && evento.accion === 'matricula_actualizada' ? <span>Cambios en: {campos.join(', ')}</span> : null}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
   );
 }

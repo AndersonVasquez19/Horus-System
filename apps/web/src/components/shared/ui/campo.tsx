@@ -4,11 +4,9 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { tamanoLegible } from '@/lib/panel/captura';
 import { aplicarFiltroEntrada, type FiltroEntrada } from '@/lib/panel/validacion';
-import type { TonoUi } from './boton';
-
-const FOCO: Record<TonoUi, string> = {
-  academico: 'focus:border-academico-700 focus:ring-academico-700/30',
-};
+/** Control de formulario del panel: mismo aspecto que `Input` de shadcn. */
+export const CONTROL =
+  'block w-full rounded-control border bg-card px-3 py-2 text-sm text-foreground shadow-xs outline-none transition-[border-color] duration-150 placeholder:text-subtle-foreground focus-visible:border-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60';
 
 /**
  * El error de un campo deja de mostrarse en cuanto la persona lo edita y reaparece si el servidor lo
@@ -47,9 +45,9 @@ function useErrorVigente<T extends HTMLElement>(error: string | undefined) {
 /** Etiqueta con marca visual de obligatorio (el control ya expone `required` a los lectores de pantalla). */
 function EtiquetaCampo({ id, texto, requerido }: { id: string; texto: string; requerido?: boolean }) {
   return (
-    <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-panel-text">
+    <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-foreground">
       {texto}
-      {requerido ? <span aria-hidden="true" className="ml-0.5 text-estado-error">*</span> : null}
+      {requerido ? <span aria-hidden="true" className="ml-0.5 text-danger-fg">*</span> : null}
     </label>
   );
 }
@@ -57,7 +55,7 @@ function EtiquetaCampo({ id, texto, requerido }: { id: string; texto: string; re
 /** Error de campo anunciado al aparecer (`role="alert"`) y enlazado al control con `aria-describedby`. */
 function ErrorCampo({ id, texto }: { id: string; texto: string }) {
   return (
-    <p id={id} role="alert" className="mt-1.5 text-sm text-estado-error">
+    <p id={id} role="alert" className="mt-1.5 text-sm text-danger-fg">
       {texto}
     </p>
   );
@@ -67,7 +65,6 @@ interface CampoProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
   etiqueta: string;
   error?: string;
   ayuda?: string;
-  tono?: TonoUi;
   /** Contenido a la derecha del campo (p. ej. botón para mostrar la contraseña). */
   accesorio?: ReactNode;
   /** Filtro de entrada en vivo para bloquear caracteres indebidos al escribir o pegar. */
@@ -75,7 +72,7 @@ interface CampoProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> {
 }
 
 /** Campo de formulario accesible: etiqueta asociada, error anunciado y descrito con `aria-describedby`. */
-export function Campo({ etiqueta, error: errorServidor, ayuda, tono = 'academico', accesorio, filtro, className = '', onChange, ...resto }: CampoProps) {
+export function Campo({ etiqueta, error: errorServidor, ayuda, accesorio, filtro, className = '', onChange, ...resto }: CampoProps) {
   const id = useId();
   const { ref, error, descartar } = useErrorVigente<HTMLDivElement>(errorServidor);
   const idAyuda = `${id}-ayuda`;
@@ -90,9 +87,9 @@ export function Campo({ etiqueta, error: errorServidor, ayuda, tono = 'academico
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={descritoPor}
-          className={`block w-full rounded-lg border bg-panel-surface px-3 py-2.5 text-sm text-panel-text shadow-sm outline-none transition placeholder:text-slate-500 focus:ring-4 ${
-            error ? 'border-estado-error' : 'border-panel-border'
-          } ${FOCO[tono]} ${accesorio ? 'pr-11' : ''}`}
+          className={`${CONTROL} ${
+            error ? 'border-danger-solid' : 'border-input'
+          } ${accesorio ? 'pr-11' : ''}`}
           {...resto}
           onChange={(e: ChangeEvent<HTMLInputElement>) => {
             if (filtro) {
@@ -106,7 +103,7 @@ export function Campo({ etiqueta, error: errorServidor, ayuda, tono = 'academico
         {accesorio ? <div className="absolute inset-y-0 right-0 flex items-center pr-1.5">{accesorio}</div> : null}
       </div>
       {ayuda ? (
-        <p id={idAyuda} className="mt-1.5 text-xs text-panel-muted">
+        <p id={idAyuda} className="mt-1.5 text-xs text-muted-foreground">
           {ayuda}
         </p>
       ) : null}
@@ -137,7 +134,7 @@ export function CampoClave({ politica = false, ayuda, ...resto }: CampoClaveProp
           onClick={() => setVisible((v) => !v)}
           aria-pressed={visible}
           aria-label={visible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-md text-panel-muted hover:bg-panel-bg hover:text-panel-text"
+          className="inline-flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground"
         >
           {visible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
         </button>
@@ -194,23 +191,23 @@ export function CampoArchivo({ etiqueta, accept, onArchivo, error, ayuda, requer
           setArchivo(elegido);
           onArchivo(elegido);
         }}
-        className={`block w-full rounded-lg border bg-panel-surface p-1.5 text-sm text-panel-text shadow-sm transition file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-academico-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-academico-800 hover:file:bg-academico-100 focus-visible:outline-2 focus-visible:outline-academico-700 ${
-          errorVisible ? 'border-estado-error' : 'border-panel-border'
+        className={`block w-full rounded-control border bg-card p-1 text-sm text-foreground shadow-xs file:mr-3 file:cursor-pointer file:rounded-control file:border-0 file:bg-primary-soft file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-primary hover:file:bg-primary-soft/70 ${
+          errorVisible ? 'border-danger-solid' : 'border-input'
         }`}
       />
       {archivo !== null ? (
-        <div className="mt-2 flex items-center gap-3 rounded-lg border border-panel-border bg-panel-bg p-2">
+        <div className="mt-2 flex items-center gap-3 rounded-control border border-border bg-muted p-2">
           {vista !== null ? (
             // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:), no admite optimización de next/image
-            <img src={vista} alt="Vista previa del archivo elegido" className="h-14 w-14 shrink-0 rounded-md object-cover" />
+            <img src={vista} alt="Vista previa del archivo elegido" className="size-14 shrink-0 rounded-control object-cover" />
           ) : null}
-          <p className="min-w-0 text-sm text-panel-text">
+          <p className="min-w-0 text-sm text-foreground">
             <span className="block truncate font-medium">{archivo.name}</span>
-            <span className="text-xs text-panel-muted">{tamanoLegible(archivo.size)}</span>
+            <span className="text-xs text-muted-foreground">{tamanoLegible(archivo.size)}</span>
           </p>
         </div>
       ) : null}
-      {ayuda ? <p id={idAyuda} className="mt-1.5 text-xs text-panel-muted">{ayuda}</p> : null}
+      {ayuda ? <p id={idAyuda} className="mt-1.5 text-xs text-muted-foreground">{ayuda}</p> : null}
       {errorVisible ? <ErrorCampo id={idError} texto={errorVisible} /> : null}
     </div>
   );
@@ -221,11 +218,10 @@ interface CampoSeleccionProps extends Omit<SelectHTMLAttributes<HTMLSelectElemen
   opciones: Record<string, string>;
   error?: string;
   ayuda?: string;
-  tono?: TonoUi;
 }
 
 /** Lista desplegable con la misma estructura accesible que `Campo`. */
-export function CampoSeleccion({ etiqueta, opciones, error: errorServidor, ayuda, tono = 'academico', className = '', onChange, ...resto }: CampoSeleccionProps) {
+export function CampoSeleccion({ etiqueta, opciones, error: errorServidor, ayuda, className = '', onChange, ...resto }: CampoSeleccionProps) {
   const id = useId();
   const { ref, error, descartar } = useErrorVigente<HTMLDivElement>(errorServidor);
   const descritoPor = [ayuda ? `${id}-ayuda` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
@@ -237,9 +233,9 @@ export function CampoSeleccion({ etiqueta, opciones, error: errorServidor, ayuda
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={descritoPor}
-        className={`block w-full rounded-lg border bg-panel-surface px-3 py-2.5 text-sm text-panel-text shadow-sm outline-none transition focus:ring-4 ${
-          error ? 'border-estado-error' : 'border-panel-border'
-        } ${FOCO[tono]}`}
+        className={`${CONTROL} ${
+          error ? 'border-danger-solid' : 'border-input'
+        }`}
         {...resto}
         onChange={(e: ChangeEvent<HTMLSelectElement>) => {
           descartar();
@@ -250,7 +246,7 @@ export function CampoSeleccion({ etiqueta, opciones, error: errorServidor, ayuda
           <option key={clave} value={clave}>{texto}</option>
         ))}
       </select>
-      {ayuda ? <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-panel-muted">{ayuda}</p> : null}
+      {ayuda ? <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-muted-foreground">{ayuda}</p> : null}
       {error ? <ErrorCampo id={`${id}-error`} texto={error} /> : null}
     </div>
   );
@@ -260,11 +256,10 @@ interface CampoAreaProps extends Omit<TextareaHTMLAttributes<HTMLTextAreaElement
   etiqueta: string;
   error?: string;
   ayuda?: string;
-  tono?: TonoUi;
 }
 
 /** Texto largo con la misma estructura accesible que `Campo`. */
-export function CampoArea({ etiqueta, error: errorServidor, ayuda, tono = 'academico', className = '', onChange, ...resto }: CampoAreaProps) {
+export function CampoArea({ etiqueta, error: errorServidor, ayuda, className = '', onChange, ...resto }: CampoAreaProps) {
   const id = useId();
   const { ref, error, descartar } = useErrorVigente<HTMLDivElement>(errorServidor);
   const descritoPor = [ayuda ? `${id}-ayuda` : null, error ? `${id}-error` : null].filter(Boolean).join(' ') || undefined;
@@ -276,16 +271,16 @@ export function CampoArea({ etiqueta, error: errorServidor, ayuda, tono = 'acade
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={descritoPor}
-        className={`block w-full rounded-lg border bg-panel-surface px-3 py-2.5 text-sm text-panel-text shadow-sm outline-none transition placeholder:text-slate-500 focus:ring-4 ${
-          error ? 'border-estado-error' : 'border-panel-border'
-        } ${FOCO[tono]}`}
+        className={`${CONTROL} ${
+          error ? 'border-danger-solid' : 'border-input'
+        }`}
         {...resto}
         onChange={(e: ChangeEvent<HTMLTextAreaElement>) => {
           descartar();
           onChange?.(e);
         }}
       />
-      {ayuda ? <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-panel-muted">{ayuda}</p> : null}
+      {ayuda ? <p id={`${id}-ayuda`} className="mt-1.5 text-xs text-muted-foreground">{ayuda}</p> : null}
       {error ? <ErrorCampo id={`${id}-error`} texto={error} /> : null}
     </div>
   );

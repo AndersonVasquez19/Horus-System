@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { urlLogin } from '@/lib/panel/redireccion';
 import { obtenerSesion } from '@/lib/panel/sesion';
+import { BASE_PANEL } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Redirigiendo…' };
 
@@ -30,6 +31,6 @@ async function Redireccion({ params }: { params: Promise<{ modulo: string; resto
   if (resultado.estado === 'anonimo') redirect(urlLogin(`/admin/${destinoRelativo}`));
   if (resultado.estado !== 'autenticado') notFound();
 
-  if (resultado.sesion.paneles.academico) redirect(`/admin/academico/${destinoRelativo}`);
+  if (resultado.sesion.paneles.academico) redirect(`${BASE_PANEL}/${destinoRelativo}`);
   return notFound();
 }

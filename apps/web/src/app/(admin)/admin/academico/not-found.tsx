@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
-import { EstadoNoEncontradoPanel } from '@/components/shared/ui/estados';
+import { EstadoNoEncontrado } from '@/components/panel/estados-vista';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata: Metadata = { title: 'Página no encontrada · Gestión académica' };
 
 export default function AcademicoNotFound() {
-  return <EstadoNoEncontradoPanel volver="/admin/academico" />;
+  return <EstadoNoEncontrado volver={rutas.inicio} />;
 }

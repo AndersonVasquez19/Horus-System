@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
-import { EncabezadoAcceso } from '../primitivas-acceso';
-import { FormularioRestablecer } from './formulario-restablecer';
+import { EncabezadoAcceso } from '@/features/acceso/marco';
+import { FormularioRestablecer } from '@/features/acceso/restablecer';
 
 export const metadata: Metadata = {
   title: 'Crear contraseña nueva',
@@ -11,10 +11,7 @@ export const metadata: Metadata = {
 export default function RestablecerContrasenaPage() {
   return (
     <>
-      <EncabezadoAcceso
-        titulo="Crea tu contraseña nueva"
-        descripcion="Al guardarla se cerrarán todas tus sesiones abiertas por seguridad."
-      />
+      <EncabezadoAcceso titulo="Crea tu contraseña nueva" descripcion="Al guardarla se cerrarán todas tus sesiones abiertas por seguridad." />
       <FormularioRestablecer />
     </>
   );

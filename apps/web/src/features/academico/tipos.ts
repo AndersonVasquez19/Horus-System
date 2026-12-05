@@ -41,17 +41,6 @@ export interface ResumenAcademico {
   };
 }
 
-/** Resultado de `GET academico/busqueda`: cada grupo solo si la persona tiene el permiso de su módulo. */
-export interface ResultadoBusqueda {
-  consulta: string;
-  grupos: {
-    estudiantes?: { id: number; texto: string; detalle: string }[];
-    matriculas?: { id: number; texto: string; detalle: string }[];
-    ediciones?: { identificador: string; texto: string; detalle: string }[];
-    pagos?: { identificador: string; texto: string; detalle: string }[];
-  };
-}
-
 export interface CursoResumen {
   id: number;
   codigo: string;

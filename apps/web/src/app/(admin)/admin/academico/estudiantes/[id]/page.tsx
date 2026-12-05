@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { rutaFichaEstudiante } from '@/lib/panel/ficha-estudiante';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Ficha del estudiante · Gestión académica' };
 
@@ -21,5 +21,5 @@ export default function EstudiantePage({ params }: { params: Promise<{ id: strin
 
 async function RedirigirAlModal({ params }: { params: Promise<{ id: string }> }): Promise<never> {
   const { id } = await params;
-  redirect(rutaFichaEstudiante(id.slice(0, 20)));
+  redirect(rutas.estudiantes.ficha(id.slice(0, 20)));
 }

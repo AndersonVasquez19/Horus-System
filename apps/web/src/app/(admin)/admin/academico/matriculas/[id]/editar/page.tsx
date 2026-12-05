@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Editar matrícula · Gestión académica' };
 
@@ -21,7 +22,7 @@ export default function EditarMatriculaPage({ params }: { params: Promise<{ id: 
 async function RedirigirAEdicion({ params }: { params: Promise<{ id: string }> }): Promise<never> {
   const { id } = await params;
   if (!/^\d{1,10}$/.test(id)) {
-    redirect('/admin/academico/matriculas');
+    redirect(rutas.matriculas.listado());
   }
-  redirect(`/admin/academico/matriculas/${id}?editar=1`);
+  redirect(rutas.matriculas.editar(id));
 }

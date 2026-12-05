@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { rutaFichaCurso } from '@/lib/panel/ficha-curso';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Curso · Gestión académica' };
 
@@ -31,8 +31,8 @@ async function RedirigirAlModal({ params, searchParams }: { params: Promise<{ id
   const idLimpio = id.slice(0, 20);
 
   if (pestana === 'publicacion' && /^\d{1,10}$/.test(idLimpio)) {
-    redirect(`/admin/academico/cursos/${idLimpio}/publicacion${preparar === '1' ? '?preparar=1' : ''}`);
+    redirect(rutas.cursos.publicacion(idLimpio, { preparar: preparar === '1' }));
   }
 
-  redirect(rutaFichaCurso(idLimpio));
+  redirect(rutas.cursos.ficha(idLimpio));
 }

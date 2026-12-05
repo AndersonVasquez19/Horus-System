@@ -15,13 +15,13 @@ interface CasillaProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'type
  */
 export function Casilla({ etiqueta, ayuda, compacta = false, className = '', disabled, ...resto }: CasillaProps) {
   const tamano = compacta ? 'min-h-8 py-1' : 'min-h-10 py-2';
-  const estado = disabled ? 'cursor-not-allowed text-panel-muted opacity-60' : 'cursor-pointer text-panel-text';
+  const estado = disabled ? 'cursor-not-allowed text-muted-foreground opacity-60' : 'cursor-pointer text-foreground';
   return (
-    <label className={`flex items-start gap-3 rounded-lg px-1 text-sm ${tamano} ${estado} ${className}`}>
-      <input type="checkbox" disabled={disabled} className="mt-0.5 h-5 w-5 shrink-0 rounded border-panel-border" {...resto} />
+    <label className={`flex items-start gap-3 rounded-control px-1 text-sm ${tamano} ${estado} ${className}`}>
+      <input type="checkbox" disabled={disabled} className="mt-0.5 size-4 shrink-0 rounded-[4px] border-input" {...resto} />
       <span>
         {etiqueta}
-        {ayuda ? <span className="mt-0.5 block text-xs text-panel-muted">{ayuda}</span> : null}
+        {ayuda ? <span className="mt-0.5 block text-xs text-muted-foreground">{ayuda}</span> : null}
       </span>
     </label>
   );

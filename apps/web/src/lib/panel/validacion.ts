@@ -132,3 +132,10 @@ export function esCodigo2faValido(valor: string): boolean {
 export function esCodigoTotpValido(valor: string): boolean {
   return /^\d{6}$/.test(valor.trim());
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Identificador UUID (expedientes de reclamación): evita consultar la API con rutas imposibles. */
+export function esUuid(valor: string): boolean {
+  return UUID.test(valor);
+}

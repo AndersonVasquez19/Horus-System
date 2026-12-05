@@ -34,6 +34,50 @@ export function numero(valor: number | null | undefined): string {
   return typeof valor === 'number' ? NUMERO.format(valor) : '—';
 }
 
+const FECHA_HORA = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
+
+/** Fecha y hora en Lima («4 dic 2026, 14:05»). Formatear en el servidor evita diferencias de hidratación. */
+export function fechaHora(valor: string | null | undefined): string {
+  if (!valor) return '—';
+  const instante = new Date(valor);
+  return Number.isNaN(instante.getTime()) ? '—' : FECHA_HORA.format(instante);
+}
+
+/** Nombres de los meses en minúscula, de enero (índice 0) a diciembre. */
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] as const;
+
+/**
+ * Cantidad con su sustantivo en singular o plural: `plural(1, 'matrícula')` → «1 matrícula»; `plural(3, 'sesión',
+ * 'sesiones')` → «3 sesiones». Sin plural explícito se añade «s». Reemplaza los textos «matrícula(s)».
+ */
+export function plural(cantidad: number, singular: string, pluralExplicito?: string): string {
+  const palabra = cantidad === 1 ? singular : (pluralExplicito ?? `${singular}s`);
+  return `${NUMERO.format(cantidad)} ${palabra}`;
+}
+
+/**
+ * Importe en céntimos enteros, para comparar y sumar sin errores de coma flotante. Acepta «250», «250.5» o «250,50» (ya
+ * normalizado con `normalizarImporte`). Devuelve `NaN` si no es un importe válido de hasta 2 decimales.
+ */
+export function aCentimos(valor: string | number | null | undefined): number {
+  if (valor === null || valor === undefined) return Number.NaN;
+  const texto = typeof valor === 'number' ? valor.toFixed(2) : valor.trim().replace(',', '.');
+  if (!/^\d{1,9}(\.\d{1,2})?$/.test(texto)) return Number.NaN;
+  const [enteros, decimales = '0'] = texto.split('.');
+  return Number(enteros) * 100 + Number(decimales.padEnd(2, '0').slice(0, 2));
+}
+
+/** Céntimos a importe en soles con 2 decimales («1250» → «12.50»), para enviar a la API o mostrar con `moneda`. */
+export function deCentimos(centimos: number): string {
+  return (centimos / 100).toFixed(2);
+}
+
+/** `true` si el importe es mayor que cero (reemplaza los `parseFloat(...) > 0` sueltos). */
+export function esPositivo(valor: string | number | null | undefined): boolean {
+  const centimos = aCentimos(valor);
+  return Number.isFinite(centimos) && centimos > 0;
+}
+
 /**
  * Estado de cobro de una matrícula (obligación de pago). Única fuente de textos y colores para todas las pantallas:
  * «Pagado» es el cobro; «Pagada» queda solo para el estado de la matrícula.

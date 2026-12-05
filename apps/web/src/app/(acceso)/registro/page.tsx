@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
+import { EncabezadoAcceso } from '@/features/acceso/marco';
+import { FormularioRegistro } from '@/features/acceso/registro';
 import { ComprobarSesionActiva } from '../comprobar-sesion-activa';
-import { EncabezadoAcceso } from '../primitivas-acceso';
-import { FormularioRegistro } from './formulario-registro';
 
 export const metadata: Metadata = { title: 'Crear cuenta' };
 
@@ -12,10 +12,7 @@ export default function RegistroPage() {
       <Suspense fallback={null}>
         <ComprobarSesionActiva />
       </Suspense>
-      <EncabezadoAcceso
-        titulo="Crea tu cuenta"
-        descripcion="Tu cuenta inicia sin acceso al panel hasta que un administrador la habilite."
-      />
+      <EncabezadoAcceso titulo="Crea tu cuenta" descripcion="Tu cuenta empieza sin acceso al panel hasta que un administrador la habilite." />
       <FormularioRegistro />
     </>
   );

@@ -1,4 +1,4 @@
-import { EsqueletoListado } from '@/components/shared/ui/tabla';
+import { EsqueletoListado } from '@/components/panel/esqueletos';
 
 export default function AdminLoading() {
   return (

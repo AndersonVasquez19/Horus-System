@@ -1,0 +1,266 @@
+/*
+ * Tokens del panel administrativo y del acceso (rediseño del 04/12/2026; ver docs/rediseno-panel.md).
+ *
+ * Los valores viven como variables en `.panel-raiz` (la clase del <body> de los layouts del panel y del acceso), así que
+ * no alcanzan a la web pública aunque las utilidades de Tailwind se generen para toda la app. `@theme inline` solo
+ * declara los nombres para que existan `bg-primary`, `text-muted-foreground`, `bg-success-bg`, etc.
+ *
+ * Nombres semánticos (convención de shadcn/ui), nunca de marca: un componente pide «superficie» o «peligro», no un azul.
+ * Modo oscuro: preparado. Basta con redefinir estas variables en `.panel-raiz[data-tema='oscuro']`; hoy no está activo.
+ *
+ * Contraste (WCAG 2.1, medido): foreground 17,3:1 · muted-foreground 6,2:1 y subtle-foreground 4,6:1 (sobre el fondo más
+ * oscuro, la barra lateral) · primary 10,1:1 · cada `*-fg` de estado ≥ 5,9:1 sobre su `*-bg` · borde de controles 3,1:1.
+ */
+
+@theme inline {
+  --color-background: var(--panel-background);
+  --color-foreground: var(--panel-foreground);
+  --color-card: var(--panel-card);
+  --color-card-foreground: var(--panel-foreground);
+  --color-popover: var(--panel-card);
+  --color-popover-foreground: var(--panel-foreground);
+  --color-primary: var(--panel-primary);
+  --color-primary-hover: var(--panel-primary-hover);
+  --color-primary-foreground: var(--panel-primary-foreground);
+  --color-primary-soft: var(--panel-primary-soft);
+  --color-secondary: var(--panel-secondary);
+  --color-secondary-foreground: var(--panel-foreground);
+  --color-muted: var(--panel-muted);
+  --color-muted-foreground: var(--panel-muted-foreground);
+  --color-subtle-foreground: var(--panel-subtle-foreground);
+  --color-accent: var(--panel-accent);
+  --color-accent-foreground: var(--panel-foreground);
+  --color-brand: var(--panel-brand);
+  --color-destructive: var(--panel-danger-solid);
+  --color-destructive-foreground: var(--panel-primary-foreground);
+  --color-border: var(--panel-border);
+  --color-border-strong: var(--panel-border-strong);
+  --color-input: var(--panel-input);
+  --color-ring: var(--panel-ring);
+
+  --color-sidebar: var(--panel-sidebar);
+  --color-sidebar-foreground: var(--panel-foreground);
+  --color-sidebar-accent: var(--panel-sidebar-accent);
+  --color-sidebar-border: var(--panel-border);
+
+  /* Estados: fondo tintado, texto y borde del mismo tono; `solid` para barras y puntos. */
+  --color-success-bg: var(--panel-success-bg);
+  --color-success-fg: var(--panel-success-fg);
+  --color-success-border: var(--panel-success-border);
+  --color-success-solid: var(--panel-success-solid);
+  --color-warning-bg: var(--panel-warning-bg);
+  --color-warning-fg: var(--panel-warning-fg);
+  --color-warning-border: var(--panel-warning-border);
+  --color-warning-solid: var(--panel-warning-solid);
+  --color-danger-bg: var(--panel-danger-bg);
+  --color-danger-fg: var(--panel-danger-fg);
+  --color-danger-border: var(--panel-danger-border);
+  --color-danger-solid: var(--panel-danger-solid);
+  --color-info-bg: var(--panel-info-bg);
+  --color-info-fg: var(--panel-info-fg);
+  --color-info-border: var(--panel-info-border);
+  --color-info-solid: var(--panel-info-solid);
+  --color-progress-bg: var(--panel-progress-bg);
+  --color-progress-fg: var(--panel-progress-fg);
+  --color-progress-border: var(--panel-progress-border);
+  --color-progress-solid: var(--panel-progress-solid);
+  --color-neutral-bg: var(--panel-neutral-bg);
+  --color-neutral-fg: var(--panel-neutral-fg);
+  --color-neutral-border: var(--panel-neutral-border);
+  --color-neutral-solid: var(--panel-neutral-solid);
+
+  /* Forma y profundidad. */
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-panel: 14px;
+  --shadow-card: 0 1px 2px 0 rgb(15 27 45 / 0.05);
+  --shadow-raised: 0 2px 6px -2px rgb(15 27 45 / 0.08), 0 10px 28px -8px rgb(15 27 45 / 0.16);
+
+  /* Tipografía: una sola familia (Geist) con escala fija de razón ~1.2; la mono solo para códigos. */
+  --font-panel: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-panel-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1rem;
+  --text-cifra: 1.875rem;
+  --text-cifra--line-height: 2.25rem;
+  --text-cifra--letter-spacing: -0.02em;
+}
+
+/* En la capa base: cualquier utilidad de un componente (bg-*, outline-*) prevalece sobre estas reglas. */
+@layer base {
+  .panel-raiz {
+    --panel-background: #f4f6f9;
+    --panel-foreground: #0f1b2d;
+    --panel-card: #ffffff;
+    --panel-secondary: #f1f4f8;
+    --panel-muted: #f1f4f8;
+    --panel-muted-foreground: #4a5a70;
+    --panel-subtle-foreground: #5f6e83;
+    --panel-accent: #eef2f7;
+    --panel-border: #e2e7ee;
+    --panel-border-strong: #cbd4df;
+    /* Borde de los controles: 3,1:1 sobre blanco (WCAG 1.4.11, contraste de componentes). */
+    --panel-input: #8792a3;
+    --panel-ring: #346a9e;
+
+    /* Azul tinta de Horus: acción principal, selección y foco. El oro, solo como detalle de marca. */
+    --panel-primary: #1b4469;
+    --panel-primary-hover: #133354;
+    --panel-primary-foreground: #ffffff;
+    --panel-primary-soft: #eaf1f8;
+    --panel-brand: #c9a24b;
+
+    --panel-sidebar: #eef1f5;
+    --panel-sidebar-accent: #ffffff;
+
+    --panel-success-bg: #ecf8f1;
+    --panel-success-fg: #146c3a;
+    --panel-success-border: #bfe6cf;
+    --panel-success-solid: #1f9d55;
+    --panel-warning-bg: #fff6e5;
+    --panel-warning-fg: #8a4b05;
+    --panel-warning-border: #f6d9a3;
+    --panel-warning-solid: #e0950f;
+    --panel-danger-bg: #fdf0ef;
+    --panel-danger-fg: #a8251a;
+    --panel-danger-border: #f5c9c4;
+    --panel-danger-solid: #c9342a;
+    --panel-info-bg: #edf4fd;
+    --panel-info-fg: #1d4f9e;
+    --panel-info-border: #c5daf5;
+    --panel-info-solid: #3b78d8;
+    --panel-progress-bg: #f3f0fd;
+    --panel-progress-fg: #5b32b8;
+    --panel-progress-border: #ddd3f8;
+    --panel-progress-solid: #7c4ddb;
+    --panel-neutral-bg: #f1f4f8;
+    --panel-neutral-fg: #46546a;
+    --panel-neutral-border: #dde3ea;
+    --panel-neutral-solid: #94a3b8;
+
+    color-scheme: light;
+    background-color: var(--panel-background);
+    color: var(--panel-foreground);
+    font-family: var(--font-panel);
+    font-feature-settings: 'cv11', 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Superficies del navegador: también llevan el diseño. */
+  .panel-raiz ::selection {
+    background-color: var(--panel-primary-soft);
+    color: var(--panel-primary);
+  }
+  .panel-raiz :focus-visible {
+    outline: 2px solid var(--panel-ring);
+    outline-offset: 2px;
+  }
+  .panel-raiz input::placeholder,
+  .panel-raiz textarea::placeholder {
+    color: var(--panel-subtle-foreground);
+  }
+  .panel-raiz input[type='checkbox'],
+  .panel-raiz input[type='radio'] {
+    accent-color: var(--panel-primary);
+  }
+  .panel-raiz {
+    scrollbar-color: var(--panel-border-strong) transparent;
+  }
+  .panel-raiz .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Se conserva el cambio de estado; solo se quita el desplazamiento. */
+    .panel-raiz *,
+    .panel-raiz *::before,
+    .panel-raiz *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/*
+ * Barra de botones al pie de un formulario. Fuera de un diálogo es una fila normal; dentro de un `<dialog>` queda fija al
+ * borde inferior del área con scroll, así «Guardar» nunca queda bajo el pliegue. Los márgenes negativos la llevan de borde a
+ * borde del cuerpo del diálogo (`px-5 py-4` en `Dialogo`).
+ */
+@layer components {
+  .pie-acciones {
+    @apply flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end;
+  }
+
+  dialog .pie-acciones {
+    /* `-bottom-4`: el sticky se mide contra el área de contenido, sin el relleno del contenedor (py-4 = 1 rem). */
+    @apply sticky -bottom-4 z-10 -mx-5 -mb-4 bg-card px-5 pb-4;
+  }
+}
+
+/* Entrada del panel lateral (`Dialogo` con `lado="derecha"`); con movimiento reducido la anula la regla de arriba. */
+dialog[data-lado='derecha'][open] {
+  animation: panel-derecha-entra 0.22s ease-out;
+}
+
+@keyframes panel-derecha-entra {
+  from {
+    transform: translateX(2rem);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/*
+ * Impresión. `print:hidden` ya saca del papel la barra lateral, la superior, los filtros, la paginación y las acciones de
+ * cabecera; aquí se ajusta el resto para que Ctrl+P imprima el contenido y no la interfaz.
+ */
+.zona-impresion {
+  display: none;
+}
+
+@layer base {
+  @media print {
+    /* «Imprimir» de una vista previa: solo queda la hoja propia (ver `shared/ui/zona-impresion.tsx`). */
+    body.imprimiendo-zona > *:not(.zona-impresion) {
+      display: none !important;
+    }
+    body.imprimiendo-zona > .zona-impresion {
+      display: block !important;
+    }
+
+    body.panel-raiz {
+      background: #fff !important;
+      color: #000;
+    }
+
+    /* Controles que no tienen sentido en papel, y avisos flotantes. */
+    .panel-raiz :is(button, [role='menu'], [data-sonner-toaster], .pie-acciones) {
+      display: none !important;
+    }
+
+    /* Las tablas se imprimen completas: sin recorte horizontal, sin ancho mínimo ni columna fija. */
+    .panel-raiz .overflow-x-auto {
+      overflow: visible !important;
+    }
+    .panel-raiz table {
+      min-width: 0 !important;
+    }
+    .panel-raiz :is(td, th) {
+      position: static !important;
+      box-shadow: none !important;
+    }
+    .panel-raiz thead {
+      display: table-header-group;
+    }
+    .panel-raiz tr {
+      break-inside: avoid;
+    }
+    .panel-raiz * {
+      box-shadow: none !important;
+    }
+  }
+}

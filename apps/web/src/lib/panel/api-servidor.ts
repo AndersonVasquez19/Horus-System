@@ -36,14 +36,5 @@ export async function consultarPanel<T>(ruta: string, volverA: string): Promise<
   }
 }
 
-/** Construye la cadena de consulta con solo los parámetros permitidos y no vacíos. */
-export function consulta(parametros: Record<string, string | string[] | undefined>, permitidos: readonly string[]): string {
-  const busqueda = new URLSearchParams();
-  for (const nombre of permitidos) {
-    const valor = parametros[nombre];
-    const texto = Array.isArray(valor) ? valor[0] : valor;
-    if (typeof texto === 'string' && texto.trim() !== '') busqueda.set(nombre, texto.trim().slice(0, 200));
-  }
-  const texto = busqueda.toString();
-  return texto === '' ? '' : `?${texto}`;
-}
+/** Construye la cadena de consulta con solo los parámetros permitidos y no vacíos (función pura, vive en `listado`). */
+export { consulta } from './listado';

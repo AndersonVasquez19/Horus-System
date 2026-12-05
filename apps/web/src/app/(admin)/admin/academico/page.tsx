@@ -1,127 +1,90 @@
-import Link from 'next/link';
 import { Suspense } from 'react';
-import { AccesosRapidosTablero } from '@/components/academico/accesos-tablero';
-import { TableroAcademico } from '@/components/academico/tablero';
-import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
-import { EstadoError, EstadoProhibido, EstadoVacio } from '@/components/shared/ui/estados';
-import { GraficoBarras } from '@/components/shared/ui/grafico-barras';
-import { Insignia, colorEstado } from '@/components/shared/ui/insignia';
-import { Tabla } from '@/components/shared/ui/tabla';
+import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
+import { EstadoError, EstadoProhibido, EstadoVacio } from '@/components/panel/estados-vista';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { ResumenAcademico } from '@/features/academico/tipos';
+import { AccionPrincipalTablero } from '@/features/tablero/accion-principal';
+import { CuotasVencidas, MatriculasPorMes, UltimasMatriculas } from '@/features/tablero/actividad';
+import { IndicadoresTablero } from '@/features/tablero/indicadores';
+import { PendientesTablero } from '@/features/tablero/pendientes';
+import { TableroCupos } from '@/features/tablero/tablero-cupos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
-import { etiqueta, fecha } from '@/lib/panel/formato';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Inicio · Gestión académica' };
 
-const RUTA = '/admin/academico';
-
-export default function AcademicoInicioPage() {
-  return (
-    <>
-      <EncabezadoPagina
-        titulo="Panel académico"
-        descripcion="Vista ejecutiva, alertas prioritarias y accesos rápidos."
-        acciones={<AccesosRapidosTablero />}
-      />
-      <Suspense fallback={<EsqueletoResumen />}>
-        <Resumen />
-      </Suspense>
-    </>
-  );
-}
-
-async function Resumen() {
-  const resultado = await consultarPanel<{ data: ResumenAcademico }>('academico/resumen', RUTA);
-  if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin" />;
-  if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
-
-  const { indicadores: i, bloques: b } = resultado.datos.data;
-  const d = resultado.datos.data;
-  const hayContenido =
-    i.estudiantes_activos !== undefined ||
-    i.cursos_activos !== undefined ||
-    i.matriculas_mes !== undefined ||
-    Boolean(d.acciones?.pagos_por_confirmar || d.acciones?.matriculas_con_saldo || d.acciones?.ediciones || d.acciones?.reclamaciones) ||
-    d.negocio?.cobrado_mes !== undefined ||
-    Boolean(d.academico?.satisfaccion || d.academico?.cupos) ||
-    Boolean(d.salud_grupo?.cuotas_vencidas) ||
-    (d.seguimiento?.aprobaciones_pendientes ?? 0) > 0 ||
-    Boolean(b.matriculas_por_mes || b.ultimas_matriculas);
-
-  if (!hayContenido) {
-    return (
-      <EstadoVacio
-        titulo="Aún no tienes módulos asignados"
-        texto="Tu cuenta puede entrar al panel, pero no tiene permisos sobre ningún módulo académico."
-      />
-    );
-  }
-
+export default function TableroPage() {
   return (
     <div className="space-y-6">
-      <TableroAcademico datos={d} />
-
-      {b.matriculas_por_mes || b.ultimas_matriculas ? (
-        <div className="grid gap-6 xl:grid-cols-5">
-          {b.matriculas_por_mes ? (
-            <section aria-labelledby="titulo-tendencia" className="rounded-xl border border-panel-border bg-panel-surface p-5 shadow-sm xl:col-span-2">
-              <h2 id="titulo-tendencia" className="font-heading text-base font-semibold text-panel-text">
-                Matrículas por mes
-              </h2>
-              <p className="mb-4 text-xs text-panel-muted">Últimos seis meses</p>
-              <GraficoBarras tono="academico" titulo="Matrículas registradas por mes" datos={b.matriculas_por_mes} />
-            </section>
-          ) : null}
-
-          {b.ultimas_matriculas ? (
-            <section aria-labelledby="titulo-ultimas" className="overflow-hidden rounded-xl border border-panel-border bg-panel-surface shadow-sm xl:col-span-3">
-              <div className="flex items-center justify-between px-5 pt-5">
-                <h2 id="titulo-ultimas" className="font-heading text-base font-semibold text-panel-text">
-                  Últimas matrículas
-                </h2>
-                <Link href="/admin/academico/matriculas" className="text-xs font-semibold text-academico-700 hover:underline">
-                  Ver todas
-                </Link>
-              </div>
-              {b.ultimas_matriculas.length === 0 ? (
-                <p className="px-5 py-10 text-center text-sm text-panel-muted">Todavía no hay matrículas registradas.</p>
-              ) : (
-                <Tabla plana titulo="Últimas matrículas" columnas={['Estudiante', 'Curso', 'Estado', 'Fecha']}>
-                  {b.ultimas_matriculas.map((matricula) => (
-                    <tr key={matricula.id} className="hover:bg-academico-50/40">
-                      <td className="px-4 py-3 font-medium text-panel-text">
-                        <Link href={`/admin/academico/matriculas/${matricula.id}`} className="hover:text-academico-700 hover:underline">
-                          {matricula.estudiante ?? '—'}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-panel-muted">{matricula.curso ?? '—'}</td>
-                      <td className="px-4 py-3">
-                        <Insignia color={colorEstado(matricula.estado)}>{etiqueta('estadoMatricula', matricula.estado)}</Insignia>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-panel-muted">{fecha(matricula.fecha)}</td>
-                    </tr>
-                  ))}
-                </Tabla>
-              )}
-            </section>
-          ) : null}
-        </div>
-      ) : null}
+      <CabeceraPagina titulo="Inicio" descripcion="Cómo va el mes y lo que requiere atención hoy." acciones={<AccionPrincipalTablero />} />
+      <Suspense fallback={<EsqueletoTablero />}>
+        <Tablero />
+      </Suspense>
     </div>
   );
 }
 
-function EsqueletoResumen() {
+/** ¿Llegó algún bloque? Cada uno depende de un permiso: una cuenta sin módulos no recibe ninguno. */
+function tieneContenido(d: ResumenAcademico): boolean {
+  const { indicadores: i, bloques: b } = d;
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Cargando el resumen">
+    i.estudiantes_activos !== undefined ||
+    i.cursos_activos !== undefined ||
+    i.matriculas_mes !== undefined ||
+    d.negocio?.cobrado_mes !== undefined ||
+    Object.keys(d.acciones ?? {}).length > 0 ||
+    Boolean(d.academico?.satisfaccion || d.academico?.cupos) ||
+    Boolean(d.salud_grupo?.cuotas_vencidas) ||
+    (d.seguimiento?.aprobaciones_pendientes ?? 0) > 0 ||
+    Boolean(b.matriculas_por_mes || b.ultimas_matriculas)
+  );
+}
+
+async function Tablero() {
+  const resultado = await consultarPanel<{ data: ResumenAcademico }>('academico/resumen', rutas.inicio);
+  if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin" />;
+  if (resultado.estado !== 'ok') return <EstadoError />;
+
+  const d = resultado.datos.data;
+  if (!tieneContenido(d)) {
+    return <EstadoVacio titulo="Aún no tienes módulos asignados" texto="Tu cuenta puede entrar al panel, pero no tiene permisos sobre ningún módulo académico." />;
+  }
+
+  const { matriculas_por_mes: porMes, ultimas_matriculas: ultimas } = d.bloques;
+  const cuotas = d.salud_grupo?.cuotas_vencidas;
+
+  return (
+    <div className="space-y-8">
+      <IndicadoresTablero datos={d} />
+
+      {/* En móvil va primero lo pendiente; en escritorio queda a la derecha. */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
+        <div className="min-w-0 space-y-6 xl:order-2 xl:col-span-2">
+          <PendientesTablero datos={d} />
+          {porMes ? <MatriculasPorMes datos={porMes} /> : null}
+        </div>
+        <div className="min-w-0 space-y-6 xl:order-1 xl:col-span-3">
+          {ultimas ? <UltimasMatriculas filas={ultimas} /> : null}
+          {cuotas ? <CuotasVencidas cuotas={cuotas} /> : null}
+        </div>
+      </div>
+
+      {d.academico?.cupos ? <TableroCupos cupos={d.academico.cupos} /> : null}
+    </div>
+  );
+}
+
+function EsqueletoTablero() {
+  return (
+    <div className="space-y-8" aria-busy="true" aria-label="Cargando el tablero">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((n) => (
-          <div key={n} className="h-32 animate-pulse rounded-xl border border-panel-border bg-panel-surface" />
+          <Skeleton key={n} className="h-32 rounded-card" />
         ))}
       </div>
       <div className="grid gap-6 xl:grid-cols-5">
-        <div className="h-72 animate-pulse rounded-xl border border-panel-border bg-panel-surface xl:col-span-2" />
-        <div className="h-72 animate-pulse rounded-xl border border-panel-border bg-panel-surface xl:col-span-3" />
+        <Skeleton className="h-72 rounded-card xl:col-span-3" />
+        <Skeleton className="h-72 rounded-card xl:col-span-2" />
       </div>
     </div>
   );

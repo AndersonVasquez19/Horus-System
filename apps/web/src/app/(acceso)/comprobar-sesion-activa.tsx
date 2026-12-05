@@ -1,9 +1,10 @@
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_NAVEGADOR, llamarLaravel } from '@/lib/panel/laravel';
-import { destinoSeguro } from '@/lib/panel/redireccion';
+import { DESTINO_PREDETERMINADO, destinoSeguro } from '@/lib/panel/redireccion';
 import { ipDelCliente } from '@/lib/panel/red';
 import type { SesionPanel } from '@/lib/panel/tipos';
+import { rutas } from '@/lib/panel/rutas';
 
 /**
  * Si el visitante ya tiene una sesión vigente en Laravel, redirige al panel sin bloquear el render
@@ -20,7 +21,7 @@ export async function ComprobarSesionActiva({ next }: { next?: string | null } =
 
   if (respuesta.ok && respuesta.datos.data.paneles.academico) {
     const destino = destinoSeguro(next);
-    redirect(destino === '/admin' ? '/admin/academico' : destino);
+    redirect(destino === DESTINO_PREDETERMINADO ? rutas.inicio : destino);
   }
 
   return null;

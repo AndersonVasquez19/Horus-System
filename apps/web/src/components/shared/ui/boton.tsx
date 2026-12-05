@@ -1,27 +1,18 @@
 import { Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
-export type TonoUi = 'academico';
 type Variante = 'primario' | 'secundario' | 'peligro' | 'fantasma';
 
-/* Clases completas para que Tailwind las detecte. Texto blanco sobre 700 (≥ 5,4:1). */
-const VARIANTES: Record<Variante, Record<TonoUi, string>> = {
-  primario: {
-    academico: 'bg-academico-700 text-white hover:bg-academico-800 focus-visible:outline-academico-700',
-  },
-  secundario: {
-    academico: 'border border-panel-border bg-panel-surface text-panel-text hover:bg-academico-50 focus-visible:outline-academico-700',
-  },
-  peligro: {
-    academico: 'bg-estado-error text-white hover:brightness-90 focus-visible:outline-estado-error',
-  },
-  fantasma: {
-    academico: 'text-academico-800 hover:bg-academico-50 focus-visible:outline-academico-700',
-  },
+const VARIANTE: Record<Variante, 'default' | 'outline' | 'destructive' | 'ghost'> = {
+  primario: 'default',
+  secundario: 'outline',
+  peligro: 'destructive',
+  fantasma: 'ghost',
 };
 
 interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  tono?: TonoUi;
   variante?: Variante;
   cargando?: boolean;
   icono?: ReactNode;
@@ -29,26 +20,20 @@ interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   ref?: Ref<HTMLButtonElement>;
 }
 
-export function Boton({
-  tono = 'academico',
-  variante = 'primario',
-  cargando = false,
-  icono,
-  className = '',
-  disabled,
-  children,
-  type = 'button',
-  ...resto
-}: BotonProps) {
+/**
+ * Botón con estado de carga, sobre las variantes de `components/ui/button` (shadcn). Mientras `cargando`, queda
+ * deshabilitado y anuncia `aria-busy`.
+ */
+export function Boton({ variante = 'primario', cargando = false, icono, className, disabled, children, type = 'button', ...resto }: BotonProps) {
   return (
     <button
       type={type}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={`inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold outline-offset-2 transition focus-visible:outline-2 disabled:cursor-not-allowed disabled:opacity-60 ${VARIANTES[variante][tono]} ${className}`}
+      className={cn(buttonVariants({ variant: VARIANTE[variante] }), className)}
       {...resto}
     >
-      {cargando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icono}
+      {cargando ? <Loader2 className="animate-spin" aria-hidden="true" /> : icono}
       {children}
     </button>
   );

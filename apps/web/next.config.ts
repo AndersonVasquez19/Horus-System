@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.HORUS_NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   cacheComponents: true,
+  // La app tiene varias raíces (sitio, panel y acceso): el 404 de direcciones inexistentes lo pone app/global-not-found.tsx.
+  experimental: { globalNotFound: true },
   partialPrefetching: true,
   turbopack: {
     root: path.resolve(__dirname),

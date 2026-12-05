@@ -29,27 +29,33 @@ export function useOperacionPanel() {
     csrf.current = sesion.csrf_token;
   }, [sesion.csrf_token]);
 
+  /**
+   * Hace el intento y, si Laravel rechaza el token CSRF (419), relee la sesión una vez y repite. Es seguro: un 419
+   * significa que Laravel rechazó la petición antes de ejecutar nada.
+   */
+  const conRenovacion = useCallback(async <R,>(intentar: () => Promise<R>, esRechazoCsrf: (r: R) => boolean): Promise<R> => {
+    const primero = await intentar();
+    if (!esRechazoCsrf(primero)) return primero;
+    const renovada = await llamarBff<{ data: SesionPanel }>('/api/bff/auth/sesion');
+    if (!renovada.ok) return primero;
+    csrf.current = renovada.datos.data.csrf_token;
+    return intentar();
+  }, []);
+
   const ejecutar = useCallback(
     async <T,>(destino: string, metodo: Metodo = 'GET', cuerpo?: unknown): Promise<ResultadoBff<T>> => {
       const url = `/api/bff/panel/${destino}` as const;
       const intentar = () => llamarBff<T>(url, { metodo, cuerpo: metodo === 'GET' ? undefined : (cuerpo ?? {}), csrf: metodo === 'GET' ? undefined : csrf.current });
 
       try {
-        let resultado = await intentar();
-        if (!resultado.ok && resultado.estado === 419) {
-          const renovada = await llamarBff<{ data: SesionPanel }>('/api/bff/auth/sesion');
-          if (renovada.ok) {
-            csrf.current = renovada.datos.data.csrf_token;
-            resultado = await intentar();
-          }
-        }
+        const resultado = await conRenovacion(intentar, (r) => !r.ok && r.estado === 419);
         if (!resultado.ok && resultado.estado === 401) router.replace(urlLogin(ruta));
         return resultado;
       } catch {
         return { ok: false, estado: 0, error: ERROR_INESPERADO };
       }
     },
-    [router, ruta],
+    [router, ruta, conRenovacion],
   );
 
   /** Envía un formulario multipart (imagen de la ficha) con las mismas garantías CSRF y de sesión. */
@@ -59,21 +65,14 @@ export function useOperacionPanel() {
       const intentar = () => llamarBff<T>(url, { metodo: 'POST', formulario, csrf: csrf.current });
 
       try {
-        let resultado = await intentar();
-        if (!resultado.ok && resultado.estado === 419) {
-          const renovada = await llamarBff<{ data: SesionPanel }>('/api/bff/auth/sesion');
-          if (renovada.ok) {
-            csrf.current = renovada.datos.data.csrf_token;
-            resultado = await intentar();
-          }
-        }
+        const resultado = await conRenovacion(intentar, (r) => !r.ok && r.estado === 419);
         if (!resultado.ok && resultado.estado === 401) router.replace(urlLogin(ruta));
         return resultado;
       } catch {
         return { ok: false, estado: 0, error: ERROR_INESPERADO };
       }
     },
-    [router, ruta],
+    [router, ruta, conRenovacion],
   );
 
   /** Descarga un archivo generado por Laravel (`POST` por defecto, o `GET` para documentos sin efecto en datos). */
@@ -92,14 +91,7 @@ export function useOperacionPanel() {
 
       let respuesta: Response;
       try {
-        respuesta = await intentar();
-        if (respuesta.status === 419) {
-          const renovada = await llamarBff<{ data: SesionPanel }>('/api/bff/auth/sesion');
-          if (renovada.ok) {
-            csrf.current = renovada.datos.data.csrf_token;
-            respuesta = await intentar();
-          }
-        }
+        respuesta = await conRenovacion(intentar, (r) => r.status === 419);
       } catch {
         return { ok: false, error: { message: 'No se pudo conectar. Revisa tu conexión e inténtalo de nuevo.', code: 'sin_conexion' } };
       }
@@ -130,7 +122,7 @@ export function useOperacionPanel() {
         : undefined;
       return { ok: true, aviso };
     },
-    [router, ruta],
+    [router, ruta, conRenovacion],
   );
 
   return { ejecutar, descargar, subir };

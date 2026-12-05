@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Boton, type TonoUi } from './boton';
+import { Boton } from './boton';
 
 interface DialogoProps {
   abierto: boolean;
@@ -96,15 +96,16 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
   const esGrande = ancho !== 'sm';
   const claseAnchoCentro = { sm: 'max-w-md', lg: 'max-w-2xl', xl: 'max-w-3xl', '2xl': 'max-w-6xl' }[ancho];
   const claseDialogo = esPanel
-    ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-xl rounded-none border-y-0 border-r-0 sm:rounded-l-xl'
-    : `m-auto w-[calc(100%-2rem)] rounded-xl border ${claseAnchoCentro} ${
+    ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-xl rounded-none border-y-0 border-r-0 sm:rounded-l-panel'
+    : `m-auto w-[calc(100%-2rem)] rounded-panel border ${claseAnchoCentro} ${
         esGrande
           ? 'max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0'
           : ''
       }`;
   const clasePanel = esPanel
     ? 'flex h-dvh max-h-dvh flex-col'
-    : `flex max-h-[88dvh] flex-col ${esGrande ? 'max-sm:h-dvh max-sm:max-h-dvh' : ''}`;
+    : // Las fichas con pestañas (`2xl`) tienen alto fijo: cambiar de pestaña no hace saltar el modal.
+      `flex max-h-[88dvh] flex-col ${ancho === '2xl' ? 'h-[88dvh]' : ''} ${esGrande ? 'max-sm:h-dvh max-sm:max-h-dvh' : ''}`;
 
   return (
     <dialog
@@ -137,28 +138,28 @@ export function Dialogo({ abierto, titulo, descripcion, onCerrar, children, anch
         fondoPulsado.current = false;
         if (sobreElFondo && !confirmandoDescarte) intentarCerrar();
       }}
-      className={`border-panel-border bg-panel-surface p-0 text-left text-panel-text shadow-2xl backdrop:bg-slate-900/50 ${claseDialogo}`}
+      className={`border-border bg-card p-0 text-left text-foreground shadow-raised backdrop:bg-foreground/35 ${claseDialogo}`}
     >
       {abierto ? (
         <div className={clasePanel}>
-          <div className="flex items-start justify-between gap-4 border-b border-panel-border px-5 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div>
-              <h2 id={idTitulo} className="font-heading text-lg font-semibold">{titulo}</h2>
-              {descripcion ? <p id={idDescripcion} className="mt-1 text-sm text-panel-muted">{descripcion}</p> : null}
+              <h2 id={idTitulo} className="text-lg font-semibold tracking-[-0.01em]">{titulo}</h2>
+              {descripcion ? <p id={idDescripcion} className="mt-1 text-sm text-muted-foreground">{descripcion}</p> : null}
             </div>
             <button
               type="button"
               onClick={intentarCerrar}
               disabled={bloqueado}
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-panel-muted hover:bg-panel-bg hover:text-panel-text focus-visible:outline-2 focus-visible:outline-panel-text disabled:opacity-50 sm:-mr-2 sm:-mt-2"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-control text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground disabled:opacity-50 sm:-mt-1 sm:-mr-2"
               aria-label="Cerrar"
             >
-              <X className="h-5 w-5" aria-hidden="true" />
+              <X className="size-4.5" aria-hidden="true" />
             </button>
           </div>
 
           {confirmandoDescarte ? (
-            <div role="alert" className="flex flex-col gap-3 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+            <div role="alert" className="flex flex-col gap-3 border-b border-warning-border bg-warning-bg px-5 py-3 text-sm text-warning-fg sm:flex-row sm:items-center sm:justify-between">
               <p className="font-medium">Tienes cambios sin guardar. Si cierras, se perderán.</p>
               <div className="flex shrink-0 gap-2">
                 <Boton ref={botonSeguirRef} variante="secundario" onClick={() => setConfirmandoDescarte(false)}>Seguir editando</Boton>
@@ -191,7 +192,6 @@ interface ConfirmacionProps {
   texto: ReactNode;
   confirmar: string;
   peligro?: boolean;
-  tono?: TonoUi;
   cargando: boolean;
   error?: string | null;
   onConfirmar: () => void;
@@ -199,15 +199,15 @@ interface ConfirmacionProps {
 }
 
 /** Confirmación de una operación con efecto (anular, desactivar, eliminar, restaurar). El foco empieza en «Cancelar». */
-export function DialogoConfirmacion({ abierto, titulo, texto, confirmar, peligro = false, tono = 'academico', cargando, error, onConfirmar, onCerrar }: ConfirmacionProps) {
+export function DialogoConfirmacion({ abierto, titulo, texto, confirmar, peligro = false, cargando, error, onConfirmar, onCerrar }: ConfirmacionProps) {
   return (
     <Dialogo abierto={abierto} titulo={titulo} onCerrar={onCerrar} ancho="sm" bloqueado={cargando}>
       <div className="space-y-4 text-sm">
-        <div className="text-panel-muted">{texto}</div>
-        {error ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-estado-error">{error}</p> : null}
+        <div className="text-muted-foreground">{texto}</div>
+        {error ? <p role="alert" className="rounded-control border border-danger-border bg-danger-bg p-3 text-danger-fg">{error}</p> : null}
         <div className="pie-acciones">
-          <Boton tono={tono} variante="secundario" onClick={onCerrar} disabled={cargando} data-foco-inicial>Cancelar</Boton>
-          <Boton tono={tono} variante={peligro ? 'peligro' : 'primario'} onClick={onConfirmar} cargando={cargando}>
+          <Boton variante="secundario" onClick={onCerrar} disabled={cargando} data-foco-inicial>Cancelar</Boton>
+          <Boton variante={peligro ? 'peligro' : 'primario'} onClick={onConfirmar} cargando={cargando}>
             {confirmar}
           </Boton>
         </div>

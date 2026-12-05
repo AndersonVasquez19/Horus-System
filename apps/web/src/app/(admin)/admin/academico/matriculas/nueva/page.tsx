@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Nueva matrícula · Gestión académica' };
 
@@ -20,15 +21,15 @@ export default function NuevaMatriculaPage({ searchParams }: { searchParams: Pro
 
 async function RedirigirAlModal({ searchParams }: { searchParams: Promise<Parametros> }): Promise<never> {
   const { estudiante_id: idEstudiante, curso_id: idCurso } = await searchParams;
-  const destino = new URLSearchParams({ nueva: '1' });
+  const destino: Record<string, string> = { nueva: '1' };
 
   if (typeof idEstudiante === 'string' && /^\d{1,10}$/.test(idEstudiante)) {
-    destino.set('estudiante_id', idEstudiante);
+    destino.estudiante_id = idEstudiante;
   }
   if (typeof idCurso === 'string' && /^\d{1,10}$/.test(idCurso)) {
     // Se usa `pre_curso_id` para preseleccionar en el modal sin filtrar la tabla detrás.
-    destino.set('pre_curso_id', idCurso);
+    destino.pre_curso_id = idCurso;
   }
 
-  redirect(`/admin/academico/matriculas?${destino.toString()}`);
+  redirect(rutas.matriculas.listado(destino));
 }

@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
+import { rutas } from '@/lib/panel/rutas';
 
 /** Redirección desde el antiguo acceso de pagos completos hacia Matrículas pagadas. */
 export default function PagosCompletosRetiradaPage() {
-  redirect('/admin/academico/matriculas?estado_cobro=pagada');
+  redirect(rutas.matriculas.listado({ estado_cobro: 'pagada' }));
 }

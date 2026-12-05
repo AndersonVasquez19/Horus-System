@@ -12,24 +12,25 @@ interface ContextoAvisos {
 const Contexto = createContext<ContextoAvisos | null>(null);
 const DURACION_MS = 6000;
 
-/* Texto 800 sobre fondo 50 (contraste ≥ 7:1, igual que `Insignia`). `richColors` de sonner los aplica por tipo. */
+/* Colores de estado del panel (`styles/panel.css`): texto ≥ 5,9:1 sobre su fondo. `richColors` de sonner los aplica por tipo. */
 const COLORES = {
-  '--normal-bg': 'var(--color-panel-surface)',
-  '--normal-border': 'var(--color-panel-border)',
-  '--normal-text': 'var(--color-panel-text)',
-  '--success-bg': '#F0FDF4',
-  '--success-border': '#BBF7D0',
-  '--success-text': '#166534',
-  '--error-bg': '#FEF2F2',
-  '--error-border': '#FECACA',
-  '--error-text': '#991B1B',
-  '--warning-bg': '#FFFBEB',
-  '--warning-border': '#FDE68A',
-  '--warning-text': '#92400E',
-  '--info-bg': '#EFF6FF',
-  '--info-border': '#BFDBFE',
-  '--info-text': '#1E40AF',
-  fontFamily: 'var(--font-sans)',
+  '--normal-bg': 'var(--panel-card)',
+  '--normal-border': 'var(--panel-border)',
+  '--normal-text': 'var(--panel-foreground)',
+  '--success-bg': 'var(--panel-success-bg)',
+  '--success-border': 'var(--panel-success-border)',
+  '--success-text': 'var(--panel-success-fg)',
+  '--error-bg': 'var(--panel-danger-bg)',
+  '--error-border': 'var(--panel-danger-border)',
+  '--error-text': 'var(--panel-danger-fg)',
+  '--warning-bg': 'var(--panel-warning-bg)',
+  '--warning-border': 'var(--panel-warning-border)',
+  '--warning-text': 'var(--panel-warning-fg)',
+  '--info-bg': 'var(--panel-info-bg)',
+  '--info-border': 'var(--panel-info-border)',
+  '--info-text': 'var(--panel-info-fg)',
+  '--border-radius': 'var(--radius-card)',
+  fontFamily: 'var(--font-panel)',
 } as CSSProperties;
 
 /**

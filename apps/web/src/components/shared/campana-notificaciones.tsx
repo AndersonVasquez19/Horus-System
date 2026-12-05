@@ -1,18 +1,13 @@
 import 'server-only';
 
 import { cache } from 'react';
-import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
-import { Bell } from 'lucide-react';
 import { COOKIE_NAVEGADOR, llamarLaravel } from '@/lib/panel/laravel';
 import { ipDelCliente } from '@/lib/panel/red';
 import type { Notificacion } from '@/features/notificaciones/tipos';
-import { DesplegableCampana } from './desplegable-campana';
-import type { InsigniasNavegacion, TonoPanel } from './panel-tipos';
+import type { InsigniasNavegacion } from '@/lib/panel/navegacion';
+import { Campana, CampanaSinConteo } from '@/components/panel/shell/campana';
 import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
-
-const CLASE_ENLACE =
-  'relative inline-flex items-center rounded-md p-2 text-panel-text outline-offset-2 hover:bg-panel-bg focus-visible:outline-2 focus-visible:outline-academico-700';
 
 interface ConteosCampana {
   notificaciones_sin_leer?: number;
@@ -67,19 +62,10 @@ export async function obtenerInsigniasNavegacion(): Promise<InsigniasNavegacion>
  * Campana del panel: desplegable con las últimas no leídas y enlace a la bandeja completa.
  * Si Laravel no responde, queda como enlace simple sin conteo para no afectar al resto del panel.
  */
-export async function CampanaNotificaciones({ tono }: { tono: TonoPanel }) {
+export async function CampanaNotificaciones() {
   const cookieSesion = (await cookies()).get(COOKIE_NAVEGADOR)?.value;
-  if (!cookieSesion) return <CampanaSinConteo tono={tono} />;
+  if (!cookieSesion) return <CampanaSinConteo />;
 
   const resumen = await leerRecientes(cookieSesion, ipDelCliente(await headers()));
-  return <DesplegableCampana tono={tono} iniciales={resumen.recientes} pendientesIniciales={resumen.pendientes} />;
-}
-
-/** Sin conteo (mientras carga o si falla): enlace simple a la bandeja, sin insignia. */
-export function CampanaSinConteo({ tono }: { tono: TonoPanel }) {
-  return (
-    <Link href={`/admin/${tono}/notificaciones`} className={CLASE_ENLACE} aria-label="Notificaciones" title="Notificaciones">
-      <Bell className="h-5 w-5" aria-hidden="true" />
-    </Link>
-  );
+  return <Campana iniciales={resumen.recientes} pendientesIniciales={resumen.pendientes} />;
 }

@@ -1,0 +1,7 @@
+/*
+ * Hoja de estilos de las raíces del panel (/admin) y del acceso. No importa globals.css: la web pública y el panel no
+ * comparten ni una regla.
+ */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./panel.css";

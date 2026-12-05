@@ -1,177 +1,159 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ConversacionesAsistente, type Conversacion } from '@/components/compartido/conversaciones-asistente';
-import { MetricasAsistente, type Metricas } from '@/components/compartido/metricas-asistente';
-import { ProbadorAsistente } from '@/components/compartido/probador-asistente';
-import { ETAPAS, etiquetaTema } from '@/components/compartido/temas-asistente';
-import { EncabezadoPagina } from '@/components/shared/ui/encabezado-pagina';
-import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/shared/ui/estados';
-import { FiltrosListado, CampoBusqueda, SelectorFiltro, parametro } from '@/components/shared/ui/filtros-listado';
-import { Insignia } from '@/components/shared/ui/insignia';
-import { Paginacion, type MetaListado } from '@/components/shared/ui/paginacion';
-import { EsqueletoListado, Seccion } from '@/components/shared/ui/tabla';
-import { consulta, consultarPanel } from '@/lib/panel/api-servidor';
+import { BarraFiltros, CampoBusqueda, SelectorFiltro } from '@/components/panel/barra-filtros';
+import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
+import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
+import { EtiquetaTono } from '@/components/panel/etiqueta-estado';
+import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
+import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
+import { Seccion } from '@/components/panel/seccion';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ConversacionesAsistente } from '@/features/asistente/conversaciones';
+import { MetricasAsistente } from '@/features/asistente/metricas';
+import { ProbadorAsistente } from '@/features/asistente/probador';
+import { ETAPAS, etiquetaTema } from '@/features/asistente/temas';
+import type { DatosAsistente, VistaAsistente } from '@/features/asistente/tipos';
+import { consultarPanel } from '@/lib/panel/api-servidor';
+import { definirListado, type Listado, type ParametrosUrl } from '@/lib/panel/listado';
+import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Asistente virtual' };
 
-type Parametros = Record<string, string | string[] | undefined>;
-const RUTA = '/admin/academico/asistente';
-const PARAMETROS = ['vista', 'busqueda', 'etapa', 'intent', 'fuente', 'voto', 'canal', 'dias', 'page'] as const;
-const VISTAS = [
+const RUTA = rutas.asistente();
+
+const LISTADO = definirListado({
+  api: 'compartido/asistente',
+  ruta: RUTA,
+  parametros: ['vista', 'busqueda', 'etapa', 'intent', 'fuente', 'voto', 'canal', 'dias', 'page'] as const,
+});
+type Parametro = (typeof LISTADO.definicion.parametros)[number];
+
+const VISTAS: readonly { id: VistaAsistente; etiqueta: string; href: string }[] = [
   { id: 'resumen', etiqueta: 'Resumen', href: RUTA },
-  { id: 'conversaciones', etiqueta: 'Conversaciones', href: `${RUTA}?vista=conversaciones` },
-  { id: 'probar', etiqueta: 'Probar asistente', href: `${RUTA}?vista=probar` },
-] as const;
+  { id: 'conversaciones', etiqueta: 'Conversaciones', href: rutas.asistente({ vista: 'conversaciones' }) },
+  { id: 'probar', etiqueta: 'Probar asistente', href: rutas.asistente({ vista: 'probar' }) },
+];
 
-type Vista = (typeof VISTAS)[number]['id'];
+const OPCIONES_FUENTE: Record<string, string> = { advisor: 'Respondida', respaldo: 'Contingencia o privacidad' };
+const OPCIONES_VOTO: Record<string, string> = { up: 'Útil', down: 'No útil' };
+const OPCIONES_CANAL: Record<string, string> = { admin: 'Probador del panel' };
 
-interface Datos {
-  vista: Vista;
-  horus_ai?: { habilitado: boolean };
-  metricas?: Metricas;
-  conversaciones?: Conversacion[];
-  temas?: string[];
-  con_votos?: boolean;
-  con_whatsapp?: boolean;
-  separa_canal?: boolean;
-}
-
-export default function AsistentePage({ searchParams }: { searchParams: Promise<Parametros> }) {
+export default function AsistentePage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   return (
-    <>
-      <EncabezadoPagina
-        titulo="Asistente virtual"
-        descripcion="Revisa cómo se usa el asistente, lee sus conversaciones y pruébalo."
-        migas={[{ etiqueta: 'Inicio', href: '/admin/academico' }, { etiqueta: 'Asistente virtual' }]}
-      />
-      <Suspense fallback={<EsqueletoListado etiqueta="Cargando el asistente" />}>
-        <Contenido searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <CabeceraPagina titulo="Asistente virtual" descripcion="Revisa cómo se usa el asistente, lee sus conversaciones y pruébalo." />
+          <Skeleton className="h-96 rounded-card" aria-label="Cargando el asistente" />
+        </>
+      }
+    >
+      <Contenido searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-/** Pestañas como enlaces: cada una tiene su dirección, así filtrar o paginar no devuelve a la primera. */
-function PestanasAsistente({ activa, habilitado }: { activa: Vista; habilitado: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-panel-border pb-2">
-      <nav aria-label="Secciones del asistente" className="flex flex-wrap gap-1.5">
-        {VISTAS.map((vista) => (
-          <Link
-            key={vista.id}
-            href={vista.href}
-            aria-current={vista.id === activa ? 'page' : undefined}
-            className={`inline-flex min-h-10 items-center rounded-lg px-3.5 text-sm font-semibold transition ${
-              vista.id === activa ? 'bg-academico-700 text-white shadow-sm' : 'text-panel-muted hover:bg-panel-bg hover:text-panel-text'
-            }`}
-          >
-            {vista.etiqueta}
-          </Link>
-        ))}
-      </nav>
-      <Insignia color={habilitado ? 'verde' : 'ambar'}>{habilitado ? 'Horus AI activo' : 'Contingencia institucional'}</Insignia>
-    </div>
-  );
-}
-
-async function Contenido({ searchParams }: { searchParams: Promise<Parametros> }) {
+async function Contenido({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const parametros = await searchParams;
-  const pedida = parametro(parametros, 'vista');
-  const vista: Vista = VISTAS.find((v) => v.id === pedida)?.id ?? 'resumen';
-  const cadena = consulta(parametros, PARAMETROS);
-  const resultado = await consultarPanel<{ data: Datos; meta?: MetaListado }>(`compartido/asistente${cadena}`, `${RUTA}${cadena}`);
-  if (resultado.estado === 'prohibido') return <EstadoProhibido volver="/admin/academico" />;
-  if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
+  const l = LISTADO.leer(parametros);
+  const vista: VistaAsistente = VISTAS.find((v) => v.id === l.valor('vista'))?.id ?? 'resumen';
+  const resultado = await consultarPanel<{ data: DatosAsistente; meta?: MetaListado }>(l.rutaApi, l.rutaPagina);
+
+  const cabecera = (habilitado?: boolean) => (
+    <CabeceraPagina
+      titulo="Asistente virtual"
+      descripcion="Revisa cómo se usa el asistente, lee sus conversaciones y pruébalo."
+      meta={habilitado === undefined ? undefined : <EtiquetaTono tono={habilitado ? 'exito' : 'aviso'} texto={habilitado ? 'Horus AI activo' : 'Contingencia institucional'} />}
+    />
+  );
+
+  if (resultado.estado === 'prohibido') return <>{cabecera()}<EstadoProhibido volver={rutas.inicio} /></>;
+  if (resultado.estado !== 'ok') return <>{cabecera()}<EstadoError texto="Inténtalo de nuevo en unos minutos." /></>;
 
   const datos = resultado.datos.data;
 
   return (
-    <div className="space-y-5">
-      <PestanasAsistente activa={vista} habilitado={datos.horus_ai?.habilitado === true} />
+    <>
+      {cabecera(datos.horus_ai?.habilitado === true)}
+      <PestanasEnlace etiqueta="Secciones del asistente" pestanas={VISTAS} activa={vista} className="mb-6" />
 
-      {vista === 'resumen' ? (
-        datos.metricas ? <MetricasAsistente metricas={datos.metricas} ruta={RUTA} /> : <EstadoError texto="Inténtalo de nuevo en unos minutos." />
-      ) : null}
+      {vista === 'resumen' ? datos.metricas ? <MetricasAsistente metricas={datos.metricas} /> : <EstadoError texto="Inténtalo de nuevo en unos minutos." /> : null}
 
-      {vista === 'conversaciones' ? <Conversaciones datos={datos} meta={resultado.datos.meta} parametros={parametros} /> : null}
+      {vista === 'conversaciones' ? <Conversaciones datos={datos} meta={resultado.datos.meta} l={l} /> : null}
 
       {vista === 'probar' ? (
-        <Seccion
-          id="titulo-probador"
-          titulo="Probador"
-          descripcion="Responde con Horus AI y, si no está disponible, con la contingencia institucional."
-        >
+        <Seccion id="titulo-probador" titulo="Probador" descripcion="Responde con Horus AI y, si no está disponible, con la contingencia institucional.">
           <ProbadorAsistente />
         </Seccion>
       ) : null}
-    </div>
+    </>
   );
 }
 
-function Conversaciones({ datos, meta, parametros }: { datos: Datos; meta?: MetaListado; parametros: Parametros }) {
+function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: MetaListado; l: Listado<Parametro> }) {
   const conversaciones = datos.conversaciones;
   if (!conversaciones) return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
 
-  const valor = (nombre: (typeof PARAMETROS)[number]) => parametro(parametros, nombre);
-  const diasValido = meta?.filtros?.dias ? String(meta.filtros.dias) : '';
-  const hayFiltros = Object.keys(meta?.filtros ?? {}).length > 0;
-  const actuales = Object.fromEntries(
-    PARAMETROS.filter((n) => n !== 'page' && valor(n) !== '').map((n) => [n, valor(n)]),
-  );
-  const temas = Object.fromEntries(
-    [['sin_dato', etiquetaTema('sin_dato')], ...(datos.temas ?? []).map((t) => [t, etiquetaTema(t)])],
-  );
-  const etapas = Object.fromEntries(
+  const hayFiltros = Object.keys(l.actuales).some((n) => n !== 'vista' && n !== 'dias');
+  const temas: Record<string, string> = Object.fromEntries([['sin_dato', etiquetaTema('sin_dato')], ...(datos.temas ?? []).map((t) => [t, etiquetaTema(t)])]);
+  const etapas: Record<string, string> = Object.fromEntries(
     Object.entries(ETAPAS)
       .filter(([clave]) => clave !== 'whatsapp' || datos.con_whatsapp)
       // El filtro «Interesado» trae también a quien quiere matricularse, aunque su tarjeta no repita la etiqueta.
       .map(([clave, etapa]) => [clave, clave === 'interesado' ? `${etapa.etiqueta} (incluye matrícula)` : etapa.etiqueta]),
   );
-  const rutaLimpia = `${RUTA}?vista=conversaciones`;
+  const rutaLimpia = rutas.asistente({ vista: 'conversaciones' });
+  const aplicados = l.aplicados({
+    busqueda: (v) => `Búsqueda: ${v}`,
+    etapa: (v) => `Etapa: ${ETAPAS[v]?.etiqueta ?? v}`,
+    intent: (v) => `Tema: ${etiquetaTema(v)}`,
+    fuente: (v) => OPCIONES_FUENTE[v] ?? v,
+    voto: (v) => `Voto: ${OPCIONES_VOTO[v] ?? v}`,
+    canal: (v) => OPCIONES_CANAL[v] ?? v,
+    dias: (v) => `Últimos ${v} días`,
+  });
 
   return (
-    <div className="space-y-4">
-      <FiltrosListado tono="academico" ruta={RUTA} rutaLimpiar={rutaLimpia} hayFiltros={hayFiltros}>
-        <input type="hidden" name="vista" value="conversaciones" />
-        {valor('dias') !== '' ? <input type="hidden" name="dias" value={valor('dias')} /> : null}
-        <CampoBusqueda tono="academico" nombre="busqueda" valor={valor('busqueda')} marcador="Buscar en las respuestas" />
-        <SelectorFiltro tono="academico" nombre="etapa" etiqueta="Etapa" valor={valor('etapa')} opciones={etapas} todos="Todas" />
-        <SelectorFiltro tono="academico" nombre="intent" etiqueta="Tema" valor={valor('intent')} opciones={temas} todos="Todos" />
-        <SelectorFiltro
-          tono="academico"
-          nombre="fuente"
-          etiqueta="Resultado"
-          valor={valor('fuente')}
-          opciones={{ advisor: 'Respondida', respaldo: 'Contingencia o privacidad' }}
-          todos="Todos"
-        />
-        {datos.con_votos ? (
-          <SelectorFiltro tono="academico" nombre="voto" etiqueta="Voto" valor={valor('voto')} opciones={{ up: 'Útil', down: 'No útil' }} todos="Todos" />
-        ) : null}
-        {datos.separa_canal ? (
-          <SelectorFiltro tono="academico" nombre="canal" etiqueta="Origen" valor={valor('canal')} opciones={{ admin: 'Probador del panel' }} todos="Sitio público" />
-        ) : null}
-      </FiltrosListado>
+    <>
+      <BarraFiltros
+        ruta={RUTA}
+        rutaLimpiar={rutaLimpia}
+        aplicados={aplicados}
+        ocultos={{ vista: 'conversaciones', dias: l.valor('dias') }}
+        busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Buscar en las respuestas" />}
+      >
+        <SelectorFiltro nombre="etapa" etiqueta="Etapa" valor={l.valor('etapa')} opciones={etapas} todos="Todas" />
+        <SelectorFiltro nombre="intent" etiqueta="Tema" valor={l.valor('intent')} opciones={temas} />
+        <SelectorFiltro nombre="fuente" etiqueta="Resultado" valor={l.valor('fuente')} opciones={OPCIONES_FUENTE} />
+        {datos.con_votos ? <SelectorFiltro nombre="voto" etiqueta="Voto" valor={l.valor('voto')} opciones={OPCIONES_VOTO} /> : null}
+        {datos.separa_canal ? <SelectorFiltro nombre="canal" etiqueta="Origen" valor={l.valor('canal')} opciones={OPCIONES_CANAL} todos="Sitio público" /> : null}
+      </BarraFiltros>
 
-      {diasValido !== '' ? (
-        <p className="text-xs text-panel-muted">Mostrando los últimos {diasValido} días.</p>
-      ) : null}
-      <p className="text-xs text-panel-muted">
+      <p className="mb-4 text-sm text-muted-foreground">
         Por privacidad no se guarda lo que escribe el visitante: verás el tema de su consulta y lo que respondió el asistente.
       </p>
 
       {conversaciones.length === 0 ? (
         hayFiltros ? (
-          <EstadoSinResultados titulo="Ninguna conversación coincide" texto="Prueba con otro filtro o límpialos." />
+          <EstadoSinResultados
+            titulo="Ninguna conversación coincide"
+            texto="Prueba con otro filtro o límpialos."
+            accion={
+              <Button variant="outline" asChild>
+                <Link href={rutaLimpia}>Limpiar filtros</Link>
+              </Button>
+            }
+          />
         ) : (
           <EstadoVacio titulo="Todavía no hay conversaciones" texto="Aparecerán aquí las del sitio público." />
         )
       ) : (
         <>
           <ConversacionesAsistente conversaciones={conversaciones} />
-          {meta ? <Paginacion meta={meta} ruta={RUTA} parametros={actuales} suelta /> : null}
+          {meta ? <Paginacion meta={meta} ruta={RUTA} parametros={l.actuales} suelta /> : null}
         </>
       )}
-    </div>
+    </>
   );
 }
