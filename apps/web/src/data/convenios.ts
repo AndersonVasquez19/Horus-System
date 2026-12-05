@@ -61,8 +61,8 @@ export const CONVENIOS: Convenio[] = [
     vigencia: '4 de junio del 2029',
     descripcion:
       'Convenio Interinstitucional con el Colegio de Enfermeros del Perú - Consejo Regional II La Libertad para la realización de talleres, charlas, cursos y diplomados en la región norte.',
-    imagen: null,
-    posicion: null,
+    imagen: '/images/index/convenios-fotos/convenio-cep-cr2.jpg',
+    posicion: 'center 35%',
     logo: '/images/index/logos/logo-convenio-enfermeros.png',
   },
 ];
