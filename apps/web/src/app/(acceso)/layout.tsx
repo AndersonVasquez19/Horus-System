@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { DocumentoPanel, METADATOS_INTERNOS } from '@/components/panel/documento-panel';
-import { CabeceraMovil, ColumnaMarca } from '@/features/acceso/marco';
+import { BarraAcceso, FondoAcceso, PieAcceso, TarjetaAcceso } from '@/features/acceso/marco';
 
 /*
  * Acceso al panel (login, registro y recuperación de contraseña), fuera de /admin. Es una raíz propia que comparte
  * documento y estilos con el panel (`DocumentoPanel`): no carga la barra, el pie ni el chat de la web pública.
+ * Rediseño visual del 05/12/2026: foto en duotono de la marca y tarjeta centrada (`features/acceso/marco`).
  */
 export const metadata: Metadata = {
   ...METADATOS_INTERNOS,
@@ -16,13 +17,14 @@ export const metadata: Metadata = {
 
 export default function AccesoLayout({ children }: { children: ReactNode }) {
   return (
-    <DocumentoPanel className="bg-background text-foreground antialiased lg:grid lg:grid-cols-[minmax(360px,40%)_1fr]">
-      <ColumnaMarca />
-      <div className="flex min-h-svh flex-col lg:min-h-0">
-        <CabeceraMovil />
-        <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-10 sm:py-12">
-          <div className="w-full max-w-[420px] rounded-card border border-border bg-card p-6 shadow-card sm:p-8">{children}</div>
+    <DocumentoPanel className="isolate bg-[#061525] text-foreground antialiased">
+      <FondoAcceso />
+      <div className="flex min-h-svh flex-col">
+        <BarraAcceso />
+        <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 sm:py-10">
+          <TarjetaAcceso>{children}</TarjetaAcceso>
         </main>
+        <PieAcceso />
       </div>
     </DocumentoPanel>
   );
