@@ -18,11 +18,11 @@ export function MenuMovil({ titulo, modelo, insignias }: { titulo: string; model
           <Menu aria-hidden="true" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0">
-        <SheetHeader className="h-14 justify-center px-5 py-0">
+      <SheetContent side="left" className="w-72 gap-0 bg-sidebar p-0 text-sidebar-foreground">
+        <SheetHeader className="h-14 justify-center border-b border-sidebar-border px-5 py-0">
           <SheetTitle className="sr-only">{`Menú de ${titulo}`}</SheetTitle>
           <SheetDescription className="sr-only">Secciones del panel a las que tienes acceso.</SheetDescription>
-          <MarcaShell subtitulo={titulo} />
+          <MarcaShell subtitulo={titulo} oscuro />
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto py-2">
           <NavegacionLateral titulo={titulo} modelo={modelo} insignias={insignias} alNavegar={() => setAbierto(false)} />

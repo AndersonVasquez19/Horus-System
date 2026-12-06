@@ -41,29 +41,26 @@ export function BarraLateral({ titulo, modelo, insignias, plegadaInicial }: Barr
         plegada ? 'w-16' : 'w-64',
       )}
     >
-      <div className={cn('flex h-14 shrink-0 items-center', plegada ? 'justify-center px-2' : 'px-5')}>
-        <MarcaShell subtitulo={titulo} compacta={plegada} />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto py-2">
-        <NavegacionLateral titulo={titulo} modelo={modelo} insignias={insignias} plegada={plegada} />
-      </div>
-      <div className={cn('shrink-0 border-t border-sidebar-border p-3', plegada && 'flex justify-center px-2')}>
+      <div className={cn('flex h-14 shrink-0 items-center border-b border-sidebar-border', plegada ? 'justify-center gap-0.5 px-1.5' : 'justify-between gap-2 px-4')}>
+        <MarcaShell subtitulo={titulo} compacta={plegada} oscuro />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size={plegada ? 'icon' : 'sm'}
+              size="icon"
               onClick={alternar}
-              aria-label={plegada ? textoBoton : undefined}
+              aria-label={textoBoton}
               aria-expanded={!plegada}
-              className={cn('text-sidebar-foreground hover:bg-sidebar-hover hover:text-foreground', !plegada && 'w-full justify-start')}
+              className="size-8 shrink-0 text-sidebar-foreground hover:bg-sidebar-hover hover:text-white"
             >
               <Icono aria-hidden="true" />
-              {plegada ? null : textoBoton}
             </Button>
           </TooltipTrigger>
-          {plegada ? <TooltipContent side="right">{textoBoton}</TooltipContent> : null}
+          <TooltipContent side={plegada ? 'right' : 'bottom'}>{textoBoton}</TooltipContent>
         </Tooltip>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto py-2">
+        <NavegacionLateral titulo={titulo} modelo={modelo} insignias={insignias} plegada={plegada} />
       </div>
     </aside>
   );

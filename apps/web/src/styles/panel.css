@@ -113,14 +113,14 @@
     --panel-primary-soft: #eaf1f8;
     --panel-brand: #c9a24b;
 
-    /* Barra lateral «Azul niebla»: tinte claro del azul tinta; se distingue del fondo sin pesar. */
-    --panel-sidebar: #e4ecf5;
+    /* Barra lateral «Nautilus» (#273C5A): azul marino institucional con texto claro de alto contraste. */
+    --panel-sidebar: #273C5A;
     --panel-sidebar-accent: #ffffff;
-    --panel-sidebar-border: #d3dfec;
-    --panel-sidebar-hover: #d6e2ef;
-    --panel-sidebar-foreground: #3f5068;
-    --panel-sidebar-label: #2b5580;
-    --panel-sidebar-icon: #4f6584;
+    --panel-sidebar-border: #334c6e;
+    --panel-sidebar-hover: #324b6e;
+    --panel-sidebar-foreground: #e2eaf4;
+    --panel-sidebar-label: #9fb7d3;
+    --panel-sidebar-icon: #b7cae0;
 
     --panel-success-bg: #ecf8f1;
     --panel-success-fg: #146c3a;

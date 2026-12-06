@@ -62,7 +62,7 @@ export function NavegacionLateral({ titulo, modelo, insignias = {}, plegada = fa
                       'relative flex h-9 items-center gap-2.5 rounded-control px-2 text-sm transition-colors duration-150',
                       activa
                         ? 'bg-sidebar-accent font-medium text-primary shadow-card'
-                        : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-foreground',
+                        : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-white',
                       activa && !plegada && 'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary',
                       plegada && 'justify-center px-0',
                     )}

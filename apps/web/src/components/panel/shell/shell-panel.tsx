@@ -193,8 +193,8 @@ function EsqueletoShell({ titulo }: { titulo: string }) {
   return (
     <div className="flex min-h-dvh" aria-busy="true" aria-label="Cargando el panel">
       <div className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar md:flex" aria-hidden="true">
-        <div className="flex h-14 items-center px-5">
-          <MarcaShell subtitulo={titulo} />
+        <div className="flex h-14 items-center px-4">
+          <MarcaShell subtitulo={titulo} oscuro />
         </div>
         <div className="space-y-2 px-3 py-2">
           {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
