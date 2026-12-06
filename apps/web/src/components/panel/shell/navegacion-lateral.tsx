@@ -61,13 +61,13 @@ export function NavegacionLateral({ titulo, modelo, insignias = {}, plegada = fa
                     className={cn(
                       'relative flex h-9 items-center gap-2.5 rounded-control px-2 text-sm transition-colors duration-150',
                       activa
-                        ? 'bg-sidebar-accent font-medium text-primary shadow-card'
+                        ? 'bg-transparent font-semibold text-white hover:bg-sidebar-hover'
                         : 'text-sidebar-foreground hover:bg-sidebar-hover hover:text-white',
-                      activa && !plegada && 'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-primary',
+                      activa && !plegada && 'before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-brand',
                       plegada && 'justify-center px-0',
                     )}
                   >
-                    <Icono className={cn('size-4 shrink-0', activa ? 'text-primary' : 'text-sidebar-icon')} aria-hidden="true" />
+                    <Icono className={cn('size-4 shrink-0', activa ? 'text-white' : 'text-sidebar-icon')} aria-hidden="true" />
                     <span className={cn('min-w-0 flex-1 truncate', plegada && 'sr-only')}>{elemento.etiqueta}</span>
                     {insignia > 0 ? (
                       plegada ? (

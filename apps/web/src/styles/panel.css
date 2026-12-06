@@ -115,7 +115,7 @@
 
     /* Barra lateral «Nautilus» (#273C5A): azul marino institucional con texto claro de alto contraste. */
     --panel-sidebar: #273C5A;
-    --panel-sidebar-accent: #ffffff;
+    --panel-sidebar-accent: transparent;
     --panel-sidebar-border: #334c6e;
     --panel-sidebar-hover: #324b6e;
     --panel-sidebar-foreground: #e2eaf4;
