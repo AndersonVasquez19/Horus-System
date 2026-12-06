@@ -158,9 +158,9 @@ test('«Ver todos» quita el curso, pide la lista en una conversación nueva del
   expect(enviados.at(-1)?.session_id).not.toBe(enviados[0].session_id);
 });
 
-test('el chat avisa de que usa inteligencia artificial y puede equivocarse, sin nombrar al proveedor', async ({ page }) => {
+test('el chat solo recuerda no compartir datos personales, sin nombrar al proveedor', async ({ page }) => {
   await expect(page.locator('.hc-header')).toContainText('Respuestas automáticas');
-  await expect(page.locator('.hc-compose')).toContainText('Horus usa inteligencia artificial y puede cometer errores.');
+  await expect(page.locator('.hc-compose')).not.toContainText('inteligencia artificial');
   await expect(page.locator('.hc-compose')).not.toContainText('Google');
   await expect(page.locator('.hc-compose')).toContainText('No compartas datos personales en el chat.');
 });
