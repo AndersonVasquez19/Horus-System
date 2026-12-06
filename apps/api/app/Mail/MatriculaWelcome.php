@@ -8,7 +8,7 @@ use Illuminate\Mail\Mailables\Envelope;
 
 class MatriculaWelcome extends Mailable
 {
-    public function __construct(public string $studentName, public string $courseName) {}
+    public function __construct(public string $studentName, public string $courseName, public string $modalidad = '') {}
 
     public function envelope(): Envelope
     {
@@ -25,6 +25,7 @@ class MatriculaWelcome extends Mailable
         return view('emails.matricula-welcome-text', [
             'studentName' => $this->studentName,
             'courseName' => $this->courseName,
+            'modalidad' => $this->modalidad,
         ])->render();
     }
 }

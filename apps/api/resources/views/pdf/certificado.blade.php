@@ -12,16 +12,17 @@
             padding: 0;
         }
         .marco-exterior {
-            border: 4px solid #0b2447;
-            padding: 10px;
+            border: 4px solid #273C5A;
+            padding: 8px;
             min-height: 660px;
             box-sizing: border-box;
             position: relative;
+            background-color: #FFFFFF;
         }
         .marco-interior {
-            border: 1.5px solid #c9a227;
-            padding: 34px 44px 28px;
-            min-height: 630px;
+            border: 1.5px solid #C9A24B;
+            padding: 32px 44px 26px;
+            min-height: 634px;
             box-sizing: border-box;
             position: relative;
         }
@@ -42,24 +43,24 @@
             margin-bottom: 20px;
         }
         .institucion {
-            font-size: 13px;
-            letter-spacing: 3px;
+            font-size: 12px;
+            letter-spacing: 3.5px;
             text-transform: uppercase;
-            color: #1e3a8a;
+            color: #1B4469;
             font-weight: bold;
         }
         .titulo {
             font-size: 34px;
-            letter-spacing: 5px;
+            letter-spacing: 6px;
             text-transform: uppercase;
-            color: #0b2447;
+            color: #273C5A;
             margin: 10px 0 4px;
             font-weight: bold;
         }
         .linea-dorada {
-            width: 140px;
+            width: 150px;
             height: 3px;
-            background: #c9a227;
+            background: #C9A24B;
             margin: 8px auto 0;
         }
         .cuerpo {
@@ -67,19 +68,19 @@
             margin-top: 22px;
         }
         .otorga {
-            font-size: 13px;
-            color: #475569;
+            font-size: 12.5px;
+            color: #526575;
             text-transform: uppercase;
             letter-spacing: 2px;
         }
         .estudiante {
             font-size: 28px;
             font-weight: bold;
-            color: #0b2447;
+            color: #273C5A;
             margin: 14px 0 6px;
-            border-bottom: 1px solid #cbd5e1;
+            border-bottom: 1.5px solid #C9A24B;
             display: inline-block;
-            padding: 0 28px 6px;
+            padding: 0 32px 6px;
         }
         .dni {
             font-size: 11px;
@@ -96,7 +97,7 @@
         .curso-nombre {
             font-size: 20px;
             font-weight: bold;
-            color: #1e3a8a;
+            color: #1B4469;
             margin: 10px 0;
         }
         .detalles {
@@ -135,7 +136,7 @@
             font-family: DejaVu Sans Mono, monospace;
             font-size: 11px;
             font-weight: bold;
-            color: #0b2447;
+            color: #273C5A;
         }
     </style>
 </head>

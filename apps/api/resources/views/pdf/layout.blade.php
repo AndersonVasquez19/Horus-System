@@ -34,63 +34,93 @@
         }
 
         /* ==========================================================================
-           Encabezado Institucional
+           Encabezado Institucional (2 columnas, compatible con DomPDF)
            ========================================================================== */
         .header-container {
-            text-align: center;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
             padding-bottom: 10px;
-            border-bottom: 2.5px solid #176B9A;
+            border-bottom: 2px solid #273C5A;
+        }
+
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .header-table td {
+            border: none;
+            padding: 0;
+            vertical-align: middle;
+        }
+
+        .header-brand-table {
+            border-collapse: collapse;
+        }
+
+        .header-brand-table td {
+            border: none;
+            padding: 0;
+            vertical-align: middle;
         }
 
         .header-logo {
-            max-height: 52px;
+            max-height: 40px;
             width: auto;
-            margin: 0 auto 6px auto;
             display: block;
+            margin-right: 10px;
         }
 
         .header-institution {
-            font-size: 11pt;
+            font-size: 10pt;
             font-weight: bold;
-            letter-spacing: 1.5px;
-            color: #0A2540;
-            margin: 0 0 3px 0;
+            letter-spacing: 1.2px;
+            color: #273C5A;
+            margin: 0 0 2px 0;
             text-transform: uppercase;
+        }
+
+        .header-brand-tag {
+            font-size: 7pt;
+            letter-spacing: 0.6px;
+            color: #9A772A;
+            text-transform: uppercase;
+            margin: 0;
         }
 
         .header-title {
-            font-size: 14.5pt;
+            font-size: 13pt;
             font-weight: bold;
-            color: #176B9A;
-            margin: 0 0 3px 0;
-            letter-spacing: 0.5px;
+            color: #273C5A;
+            margin: 0 0 2px 0;
+            letter-spacing: 0.3px;
             text-transform: uppercase;
+            text-align: right;
         }
 
         .header-subtitle {
-            font-size: 8.5pt;
+            font-size: 8pt;
             color: #64748B;
             margin: 0;
             font-weight: normal;
+            text-align: right;
         }
 
         .header-accent-bar {
-            height: 2px;
-            background-color: #19A7A1;
-            margin-top: 6px;
-            width: 80px;
+            height: 2.5px;
+            background-color: #C9A24B;
+            margin-top: 8px;
+            width: 56px;
             margin-left: auto;
-            margin-right: auto;
         }
 
         /* ==========================================================================
            Bloque de Información y Metadatos
            ========================================================================== */
         .meta-card {
-            background-color: #F4F7FB;
-            border: 1px solid #E2E8F0;
-            border-radius: 6px;
+            background-color: #F7F9FC;
+            border: 1px solid #DCE4EE;
+            border-left: 3px solid #C9A24B;
+            border-radius: 5px;
             padding: 8px 12px;
             margin-bottom: 12px;
             font-size: 8pt;
@@ -158,15 +188,15 @@
         }
 
         .data-table th {
-            background-color: #0A2540;
+            background-color: #273C5A;
             color: #FFFFFF;
             font-weight: 600;
             font-size: 7.5pt;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: 7px 8px;
-            border-top: 1px solid #0A2540;
-            border-bottom: 1px solid #0A2540;
+            border-top: 1px solid #273C5A;
+            border-bottom: 1px solid #273C5A;
             border-left: none;
             border-right: none;
         }
@@ -192,13 +222,13 @@
         }
 
         .data-table tfoot tr td {
-            background-color: #E2E8F0;
-            color: #0A2540;
+            background-color: #EEF3F8;
+            color: #273C5A;
             font-weight: bold;
             font-size: 8pt;
             padding: 7px 8px;
-            border-top: 2px solid #0A2540;
-            border-bottom: 1px solid #94A3B8;
+            border-top: 2px solid #273C5A;
+            border-bottom: 1px solid #CBD5E1;
         }
 
         .kpi-table {
@@ -209,9 +239,9 @@
         }
 
         .kpi-card {
-            background-color: #F8FAFC;
-            border: 1px solid #CBD5E1;
-            border-top: 2.5px solid #176B9A;
+            background-color: #F7F9FC;
+            border: 1px solid #DCE4EE;
+            border-top: 2.5px solid #273C5A;
             border-radius: 5px;
             padding: 6px 10px;
             text-align: left;
@@ -231,7 +261,7 @@
             display: block;
             font-size: 10.5pt;
             font-weight: bold;
-            color: #0A2540;
+            color: #273C5A;
         }
 
         /* ==========================================================================
@@ -438,7 +468,7 @@
 
         .bt-bar-fill {
             height: 3.5px;
-            background-color: #0A2540;
+            background-color: #273C5A;
         }
 
         .bt-bar-fill-warn {
@@ -520,7 +550,7 @@
             left: 0;
             right: 0;
             height: 7mm;
-            border-top: 1px solid #E2E8F0;
+            border-top: 1px solid #CBD5E1;
             padding-top: 3px;
             font-size: 7pt;
             color: #64748B;

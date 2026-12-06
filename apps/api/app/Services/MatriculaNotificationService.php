@@ -139,7 +139,7 @@ class MatriculaNotificationService
                 return null;
             }
 
-            $matricula = Matricula::query()->with(['estudiante', 'curso'])->find($row->matricula_id);
+            $matricula = Matricula::query()->with(['estudiante', 'curso', 'convocatoria'])->find($row->matricula_id);
             if (! $matricula || ! in_array($matricula->estado, ['pendiente', 'pagada'], true)
                 || ! $matricula->estudiante || $matricula->estudiante->trashed()
                 || ! $matricula->curso || $matricula->curso->trashed()) {
@@ -155,7 +155,12 @@ class MatriculaNotificationService
 
                     return null;
                 }
-                $mail = new MatriculaWelcome(trim($matricula->estudiante->nombres.' '.$matricula->estudiante->apellidos), $matricula->curso->nombre);
+                $modalidad = (string) ($matricula->convocatoria?->modalidad ?: $matricula->curso->modalidad ?: '');
+                $mail = new MatriculaWelcome(
+                    trim($matricula->estudiante->nombres.' '.$matricula->estudiante->apellidos),
+                    $matricula->curso->nombre,
+                    $modalidad,
+                );
                 $row->payload = [
                     'from' => (new Address(Entrada::texto(config('mail.from.address')), Entrada::texto(config('mail.from.name'))))->toString(),
                     'to' => [$email], 'subject' => $mail->envelope()->subject,
