@@ -7,7 +7,6 @@ import { ipDelCliente } from '@/lib/panel/red';
 import type { Notificacion } from '@/features/notificaciones/tipos';
 import type { InsigniasNavegacion } from '@/lib/panel/navegacion';
 import { Campana, CampanaSinConteo } from '@/components/panel/shell/campana';
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 
 interface ConteosCampana {
   notificaciones_sin_leer?: number;
@@ -39,7 +38,7 @@ const leerRecientes = cache(async (cookieSesion: string, ipCliente: string | nul
   if (typeof conteos.aprobaciones_pendientes === 'number' && conteos.aprobaciones_pendientes > 0) {
     insignias.aprobaciones = conteos.aprobaciones_pendientes;
   }
-  const urgenciasReclamaciones = (RECLAMACIONES_EN_PANEL ? (conteos.reclamaciones_por_vencer ?? 0) : 0) + (conteos.mensajes_nuevos ?? 0);
+  const urgenciasReclamaciones = (conteos.reclamaciones_por_vencer ?? 0) + (conteos.mensajes_nuevos ?? 0);
   if (urgenciasReclamaciones > 0) {
     insignias.reclamaciones = urgenciasReclamaciones;
   }

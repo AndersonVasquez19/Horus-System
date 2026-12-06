@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Models\ChatIntent;
 use App\Models\ChatLog;
 use App\Models\Curso;
 use App\Services\AsistenteVirtualService;
@@ -23,7 +22,6 @@ class ChatbotHybridTest extends TestCase
     {
         parent::setUp();
         Http::preventStrayRequests();
-        config(['services.openai.api_key' => 'fake-test-key']);
     }
 
     public static function localQuestions(): array
@@ -149,15 +147,6 @@ class ChatbotHybridTest extends TestCase
         foreach (['respaldo' => 32, 'duplicate' => 1] as $outcome => $count) {
             Log::shouldHaveReceived('info')->with('chatbot.metric', ['outcome' => $outcome])->times($count);
         }
-    }
-
-    public function test_php_intent_changes_do_not_influence_public_answers(): void
-    {
-        $service = app(AsistenteVirtualService::class);
-        $this->assertNull($service->procesarMensaje('camaras', 'disabled')['intent']);
-        ChatIntent::create(['nombre' => 'consulta_camaras', 'prioridad' => 1, 'keywords' => ['camaras'], 'respuesta' => 'Antigua', 'activo' => false]);
-        $this->assertNull($service->procesarMensaje('camaras', 'disabled')['intent']);
-        Http::assertNothingSent();
     }
 
     public function test_busy_session_does_not_make_a_second_call_or_release_another_lock(): void

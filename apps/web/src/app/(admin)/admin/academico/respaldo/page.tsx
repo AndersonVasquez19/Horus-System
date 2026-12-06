@@ -6,11 +6,8 @@ import { EstadoError, EstadoProhibido } from '@/components/panel/estados-vista';
 import { Seccion } from '@/components/panel/seccion';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CopiasBaseDatos } from '@/features/respaldo/copias';
 import { ExportarDatos } from '@/features/respaldo/exportar';
-import { EstadoGeneralSalud, SaludSistema } from '@/features/respaldo/salud';
-import type { DatosCopias, RegistroExportacion, ResumenSalud, SeccionRespaldo } from '@/features/respaldo/tipos';
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
+import type { RegistroExportacion, SeccionRespaldo } from '@/features/respaldo/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { plural } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
@@ -40,22 +37,17 @@ async function Contenido() {
   if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
 
   const { contenido, historial = [], aviso } = resultado.datos.data;
-  const secciones = contenido.filter((s) => RECLAMACIONES_EN_PANEL || s.clave !== 'reclamaciones');
-
   return (
     <div className="space-y-6">
       <Alerta tipo="aviso" titulo="No es una copia de seguridad restaurable">
-        {aviso} Para una copia completa de PostgreSQL que permita restaurar todo el servidor, solicítala al equipo técnico.
+        {aviso} Para una copia completa que permita restaurar todo el servidor, solicítala al equipo técnico.
       </Alerta>
 
       <div className="grid items-start gap-6 xl:grid-cols-3">
         <div className="min-w-0 xl:col-span-2">
-          <ExportarDatos secciones={secciones} />
+          <ExportarDatos secciones={contenido} />
         </div>
         <div className="min-w-0 space-y-6">
-          <Suspense fallback={<Skeleton className="h-48 rounded-card" aria-label="Cargando el estado del sistema" />}>
-            <Operacion />
-          </Suspense>
           <Historial historial={historial} />
           <Seccion id="titulo-recuperar" titulo="¿Necesitas restaurar un registro?" descripcion="Recupera elementos desactivados o eliminados sin tocar la base de datos.">
             <ul className="space-y-1">
@@ -72,42 +64,6 @@ async function Contenido() {
         </div>
       </div>
     </div>
-  );
-}
-
-/**
- * Salud del sistema y copias de la base de datos. Ambos recursos exigen `respaldo.exportar` en Laravel: quien no lo
- * tiene (p. ej. el coordinador, que sí ve la exportación de tablas) no ve estas secciones.
- */
-async function Operacion() {
-  const [salud, copias] = await Promise.all([
-    consultarPanel<{ data: ResumenSalud }>('compartido/salud', rutas.respaldo),
-    consultarPanel<{ data: DatosCopias }>('compartido/respaldo/copias', rutas.respaldo),
-  ]);
-  if (salud.estado === 'prohibido' || copias.estado === 'prohibido') return null;
-
-  return (
-    <>
-      <Seccion
-        id="titulo-salud"
-        titulo="Salud del sistema"
-        descripcion="Estado al abrir esta página."
-        acciones={salud.estado === 'ok' ? <EstadoGeneralSalud resumen={salud.datos.data} /> : undefined}
-      >
-        {salud.estado === 'ok' ? (
-          <SaludSistema resumen={salud.datos.data} />
-        ) : (
-          <p className="text-sm text-muted-foreground">No se pudo consultar la salud del sistema. Inténtalo de nuevo en unos minutos.</p>
-        )}
-      </Seccion>
-      <Seccion id="titulo-copias" titulo="Copias de la base de datos" descripcion="Respaldos locales con suma de verificación.">
-        {copias.estado === 'ok' ? (
-          <CopiasBaseDatos datos={copias.datos.data} />
-        ) : (
-          <p className="text-sm text-muted-foreground">No se pudieron consultar las copias. Inténtalo de nuevo en unos minutos.</p>
-        )}
-      </Seccion>
-    </>
   );
 }
 

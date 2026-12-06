@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Models\ChatIntent;
 use App\Models\ChatLog;
 use App\Services\AsistenteVirtualService;
 use App\Services\HorusAdvisorClient;
@@ -76,11 +75,10 @@ class HorusAiTransicionTest extends TestCase
         }
     }
 
-    public function test_disabled_engine_never_answers_from_custom_or_builtin_php_intents(): void
+    public function test_disabled_engine_always_answers_with_the_institutional_contingency(): void
     {
         Http::preventStrayRequests();
         config(['horus-advisor.enabled' => false]);
-        ChatIntent::create(['nombre' => 'personalizada', 'keywords' => ['cursos'], 'respuesta' => 'Respuesta PHP anterior', 'activo' => true, 'prioridad' => 100]);
         foreach (['public:prueba', 'admin:prueba', 'direct'] as $scope) {
             $reply = app(AsistenteVirtualService::class)->procesarMensaje('cursos', 'prueba', $scope);
             $this->assertSame('respaldo', $reply['fuente']);

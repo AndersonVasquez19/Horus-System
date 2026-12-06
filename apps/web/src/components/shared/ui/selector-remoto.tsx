@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ChevronsUpDown, Loader2, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { CONTROL } from './campo';
 
 export interface OpcionRemota {
@@ -22,6 +22,8 @@ interface SelectorRemotoProps {
   error?: string;
   deshabilitado?: boolean;
   requerido?: boolean;
+  /** Qué decir cuando la búsqueda no devuelve nada (p. ej. por qué un curso no aparece). Por defecto, «Sin resultados.». */
+  vacio?: ReactNode;
 }
 
 const PAUSA_MS = 300;
@@ -31,7 +33,7 @@ const PAUSA_MS = 300;
  * proponen: Laravel vuelve a validar la elección al guardar. Flechas para moverse, Enter para elegir, Escape para
  * cerrar.
  */
-export function SelectorRemoto({ etiqueta, valor, onCambiar, buscar, marcador, ayuda, error, deshabilitado = false, requerido = false }: SelectorRemotoProps) {
+export function SelectorRemoto({ etiqueta, valor, onCambiar, buscar, marcador, ayuda, error, deshabilitado = false, requerido = false, vacio = 'Sin resultados.' }: SelectorRemotoProps) {
   const id = useId();
   const idLista = `${id}-lista`;
   const idAyuda = `${id}-ayuda`;
@@ -196,7 +198,7 @@ export function SelectorRemoto({ etiqueta, valor, onCambiar, buscar, marcador, a
         <ul id={idLista} role="listbox" aria-label={etiqueta} className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-control border border-border bg-popover py-1 text-sm shadow-raised">
           {opciones.length === 0 ? (
             <li className="px-3 py-2 text-muted-foreground" role="presentation">
-              {cargando ? 'Buscando…' : fallo ? 'No se pudieron cargar las opciones.' : 'Sin resultados.'}
+              {cargando ? 'Buscando…' : fallo ? 'No se pudieron cargar las opciones.' : vacio}
             </li>
           ) : (
             opciones.map((opcion, indice) => (

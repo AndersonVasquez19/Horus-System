@@ -124,11 +124,6 @@ final class UsuarioController extends Controller implements HasMiddleware
         return [$consulta, $filtros, $orden];
     }
 
-    public function show(User $user): JsonResponse
-    {
-        return response()->json(['data' => self::representar($user->load('roles:id,name'))]);
-    }
-
     public function rolesAsignables(): JsonResponse
     {
         return response()->json(['data' => Role::query()->orderBy('name')->pluck('name')->all()]);

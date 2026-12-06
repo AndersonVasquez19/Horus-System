@@ -176,6 +176,11 @@ final class PresentadorAuditoria
 
     /** @var list<string> Claves de módulos retirados del panel (conservadas solo para mostrar históricos). */
     private const ACCIONES_RETIRADAS = [
+        'perfil_preferencias_actualizadas',
+        'user_locked_auto',
+        'two_factor_enabled',
+        'two_factor_disabled',
+        'two_factor_recovery_used',
         'docente_creado',
         'docente_actualizado',
         'docente_eliminado',

@@ -11,7 +11,6 @@ import { consultarPanel } from '@/lib/panel/api-servidor';
 import { etiqueta, plural } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
 import { agruparPermisos } from '@/lib/permisos-etiquetas';
-import { permisoVisible } from '@/lib/funciones';
 
 export const metadata = { title: 'Roles y permisos' };
 
@@ -64,7 +63,7 @@ async function Roles() {
 }
 
 function TarjetaRol({ rol, permisos }: { rol: RolPanel; permisos: readonly string[] }) {
-  const visibles = rol.permisos.filter(permisoVisible);
+  const visibles = rol.permisos;
   const grupos = agruparPermisos(visibles);
 
   return (
@@ -78,8 +77,6 @@ function TarjetaRol({ rol, permisos }: { rol: RolPanel; permisos: readonly strin
           </Link>
           {' · '}
           {plural(visibles.length, 'permiso')}
-          {' · '}
-          <span className="font-panel-mono text-xs">{rol.nombre}</span>
         </>
       }
       acciones={

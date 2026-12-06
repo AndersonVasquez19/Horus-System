@@ -7,7 +7,6 @@ namespace Tests\Feature\Panel;
 use App\Models\ChatLog;
 use App\Models\User;
 use App\Services\AsistenteVirtualService;
-use Database\Seeders\ChatIntentSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
@@ -25,7 +24,6 @@ final class AsistentePanelTest extends PanelApiTestCase
 
     public function test_el_probador_responde_con_la_contingencia_y_registra_sin_texto_con_datos_personales(): void
     {
-        $this->seed(ChatIntentSeeder::class);
         $admin = $this->usuarioConRol('admin', 'admin@horus.test');
 
         $normal = $this->actingAs($admin)->panel('POST', 'compartido/asistente/mensaje', ['mensaje' => '¿Qué cursos tienen?', 'session_id' => 'sesion-panel-0001'])->assertOk();

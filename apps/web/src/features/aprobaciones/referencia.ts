@@ -1,4 +1,3 @@
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { rutas } from '@/lib/panel/rutas';
 
 /**
@@ -12,7 +11,7 @@ export function rutaDeReferencia(referencia: string): string | null {
   const estudiante = /^EST-?#?(\d+)$/i.exec(limpia);
   if (estudiante) return rutas.estudiantes.ficha(estudiante[1]);
   if (/^\d{8}$/.test(limpia)) return rutas.estudiantes.listado({ busqueda: limpia });
-  if (RECLAMACIONES_EN_PANEL && /^REC-[\w-]+$/i.test(limpia)) return rutas.reclamaciones.listado({ busqueda: limpia });
+  if (/^REC-[\w-]+$/i.test(limpia)) return rutas.reclamaciones.listado({ busqueda: limpia });
   if (/^(?:CNV|ED)-[\w-]+$/i.test(limpia)) return rutas.convocatorias.listado({ busqueda: limpia });
   return null;
 }

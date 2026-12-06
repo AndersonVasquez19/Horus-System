@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { BarraFiltros, CampoBusqueda, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado';
@@ -32,15 +32,6 @@ const LISTADO = definirListado({
   parametros: ['busqueda', 'estado', 'eliminados', 'sort', 'per_page', 'page'] as const,
   ordenPredeterminado: 'apellidos',
 });
-
-const OPCIONES_ORDEN: Record<string, string> = {
-  apellidos: 'Apellidos (A–Z)',
-  '-apellidos': 'Apellidos (Z–A)',
-  dni: 'DNI (asc.)',
-  '-dni': 'DNI (desc.)',
-  '-creado': 'Más recientes',
-  creado: 'Más antiguos',
-};
 
 /** Vistas rápidas: el estado y los eliminados se eligen aquí, no en la barra de filtros. */
 const PESTANAS = [
@@ -163,7 +154,6 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="DNI, teléfono, nombres o apellidos" />}
         acciones={<BotonExportarListado ruta="academico/estudiantes/exportar" rutaPdf="academico/estudiantes/pdf" filtros={l.consultaExportacion} permiso="estudiantes.ver" />}
       >
-        <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
         <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 

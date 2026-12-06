@@ -4,7 +4,6 @@
  * principal. Una clave sin traducción se muestra con un texto legible calculado, de modo que un permiso nuevo no rompe la pantalla.
  */
 
-import { RECLAMACIONES_EN_PANEL } from './funciones';
 
 const MODULOS: Record<string, { etiqueta: string; orden: number }> = {
   panel: { etiqueta: 'Acceso al panel', orden: 0 },
@@ -16,7 +15,7 @@ const MODULOS: Record<string, { etiqueta: string; orden: number }> = {
   certificados: { etiqueta: 'Certificados', orden: 10 },
   reportes: { etiqueta: 'Reportes', orden: 11 },
   aprobaciones: { etiqueta: 'Aprobaciones', orden: 12 },
-  reclamaciones: { etiqueta: RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto', orden: 13 },
+  reclamaciones: { etiqueta: 'Reclamaciones', orden: 13 },
   usuarios: { etiqueta: 'Usuarios', orden: 15 },
   roles: { etiqueta: 'Roles y permisos', orden: 16 },
   auditoria: { etiqueta: 'Historial de actividad', orden: 17 },

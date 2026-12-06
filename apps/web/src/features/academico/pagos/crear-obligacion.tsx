@@ -27,10 +27,10 @@ export function BotonCrearObligacion({ matriculaId, lado = 'derecha', ancho = 'l
   if (!puede) return null;
   return (
     <>
-      <Boton icono={<Plus aria-hidden="true" />} onClick={() => setAbierto(true)}>
-        Crear obligación de pago
+      <Boton variante="secundario" icono={<Plus aria-hidden="true" />} onClick={() => setAbierto(true)}>
+        Cobro en cuotas
       </Boton>
-      <Dialogo abierto={abierto} lado={lado} ancho={ancho} titulo="Obligación de pago" descripcion="Solo soles (PEN), monto fijo." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
+      <Dialogo abierto={abierto} lado={lado} ancho={ancho} titulo="Cobro en cuotas" descripcion="Solo soles (PEN), monto fijo." onCerrar={() => setAbierto(false)} bloqueado={ocupado}>
         {abierto ? <FormularioObligacion matriculaId={matriculaId} onOcupado={setOcupado} onCerrar={() => setAbierto(false)} /> : null}
       </Dialogo>
     </>

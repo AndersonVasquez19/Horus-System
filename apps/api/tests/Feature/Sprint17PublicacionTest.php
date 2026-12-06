@@ -177,7 +177,6 @@ class Sprint17PublicacionTest extends TestCase
         $this->assertSame(['version' => '1.0', 'habilitado' => false, 'total' => 0, 'cursos' => []], app(CatalogoPublicoCursos::class)->paraWeb());
         $this->assertStringNotContainsString('curso_publicaciones', implode(' ', $queries));
         $this->assertFalse(config('horus-advisor.enabled'));
-        $this->assertFalse(config('chatbot.public_catalog_enabled'));
     }
 
     public function test_public_read_is_allowlisted_deterministic_live_and_feeds_enabled_public_page(): void

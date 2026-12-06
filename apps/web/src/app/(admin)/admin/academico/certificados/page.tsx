@@ -1,4 +1,3 @@
-import { Award } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { BarraFiltros, CampoBusqueda, CampoFecha, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
@@ -25,7 +24,7 @@ const RUTA = rutas.certificados.listado();
 const LISTADO = definirListado({
   api: 'academico/certificados',
   ruta: RUTA,
-  parametros: ['buscar', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort', 'per_page', 'page'] as const,
+  parametros: ['busqueda', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort', 'per_page', 'page'] as const,
   ordenPredeterminado: '-emitido_en',
 });
 
@@ -51,14 +50,6 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
       <CabeceraPagina
         titulo="Certificados"
         descripcion="Diplomas emitidos con código verificable. Para emitir en lote, entra a la convocatoria correspondiente."
-        acciones={
-          <Button variant="outline" asChild>
-            <Link href={rutas.convocatorias.listado()}>
-              <Award aria-hidden="true" />
-              Ir a convocatorias
-            </Link>
-          </Button>
-        }
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando certificados" />}>
         <ListadoCertificados searchParams={searchParams} />
@@ -177,7 +168,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
     return { id: p.id, etiqueta: p.etiqueta, href: qs ? `${RUTA}?${qs}` : RUTA };
   });
   const aplicados = l.aplicados({
-    buscar: (v) => `Búsqueda: ${v}`,
+    busqueda: (v) => `Búsqueda: ${v}`,
     curso_id: (v) => `Curso: ${nombreCurso(v)}`,
     convocatoria: () => 'De una convocatoria',
     estudiante_id: (v) => `Estudiante #${v}`,
@@ -192,7 +183,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
         ruta={RUTA}
         aplicados={aplicados}
         ocultos={{ estado: l.valor('estado'), convocatoria: l.valor('convocatoria'), estudiante_id: l.valor('estudiante_id') }}
-        busqueda={<CampoBusqueda nombre="buscar" valor={l.valor('buscar')} marcador="Código, DNI, estudiante o curso" etiqueta="Buscar certificado" />}
+        busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Código, DNI, estudiante o curso" etiqueta="Buscar certificado" />}
         acciones={<BotonExportarListado ruta="academico/certificados/exportar" rutaPdf="academico/certificados/pdf" filtros={l.consultaExportacion} permiso="certificados.ver" />}
       >
         {cursos.length > 0 ? (

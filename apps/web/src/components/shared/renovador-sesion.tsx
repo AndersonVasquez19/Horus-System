@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSesionPanel } from './sesion-panel-contexto';
 import { llamarBff } from '@/lib/panel/cliente';
 import { urlLogin } from '@/lib/panel/redireccion';
-import { rutas } from '@/lib/panel/rutas';
 
 const INTERVALO_MS = 5 * 60 * 1000;
 const AVISO_SEGUNDOS = 5 * 60;
@@ -92,12 +91,13 @@ export function RenovadorSesion() {
         buscador.focus();
         buscador.select();
       } else {
-        router.push(rutas.buscar());
+        // Sin buscador en la página: abre la búsqueda global (la misma que Ctrl+K).
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }));
       }
     };
     window.addEventListener('keydown', atajo);
     return () => window.removeEventListener('keydown', atajo);
-  }, [router]);
+  }, []);
 
   if (segundosRestantes === null || segundosRestantes > AVISO_SEGUNDOS) return null;
 

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { AccionesListadoMatriculas, BotonNuevaMatriculaVacio, ETIQUETAS_OPERATIVAS, MenuFilaMatricula } from '@/features/academico/matriculas/acciones';
+import { AccionesListadoMatriculas, BotonNuevaMatriculaVacio, MenuFilaMatricula } from '@/features/academico/matriculas/acciones';
 import { BarraFiltros, CampoBusqueda, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
@@ -42,16 +42,9 @@ const OPCIONES_COBRO: Record<string, string> = {
   sin_obligacion: 'Sin cobro',
 };
 
-const OPCIONES_ORDEN: Record<string, string> = {
-  '-fecha': 'Más recientes',
-  fecha: 'Más antiguas',
-  '-creado': 'Registradas últimamente',
-  estado: 'Estado',
-};
-
 const PESTANAS = [
   { id: 'todas', etiqueta: 'Todas', valores: {} },
-  { id: 'pendiente', etiqueta: 'Pendientes', valores: { estado: 'pendiente' } },
+  { id: 'pendiente', etiqueta: 'Con saldo', valores: { estado: 'pendiente' } },
   { id: 'pagada', etiqueta: 'Pagadas', valores: { estado: 'pagada' } },
   { id: 'anulada', etiqueta: 'Anuladas', valores: { estado: 'anulada' } },
   { id: 'eliminadas', etiqueta: 'Eliminadas', valores: { eliminados: '1' } },
@@ -81,7 +74,6 @@ const COLUMNAS: readonly ColumnaTabla<MatriculaResumen>[] = [
         </Link>
         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <span className="font-panel-mono tabular">{`#${m.id}${m.estudiante?.dni ? ` · ${m.estudiante.dni}` : ''}`}</span>
-          {m.etiqueta ? <EtiquetaTono tono="info" texto={ETIQUETAS_OPERATIVAS[m.etiqueta] ?? m.etiqueta} /> : null}
         </div>
       </div>
     ),
@@ -118,14 +110,12 @@ const COLUMNAS: readonly ColumnaTabla<MatriculaResumen>[] = [
     ),
   },
   { id: 'fecha', cabecera: 'Fecha', orden: 'fecha', celda: (m) => <span className="whitespace-nowrap text-muted-foreground tabular">{fecha(m.fecha)}</span> },
-  { id: 'pago', cabecera: 'Pago', celda: (m) => <CeldaCobro m={m} /> },
   {
     id: 'estado',
-    cabecera: 'Estado',
-    orden: 'estado',
+    cabecera: 'Pago',
     celda: (m) => (
-      <div className="flex flex-wrap gap-1">
-        <EtiquetaEstado dominio="matricula" valor={m.estado} />
+      <div className="flex flex-col items-start gap-1">
+        {m.estado === 'anulada' ? <EtiquetaEstado dominio="matricula" valor="anulada" /> : <CeldaCobro m={m} />}
         {m.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminada" /> : null}
       </div>
     ),
@@ -140,7 +130,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
   const cabecera = (
     <CabeceraPagina
       titulo="Matrículas"
-      descripcion="Inscripciones por estudiante y convocatoria, con su pago y su estado."
+      descripcion="Inscripciones por estudiante y convocatoria, con su pago."
       acciones={
         <AccionesListadoMatriculas
           filtros={consulta(parametros, FILTROS_EXPORTACION)}
@@ -159,8 +149,8 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
   const convocatorias = Object.fromEntries((meta.convocatorias ?? []).map((c) => [c.identificador, c.nombre ? `${c.codigo} · ${c.nombre}` : c.codigo]));
   const nombreCurso = l.valor('curso_id') !== '' ? (matriculas[0]?.curso?.nombre ?? `Curso #${l.valor('curso_id')}`) : '';
 
-  // Las pestañas reemplazan estado y «eliminadas»; conservan el resto de filtros y vuelven a la primera página.
-  const sinEstado = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'estado' && n !== 'eliminados'));
+  // Las pestañas reemplazan estado, cobro y «eliminadas»; conservan el resto de filtros y vuelven a la primera página.
+  const sinEstado = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'estado' && n !== 'eliminados' && n !== 'estado_cobro'));
   const pestanaActiva = l.valor('eliminados') === '1' ? 'eliminadas' : l.valor('estado') || 'todas';
   const pestanas = PESTANAS.map((p) => {
     const qs = new URLSearchParams({ ...sinEstado, ...p.valores }).toString();
@@ -181,12 +171,10 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
       <BarraFiltros
         ruta={RUTA}
         aplicados={aplicados}
-        ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados'), curso_id: l.valor('curso_id') }}
+        ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados'), curso_id: l.valor('curso_id'), estado_cobro: l.valor('estado_cobro') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Estudiante, DNI, teléfono o curso" />}
       >
         {Object.keys(convocatorias).length > 0 ? <SelectorFiltro nombre="convocatoria" etiqueta="Convocatoria" valor={l.valor('convocatoria')} opciones={convocatorias} todos="Todas" /> : null}
-        <SelectorFiltro nombre="estado_cobro" etiqueta="Pago" valor={l.valor('estado_cobro')} opciones={OPCIONES_COBRO} />
-        <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
         <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 

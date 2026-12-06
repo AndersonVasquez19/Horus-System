@@ -2,6 +2,26 @@
 
 28 de octubre de 2026. Alcance exclusivo: escrituras administrativas de matrícula, pruebas SQLite en memoria y documentación. Sin commits, push, despliegue, cambios de infraestructura, credenciales, `.env.example`, stashes, Resend ni los módulos Docentes, Sesiones y Certificados. PostgreSQL S7 continúa suspendido.
 
+## Actualización del 05/12/2026
+
+Un solo modelo de cupos: **Curso** (qué se enseña) → **Convocatoria** (fechas, horario, **cupos**, estado) → **Matrícula** (ocupa
+un cupo de una convocatoria `abierta` o `en_curso`). Ver el [glosario](horus-academic/12-glosario-cursos-convocatorias.md).
+
+- **Matrícula con pago** (`POST academico/matriculas/con-pago`): ahora exige `convocatoria`, como el alta sin pago. Antes aceptaba
+  solo `curso_id` y descontaba el cupo del curso, lo que contradecía la regla del 03/12. El `curso_id`, si llega, debe ser el de la
+  convocatoria. Pruebas: `MatriculaConPagoTest` («exige convocatoria…» y «ocupa el cupo de la convocatoria, no el del curso»).
+- **Cupos del curso retirados del uso funcional:** `StoreCursoRequest` y `UpdateCursoRequest` ya no aceptan `cupos_maximos`; si un
+  cliente lo envía se ignora. `GestionCursos::crear()` fija el contador heredado al tope configurado y `actualizar()` no lo toca. Las
+  columnas `cursos.cupos_*` se conservan solo para las matrículas antiguas sin convocatoria, que siguen liberando y recuperando ese
+  cupo al anular, reactivar o restaurar (sin cambios en `GestionMatriculas` ni en el protocolo de bloqueo).
+- **API de cursos:** el resumen trae `convocatorias_abiertas` y `cupos_libres` (de las convocatorias matriculables, sin N+1) en
+  lugar de `cupos_maximos` y `cupos_disponibles`. `con_cupos` filtra por convocatorias y el orden `cupos_libres` (alias
+  `cupos_disponibles`) también. Una sola definición: `Curso::filtroConvocatoriaMatriculable()`, que reutiliza `OpcionesMatricula`.
+- **Tablero:** se retiraron los indicadores `cupos_disponibles` y `cupos_maximos` sumados de los cursos; queda el bloque por convocatoria.
+- **Detalle de matrícula:** `curso_cupos_disponibles` solo se informa para matrículas sin convocatoria.
+- **Convocatorias:** el alta admite `abrir` (booleano, solo `POST`): nace `abierta` si el periodo no terminó; sin él, `borrador`.
+  La auditoría `convocatoria_creada` registra el estado inicial. El panel lo ofrece marcado por defecto.
+
 ## Actualización del 03/12/2026
 
 Convocatoria obligatoria en las altas (commit `6fc15a55`): `StoreMatriculaRequest` exige `convocatoria` y el cupo de una matrícula
@@ -80,3 +100,8 @@ Los procesos de validación fijan `APP_ENV=testing`, `DB_CONNECTION=sqlite`, `DB
 - `docs/sprint-08-reglas-matriculas.md`: reglas, excepciones, evidencia y límites del sprint.
 
 Pendiente funcional: decidir si las excepciones históricas deben restringirse y definir el cambio exclusivo de estudiante; hasta entonces se conserva su contrato. Próxima tarea funcional recomendada: definir y probar un contrato específico de corrección de estudiante en una matrícula existente, distinguiendo error administrativo y reasignación, antes de cambiar validaciones o permisos. La verificación concurrente real permanece como trabajo separado, sujeto a autorización PostgreSQL; no implica reanudar S7.
+
+## Nota 05/12/2026: estado visible único
+
+En el panel solo se muestra el estado de cobro (o «Anulada»). Editar una matrícula ya no cambia su `estado`: la anulación se
+hace con la acción «Anular matrícula». Las reglas del backend de esta página no cambian. Ver `docs/simplificacion-2026-12.md`.

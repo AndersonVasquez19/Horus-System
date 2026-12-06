@@ -179,7 +179,6 @@ class AdminAuthorizationTest extends TestCase
             $this->actingAs($this->staff($role));
             $this->crearUsuarioPanel([])->assertForbidden();
             $this->llamarUsuariosPanel('GET')->assertForbidden();
-            $this->llamarUsuariosPanel('GET', (string) $objetivo->id)->assertForbidden();
             $this->actualizarUsuarioPanel($objetivo, [])->assertForbidden();
             $this->eliminarUsuarioPanel($objetivo)->assertForbidden();
             // Los roles los sirve el panel (lectura incluida): sin `roles.*` es 403.
@@ -226,9 +225,9 @@ class AdminAuthorizationTest extends TestCase
     public function test_admin_can_delete_other_users_but_not_itself(): void
     {
         $admin = $this->staff('admin');
-        $objetivo = User::factory()->create();
 
-        $this->actingAs($admin)->llamarUsuariosPanel('GET', (string) $objetivo->id)->assertOk()->assertJsonPath('data.email', $objetivo->email);
+        $this->actingAs($admin);
+        $objetivo = User::factory()->create();
 
         $this->eliminarUsuarioPanel($objetivo)->assertSuccessful();
         $this->assertModelMissing($objetivo);

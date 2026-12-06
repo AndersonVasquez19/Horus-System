@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, History, LogOut, Mail, Pencil, RotateCcw, Trash2, Unlock, UserPlus, UserX } from 'lucide-react';
+import { Ban, History, LogOut, Mail, Pencil, RotateCcw, Unlock, UserPlus, UserX } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -60,7 +60,7 @@ export function BotonNuevoUsuario({ roles }: { roles: readonly string[] }) {
   );
 }
 
-type Confirmacion = 'invitar' | 'cerrar-sesiones' | 'desactivar' | 'eliminar';
+type Confirmacion = 'invitar' | 'cerrar-sesiones' | 'desactivar';
 
 /** Textos de cada confirmación simple: la ruta de la operación sale de la clave. */
 const CONFIRMACIONES: Record<Confirmacion, { titulo: string; confirmar: string; peligro?: boolean; texto: (u: UsuarioPanel) => ReactNode }> = {
@@ -92,16 +92,6 @@ const CONFIRMACIONES: Record<Confirmacion, { titulo: string; confirmar: string; 
       </>
     ),
   },
-  eliminar: {
-    titulo: 'Eliminar usuario',
-    confirmar: 'Eliminar',
-    peligro: true,
-    texto: (u) => (
-      <>
-        Se eliminará permanentemente la cuenta de <strong>{u.nombre}</strong> ({u.email}). Esta acción no se puede deshacer.
-      </>
-    ),
-  },
 };
 
 /**
@@ -123,10 +113,10 @@ export function MenuFilaUsuario({ usuario, roles }: { usuario: UsuarioPanel; rol
   const [error, setError] = useState<string | null>(null);
 
   /** Operación sin formulario. Lanzada desde el menú (sin diálogo), su error va a un aviso. */
-  async function operar(ruta: string, metodo: 'POST' | 'DELETE' = 'POST', desdeMenu = false) {
+  async function operar(ruta: string, desdeMenu = false) {
     setOcupado(true);
     setError(null);
-    const r = await ejecutar<{ message: string }>(ruta, metodo);
+    const r = await ejecutar<{ message: string }>(ruta, 'POST');
     setOcupado(false);
     if (!r.ok) {
       if (desdeMenu) mostrar('error', r.error.message);
@@ -139,8 +129,7 @@ export function MenuFilaUsuario({ usuario, roles }: { usuario: UsuarioPanel; rol
   }
 
   function confirmar(clave: Confirmacion) {
-    if (clave === 'eliminar') void operar(recurso(usuario.id), 'DELETE');
-    else void operar(`${recurso(usuario.id)}/${clave}`);
+    void operar(`${recurso(usuario.id)}/${clave}`);
   }
 
   const abrir = (clave: Confirmacion) => () => {
@@ -149,13 +138,11 @@ export function MenuFilaUsuario({ usuario, roles }: { usuario: UsuarioPanel; rol
   };
 
   const actividad: ElementoMenuFila[] = puedeAuditoria ? [{ tipo: 'enlace', etiqueta: 'Ver actividad', icono: History, href: rutas.auditoria({ usuario: usuario.email }) }] : [];
-  const copiar: ElementoMenuFila = { tipo: 'copiar', etiqueta: 'Copiar correo', valor: usuario.email, aviso: 'Correo copiado.' };
 
   const elementos: ElementoMenuFila[] = usuario.eliminado
     ? [
-        ...(puedeEliminar ? [{ tipo: 'accion' as const, etiqueta: 'Restaurar cuenta', icono: RotateCcw, onClick: () => void operar(`${recurso(usuario.id)}/restaurar`, 'POST', true) }] : []),
+        ...(puedeEliminar ? [{ tipo: 'accion' as const, etiqueta: 'Restaurar cuenta', icono: RotateCcw, onClick: () => void operar(`${recurso(usuario.id)}/restaurar`, true) }] : []),
         ...actividad,
-        copiar,
       ]
     : [
         ...(puedeEditar ? [{ tipo: 'accion' as const, etiqueta: 'Editar', icono: Pencil, onClick: () => setEditando(true) }] : []),
@@ -163,16 +150,10 @@ export function MenuFilaUsuario({ usuario, roles }: { usuario: UsuarioPanel; rol
         ...(puedeEditar && !usuario.suspendido ? [{ tipo: 'accion' as const, etiqueta: 'Enviar enlace de acceso', icono: Mail, onClick: abrir('invitar') }] : []),
         ...(puedeEditar ? [{ tipo: 'accion' as const, etiqueta: 'Cerrar sesiones activas', icono: LogOut, onClick: abrir('cerrar-sesiones') }] : []),
         ...(puedeEditar && usuario.suspendido
-          ? [{ tipo: 'accion' as const, etiqueta: 'Reactivar cuenta', icono: Unlock, onClick: () => void operar(`${recurso(usuario.id)}/desbloquear`, 'POST', true) }]
+          ? [{ tipo: 'accion' as const, etiqueta: 'Reactivar cuenta', icono: Unlock, onClick: () => void operar(`${recurso(usuario.id)}/desbloquear`, true) }]
           : []),
-        copiar,
         ...(puedeEditar && !usuario.suspendido ? [{ tipo: 'accion' as const, etiqueta: 'Suspender cuenta', icono: Ban, peligro: true, onClick: () => setSuspendiendo(true) }] : []),
-        ...(puedeEliminar
-          ? [
-              { tipo: 'accion' as const, etiqueta: 'Dar de baja', icono: UserX, peligro: true, onClick: abrir('desactivar') },
-              { tipo: 'accion' as const, etiqueta: 'Eliminar usuario', icono: Trash2, peligro: true, onClick: abrir('eliminar') },
-            ]
-          : []),
+        ...(puedeEliminar ? [{ tipo: 'accion' as const, etiqueta: 'Dar de baja', icono: UserX, peligro: true, onClick: abrir('desactivar') }] : []),
       ];
 
   const actual = confirmacion ? CONFIRMACIONES[confirmacion] : null;

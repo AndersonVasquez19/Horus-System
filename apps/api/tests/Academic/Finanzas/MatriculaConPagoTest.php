@@ -182,3 +182,25 @@ it('rechaza una edición que no pertenece al curso enviado, sin crear nada', fun
 
     expect(Matricula::query()->count())->toBe(0);
 });
+
+it('exige convocatoria: con solo el curso no matricula ni descuenta el cupo del curso', function (): void {
+    [$c, $e] = cpEscenario();
+    $datos = cpDatos($c, $e, ['curso_id' => $c->curso_id]);
+    unset($datos['convocatoria']);
+
+    cpEnviar($this, $this->usuarioConRol('admin'), $datos, 'clave-caja-sin-conv')
+        ->assertStatus(422)->assertJsonValidationErrors('convocatoria');
+
+    expect(Matricula::query()->count())->toBe(0)
+        ->and(Curso::query()->findOrFail($c->curso_id)->cupos_disponibles)->toBe(50)
+        ->and($c->fresh()->cupos_disponibles)->toBe(20);
+});
+
+it('con convocatoria y su curso ocupa el cupo de la convocatoria, no el del curso', function (): void {
+    [$c, $e] = cpEscenario();
+
+    cpEnviar($this, $this->usuarioConRol('admin'), cpDatos($c, $e, ['curso_id' => $c->curso_id]), 'clave-caja-con-curso')->assertCreated();
+
+    expect($c->fresh()->cupos_disponibles)->toBe(19)
+        ->and(Curso::query()->findOrFail($c->curso_id)->cupos_disponibles)->toBe(50);
+});

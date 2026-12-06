@@ -1,6 +1,6 @@
 'use client';
 
-import { BookPlus, Eye, FileText, UserMinus, UserPlus } from 'lucide-react';
+import { BookPlus, Eye, FileText, Pencil, UserMinus, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -63,6 +63,21 @@ export function DialogoEditarEstudiante({ estudiante, onCerrar }: { estudiante: 
         }}
       />
     </Dialogo>
+  );
+}
+
+/** «Editar» en la cabecera de la ficha: abre el mismo diálogo de edición del listado. */
+export function BotonEditarEstudiante({ estudiante }: { estudiante: EstudianteDetalle }) {
+  const puede = usePuede('estudiantes.editar');
+  const [abierto, setAbierto] = useState(false);
+  if (!puede || estudiante.eliminado) return null;
+  return (
+    <>
+      <Boton variante="secundario" icono={<Pencil aria-hidden="true" />} onClick={() => setAbierto(true)}>
+        Editar
+      </Boton>
+      {abierto ? <DialogoEditarEstudiante estudiante={estudiante} onCerrar={() => setAbierto(false)} /> : null}
+    </>
   );
 }
 

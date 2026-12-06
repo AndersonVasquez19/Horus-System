@@ -5,10 +5,8 @@ import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { Paginacion } from '@/components/panel/paginacion';
 import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
-import { Tarjeta } from '@/components/panel/seccion';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BotonExportarPagos } from '@/features/academico/pagos/caja-y-documentos';
 import { AccionesReporte } from '@/features/academico/reportes/acciones';
 import {
   consultaReporte,
@@ -39,8 +37,6 @@ const RUTA = rutas.reportes();
 
 /** Solo para los filtros aplicados como fichas: la consulta a Laravel la arma `consultaReporte` (tipo y lote). */
 const FILTROS = definirListado({ api: 'academico/reportes', ruta: RUTA, parametros: [...FILTROS_REPORTE, 'page'] as const });
-
-const OPCIONES_REGISTROS: Record<string, string> = { '1': 'Solo eliminadas' };
 
 export default function ReportesPage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   return (
@@ -127,25 +123,17 @@ async function ContenidoReporte({ searchParams }: { searchParams: Promise<Parame
     estado: (v) => `Estado: ${opcionesEstado?.[v] ?? v}`,
     desde: (v) => `${ETIQUETA_FECHA[tipo]} desde ${fecha(v)}`,
     hasta: (v) => `${ETIQUETA_FECHA[tipo]} hasta ${fecha(v)}`,
-    eliminados: () => 'Solo eliminadas',
   });
 
   return (
     <>
       <Cabecera
-        acciones={<AccionesReporte filtros={consulta} filtrosLote={consultaReporte(parametros, true)} tipo={tipo} variosLotes={meta.lotes > 1} vistaPrevia={vistaPreviaDe(tipo, reporte)} />}
+        acciones={<AccionesReporte filtros={consulta} vistaPrevia={vistaPreviaDe(tipo, reporte)} />}
       />
       <PestanasEnlace etiqueta="Tipo de reporte" pestanas={pestanas} activa={tipo} className="mb-6" />
 
       <div className="space-y-6">
         <ResumenReporte reporte={reporte} hayFiltros={hayFiltros} />
-
-        {reporte.familia === 'cobranza' ? (
-          <Tarjeta className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <p className="text-sm text-muted-foreground">Caja diaria y exportaciones del libro de pagos.</p>
-            <BotonExportarPagos filtros={consulta} />
-          </Tarjeta>
-        ) : null}
 
         <div>
           <BarraFiltros
@@ -174,7 +162,6 @@ async function ContenidoReporte({ searchParams }: { searchParams: Promise<Parame
             {opcionesEstado ? <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={opcionesEstado} /> : null}
             <CampoFecha nombre="desde" etiqueta={`${ETIQUETA_FECHA[tipo]} desde`} valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
             <CampoFecha nombre="hasta" etiqueta={`${ETIQUETA_FECHA[tipo]} hasta`} valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
-            {tipo === 'matriculas' ? <SelectorFiltro nombre="eliminados" etiqueta="Registros" valor={l.valor('eliminados')} opciones={OPCIONES_REGISTROS} todos="Vigentes" /> : null}
           </BarraFiltros>
 
           {reporte.filas.length === 0 ? (
@@ -192,7 +179,7 @@ async function ContenidoReporte({ searchParams }: { searchParams: Promise<Parame
                   meta={{ pagina: meta.lote, por_pagina: meta.tamano_lote, total: meta.total, paginas: meta.lotes, orden: '', filtros: meta.filtros }}
                   ruta={RUTA}
                   parametros={l.actuales}
-                  unidad="Lote"
+                  unidad="Página"
                 />
               }
             />

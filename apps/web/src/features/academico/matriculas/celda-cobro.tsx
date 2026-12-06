@@ -13,7 +13,7 @@ export interface DatosCobro {
 }
 
 /**
- * Cómo va el pago de una matrícula, igual en el listado, la ficha del estudiante y la del curso:
+ * Cómo va el pago de una matrícula en el listado:
  * pagado (con el monto) · debe tanto (con lo abonado) · el estado del cobro. Sin cobro y vigente, ofrece generarlo.
  */
 export function CeldaCobro({ m }: { m: DatosCobro }) {

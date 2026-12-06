@@ -2,8 +2,6 @@
 
 use App\Services\OperacionHorus;
 use App\Services\Panel\SaludSistema;
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('horus:matriculas-notificar')->everyMinute();
@@ -20,10 +18,6 @@ Schedule::command('horus:recordatorios-diarios')
     ->dailyAt('07:00')
     ->timezone('America/Lima')
     ->withoutOverlapping(30);
-
-Schedule::command('horus:avisos-despachar')
-    ->everyMinute()
-    ->withoutOverlapping(5);
 
 // Salud del sistema: el latido demuestra que `schedule:run` sigue vivo (el panel avisa si envejece) y la vigilancia crea, como
 // máximo una vez al día por comprobación, una notificación INTERNA a los administradores. No envía correo ni WhatsApp.
@@ -46,10 +40,6 @@ if (config('academico.ediciones_estados_auto.activo') === true) {
         ->timezone('America/Lima')
         ->withoutOverlapping(30);
 }
-
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
 
 // Sin interruptores, no altera siquiera la lista de tareas de otros módulos.
 app(OperacionHorus::class)->programar();

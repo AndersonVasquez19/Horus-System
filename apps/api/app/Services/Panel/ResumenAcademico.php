@@ -60,9 +60,8 @@ final class ResumenAcademico
 
         if ($user->can('cursos.ver')) {
             $activos = Curso::query()->where('estado', 'activo');
-            $indicadores['cursos_activos'] = (clone $activos)->count();
-            $indicadores['cupos_disponibles'] = (int) (clone $activos)->sum('cupos_disponibles');
-            $indicadores['cupos_maximos'] = (int) (clone $activos)->sum('cupos_maximos');
+            $indicadores['cursos_activos'] = $activos->count();
+            // Los cupos se informan por convocatoria (bloque «cupos»): el curso ya no tiene cupos propios (05/12/2026).
         }
 
         if ($user->can('matriculas.ver')) {

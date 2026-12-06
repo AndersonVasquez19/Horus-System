@@ -4,8 +4,6 @@ export interface ResumenAcademico {
   indicadores: {
     estudiantes_activos?: number;
     cursos_activos?: number;
-    cupos_disponibles?: number;
-    cupos_maximos?: number;
     matriculas_mes?: number;
     matriculas_pendientes?: number;
     /** Matrículas del mes anterior (para la tendencia). */
@@ -50,8 +48,10 @@ export interface CursoResumen {
   duracion_horas: number;
   precio: string;
   estado: string;
-  cupos_maximos: number;
-  cupos_disponibles: number;
+  /** Convocatorias abiertas o en curso con cupo libre. Los cupos viven en las convocatorias, no en el curso. */
+  convocatorias_abiertas: number;
+  /** Suma de los cupos libres de esas convocatorias. */
+  cupos_libres: number;
   publicado: boolean;
   enlace_grupo_whatsapp: string | null;
   eliminado: boolean;
@@ -153,10 +153,9 @@ export interface MatriculaResumen {
   id: number;
   estudiante: { id: number; dni: string; nombre: string; email?: string | null; telefono?: string | null; eliminado: boolean } | null;
   curso: { id: number; codigo: string; nombre: string; precio?: string; enlace_grupo_whatsapp?: string | null; eliminado: boolean } | null;
-  /** Convocatoria de la que sale el cupo; sin ella, el cupo es el del curso. */
+  /** Convocatoria de la que sale el cupo. Solo las matrículas antiguas (anteriores al 03/12/2026) pueden no tenerla. */
   convocatoria: { identificador: string; codigo: string } | null;
   estado: 'pendiente' | 'pagada' | 'anulada';
-  etiqueta?: 'factura' | 'becado' | 'seguimiento' | 'empresa' | null;
   estado_cobro?: 'pendiente' | 'parcial' | 'pagada' | 'anulada' | 'sin_obligacion';
   obligacion_identificador?: string | null;
   saldo_cobro?: string | null;
@@ -179,6 +178,7 @@ export interface EventoHistorial {
 export interface MatriculaDetalle extends MatriculaResumen {
   observaciones: string | null;
   motivo_anulacion?: string | null;
+  /** Cupos del curso: solo para matrículas antiguas sin convocatoria; `null` en las demás. */
   curso_cupos_disponibles: number | null;
   creado_en: string | null;
   actualizado_en: string | null;

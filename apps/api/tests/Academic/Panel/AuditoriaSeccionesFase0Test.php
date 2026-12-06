@@ -57,7 +57,7 @@ function filasXlsx(TestResponse $respuesta): array
     }
 }
 
-test('A3: un curso con muchas matrículas en ediciones se puede editar y su cupo solo cuenta las matrículas sin edición', function (): void {
+test('A3: un curso con muchas matrículas en ediciones se puede editar y su contador heredado no cambia', function (): void {
     $admin = $this->usuarioConRol('admin');
     $curso = cursoFase0('A3-CUR', ['cupos_maximos' => 5, 'cupos_disponibles' => 4]);
     $ediciones = [edicionFase0($curso, 'CNV-A3-1'), edicionFase0($curso, 'CNV-A3-2')];
@@ -76,10 +76,11 @@ test('A3: un curso con muchas matrículas en ediciones se puede editar y su cupo
         'duracion_horas' => 24, 'precio' => '300.00', 'modalidad' => 'virtual', 'horario' => 'Lun 19:00',
         'cupos_maximos' => 6, 'estado' => 'activo',
     ];
-    $this->panelComo($admin, 'PUT', "academico/cursos/{$curso->id}", $datos)->assertOk()->assertJsonPath('data.cupos_disponibles', 5);
+    $this->panelComo($admin, 'PUT', "academico/cursos/{$curso->id}", $datos)->assertOk()->assertJsonPath('data.nombre', 'Curso editado');
 
-    // La única matrícula directa sigue impidiendo bajar a 0.
-    $this->panelComo($admin, 'PUT', "academico/cursos/{$curso->id}", [...$datos, 'cupos_maximos' => 0])->assertUnprocessable();
+    // Los cupos ya no se editan en el curso: el contador de la única matrícula directa (antigua) queda intacto.
+    $this->panelComo($admin, 'PUT', "academico/cursos/{$curso->id}", [...$datos, 'cupos_maximos' => 0])->assertOk();
+    expect($curso->fresh()->only(['cupos_maximos', 'cupos_disponibles']))->toBe(['cupos_maximos' => 5, 'cupos_disponibles' => 4]);
 });
 
 test('A2: el Excel de certificados marca «Sí» cuando el correo fue enviado', function (): void {

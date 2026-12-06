@@ -41,7 +41,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.implode('|',
         // Notificaciones y perfil: cuenta propia.
         Route::get('notificaciones', [Compartido\NotificacionController::class, 'index'])->name('notificaciones.index');
         Route::get('notificaciones/recientes', [Compartido\NotificacionController::class, 'recientes'])->name('notificaciones.recientes');
-        Route::get('notificaciones/conteos', [Compartido\NotificacionController::class, 'conteos'])->name('notificaciones.conteos');
         Route::get('perfil', [Compartido\PerfilController::class, 'show'])->name('perfil.show');
         Route::get('perfil/sesiones', [Compartido\PerfilController::class, 'sesiones'])->name('perfil.sesiones');
 
@@ -59,11 +58,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.implode('|',
         // Salud operativa (base de datos, scheduler, cola, disco, respaldo): comparte `respaldo.exportar` (admin).
         Route::get('salud', [Compartido\SaludController::class, 'index'])
             ->middleware('throttle:admin-heavy-read')->name('salud.index');
-        // Copias locales de la base de datos (`horus:respaldo`): solo `respaldo.exportar`.
-        Route::get('respaldo/copias', [Compartido\RespaldoController::class, 'copias'])
-            ->middleware('throttle:admin-heavy-read')->name('respaldo.copias');
-        Route::get('respaldo/copias/{nombre}', [Compartido\RespaldoController::class, 'descargarCopia'])
-            ->where('nombre', 'horus-[0-9]{8}-[0-9]{6}\.dump')->middleware('throttle:admin-export')->name('respaldo.copias.descargar');
 
         // Probador y registros del asistente virtual (Horus AI con contingencia institucional).
         Route::get('asistente', [Compartido\AsistenteController::class, 'index'])->name('asistente.index');
@@ -100,7 +94,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.implode('|',
         Route::post('usuarios/exportar', [Compartido\UsuarioController::class, 'exportar'])
             ->middleware('throttle:admin-export')->name('usuarios.exportar');
         Route::get('usuarios/roles-asignables', [Compartido\UsuarioController::class, 'rolesAsignables'])->name('usuarios.roles-asignables');
-        Route::get('usuarios/{user}', [Compartido\UsuarioController::class, 'show'])->whereNumber('user')->name('usuarios.show');
         Route::get('roles', [Compartido\RolController::class, 'index'])->name('roles.index');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('usuarios', [Compartido\UsuarioController::class, 'store'])->name('usuarios.store');
@@ -216,7 +209,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             ->middleware('throttle:admin-export')->name('certificados.exportar');
         Route::post('certificados/pdf', [Academico\CertificadoController::class, 'exportarPdf'])
             ->middleware('throttle:admin-export')->name('certificados.exportar-pdf');
-        Route::get('certificados/{certificado}',[Academico\CertificadoController::class, 'show'])->whereUuid('certificado')->name('certificados.show');
         Route::get('certificados/{certificado}/pdf', [Academico\CertificadoController::class, 'pdf'])
             ->middleware('throttle:admin-export')->whereUuid('certificado')->name('certificados.pdf');
         Route::get('matriculas/{matricula}/certificado/elegibilidad', [Academico\CertificadoController::class, 'elegibilidad'])->whereNumber('matricula')->name('certificados.elegibilidad');
@@ -306,7 +298,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('matriculas', [Academico\MatriculaController::class, 'store'])->name('matriculas.store');
             Route::put('matriculas/{matricula}', [Academico\MatriculaController::class, 'update'])->whereNumber('matricula')->name('matriculas.update');
-            Route::post('matriculas/{matricula}/etiqueta', [Academico\MatriculaController::class, 'etiqueta'])->whereNumber('matricula')->name('matriculas.etiqueta');
             Route::post('matriculas/{matricula}/encuesta', [Academico\MatriculaController::class, 'encuesta'])->whereNumber('matricula')->name('matriculas.encuesta');
             Route::post('matriculas/{matricula}/anular', [Academico\MatriculaController::class, 'anular'])->whereNumber('matricula')->name('matriculas.anular');
             Route::delete('matriculas/{matricula}', [Academico\MatriculaController::class, 'destroy'])->whereNumber('matricula')->name('matriculas.destroy');

@@ -96,7 +96,7 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
   );
 }
 
-/** Copiar el recordatorio de pago y, si hay teléfono, abrir WhatsApp con él. */
+/** Recordatorio de pago por WhatsApp; sin teléfono, ofrece copiar el mensaje. */
 function RecordatorioPago({ obligacion: o }: { obligacion: ObligacionDetalle }) {
   const { mostrar } = useAvisos();
   const texto = mensajeRecordatorioCuota({
@@ -106,27 +106,27 @@ function RecordatorioPago({ obligacion: o }: { obligacion: ObligacionDetalle }) 
     vence: o.proxima_cuota ? fecha(o.proxima_cuota.vence) : null,
   });
   const urlWa = enlaceWaMe(o.estudiante.telefono, texto);
+  if (urlWa) {
+    return (
+      <Button variant="outline" asChild>
+        <a href={urlWa} target="_blank" rel="noopener noreferrer">
+          <MessageCircle aria-hidden="true" className="text-success-fg" />
+          Recordar por WhatsApp
+        </a>
+      </Button>
+    );
+  }
   return (
-    <>
-      <Boton
-        variante="fantasma"
-        icono={<Copy aria-hidden="true" />}
-        onClick={async () => {
-          const ok = await copiarAlPortapapeles(texto);
-          mostrar(ok ? 'exito' : 'error', ok ? 'Recordatorio de pago copiado para WhatsApp.' : 'No se pudo copiar.');
-        }}
-      >
-        Copiar recordatorio
-      </Boton>
-      {urlWa ? (
-        <Button variant="outline" asChild>
-          <a href={urlWa} target="_blank" rel="noopener noreferrer">
-            <MessageCircle aria-hidden="true" className="text-success-fg" />
-            Recordar por WhatsApp
-          </a>
-        </Button>
-      ) : null}
-    </>
+    <Boton
+      variante="fantasma"
+      icono={<Copy aria-hidden="true" />}
+      onClick={async () => {
+        const ok = await copiarAlPortapapeles(texto);
+        mostrar(ok ? 'exito' : 'error', ok ? 'Recordatorio de pago copiado.' : 'No se pudo copiar.');
+      }}
+    >
+      Copiar recordatorio
+    </Boton>
   );
 }
 

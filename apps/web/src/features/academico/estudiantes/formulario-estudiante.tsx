@@ -167,7 +167,7 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
             ) : undefined
           }
         />
-        <CampoSeleccion etiqueta="Estado" {...f.registro('estado')} error={f.error('estado')} opciones={ETIQUETAS.estadoEstudiante} />
+        {estudiante ? <CampoSeleccion etiqueta="Estado" {...f.registro('estado')} error={f.error('estado')} opciones={ETIQUETAS.estadoEstudiante} /> : null}
         <Campo etiqueta="Nombres" filtro="letras" {...f.registro('nombres')} error={f.error('nombres')} required maxLength={100} autoComplete="off" />
         <Campo etiqueta="Apellidos" filtro="letras" {...f.registro('apellidos')} error={f.error('apellidos')} required maxLength={100} autoComplete="off" />
         <Campo etiqueta="Correo (opcional)" type="email" inputMode="email" {...f.registro('email')} error={f.error('email')} maxLength={150} autoComplete="off" />

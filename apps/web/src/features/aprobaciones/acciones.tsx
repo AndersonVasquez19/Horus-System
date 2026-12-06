@@ -1,21 +1,19 @@
 'use client';
 
-import { CircleCheck, CircleX, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { CircleCheck, CircleX, RotateCcw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
-import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useFormularioPanel } from '@/components/shared/use-formulario-panel';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
-import { Campo, CampoArea, CampoSeleccion } from '@/components/shared/ui/campo';
-import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
+import { CampoArea } from '@/components/shared/ui/campo';
+import { Dialogo } from '@/components/shared/ui/dialogo';
 import { Button } from '@/components/ui/button';
 import type { AprobacionFila } from '@/features/notificaciones/tipos';
-import { esquemaAprobar, esquemaEdicionSolicitud, esquemaMotivoAprobacion, esquemaSolicitud, LIMITES_APROBACION as L, nulo } from './esquemas';
-import { ETIQUETAS_TIPO_APROBACION } from './etiquetas';
+import { esquemaAprobar, esquemaMotivoAprobacion, LIMITES_APROBACION as L } from './esquemas';
 
 type Respuesta = { message: string };
 const recurso = (id: number) => `compartido/aprobaciones/${id}`;
@@ -44,56 +42,10 @@ function Pie({ onCancelar, guardando, texto, peligro = false }: { onCancelar: ()
   );
 }
 
-/** «Nueva solicitud»: solo con `aprobaciones.gestionar`. El solicitante es siempre la sesión (lo fija Laravel). */
-export function BotonNuevaAprobacion() {
-  const puede = usePuede('aprobaciones.gestionar');
-  const [abierto, setAbierto] = useState(false);
-  if (!puede) return null;
-  return (
-    <>
-      <Button onClick={() => setAbierto(true)}>
-        <Plus aria-hidden="true" />
-        Nueva solicitud
-      </Button>
-      {abierto ? <DialogoNuevaSolicitud onCerrar={() => setAbierto(false)} /> : null}
-    </>
-  );
-}
-
-function DialogoNuevaSolicitud({ onCerrar }: { onCerrar: () => void }) {
-  const { ejecutar } = useOperacionPanel();
-  const [ocupado, setOcupado] = useState(false);
-  const f = useFormularioPanel({
-    esquema: esquemaSolicitud,
-    valores: { titulo: '', tipo: 'compra', descripcion: '', referencia: '' },
-    onOcupado: setOcupado,
-    enviar: (d) => ejecutar<Respuesta>('compartido/aprobaciones', 'POST', { titulo: d.titulo, tipo: d.tipo, descripcion: nulo(d.descripcion), referencia: nulo(d.referencia) }),
-    onExito: useAlTerminar(onCerrar),
-  });
-  return (
-    <Dialogo abierto lado="derecha" titulo="Nueva solicitud" descripcion="Se enviará a la autoridad competente según el tipo." onCerrar={onCerrar} bloqueado={ocupado}>
-      <form onSubmit={f.enviar} noValidate className="space-y-4">
-        {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
-        <Campo etiqueta="Título" maxLength={L.titulo.max} required autoFocus {...f.registro('titulo')} error={f.error('titulo')} />
-        <CampoSeleccion
-          etiqueta="Tipo"
-          opciones={ETIQUETAS_TIPO_APROBACION}
-          ayuda="Compras las resuelve Gerencia; las operativas, Coordinación."
-          {...f.registro('tipo')}
-          error={f.error('tipo')}
-        />
-        <CampoArea etiqueta="Descripción (opcional)" maxLength={L.descripcion} rows={4} {...f.registro('descripcion')} error={f.error('descripcion')} />
-        <Campo etiqueta="Referencia (opcional)" maxLength={L.referencia} ayuda="Por ejemplo MAT-12, EST-3, un DNI o el código de una convocatoria." {...f.registro('referencia')} error={f.error('referencia')} />
-        <Pie onCancelar={onCerrar} guardando={f.guardando} texto="Registrar solicitud" />
-      </form>
-    </Dialogo>
-  );
-}
-
-type Operacion = 'aprobar' | 'rechazar' | 'reabrir' | 'editar' | 'eliminar';
+type Operacion = 'aprobar' | 'rechazar' | 'reabrir';
 
 /**
- * Decisión y gestión de una solicitud. Solo se ofrece lo que Laravel aceptaría para esta persona (`puede_*`); aun así
+ * Decisión sobre una solicitud (las solicitudes las crea el sistema: reversos de pago y reapertura de actas). Solo se ofrece lo que Laravel aceptaría para esta persona (`puede_*`); aun así
  * Laravel lo vuelve a comprobar bajo bloqueo, y un 409 (ya resuelta por otra persona) se muestra y relee la lista.
  */
 export function AccionesAprobacion({ fila }: { fila: AprobacionFila }) {
@@ -102,10 +54,8 @@ export function AccionesAprobacion({ fila }: { fila: AprobacionFila }) {
   const pendiente = fila.estado === 'pendiente';
 
   const menu: ElementoMenuFila[] = [
-    ...(fila.puede_editar ? [{ tipo: 'accion' as const, etiqueta: 'Editar', icono: Pencil, onClick: () => setAbierta('editar') }] : []),
     ...(!pendiente && fila.puede_reabrir ? [{ tipo: 'accion' as const, etiqueta: 'Reabrir solicitud', icono: RotateCcw, onClick: () => setAbierta('reabrir') }] : []),
     ...(fila.referencia ? [{ tipo: 'copiar' as const, etiqueta: 'Copiar referencia', valor: fila.referencia, aviso: 'Referencia copiada.' }] : []),
-    ...(fila.puede_eliminar ? [{ tipo: 'accion' as const, etiqueta: 'Eliminar', icono: Trash2, peligro: true, onClick: () => setAbierta('eliminar') }] : []),
   ];
 
   return (
@@ -126,8 +76,6 @@ export function AccionesAprobacion({ fila }: { fila: AprobacionFila }) {
 
       {abierta === 'aprobar' ? <DialogoAprobar fila={fila} onCerrar={cerrar} /> : null}
       {abierta === 'rechazar' || abierta === 'reabrir' ? <DialogoMotivo fila={fila} operacion={abierta} onCerrar={cerrar} /> : null}
-      {abierta === 'editar' ? <DialogoEditar fila={fila} onCerrar={cerrar} /> : null}
-      {abierta === 'eliminar' ? <ConfirmarEliminar fila={fila} onCerrar={cerrar} /> : null}
     </>
   );
 }
@@ -193,58 +141,5 @@ function DialogoMotivo({ fila, operacion, onCerrar }: { fila: AprobacionFila; op
         <Pie onCancelar={onCerrar} guardando={f.guardando} texto={rechazar ? 'Rechazar' : 'Reabrir'} peligro={rechazar} />
       </form>
     </Dialogo>
-  );
-}
-
-function DialogoEditar({ fila, onCerrar }: { fila: AprobacionFila; onCerrar: () => void }) {
-  const operar = useOperarAprobacion(fila);
-  const [ocupado, setOcupado] = useState(false);
-  const f = useFormularioPanel({
-    esquema: esquemaEdicionSolicitud,
-    valores: { titulo: fila.titulo, descripcion: fila.descripcion ?? '', referencia: fila.referencia ?? '', comentario: fila.comentario ?? '' },
-    onOcupado: setOcupado,
-    enviar: (d) =>
-      operar('', 'PUT', { titulo: d.titulo, tipo: fila.tipo, descripcion: nulo(d.descripcion), referencia: nulo(d.referencia), comentario: nulo(d.comentario) }),
-    onExito: useAlTerminar(onCerrar),
-  });
-  return (
-    <Dialogo abierto lado="derecha" titulo="Editar solicitud" descripcion="Solo se actualizan las solicitudes pendientes. El tipo no puede cambiarse." onCerrar={onCerrar} bloqueado={ocupado}>
-      <form onSubmit={f.enviar} noValidate className="space-y-4">
-        {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
-        <Campo etiqueta="Título" maxLength={L.titulo.max} required autoFocus {...f.registro('titulo')} error={f.error('titulo')} />
-        <CampoArea etiqueta="Descripción (opcional)" maxLength={L.descripcion} rows={4} {...f.registro('descripcion')} error={f.error('descripcion')} />
-        <Campo etiqueta="Referencia (opcional)" maxLength={L.referencia} {...f.registro('referencia')} error={f.error('referencia')} />
-        <CampoArea etiqueta="Comentario (opcional)" maxLength={L.comentario} rows={2} {...f.registro('comentario')} error={f.error('comentario')} />
-        <Pie onCancelar={onCerrar} guardando={f.guardando} texto="Guardar cambios" />
-      </form>
-    </Dialogo>
-  );
-}
-
-function ConfirmarEliminar({ fila, onCerrar }: { fila: AprobacionFila; onCerrar: () => void }) {
-  const operar = useOperarAprobacion(fila);
-  const terminar = useAlTerminar(onCerrar);
-  const [ocupado, setOcupado] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <DialogoConfirmacion
-      abierto
-      titulo="Eliminar solicitud"
-      texto="¿Deseas eliminar esta solicitud pendiente? Quedará constancia en la auditoría."
-      confirmar="Eliminar"
-      peligro
-      cargando={ocupado}
-      error={error}
-      onConfirmar={() => {
-        setOcupado(true);
-        setError(null);
-        void operar('', 'DELETE').then((r) => {
-          setOcupado(false);
-          if (r.ok) terminar(r.datos);
-          else setError(r.error.message);
-        });
-      }}
-      onCerrar={onCerrar}
-    />
   );
 }

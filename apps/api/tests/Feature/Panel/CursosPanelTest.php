@@ -11,6 +11,7 @@ use App\Models\Matricula;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\CreaConvocatorias;
 
 /**
  * Cursos en /api/panel/v1/academico/cursos: alta, edición, archivado, restauración, historial y ficha pública con
@@ -18,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  */
 final class CursosPanelTest extends PanelApiTestCase
 {
+    use CreaConvocatorias;
     use DatosAcademicos;
 
     /**
@@ -81,7 +83,10 @@ final class CursosPanelTest extends PanelApiTestCase
         Matricula::create(['estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'fecha_matricula' => '2026-11-01', 'estado' => 'pagada', 'monto_pagado' => 150]);
 
         $respuesta = $this->como($admin, 'GET', "cursos/{$curso->id}")->assertOk()
-            ->assertJsonPath('data.matriculas_activas', 1)->assertJsonPath('data.cupos_disponibles', 9)
+            ->assertJsonPath('data.matriculas_activas', 1)
+            // El curso ya no expone cupos propios: informa la oferta de sus convocatorias (aquí, ninguna).
+            ->assertJsonMissingPath('data.cupos_disponibles')->assertJsonMissingPath('data.cupos_maximos')
+            ->assertJsonPath('data.convocatorias_abiertas', 0)->assertJsonPath('data.cupos_libres', 0)
             ->assertJsonPath('data.estudiantes.0.estado_matricula', 'pagada');
         $this->assertStringContainsString($estudiante->nombres, (string) $respuesta->json('data.estudiantes.0.nombre'));
         $cuerpo = (string) json_encode($respuesta->json('data.estudiantes'));
@@ -93,7 +98,8 @@ final class CursosPanelTest extends PanelApiTestCase
     /** @return iterable<string, array{string}> */
     public static function camposDelFormulario(): iterable
     {
-        foreach (['codigo', 'nombre', 'categoria', 'modalidad', 'descripcion', 'duracion_horas', 'precio', 'horario', 'cupos_maximos', 'estado'] as $campo) {
+        // Los cupos ya no son un campo del curso (viven en las convocatorias).
+        foreach (['codigo', 'nombre', 'categoria', 'modalidad', 'descripcion', 'duracion_horas', 'precio', 'horario', 'estado'] as $campo) {
             yield $campo => [$campo];
         }
     }
@@ -115,17 +121,20 @@ final class CursosPanelTest extends PanelApiTestCase
         $this->assertSame(1, Curso::query()->count());
     }
 
-    public function test_registrar_curso_audita_y_deja_los_cupos_disponibles_iguales_al_maximo(): void
+    public function test_registrar_curso_audita_e_ignora_los_cupos_enviados(): void
     {
         $admin = $this->admin();
 
+        // `datosValidos()` envía cupos_maximos = 9: se ignora y el contador heredado toma el tope configurado.
         $this->como($admin, 'POST', 'cursos', $this->datosValidos())
             ->assertCreated()
             ->assertJsonPath('data.codigo', 'CUR-NUEVO')
-            ->assertJsonPath('data.cupos_disponibles', 9)
+            ->assertJsonPath('data.convocatorias_abiertas', 0)
             ->assertJsonPath('data.historial.0.accion', 'curso_creado');
 
-        $this->assertSame(9, Curso::query()->where('codigo', 'CUR-NUEVO')->sole()->cupos_disponibles);
+        $nuevo = Curso::query()->where('codigo', 'CUR-NUEVO')->sole();
+        $this->assertSame(10, $nuevo->cupos_maximos);
+        $this->assertSame(10, $nuevo->cupos_disponibles);
         $this->assertSame(1, AuditLog::query()->where('action', 'curso_creado')->count());
     }
 
@@ -137,31 +146,46 @@ final class CursosPanelTest extends PanelApiTestCase
         $this->como($admin, 'POST', 'cursos', $this->datosValidos(['codigo' => 'CUR-1']))
             ->assertUnprocessable()->assertJsonValidationErrors(['codigo']);
         $this->como($admin, 'POST', 'cursos', $this->datosValidos(['precio' => '-1', 'cupos_maximos' => 0, 'categoria' => 'x']))
-            ->assertUnprocessable()->assertJsonValidationErrors(['precio', 'cupos_maximos', 'categoria']);
+            ->assertUnprocessable()->assertJsonValidationErrors(['precio', 'categoria'])->assertJsonMissingValidationErrors(['cupos_maximos']);
 
         $this->assertSame(1, Curso::query()->count());
         $this->assertSame(0, AuditLog::query()->where('action', 'curso_creado')->count());
     }
 
-    public function test_editar_recalcula_cupos_y_no_permite_bajar_del_numero_de_matriculas_activas(): void
+    public function test_editar_no_toca_los_cupos_heredados_del_curso(): void
     {
         $admin = $this->admin();
         $curso = $this->curso('CUR-1', ['cupos_maximos' => 5, 'cupos_disponibles' => 4]);
         $estudiante = $this->estudiante('11111111');
         Matricula::create(['estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'fecha_matricula' => '2026-11-01', 'estado' => 'pagada', 'monto_pagado' => 10]);
 
-        $this->como($admin, 'PUT', "cursos/{$curso->id}", $this->datosValidos(['codigo' => 'CUR-1', 'cupos_maximos' => 8]))
-            ->assertOk()->assertJsonPath('data.cupos_disponibles', 7);
+        // Cupos enviados (válidos o no) se ignoran: el contador de las matrículas antiguas sin convocatoria no cambia.
+        foreach ([8, 0, 11] as $cupos) {
+            $this->como($admin, 'PUT', "cursos/{$curso->id}", $this->datosValidos(['codigo' => 'CUR-1', 'cupos_maximos' => $cupos]))->assertOk();
+        }
+        $this->como($admin, 'POST', 'cursos', $this->datosValidos(['cupos_maximos' => 11]))->assertCreated();
 
-        $this->como($admin, 'PUT', "cursos/{$curso->id}", $this->datosValidos(['codigo' => 'CUR-1', 'cupos_maximos' => 0]))
-            ->assertUnprocessable();
-        $this->assertSame(7, $curso->fresh()->cupos_disponibles);
-        // Tope de cupos: más de 10 se rechaza con un mensaje claro, al editar y al crear.
-        $this->como($admin, 'PUT', "cursos/{$curso->id}", $this->datosValidos(['codigo' => 'CUR-1', 'cupos_maximos' => 11]))
-            ->assertUnprocessable()->assertJsonValidationErrors(['cupos_maximos'])
-            ->assertJsonPath('errors.cupos_maximos.0', 'Un curso admite como máximo 10 cupos.');
-        $this->como($admin, 'POST', 'cursos', $this->datosValidos(['cupos_maximos' => 11]))->assertUnprocessable()->assertJsonValidationErrors(['cupos_maximos']);
-        $this->assertSame(1, AuditLog::query()->where('action', 'curso_actualizado')->count());
+        $this->assertSame(5, $curso->fresh()->cupos_maximos);
+        $this->assertSame(4, $curso->fresh()->cupos_disponibles);
+    }
+
+    public function test_el_curso_informa_los_cupos_libres_de_sus_convocatorias_abiertas(): void
+    {
+        $admin = $this->admin();
+        $conOferta = $this->curso('CUR-OFE');
+        $this->convocatoriaPara($conOferta, 3);
+        $this->convocatoriaPara($conOferta, 2, 'en_curso');
+        $this->convocatoriaPara($conOferta, 0);
+        $this->convocatoriaPara($conOferta, 9, 'borrador');
+        $sinOferta = $this->curso('CUR-SIN');
+        $this->convocatoriaPara($sinOferta, 5, 'cerrada');
+
+        $this->como($admin, 'GET', "cursos/{$conOferta->id}")->assertOk()
+            ->assertJsonPath('data.convocatorias_abiertas', 2)->assertJsonPath('data.cupos_libres', 5);
+        $this->como($admin, 'GET', 'cursos?con_cupos=1')->assertOk()
+            ->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.id', $conOferta->id)
+            ->assertJsonPath('data.0.convocatorias_abiertas', 2)->assertJsonPath('data.0.cupos_libres', 5);
+        $this->como($admin, 'GET', 'cursos?sort=-cupos_libres')->assertOk()->assertJsonPath('data.0.id', $conOferta->id);
     }
 
     public function test_archivar_exige_anular_matriculas_vigentes_y_restaurar_es_idempotente(): void

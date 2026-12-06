@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react';
 import { EtiquetaTono } from '@/components/panel/etiqueta-estado';
 import { ListaDatos, Seccion } from '@/components/panel/seccion';
-import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
 import { BotonesContacto } from '@/components/panel/botones-contacto';
 import type { EstudianteDetalle } from '@/features/academico/tipos';
 import { mensajeEstudiante } from '@/lib/panel/contacto';
 import { esquemaEstudiante } from '@/lib/panel/esquemas';
-import { fecha, numero } from '@/lib/panel/formato';
+import { fecha } from '@/lib/panel/formato';
 
 /** Marca de un dato que las reglas de hoy no aceptarían (suele ser un registro antiguo). Solo lectura. */
 function PorRevisar({ motivo }: { motivo: string }) {
@@ -27,23 +26,15 @@ function ConContacto({ valor, children }: { valor: string | null; children: Reac
   );
 }
 
-/** Pestaña «Resumen»: las cifras del estudiante, cómo contactarlo y sus datos personales. */
-export function ResumenEstudiante({ estudiante, certificadosVigentes }: { estudiante: EstudianteDetalle; certificadosVigentes: number | null }) {
+/** Pestaña «Resumen»: cómo contactarlo y sus datos personales. */
+export function ResumenEstudiante({ estudiante }: { estudiante: EstudianteDetalle }) {
   const nombre = `${estudiante.nombres} ${estudiante.apellidos}`;
-  const vigentes = estudiante.matriculas?.filter((m) => m.estado !== 'anulada').length;
   // Las mismas reglas del formulario (y de Laravel).
   const telefonoValido = esquemaEstudiante.shape.telefono.safeParse(estudiante.telefono ?? '').success;
   const nacimientoValido = esquemaEstudiante.shape.fecha_nacimiento.safeParse(estudiante.fecha_nacimiento ?? '').success;
 
   return (
     <div className="space-y-4">
-      {vigentes !== undefined || certificadosVigentes !== null ? (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          {vigentes !== undefined ? <TarjetaKpi etiqueta="Matrículas vigentes" valor={numero(vigentes)} /> : null}
-          {certificadosVigentes !== null ? <TarjetaKpi etiqueta="Certificados vigentes" valor={numero(certificadosVigentes)} /> : null}
-        </div>
-      ) : null}
-
       <Seccion id="estudiante-contacto" titulo="Contacto">
         <ListaDatos
           filas={[

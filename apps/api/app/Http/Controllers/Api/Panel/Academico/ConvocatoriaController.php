@@ -240,8 +240,11 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     public function store(GuardarConvocatoriaRequest $request): JsonResponse
     {
         $convocatoria = $this->gestion->crear($request, $request->validated());
+        $mensaje = $convocatoria->estado === 'abierta'
+            ? 'Convocatoria abierta: ya puedes matricular estudiantes.'
+            : 'Convocatoria guardada como borrador: abre inscripciones desde su ficha para poder matricular.';
 
-        return $this->detalle($this->buscar($convocatoria->identificador), 201, 'La convocatoria se registró correctamente.', $request->user());
+        return $this->detalle($this->buscar($convocatoria->identificador), 201, $mensaje, $request->user());
     }
 
     public function update(GuardarConvocatoriaRequest $request, string $identificador): JsonResponse

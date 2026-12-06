@@ -82,7 +82,8 @@ final class AcademicoPanelTest extends PanelApiTestCase
 
         $respuesta->assertJsonPath('data.indicadores.estudiantes_activos', 1)
             ->assertJsonPath('data.indicadores.cursos_activos', 1)
-            ->assertJsonPath('data.indicadores.cupos_disponibles', 7)
+            // Los cupos se informan por convocatoria (bloque «cupos»), no sumando los del curso.
+            ->assertJsonMissingPath('data.indicadores.cupos_disponibles')
             ->assertJsonPath('data.indicadores.matriculas_mes', 1)
             ->assertJsonMissingPath('data.indicadores.ingresos_mes')
             ->assertJsonCount(6, 'data.bloques.matriculas_por_mes');

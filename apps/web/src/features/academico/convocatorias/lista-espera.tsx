@@ -137,7 +137,7 @@ export function PanelListaEspera({ convocatoria, datos }: { convocatoria: string
       {puede ? (
         datos.hay_cupo || !datos.admite_matriculas ? (
           <p className="text-sm text-muted-foreground">
-            {datos.admite_matriculas ? 'La edición tiene cupos: matricula directamente.' : 'La edición no admite matrículas, así que no recibe lista de espera.'}
+            {datos.admite_matriculas ? 'La convocatoria tiene cupos libres: matricula directamente.' : 'La convocatoria no admite matrículas (está en borrador, cerrada o cancelada), así que no recibe lista de espera.'}
           </p>
         ) : (
           <div className="space-y-3 rounded-card border border-border p-4">

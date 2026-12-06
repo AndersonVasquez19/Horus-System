@@ -4,7 +4,7 @@ import { EstadoError, EstadoProhibido, EstadoVacio } from '@/components/panel/es
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ResumenAcademico } from '@/features/academico/tipos';
 import { AccionPrincipalTablero } from '@/features/tablero/accion-principal';
-import { CuotasVencidas, MatriculasPorMes, UltimasMatriculas } from '@/features/tablero/actividad';
+import { CuotasVencidas, UltimasMatriculas } from '@/features/tablero/actividad';
 import { IndicadoresTablero } from '@/features/tablero/indicadores';
 import { PendientesTablero } from '@/features/tablero/pendientes';
 import { TableroCupos } from '@/features/tablero/tablero-cupos';
@@ -50,7 +50,7 @@ async function Tablero() {
     return <EstadoVacio titulo="Aún no tienes módulos asignados" texto="Tu cuenta puede entrar al panel, pero no tiene permisos sobre ningún módulo académico." />;
   }
 
-  const { matriculas_por_mes: porMes, ultimas_matriculas: ultimas } = d.bloques;
+  const { ultimas_matriculas: ultimas } = d.bloques;
   const cuotas = d.salud_grupo?.cuotas_vencidas;
 
   return (
@@ -61,7 +61,6 @@ async function Tablero() {
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
         <div className="min-w-0 space-y-6 xl:order-2 xl:col-span-2">
           <PendientesTablero datos={d} />
-          {porMes ? <MatriculasPorMes datos={porMes} /> : null}
         </div>
         <div className="min-w-0 space-y-6 xl:order-1 xl:col-span-3">
           {ultimas ? <UltimasMatriculas filas={ultimas} /> : null}

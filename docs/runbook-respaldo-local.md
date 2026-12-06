@@ -11,7 +11,7 @@ Plan de mejora del panel, Fase 1 (23/11/2026). Decisión del propietario: **los 
 | Comando | `php artisan horus:respaldo [--simular] [--solo-podar]` ([`RespaldarBaseDatos`](../apps/api/app/Console/Commands/RespaldarBaseDatos.php)) |
 | Servicio | [`RespaldoLocal`](../apps/api/app/Services/RespaldoLocal.php): volcado, suma SHA-256, listado, verificación y retención |
 | Configuración | [`config/respaldo.php`](../apps/api/config/respaldo.php) |
-| API del panel | `GET /api/panel/v1/compartido/respaldo/copias` (listado) y `.../copias/{nombre}` (descarga) |
+| API del panel | Retirada el 05/12/2026 (ver `simplificacion-2026-12.md`): las copias se gestionan por consola |
 | Salud | `GET /api/panel/v1/compartido/salud` y `php artisan horus:salud-vigilar` |
 
 Los volcados son `pg_dump --format=custom` guardados como `respaldos/horus-AAAAMMDD-HHMMSS.dump` (hora de Lima) con su `.sha256`, en el disco `local` (`storage/app/private`), nunca bajo `public/`.

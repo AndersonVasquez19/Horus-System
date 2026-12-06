@@ -1,5 +1,6 @@
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { BarraFiltros, CampoBusqueda, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
@@ -12,7 +13,7 @@ import { Tarjeta } from '@/components/panel/seccion';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { AccionesAprobacion, BotonNuevaAprobacion } from '@/features/aprobaciones/acciones';
+import { AccionesAprobacion } from '@/features/aprobaciones/acciones';
 import { ETIQUETAS_AUTORIDAD, ETIQUETAS_TIPO_APROBACION_LISTADO } from '@/features/aprobaciones/etiquetas';
 import { rutaDeReferencia } from '@/features/aprobaciones/referencia';
 import type { AprobacionFila, EventoAprobacion } from '@/features/notificaciones/tipos';
@@ -54,8 +55,7 @@ export default function AprobacionesPage({ searchParams }: { searchParams: Promi
     <>
       <CabeceraPagina
         titulo="Aprobaciones internas"
-        descripcion="Solicitudes de compra y operativas. Cada tipo lo resuelve su autoridad; nadie decide sobre su propia solicitud."
-        acciones={<BotonNuevaAprobacion />}
+        descripcion="Solicitudes que genera el sistema, como el reverso de un pago. Cada tipo lo resuelve su autoridad; nadie decide sobre su propia solicitud."
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando las aprobaciones" />}>
         <Lista searchParams={searchParams} />
@@ -66,6 +66,8 @@ export default function AprobacionesPage({ searchParams }: { searchParams: Promi
 
 async function Lista({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const parametros = await searchParams;
+  // Sin alcance, la bandeja abre en «Para mí»: lo que espera tu decisión.
+  if (!parametros.alcance) redirect(rutas.aprobaciones({ alcance: 'para_mi' }));
   const l = LISTADO.leer(parametros);
   const resultado = await consultarPanel<{ data: AprobacionFila[]; meta: MetaListado }>(l.rutaApi, l.rutaPagina);
 
@@ -73,10 +75,10 @@ async function Lista({ searchParams }: { searchParams: Promise<ParametrosUrl> })
   if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
 
   const { data: filas, meta } = resultado.datos;
-  const alcance = ALCANCES.find((a) => a.id === l.valor('alcance'))?.id ?? 'todas';
+  const alcance = ALCANCES.find((a) => a.id === l.valor('alcance'))?.id ?? 'para_mi';
   const sinAlcance = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'alcance'));
-  const pestanas = ALCANCES.map((a) => ({ id: a.id, etiqueta: a.etiqueta, href: rutas.aprobaciones({ ...sinAlcance, alcance: a.id === 'todas' ? undefined : a.id }) }));
-  const rutaLimpia = rutas.aprobaciones({ alcance: alcance === 'todas' ? undefined : alcance });
+  const pestanas = ALCANCES.map((a) => ({ id: a.id, etiqueta: a.etiqueta, href: rutas.aprobaciones({ ...sinAlcance, alcance: a.id }) }));
+  const rutaLimpia = rutas.aprobaciones({ alcance });
   const estados = opcionesEstado('aprobacion');
   const aplicados = l.aplicados({
     busqueda: (v) => `Búsqueda: ${v}`,

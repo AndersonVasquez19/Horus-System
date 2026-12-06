@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/panel/estados-vista';
@@ -7,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { HojaReclamacionDatos } from '@/features/notificaciones/tipos';
 import { HojaReclamacion } from '@/features/reclamaciones/hoja';
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { esUuid } from '@/lib/panel/validacion';
 import { rutas } from '@/lib/panel/rutas';
@@ -23,7 +21,6 @@ const volver = (
 );
 
 export default function HojaReclamacionPage({ params }: { params: Promise<{ id: string }> }) {
-  if (!RECLAMACIONES_EN_PANEL) redirect(rutas.reclamaciones.listado());
   return (
     <Suspense fallback={<Skeleton className="mx-auto h-[36rem] max-w-3xl rounded-card" aria-label="Preparando la hoja" />}>
       <Hoja params={params} />

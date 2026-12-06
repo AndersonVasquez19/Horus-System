@@ -193,6 +193,11 @@ class NotificacionInterna extends Model
             return '/admin/academico/aprobaciones';
         }
 
+        // Pagos, cobranza y riesgo se integraron en Matrículas (12/2026): los avisos antiguos llevan a las que tienen saldo.
+        if (Str::is(['/admin/academico/pagos', '/admin/academico/pagos/*', '/admin/academico/cobranza', '/admin/academico/riesgo'], $ruta)) {
+            return '/admin/academico/matriculas?estado_cobro=con_saldo';
+        }
+
         return $vinculo;
     }
 

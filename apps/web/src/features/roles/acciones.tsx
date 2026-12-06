@@ -1,6 +1,6 @@
 'use client';
 
-import { Copy, Pencil, Plus, Trash2, Users } from 'lucide-react';
+import { Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -46,7 +46,7 @@ export function BotonNuevoRol({ permisos }: { permisos: readonly string[] }) {
   );
 }
 
-type DialogoRol = 'editar' | 'duplicar' | 'eliminar';
+type DialogoRol = 'editar' | 'eliminar';
 
 /** Menú ⋯ de un rol. Solo los roles personalizados se eliminan (Laravel protege `admin` y los roles base). */
 export function MenuRol({ rol, permisos }: { rol: RolPanel; permisos: readonly string[] }) {
@@ -54,7 +54,6 @@ export function MenuRol({ rol, permisos }: { rol: RolPanel; permisos: readonly s
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
   const puedeEditar = usePuede('roles.editar');
-  const puedeCrear = usePuede('roles.crear');
   const puedeUsuarios = usePuede('usuarios.ver');
   const puedeEliminar = usePuede('roles.eliminar') && rol.tipo === 'personalizado';
   const [abierto, setAbierto] = useState<DialogoRol | null>(null);
@@ -86,9 +85,7 @@ export function MenuRol({ rol, permisos }: { rol: RolPanel; permisos: readonly s
 
   const elementos: ElementoMenuFila[] = [
     ...(puedeEditar ? [{ tipo: 'accion' as const, etiqueta: 'Editar permisos', icono: Pencil, onClick: () => setAbierto('editar') }] : []),
-    ...(puedeCrear ? [{ tipo: 'accion' as const, etiqueta: 'Duplicar', icono: Copy, onClick: () => setAbierto('duplicar') }] : []),
     ...(puedeUsuarios ? [{ tipo: 'enlace' as const, etiqueta: 'Ver sus usuarios', icono: Users, href: rutas.usuarios({ rol: rol.nombre }) }] : []),
-    { tipo: 'copiar', etiqueta: 'Copiar nombre interno', valor: rol.nombre, aviso: `Nombre «${rol.nombre}» copiado.` },
     ...(puedeEliminar ? [{ tipo: 'accion' as const, etiqueta: 'Eliminar', icono: Trash2, peligro: true, onClick: () => setAbierto('eliminar') }] : []),
   ];
 
@@ -98,15 +95,6 @@ export function MenuRol({ rol, permisos }: { rol: RolPanel; permisos: readonly s
 
       <Dialogo abierto={abierto === 'editar'} titulo={`Editar rol «${nombre}»`} onCerrar={cerrar} bloqueado={ocupado}>
         <FormularioRol rol={rol} permisos={permisos} onOcupado={setOcupado} onCancelar={cerrar} onGuardado={guardado} />
-      </Dialogo>
-      <Dialogo
-        abierto={abierto === 'duplicar'}
-        titulo={`Duplicar rol «${nombre}»`}
-        descripcion="Ajusta el nombre y los permisos para crear el nuevo perfil."
-        onCerrar={cerrar}
-        bloqueado={ocupado}
-      >
-        <FormularioRol inicial={{ nombre: `${rol.nombre}-copia`, permisos: rol.permisos }} permisos={permisos} onOcupado={setOcupado} onCancelar={cerrar} onGuardado={guardado} />
       </Dialogo>
       <DialogoConfirmacion
         abierto={abierto === 'eliminar'}

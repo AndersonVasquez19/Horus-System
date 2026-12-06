@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { MessageCircle } from 'lucide-react';
 import type { ResumenAcademico } from '@/features/academico/tipos';
 import { EtiquetaEstado } from '@/components/panel/etiqueta-estado';
-import { GraficoBarras } from '@/components/panel/grafico-barras';
 import { Seccion } from '@/components/panel/seccion';
 import { Button } from '@/components/ui/button';
 import { fecha, moneda } from '@/lib/panel/formato';
@@ -11,14 +10,6 @@ import { enlaceWaMe, mensajeRecordatorioCuota } from '@/lib/panel/whatsapp-plant
 
 type Bloques = ResumenAcademico['bloques'];
 type CuotaVencida = NonNullable<NonNullable<ResumenAcademico['salud_grupo']>['cuotas_vencidas']>[number];
-
-export function MatriculasPorMes({ datos }: { datos: NonNullable<Bloques['matriculas_por_mes']> }) {
-  return (
-    <Seccion id="titulo-tendencia" titulo="Matrículas por mes" descripcion="Últimos meses; el último es el mes en curso.">
-      <GraficoBarras titulo="Matrículas registradas por mes" datos={datos} resaltarUltima />
-    </Seccion>
-  );
-}
 
 export function UltimasMatriculas({ filas }: { filas: NonNullable<Bloques['ultimas_matriculas']> }) {
   return (
@@ -66,7 +57,7 @@ export function CuotasVencidas({ cuotas }: { cuotas: readonly CuotaVencida[] }) 
         <ul className="divide-y divide-border border-t border-border">
           {cuotas.map((c, i) => {
             const wa = enlaceWaMe(c.telefono, mensajeRecordatorioCuota({ estudiante: c.estudiante, curso: c.concepto, saldo: c.saldo, vence: fecha(c.vence) }));
-            const destino = c.matricula_id ? rutas.matriculas.detalle(c.matricula_id) : rutas.matriculas.listado({ estado_cobro: 'pendiente' });
+            const destino = c.matricula_id ? rutas.matriculas.detalle(c.matricula_id) : rutas.matriculas.listado({ estado_cobro: 'con_saldo' });
             return (
               <li key={`${c.obligacion}-${c.vence}-${i}`} className="flex items-center gap-4 px-5 py-3">
                 <div className="min-w-0 flex-1">

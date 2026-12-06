@@ -134,11 +134,37 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
         }
       />
 
+      <MotivoSinMatriculas convocatoria={c} />
       {c.avisos && c.avisos.length > 0 ? <Alerta tipo="aviso">{c.avisos.join(' ')}</Alerta> : null}
 
       <Pestanas etiquetaAria={`Secciones de la convocatoria ${c.codigo}`} elementos={pestanas} />
     </div>
   );
+}
+
+/**
+ * Por qué «Matricular» no aparece: así nadie se queda buscando el botón. Solo admiten matrículas las convocatorias
+ * abiertas o en curso con cupo libre (`Convocatoria::MATRICULABLES` en Laravel).
+ */
+function MotivoSinMatriculas({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {
+  if (c.estado === 'borrador') {
+    return (
+      <Alerta tipo="info" titulo="Convocatoria en borrador">
+        Nadie puede matricularse todavía. Revisa fechas, cupos y horario y pulsa «Abrir inscripciones» cuando esté lista.
+      </Alerta>
+    );
+  }
+  if ((c.estado === 'abierta' || c.estado === 'en_curso') && c.cupos.disponibles <= 0) {
+    return (
+      <Alerta tipo="aviso" titulo="Convocatoria llena">
+        No quedan cupos libres. Anota a los interesados en la lista de espera o abre la siguiente convocatoria desde «Más acciones».
+      </Alerta>
+    );
+  }
+  if (c.estado === 'cerrada' || c.estado === 'cancelada') {
+    return <Alerta tipo="info">Esta convocatoria está {c.estado === 'cerrada' ? 'cerrada' : 'cancelada'} y ya no admite matrículas.</Alerta>;
+  }
+  return null;
 }
 
 function Cupos({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {

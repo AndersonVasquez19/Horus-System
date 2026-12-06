@@ -97,7 +97,7 @@ class RecordatoriosService
 
             /** @var CuotaObligacion $cuota */
             $cuota = $proxima['cuota'];
-            $vinculo = '/admin/academico/pagos/'.$obligacion->identificador;
+            $vinculo = '/admin/academico/matriculas/'.$obligacion->matricula_id;
             $titulo = "Cuota #{$cuota->numero} por vencer ({$proxima['vence']})";
 
             if ($this->yaNotificadoHoy('recordatorio_cuota', $vinculo, $titulo, $utcHoy)) {
@@ -131,7 +131,7 @@ class RecordatoriosService
      */
     private function procesarMora(string $hoyIso, string $utcHoy, bool $dryRun, array &$conteos): void
     {
-        $vinculo = '/admin/academico/pagos?estado=vencidas';
+        $vinculo = '/admin/academico/matriculas?estado_cobro=con_saldo';
         if ($this->yaNotificadoHoy('recordatorio_mora', $vinculo, null, $utcHoy)) {
             return;
         }

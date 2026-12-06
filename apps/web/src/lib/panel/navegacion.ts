@@ -3,7 +3,6 @@
  * Es serializable (los íconos van por clave) porque se declara en el servidor y la pinta un componente de cliente.
  * Los permisos solo ocultan entradas; Laravel vuelve a comprobar cada operación.
  */
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { rutas } from './rutas';
 
 /** Claves de ícono permitidas; el registro de componentes vive en `components/panel/iconos.ts`. */
@@ -41,6 +40,8 @@ export interface ElementoNavegacion {
   coincidencia?: CoincidenciaRuta;
   /** Palabras extra con las que la paleta ⌘K encuentra la entrada. */
   palabras?: string;
+  /** El menú lateral la muestra solo si su contador (`InsigniasNavegacion`) es mayor que cero. La paleta ⌘K la ofrece siempre. */
+  soloConPendientes?: boolean;
 }
 
 export interface GrupoNavegacion {
@@ -55,8 +56,8 @@ export type ModeloNavegacion = readonly GrupoNavegacion[];
 /** Contadores pendientes junto a cada entrada (clave = `elemento.id`). */
 export type InsigniasNavegacion = Partial<Record<string, number>>;
 
-const etiquetaReclamaciones = RECLAMACIONES_EN_PANEL ? 'Reclamaciones' : 'Mensajes de contacto';
-const palabrasReclamaciones = RECLAMACIONES_EN_PANEL ? 'reclamaciones libro quejas mensajes contacto' : 'mensajes contacto consultas';
+const etiquetaReclamaciones = 'Reclamaciones';
+const palabrasReclamaciones = 'reclamaciones libro quejas mensajes contacto';
 
 export const NAVEGACION: ModeloNavegacion = [
   {
@@ -80,6 +81,7 @@ export const NAVEGACION: ModeloNavegacion = [
     elementos: [
       { id: 'reportes', etiqueta: 'Reportes', href: rutas.reportes(), icono: 'reportes', permisosRequeridos: ['reportes.ver'], palabras: 'reportes excel pdf recaudacion caja pagos' },
       { id: 'reclamaciones', etiqueta: etiquetaReclamaciones, href: rutas.reclamaciones.listado(), icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'], palabras: palabrasReclamaciones },
+      { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: rutas.aprobaciones(), icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'], palabras: 'aprobaciones solicitudes reversos pagos', soloConPendientes: true },
       { id: 'asistente', etiqueta: 'Asistente virtual', href: rutas.asistente(), icono: 'asistente', permisosRequeridos: ['asistente.ver'], palabras: 'asistente virtual chatbot ia horus' },
     ],
   },
@@ -95,13 +97,9 @@ export const NAVEGACION: ModeloNavegacion = [
   },
 ];
 
-/**
- * Atajos de la paleta ⌘K que no están en el menú lateral. «Aprobaciones» no figura en el menú por decisión del
- * propietario (03/12/2026), pero sigue siendo alcanzable desde aquí, el tablero y las notificaciones.
- */
+/** Atajos de la paleta ⌘K que no están en el menú lateral. «Aprobaciones» solo aparece en el menú cuando hay solicitudes pendientes. */
 export const ATAJOS_EXTRA: readonly ElementoNavegacion[] = [
   { id: 'nueva-matricula', etiqueta: 'Nueva matrícula', href: rutas.matriculas.nueva(), icono: 'nuevaMatricula', permisosRequeridos: ['matriculas.crear'], palabras: 'nueva matricula inscribir pago comprobante' },
-  { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: rutas.aprobaciones(), icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'], palabras: 'aprobaciones solicitudes compras' },
   { id: 'notificaciones', etiqueta: 'Notificaciones', href: rutas.notificaciones, icono: 'notificaciones', palabras: 'notificaciones avisos alertas' },
   { id: 'perfil', etiqueta: 'Mi perfil', href: rutas.perfil, icono: 'perfil', palabras: 'perfil cuenta contrasena sesiones' },
 ];

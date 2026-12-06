@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\AuditLog;
+use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\CursoPublicacion;
 use App\Models\Estudiante;
@@ -122,6 +123,18 @@ test('listado de cursos filtra por con_cupos y publicado y ordena por precio y d
         'duracion_horas' => 40, 'precio' => '450.00', 'modalidad' => 'virtual', 'horario' => 'Mar 18:00',
         'cupos_maximos' => 5, 'cupos_disponibles' => 4, 'estado' => 'activo',
     ]);
+    // «Con cupos» se mide por convocatorias abiertas o en curso con cupo libre, no por el contador heredado del curso.
+    foreach ([[$pub, 'abierta', 4], [$lleno, 'abierta', 0], [$lleno, 'borrador', 5]] as $i => [$curso, $estado, $libres]) {
+        $c = new Convocatoria(['nombre' => null, 'modalidad' => 'virtual', 'fecha_inicio' => now('America/Lima')->toDateString(),
+            'fecha_fin' => now('America/Lima')->addMonth()->toDateString(), 'cupos_maximos' => 5]);
+        $c->identificador = (string) Str::uuid();
+        $c->codigo = 'CNV-OLA2-'.$i;
+        $c->curso_id = $curso->id;
+        $c->estado = $estado;
+        $c->cupos_disponibles = $libres;
+        $c->revision = 1;
+        $c->save();
+    }
     CursoPublicacion::create([
         'curso_id' => $pub->id, 'titulo' => 'Curso Publicado', 'resumen' => 'Resumen válido del catálogo.',
         'modalidad' => 'virtual', 'vigente_desde' => now('America/Lima')->toDateString(),

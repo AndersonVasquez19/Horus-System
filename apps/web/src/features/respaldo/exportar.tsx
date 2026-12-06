@@ -9,57 +9,38 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Campo } from '@/components/shared/ui/campo';
 import { Button } from '@/components/ui/button';
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { hoyLima, numero } from '@/lib/panel/formato';
-import { agrupar, consultaExportacion, errorExportacion, grupoDe, rangoRapido, type RangoRapido } from './exportacion';
-import type { GrupoRespaldo, SeccionRespaldo } from './tipos';
-
-const PAQUETES: readonly { etiqueta: string; grupo: GrupoRespaldo | 'todo' | 'nada' }[] = [
-  { etiqueta: 'Todo', grupo: 'todo' },
-  { etiqueta: 'Solo Académico', grupo: 'academico' },
-  { etiqueta: 'Solo Finanzas', grupo: 'finanzas' },
-  { etiqueta: 'Atención y control', grupo: 'atencion' },
-  { etiqueta: 'Ninguna', grupo: 'nada' },
-];
-
-const RANGOS: readonly { etiqueta: string; tipo: RangoRapido }[] = [
-  { etiqueta: 'Este mes', tipo: 'mes' },
-  { etiqueta: 'Últimos 30 días', tipo: '30d' },
-  { etiqueta: 'Este año', tipo: 'anio' },
-  { etiqueta: 'Todo el histórico', tipo: 'todo' },
-];
+import { clavesDePaquete, consultaExportacion, errorExportacion, PAQUETES, type Paquete } from './exportacion';
+import type { SeccionRespaldo } from './tipos';
 
 /**
- * ZIP de exportación administrativa: tablas agrupadas por área, con su conteo, y rango de fechas opcional. Descargar
- * exige `respaldo.exportar`; sin él se ve qué incluye la descarga pero no se puede pedir.
+ * ZIP de exportación administrativa: se elige un paquete por área y, si se quiere, un rango de fechas. Descargar exige
+ * `respaldo.exportar`; sin él se ve qué incluye cada paquete pero no se puede pedir.
  */
 export function ExportarDatos({ secciones }: { secciones: readonly SeccionRespaldo[] }) {
   const router = useRouter();
   const puede = usePuede('respaldo.exportar');
   const { descargar } = useOperacionPanel();
   const { mostrar } = useAvisos();
-  const [seleccionadas, setSeleccionadas] = useState<string[]>(() => secciones.map((s) => s.clave));
+  const [paquete, setPaquete] = useState<Paquete>('todo');
   const [desde, setDesde] = useState('');
   const [hasta, setHasta] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
   const hoy = hoyLima();
 
-  const alternar = (clave: string) => setSeleccionadas((a) => (a.includes(clave) ? a.filter((c) => c !== clave) : [...a, clave]));
-  const paquete = (grupo: (typeof PAQUETES)[number]['grupo']) =>
-    setSeleccionadas(grupo === 'todo' ? secciones.map((s) => s.clave) : grupo === 'nada' ? [] : secciones.filter((s) => grupoDe(s) === grupo).map((s) => s.clave));
-  const rango = (tipo: RangoRapido) => {
-    const r = rangoRapido(tipo, hoy);
-    setDesde(r.desde);
-    setHasta(r.hasta);
+  const registrosDe = (p: Paquete) => {
+    const claves = new Set(clavesDePaquete(secciones, p));
+    return secciones.filter((s) => claves.has(s.clave)).reduce((suma, s) => suma + (s.registros ?? 0), 0);
   };
 
   async function exportar() {
+    const seleccionadas = clavesDePaquete(secciones, paquete);
     const problema = errorExportacion(seleccionadas, desde, hasta);
     setError(problema);
     if (problema) return;
     setExportando(true);
-    const consulta = consultaExportacion({ seleccionadas, total: secciones.length, desde, hasta, listaObligatoria: !RECLAMACIONES_EN_PANEL });
+    const consulta = consultaExportacion({ seleccionadas, total: secciones.length, desde, hasta });
     const r = await descargar(`compartido/respaldo/exportar${consulta}`);
     setExportando(false);
     if (!r.ok) {
@@ -73,66 +54,40 @@ export function ExportarDatos({ secciones }: { secciones: readonly SeccionRespal
   return (
     <Seccion
       id="titulo-exportar"
-      titulo="Secciones incluidas"
-      descripcion="Elige un paquete o marca las tablas que necesitas. No se incluyen contraseñas, claves de acceso ni enlaces privados de grupos."
+      titulo="¿Qué quieres exportar?"
+      descripcion="No se incluyen contraseñas, claves de acceso ni enlaces privados de grupos."
     >
       <div className="space-y-5">
-        {puede ? (
-          <div role="group" aria-label="Paquetes rápidos" className="flex flex-wrap gap-1.5">
+        <fieldset>
+          <legend className="sr-only">Paquete</legend>
+          <ul className="grid gap-2 sm:grid-cols-2">
             {PAQUETES.map((p) => (
-              <Button key={p.grupo} type="button" variant="outline" size="sm" onClick={() => paquete(p.grupo)}>
-                {p.etiqueta}
-              </Button>
-            ))}
-          </div>
-        ) : null}
-
-        {agrupar(secciones).map((bloque) => (
-          <fieldset key={bloque.grupo}>
-            <legend className="mb-2 text-sm font-medium text-foreground">{bloque.etiqueta}</legend>
-            <ul className="grid gap-2 sm:grid-cols-2">
-              {bloque.secciones.map((s) => (
-                <li key={s.clave}>
-                  <label className="flex min-h-10 cursor-pointer items-center justify-between gap-2 rounded-control border border-border px-3 py-2 text-sm text-foreground hover:border-border-strong has-disabled:cursor-default">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={seleccionadas.includes(s.clave)}
-                        disabled={!puede}
-                        onChange={() => alternar(s.clave)}
-                        className="size-4 shrink-0 rounded-[4px] border-input"
-                      />
-                      <span className="truncate">{s.etiqueta}</span>
+              <li key={p.paquete}>
+                <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-control border border-border px-3 py-2.5 text-sm hover:border-border-strong has-checked:border-primary has-disabled:cursor-default">
+                  <input
+                    type="radio"
+                    name="paquete"
+                    checked={paquete === p.paquete}
+                    disabled={!puede}
+                    onChange={() => setPaquete(p.paquete)}
+                    className="mt-0.5 size-4 shrink-0"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-medium text-foreground">{p.etiqueta}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {p.detalle} {numero(registrosDe(p.paquete))} registros.
                     </span>
-                    {typeof s.registros === 'number' ? (
-                      <span className="shrink-0 text-xs text-muted-foreground tabular">
-                        {numero(s.registros)}
-                        <span className="sr-only"> registros</span>
-                      </span>
-                    ) : null}
-                  </label>
-                </li>
-              ))}
-            </ul>
-          </fieldset>
-        ))}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
 
         {puede ? (
-          <div className="space-y-3 border-t border-border pt-4">
-            <div role="group" aria-label="Rango rápido" className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-sm text-muted-foreground" aria-hidden="true">
-                Rango rápido:
-              </span>
-              {RANGOS.map((r) => (
-                <Button key={r.tipo} type="button" variant="outline" size="sm" onClick={() => rango(r.tipo)}>
-                  {r.etiqueta}
-                </Button>
-              ))}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo etiqueta="Desde (opcional)" type="date" max={hasta || hoy} value={desde} onChange={(e) => setDesde(e.target.value)} />
-              <Campo etiqueta="Hasta (opcional)" type="date" min={desde || undefined} max={hoy} value={hasta} onChange={(e) => setHasta(e.target.value)} />
-            </div>
+          <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+            <Campo etiqueta="Desde (opcional)" type="date" max={hasta || hoy} value={desde} onChange={(e) => setDesde(e.target.value)} />
+            <Campo etiqueta="Hasta (opcional)" type="date" min={desde || undefined} max={hoy} value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </div>
         ) : null}
 
@@ -146,7 +101,7 @@ export function ExportarDatos({ secciones }: { secciones: readonly SeccionRespal
           {puede ? (
             <Button onClick={() => void exportar()} disabled={exportando}>
               {exportando ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
-              {exportando ? 'Preparando ZIP…' : `Descargar datos (${seleccionadas.length})`}
+              {exportando ? 'Preparando ZIP…' : 'Descargar datos'}
             </Button>
           ) : (
             <p className="text-sm text-muted-foreground">Tu cuenta puede ver qué incluye la descarga, pero no descargarla.</p>

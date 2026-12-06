@@ -9,12 +9,7 @@ import { Campo, CampoArea, CampoSeleccion } from '@/components/shared/ui/campo';
 import { Casilla } from '@/components/shared/ui/casilla';
 import { Button } from '@/components/ui/button';
 import type { ExpedienteReclamacion, MetaExpediente } from '@/features/notificaciones/tipos';
-import { hoyLima } from '@/lib/panel/formato';
-import { FECHA_MINIMA } from '@/lib/panel/reglas';
 import {
-  crearEsquemaAceptacion,
-  crearEsquemaPropuesta,
-  crearEsquemaRechazo,
   crearEsquemaRespuesta,
   esquemaNota,
   esquemaResponsable,
@@ -22,7 +17,7 @@ import {
   LIMITES_GESTION as L,
   respuestaEnviaCorreo,
 } from '../esquemas';
-import { PLANTILLAS_PROPUESTA, PLANTILLAS_RESPUESTA } from '../plantillas';
+import { PLANTILLAS_RESPUESTA } from '../plantillas';
 
 export type { OperacionGestion } from './operaciones';
 import type { OperacionGestion } from './operaciones';
@@ -138,77 +133,6 @@ export function FormularioNota({ expediente, onHecho }: PropsFormulario) {
       <ErrorGeneral f={f} />
       <CampoArea etiqueta="Nota interna" maxLength={L.nota} rows={3} required {...f.registro('nota')} error={f.error('nota')} />
       <Envio texto="Agregar nota interna" guardando={f.guardando} />
-    </form>
-  );
-}
-
-export function FormularioPropuesta({ expediente, meta, onHecho }: PropsFormulario) {
-  const enviar = useEnviarGestion(expediente, 'propuesta');
-  const f = useFormularioPanel({
-    esquema: crearEsquemaPropuesta(meta.correo_activo),
-    valores: { asunto: '', cuerpo: '', confirmar_envio: false },
-    enviar: (d) => enviar({ asunto: d.asunto.trim(), cuerpo: d.cuerpo.trim(), ...(meta.correo_activo ? { confirmar_envio: d.confirmar_envio } : {}) }),
-    onExito: (r) => onHecho(r.message),
-  });
-  const { getValues, setValue } = f.form;
-  return (
-    <form onSubmit={f.enviar} noValidate className="space-y-4">
-      <ErrorGeneral f={f} />
-      <Plantillas
-        titulo="Plantillas rápidas"
-        plantillas={PLANTILLAS_PROPUESTA}
-        hayTexto={(p) => {
-          const { asunto, cuerpo } = getValues();
-          return (asunto.trim() !== '' || cuerpo.trim() !== '') && (asunto !== p.asunto || cuerpo !== p.cuerpo);
-        }}
-        aplicar={(p) => {
-          setValue('asunto', p.asunto, { shouldDirty: true });
-          setValue('cuerpo', p.cuerpo, { shouldDirty: true });
-        }}
-      />
-      <Campo etiqueta="Asunto" maxLength={L.asunto} required {...f.registro('asunto')} error={f.error('asunto')} />
-      <CampoArea etiqueta="Texto de la propuesta" maxLength={L.cuerpo} rows={6} required {...f.registro('cuerpo')} error={f.error('cuerpo')} />
-      {meta.correo_activo ? <ConfirmarEnvio f={f} /> : <Alerta tipo="aviso">{MENSAJE_CORREO_APAGADO}</Alerta>}
-      <Envio texto="Enviar propuesta" guardando={f.guardando} />
-    </form>
-  );
-}
-
-export function FormularioRechazo({ expediente, onHecho }: PropsFormulario) {
-  const enviar = useEnviarGestion(expediente, 'rechazo');
-  const hoy = hoyLima();
-  const f = useFormularioPanel({
-    esquema: crearEsquemaRechazo(hoy),
-    valores: { fecha_recepcion: '', nota: '' },
-    enviar: (d) => enviar({ fecha_recepcion: d.fecha_recepcion.trim(), ...(d.nota.trim() !== '' ? { nota: d.nota.trim() } : {}) }),
-    onExito: (r) => onHecho(r.message),
-  });
-  return (
-    <form onSubmit={f.enviar} noValidate className="space-y-4">
-      <ErrorGeneral f={f} />
-      <Campo etiqueta="Fecha de recepción del rechazo" type="date" min={FECHA_MINIMA} max={hoy} required {...f.registro('fecha_recepcion')} error={f.error('fecha_recepcion')} />
-      <CampoArea etiqueta="Nota (opcional)" maxLength={L.nota} rows={3} {...f.registro('nota')} error={f.error('nota')} />
-      <Envio texto="Registrar rechazo" guardando={f.guardando} />
-    </form>
-  );
-}
-
-export function FormularioAceptacion({ expediente, onHecho }: PropsFormulario) {
-  const enviar = useEnviarGestion(expediente, 'aceptacion');
-  const hoy = hoyLima();
-  const f = useFormularioPanel({
-    esquema: crearEsquemaAceptacion(hoy),
-    valores: { fecha_recepcion: '', medio: 'correo' as const, constancia: '' },
-    enviar: (d) => enviar({ fecha_recepcion: d.fecha_recepcion.trim(), medio: d.medio, constancia: d.constancia.trim() }),
-    onExito: (r) => onHecho(r.message),
-  });
-  return (
-    <form onSubmit={f.enviar} noValidate className="space-y-4">
-      <ErrorGeneral f={f} />
-      <Campo etiqueta="Fecha de recepción de la aceptación" type="date" min={FECHA_MINIMA} max={hoy} required {...f.registro('fecha_recepcion')} error={f.error('fecha_recepcion')} />
-      <CampoSeleccion etiqueta="Medio" opciones={{ correo: 'Correo', otro: 'Otro' }} {...f.registro('medio')} error={f.error('medio')} />
-      <CampoArea etiqueta="Constancia" maxLength={L.constancia} rows={3} required {...f.registro('constancia')} error={f.error('constancia')} />
-      <Envio texto="Registrar aceptación" guardando={f.guardando} />
     </form>
   );
 }

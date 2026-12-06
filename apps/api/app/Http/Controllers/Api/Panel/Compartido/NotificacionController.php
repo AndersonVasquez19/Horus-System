@@ -39,6 +39,8 @@ final class NotificacionController extends Controller
         'reclamacion_rebote' => 'Rebote de correo en reclamación',
         'contacto' => 'Mensaje de contacto',
         'recordatorio_cuota' => 'Cuota por vencer',
+        'recordatorio_mora' => 'Cuotas vencidas',
+        'recordatorio_espera' => 'Lista de espera',
         'recordatorio_contacto' => 'Mensajes sin atender',
         'warning' => 'Aviso',
         'success' => 'Confirmación',
@@ -111,12 +113,6 @@ final class NotificacionController extends Controller
                 'conteos' => $conteos,
             ],
         ]);
-    }
-
-    /** Conteos ligeros para la barra lateral y la campana, respetando los permisos del usuario. */
-    public function conteos(Request $request): JsonResponse
-    {
-        return response()->json(['data' => $this->conteosPara($this->usuario($request))]);
     }
 
     /** @return array{notificaciones_sin_leer: int, aprobaciones_pendientes: int, reclamaciones_por_vencer: int, mensajes_nuevos: int} */

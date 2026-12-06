@@ -19,7 +19,7 @@ function SelectorPeriodo({ dias }: { dias: number }) {
       {[7, 30].map((opcion) => (
         <Link
           key={opcion}
-          href={rutas.asistente({ dias: opcion })}
+          href={rutas.asistente({ vista: 'resumen', dias: opcion })}
           aria-current={opcion === dias ? 'true' : undefined}
           className={cn(
             'inline-flex min-h-8 items-center rounded-[calc(var(--radius-control)-2px)] px-3 text-sm font-medium transition-colors duration-150',

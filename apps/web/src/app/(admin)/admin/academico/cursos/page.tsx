@@ -15,7 +15,7 @@ import { BotonNuevoCurso, MenuFilaCurso } from '@/features/academico/cursos/acci
 import { ContenidoFichaCurso } from '@/features/academico/cursos/ficha/contenido';
 import type { CursoResumen } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
-import { ETIQUETAS, etiqueta, moneda, numero } from '@/lib/panel/formato';
+import { ETIQUETAS, etiqueta, moneda, numero, plural } from '@/lib/panel/formato';
 import { definirListado, parametro, type ParametrosUrl } from '@/lib/panel/listado';
 import { rutas } from '@/lib/panel/rutas';
 
@@ -39,6 +39,7 @@ const OPCIONES_ORDEN: Record<string, string> = {
   '-precio': 'Mayor precio',
   duracion: 'Menor duración',
   '-duracion': 'Mayor duración',
+  '-cupos_libres': 'Más cupos libres',
   '-creado': 'Más recientes',
   creado: 'Más antiguos',
 };
@@ -105,6 +106,22 @@ function columnas(consulta: string): readonly ColumnaTabla<CursoResumen>[] {
     { id: 'modalidad', cabecera: 'Modalidad', celda: (c) => <span className="text-muted-foreground">{etiqueta('modalidad', c.modalidad)}</span> },
     { id: 'duracion', cabecera: 'Duración', orden: 'duracion', alinear: 'derecha', ocultarEnMovil: true, celda: (c) => <span className="whitespace-nowrap text-muted-foreground">{numero(c.duracion_horas)} h</span> },
     { id: 'precio', cabecera: 'Precio', orden: 'precio', alinear: 'derecha', celda: (c) => <span className="font-medium whitespace-nowrap">{moneda(c.precio)}</span> },
+    {
+      // Los cupos viven en las convocatorias: el curso muestra los libres de sus convocatorias abiertas o en curso.
+      id: 'cupos',
+      cabecera: 'Cupos libres',
+      orden: 'cupos_libres',
+      alinear: 'derecha',
+      celda: (c) =>
+        c.convocatorias_abiertas > 0 ? (
+          <div className="whitespace-nowrap">
+            <span className="font-medium">{numero(c.cupos_libres)}</span>
+            <p className="text-xs text-muted-foreground">{plural(c.convocatorias_abiertas, 'convocatoria abierta', 'convocatorias abiertas')}</p>
+          </div>
+        ) : (
+          <span className="text-xs whitespace-nowrap text-muted-foreground">Sin convocatoria abierta</span>
+        ),
+    },
     {
       id: 'publicacion',
       cabecera: 'Web',

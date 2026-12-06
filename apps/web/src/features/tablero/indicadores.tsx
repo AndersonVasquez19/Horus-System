@@ -40,7 +40,7 @@ export function IndicadoresTablero({ datos }: { datos: ResumenAcademico }) {
       />
     ),
     n.cobrado_mes !== undefined && (
-      <TarjetaKpi key="cobrado" etiqueta="Cobrado en el mes" valor={moneda(n.cobrado_mes)} detalle="Pagos confirmados, menos reversos." href={rutas.matriculas.listado({ estado_cobro: 'pagada' })} />
+      <TarjetaKpi key="cobrado" etiqueta="Cobrado en el mes" valor={moneda(n.cobrado_mes)} detalle="Pagos confirmados, menos reversos." />
     ),
     a.matriculas_con_saldo && (
       <TarjetaKpi
@@ -57,7 +57,6 @@ export function IndicadoresTablero({ datos }: { datos: ResumenAcademico }) {
         etiqueta="Pagos por confirmar"
         valor={numero(a.pagos_por_confirmar.cantidad)}
         detalle={a.pagos_por_confirmar.cantidad > 0 ? `${moneda(a.pagos_por_confirmar.monto)} esperando confirmación.` : 'Ninguno pendiente.'}
-        href={rutas.matriculas.listado({ estado_cobro: 'pendiente' })}
       />
     ),
   ].filter(Boolean);

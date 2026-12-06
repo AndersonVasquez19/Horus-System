@@ -672,20 +672,6 @@ paths:
         '401': { description: "No autenticado (`no_autenticado`) o sesión caducada (`sesion_expirada`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: "Sin el permiso exigido por la acción (`prohibido`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: "El recurso no existe o fue eliminado", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /academico/matriculas/{matricula}/etiqueta:
-    post:
-      tags: [academico]
-      summary: "Asigna o limpia la etiqueta operativa fija de la matrícula"
-      description: "Permiso: `matriculas.editar`."
-      x-estado: vigente
-      parameters:
-        - { name: matricula, in: path, required: true, schema: { type: integer } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
   /academico/matriculas/{matricula}/encuesta:
     post:
       tags: [academico]
@@ -1393,26 +1379,13 @@ paths:
       parameters:
         - { $ref: '#/components/parameters/Pagina' }
         - { $ref: '#/components/parameters/PorPagina' }
-        - { name: buscar, in: query, schema: { type: string, maxLength: 80 } }
+        - { name: busqueda, in: query, schema: { type: string, maxLength: 80 } }
         - { name: estado, in: query, schema: { type: string, enum: [emitido, anulado] } }
         - { name: convocatoria, in: query, schema: { type: string, maxLength: 40 } }
       responses:
         '200': { $ref: '#/components/responses/Listado' }
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
-  /academico/certificados/{certificado}:
-    get:
-      tags: [academico]
-      summary: "Detalle de un certificado emitido"
-      description: "Permiso: `certificados.ver`."
-      x-estado: vigente
-      parameters:
-        - { name: certificado, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
   /academico/certificados/{certificado}/pdf:
     get:
       tags: [academico]
@@ -1893,16 +1866,6 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /compartido/notificaciones/conteos:
-    get:
-      tags: [compartido]
-      summary: "Consulta: notificaciones › conteos"
-      description: "Requiere sesión del panel; sin permiso adicional (datos propios de la cuenta)."
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
   /compartido/notificaciones/leidas:
     post:
       tags: [compartido]
@@ -2167,30 +2130,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /compartido/respaldo/copias:
-    get:
-      tags: [compartido]
-      summary: "Consulta: respaldo › copias locales de la base de datos"
-      description: "Permiso: `respaldo.exportar`."
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /compartido/respaldo/copias/{nombre}:
-    get:
-      tags: [compartido]
-      summary: "Consulta: respaldo › descargar una copia"
-      description: "Permiso: `respaldo.exportar`. Entrega el volcado solo si su suma SHA-256 coincide (409 si no) y audita la descarga."
-      parameters:
-        - { name: nombre, in: path, required: true, schema: { type: string, pattern: '^horus-[0-9]{8}-[0-9]{6}\.dump$' } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
   /compartido/salud:
     get:
       tags: [compartido]
@@ -2301,18 +2240,6 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /compartido/usuarios/{user}:
-    get:
-      tags: [compartido]
-      summary: "Consulta: usuarios"
-      description: "Permiso: `usuarios.ver`."
-      parameters:
-        - { name: user, in: path, required: true, schema: { type: string } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
     put:
       tags: [compartido]
       summary: "Actualiza: usuarios"

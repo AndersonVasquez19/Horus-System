@@ -28,6 +28,7 @@ use Throwable;
  *
  *  - exige a la vez `matriculas.crear`, `pagos.planificar`, `pagos.registrar` y `pagos.confirmar` (hoy, solo `admin`);
  *  - idempotente por `Idempotency-Key`: misma clave y mismos datos devuelven lo ya creado; con otros datos, 409;
+ *  - exige una convocatoria (abierta o en curso, con cupo): el cupo nunca es el del curso;
  *  - el importe es el indicado o, si se omite, el precio del curso; el pago cubre el total (pago completo).
  */
 class GestionMatriculaConPago
@@ -39,7 +40,7 @@ class GestionMatriculaConPago
     ) {}
 
     /**
-     * @param  array{estudiante_id: int, convocatoria?: ?string, curso_id?: ?int, metodo?: ?string, fecha_pago: string, monto?: mixed, referencia?: ?string, fecha_matricula?: ?string, observaciones?: ?string}  $datos
+     * @param  array{estudiante_id: int, convocatoria: string, curso_id?: ?int, metodo?: ?string, fecha_pago: string, monto?: mixed, referencia?: ?string, fecha_matricula?: ?string, observaciones?: ?string}  $datos
      * @return array{0: Matricula, 1: ObligacionPago, 2: bool} matrícula, obligación y si se creó ahora (false = repetición idempotente)
      */
     public function registrar(Request $request, array $datos, ?UploadedFile $imagen, ?string $clave): array
@@ -53,30 +54,23 @@ class GestionMatriculaConPago
             abort_unless($actor->can($permiso), 403);
         }
 
-        $convocatoria = null;
-        $curso = null;
-        if (! empty($datos['convocatoria'])) {
-            $convocatoria = Convocatoria::query()->with('curso')->where('identificador', strtolower((string) $datos['convocatoria']))->first();
-            if ($convocatoria === null || $convocatoria->curso === null) {
-                throw ValidationException::withMessages(['convocatoria' => 'La convocatoria no existe.']);
-            }
-            $curso = $convocatoria->curso;
-            // Si además llega el curso, tiene que ser el de la edición: antes ganaba la convocatoria sin avisar.
-            if (! empty($datos['curso_id']) && Entrada::entero($datos['curso_id']) !== (int) $curso->id) {
-                throw ValidationException::withMessages(['convocatoria' => 'La convocatoria elegida no pertenece al curso seleccionado.']);
-            }
-        } elseif (! empty($datos['curso_id'])) {
-            $curso = \App\Models\Curso::query()->find((int) $datos['curso_id']);
-            if ($curso === null) {
-                throw ValidationException::withMessages(['curso_id' => 'El curso seleccionado no existe.']);
-            }
-        } else {
-            throw ValidationException::withMessages(['curso_id' => 'Selecciona un curso o una edición.']);
+        // Convocatoria obligatoria (03/12/2026): toda matrícula nueva ocupa el cupo de una convocatoria, nunca el del curso.
+        if (empty($datos['convocatoria'])) {
+            throw ValidationException::withMessages(['convocatoria' => 'Selecciona una convocatoria abierta del curso.']);
+        }
+        $convocatoria = Convocatoria::query()->with('curso')->where('identificador', strtolower((string) $datos['convocatoria']))->first();
+        if ($convocatoria === null || $convocatoria->curso === null) {
+            throw ValidationException::withMessages(['convocatoria' => 'La convocatoria no existe.']);
+        }
+        $curso = $convocatoria->curso;
+        // Si además llega el curso, tiene que ser el de la convocatoria: antes ganaba la convocatoria sin avisar.
+        if (! empty($datos['curso_id']) && Entrada::entero($datos['curso_id']) !== (int) $curso->id) {
+            throw ValidationException::withMessages(['convocatoria' => 'La convocatoria elegida no pertenece al curso seleccionado.']);
         }
 
         // Sin fecha, la matrícula es de hoy. Con fecha, rige el mismo tope de la matrícula sin pago: el fin de la edición.
         $fechaMatricula = ($datos['fecha_matricula'] ?? null) ?: null;
-        if ($fechaMatricula !== null && $convocatoria !== null && $fechaMatricula > $convocatoria->fecha_fin->toDateString()) {
+        if ($fechaMatricula !== null && $fechaMatricula > $convocatoria->fecha_fin->toDateString()) {
             throw ValidationException::withMessages([
                 'fecha_matricula' => 'La fecha de matrícula no puede ser posterior al fin de la convocatoria ('.$convocatoria->fecha_fin->format('d/m/Y').').',
             ]);
@@ -124,14 +118,14 @@ class GestionMatriculaConPago
                 $matricula = $this->matriculas->crear([
                     'estudiante_id' => (int) $datos['estudiante_id'],
                     'curso_id' => $curso->id,
-                    'convocatoria' => $convocatoria?->identificador,
+                    'convocatoria' => $convocatoria->identificador,
                     'fecha_matricula' => $fechaMatricula ?? CarbonImmutable::now('America/Lima')->toDateString(),
                     'estado' => 'pendiente',
                     'monto_pagado' => 0,
                     'observaciones' => $observaciones,
                 ], AuditoriaAcademica::actorDe($request));
 
-                $prefijo = $convocatoria !== null ? 'Matrícula '.$convocatoria->codigo.' · ' : 'Matrícula '.$curso->codigo.' · ';
+                $prefijo = 'Matrícula '.$convocatoria->codigo.' · ';
                 $concepto = mb_substr($prefijo.$curso->nombre, 0, 120);
                 $obligacion = $this->pagos->crearObligacion($request, $matricula->id, [
                     'concepto' => $concepto,

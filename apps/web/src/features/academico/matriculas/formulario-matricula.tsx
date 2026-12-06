@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckCircle2, CircleDollarSign, Users } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
@@ -15,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ConvocatoriaResumen, CursoResumen, MatriculaDetalle, OpcionSelector } from '@/features/academico/tipos';
 import { ACEPTA_CAPTURA, normalizarImporte, validarCaptura } from '@/lib/panel/captura';
 import { errorDeCampo } from '@/lib/panel/cliente';
-import { aCentimos, deCentimos, ETIQUETAS, hoyLima, moneda, plural } from '@/lib/panel/formato';
+import { aCentimos, deCentimos, hoyLima, moneda, plural } from '@/lib/panel/formato';
 import { ESPERA_BUSQUEDA_MS, FECHA_MINIMA, LONGITUD, METODOS_PAGO_RESPALDO, requiereCaptura } from '@/lib/panel/reglas';
 import { rutas } from '@/lib/panel/rutas';
 import type { ErrorPanel } from '@/lib/panel/tipos';
@@ -69,7 +70,6 @@ export function FormularioMatricula({
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar, subir } = useOperacionPanel();
-  const puedeAnular = usePuede('matriculas.anular');
   const puedeConPago = [usePuede('matriculas.crear'), usePuede('pagos.planificar'), usePuede('pagos.registrar'), usePuede('pagos.confirmar')].every(Boolean);
   const contexto = matricula ? 'editar' : 'crear';
   const hoy = fechaInicial || hoyLima();
@@ -85,8 +85,8 @@ export function FormularioMatricula({
   const [convocatoria, setConvocatoria] = useState('');
   const [fechaMatricula, setFechaMatricula] = useState(matricula?.fecha ?? hoy);
   // En el registro es la modalidad de cobro. Parte en «Pago parcial»: como exige escribir un monto, no se cobra por descuido.
+  // Al editar no se cambia el estado: «Pagada» sale de los pagos y anular se hace con la acción «Anular matrícula».
   const [estado, setEstado] = useState<string>(matricula?.estado ?? 'parcial');
-  const [motivo, setMotivo] = useState('');
   const [observaciones, setObservaciones] = useState(matricula?.observaciones ?? '');
 
   // Primer pago de una matrícula nueva.
@@ -205,12 +205,9 @@ export function FormularioMatricula({
   const buscarEstudiantes = useCallback((texto: string) => buscarOpciones('estudiantes')(texto), [buscarOpciones]);
   const buscarCursos = useCallback((texto: string) => buscarOpciones('cursos')(texto), [buscarOpciones]);
 
-  const requiereMotivoAnulacion = Boolean(matricula) && estado === 'anulada' && matricula?.estado !== 'anulada';
   const capturaObligatoria = requiereCaptura(metodoPago);
   const montoCentimos = aCentimos(normalizarImporte(montoPago));
   const saldoRestante = estado === 'parcial' && precioCentimos !== null && Number.isFinite(montoCentimos) && montoCentimos > 0 ? Math.max(0, precioCentimos - montoCentimos) : null;
-
-  const estadosEdicion = opcionesEstadoEdicion(matricula, puedeAnular);
 
   function finalizarExito(id: number, mensaje: string) {
     if (onGuardado) return onGuardado({ id, mensaje });
@@ -225,10 +222,14 @@ export function FormularioMatricula({
     setErrorCaptura(null);
 
     const errores = validarMatricula(
-      { estudianteId: estudiante?.id ?? null, cursoId: cursoId ?? null, fechaMatricula, observaciones, fechaPago, referencia: referenciaPago, monto: montoPago, motivo },
-      { hoy: hoyLima(), registraPago: registraPagoAhora, modalidad: estado, precioCentimos, requiereMotivo: requiereMotivoAnulacion },
+      { estudianteId: estudiante?.id ?? null, cursoId: cursoId ?? null, fechaMatricula, observaciones, fechaPago, referencia: referenciaPago, monto: montoPago, motivo: '' },
+      { hoy: hoyLima(), registraPago: registraPagoAhora, modalidad: estado, precioCentimos, requiereMotivo: false },
     );
     if (errores) return setError({ code: 'validacion', message: 'Revisa los campos marcados.', errors: errores });
+    // Convocatoria obligatoria: toda matrícula nueva ocupa el cupo de una convocatoria abierta, nunca el del curso.
+    if (!matricula && cursoId !== undefined && convocatoria === '') {
+      return setError({ code: 'validacion', message: 'Revisa los campos marcados.', errors: { convocatoria: ['Elige una convocatoria abierta del curso.'] } });
+    }
 
     if (registraPagoAhora && estudiante) {
       const problema = capturaObligatoria || captura !== null ? validarCaptura(captura) : null;
@@ -236,8 +237,8 @@ export function FormularioMatricula({
 
       const formulario = new FormData();
       formulario.append('estudiante_id', String(estudiante.id));
-      if (convocatoria !== '') formulario.append('convocatoria', convocatoria);
-      else formulario.append('curso_id', String(cursoId));
+      formulario.append('convocatoria', convocatoria);
+      formulario.append('curso_id', String(cursoId));
       formulario.append('metodo', metodoPago);
       const monto = montoAEnviar(estado, montoPago, precioCentimos);
       if (monto !== null) formulario.append('monto', monto);
@@ -262,7 +263,6 @@ export function FormularioMatricula({
       fecha_matricula: fechaMatricula || null,
       // Sin cobro en este paso (sin permisos de pago o curso de S/ 0), la matrícula nueva nace pendiente.
       estado: matricula ? estado : 'pendiente',
-      ...(requiereMotivoAnulacion ? { motivo: motivo.trim() } : {}),
       observaciones: observaciones.trim() === '' ? null : observaciones.trim(),
     };
     cambiarGuardando(true);
@@ -294,6 +294,12 @@ export function FormularioMatricula({
 
       {/* Datos académicos */}
       <div className="space-y-4">
+        {matricula?.convocatoria ? (
+          <p className="rounded-control border border-border bg-muted/50 px-3.5 py-2.5 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">{matricula.curso?.nombre ?? 'Curso'}</span> · convocatoria{' '}
+            <span className="font-panel-mono">{matricula.convocatoria.codigo}</span>. No se cambian: para otro curso, anula esta matrícula y registra una nueva.
+          </p>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectorRemoto
             etiqueta="Estudiante"
@@ -305,32 +311,31 @@ export function FormularioMatricula({
             ayuda={matricula ? undefined : 'Solo estudiantes activos.'}
             error={err('estudiante_id')}
           />
-          <SelectorRemoto
-            etiqueta="Curso"
-            requerido
-            valor={curso}
-            onCambiar={(opcion) => {
-              setCurso(opcion);
-              if (opcion === null) {
-                setConvocatorias([]);
-                setConvocatoria('');
-                setCursoInfo(null);
-                setCursoCargadoId(null);
-              }
-            }}
-            buscar={buscarCursos}
-            marcador="Busca por código o nombre"
-            // Laravel rechaza cambiar el curso de una matrícula con edición: el cupo pertenece a esa edición.
-            deshabilitado={Boolean(matricula?.convocatoria)}
-            ayuda={
-              matricula?.convocatoria
-                ? 'Pertenece a una convocatoria: para cambiar de curso, anula esta matrícula y registra una nueva.'
-                : matricula
+          {matricula?.convocatoria ? null : (
+            <SelectorRemoto
+              etiqueta="Curso"
+              requerido
+              valor={curso}
+              onCambiar={(opcion) => {
+                setCurso(opcion);
+                if (opcion === null) {
+                  setConvocatorias([]);
+                  setConvocatoria('');
+                  setCursoInfo(null);
+                  setCursoCargadoId(null);
+                }
+              }}
+              buscar={buscarCursos}
+              marcador="Busca por código o nombre"
+              ayuda={matricula ? undefined : 'Solo aparecen cursos con una convocatoria abierta y cupos libres.'}
+              vacio={
+                matricula
                   ? undefined
-                  : 'Solo cursos activos con cupos disponibles.'
-            }
-            error={err('curso_id')}
-          />
+                  : 'Ningún curso con convocatoria abierta coincide. Si el curso existe, abre o crea su convocatoria en Académico → Convocatorias.'
+              }
+              error={err('curso_id')}
+            />
+          )}
         </div>
 
         {!matricula && cursoId !== undefined ? (
@@ -342,11 +347,7 @@ export function FormularioMatricula({
         ) : null}
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {matricula ? (
-            matricula.convocatoria ? (
-              <Campo etiqueta="Convocatoria" value={matricula.convocatoria.codigo} readOnly ayuda="Fija desde el registro." />
-            ) : null
-          ) : convocatoriasOfrecidas.length > 0 ? (
+          {matricula ? null : convocatoriasOfrecidas.length > 0 ? (
             <CampoSeleccion
               etiqueta="Convocatoria"
               value={convocatoria}
@@ -357,35 +358,27 @@ export function FormularioMatricula({
             />
           ) : cursoId !== undefined && !cargandoCurso ? (
             <div className="sm:col-span-2">
-              <Alerta tipo="aviso">Este curso no tiene convocatorias abiertas con cupos disponibles. Crea o abre una convocatoria antes de matricular.</Alerta>
+              <Alerta tipo="aviso">
+                Este curso no tiene convocatorias abiertas con cupos libres.{' '}
+                <Link href={rutas.convocatorias.listado({ curso_id: cursoId })} className="font-medium underline underline-offset-2">
+                  Crea o abre una convocatoria
+                </Link>{' '}
+                antes de matricular.
+              </Alerta>
             </div>
           ) : null}
 
-          <Campo
-            etiqueta="Fecha de matrícula"
-            type="date"
-            min={FECHA_MINIMA}
-            max={hoyLima()}
-            value={fechaMatricula}
-            onChange={(e) => setFechaMatricula(e.target.value)}
-            error={err('fecha_matricula')}
-            required
-          />
-
           {matricula ? (
-            <>
-              <CampoSeleccion
-                etiqueta="Estado"
-                value={estado}
-                onChange={(e) => setEstado(e.target.value)}
-                opciones={estadosEdicion}
-                error={err('estado')}
-                ayuda="El estado «Pagada» se actualiza automáticamente desde Pagos."
-              />
-              {matricula.monto_pagado !== null ? (
-                <Campo etiqueta="Monto pagado (libro)" value={moneda(matricula.monto_pagado)} readOnly ayuda="Se calcula desde los pagos confirmados." />
-              ) : null}
-            </>
+            <Campo
+              etiqueta="Fecha de matrícula"
+              type="date"
+              min={FECHA_MINIMA}
+              max={hoyLima()}
+              value={fechaMatricula}
+              onChange={(e) => setFechaMatricula(e.target.value)}
+              error={err('fecha_matricula')}
+              required
+            />
           ) : null}
         </div>
       </div>
@@ -475,21 +468,24 @@ export function FormularioMatricula({
         </div>
       ) : null}
 
-      {requiereMotivoAnulacion ? (
-        <div className="border-t border-border pt-4">
-          <CampoArea
-            etiqueta="Motivo de anulación"
-            rows={2}
-            minLength={LONGITUD.motivoMatricula.min}
-            maxLength={LONGITUD.motivoMatricula.max}
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            error={err('motivo')}
-            required
-            placeholder={`Indica brevemente el motivo (mínimo ${LONGITUD.motivoMatricula.min} caracteres)`}
-          />
-        </div>
-      ) : null}
+      {matricula ? null : (
+        <details className="group rounded-control border border-border px-3.5 py-2.5" open={Boolean(err('fecha_matricula'))}>
+          <summary className="cursor-pointer text-sm font-medium text-foreground">Más opciones</summary>
+          <div className="mt-3 sm:max-w-xs">
+            <Campo
+              etiqueta="Fecha de matrícula"
+              type="date"
+              min={FECHA_MINIMA}
+              max={hoyLima()}
+              value={fechaMatricula}
+              onChange={(e) => setFechaMatricula(e.target.value)}
+              error={err('fecha_matricula')}
+              ayuda="Por defecto, hoy."
+              required
+            />
+          </div>
+        </details>
+      )}
 
       <div className={matricula ? 'border-t border-border pt-4' : ''}>
         <CampoArea
@@ -517,15 +513,6 @@ export function FormularioMatricula({
       </div>
     </form>
   );
-}
-
-/** Estados que la edición ofrece: una matrícula pagada solo puede anularse; anular exige `matriculas.anular`. */
-function opcionesEstadoEdicion(matricula: MatriculaDetalle | undefined, puedeAnular: boolean): Record<string, string> {
-  if (!matricula) return { pendiente: 'Pendiente' };
-  const { estadoMatricula } = ETIQUETAS;
-  const opciones: Record<string, string> = matricula.estado === 'pagada' ? { pagada: estadoMatricula.pagada } : { pendiente: estadoMatricula.pendiente };
-  if (puedeAnular || matricula.estado === 'anulada') opciones.anulada = estadoMatricula.anulada;
-  return opciones;
 }
 
 /** Precio y cupos del curso elegido, en vivo mientras se registra. */

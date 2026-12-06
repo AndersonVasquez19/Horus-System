@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -58,6 +60,50 @@ class Curso extends Model
     public function convocatorias(): HasMany
     {
         return $this->hasMany(Convocatoria::class);
+    }
+
+    /**
+     * Convocatorias que admiten una matrícula nueva: abiertas o en curso y con cupo libre. Es la única fuente de cupos
+     * de un curso (05/12/2026); el contador propio del curso solo lo usan las matrículas antiguas sin convocatoria.
+     *
+     * @return Closure(Builder<Convocatoria>): void
+     */
+    public static function filtroConvocatoriaMatriculable(): Closure
+    {
+        return static function (Builder $convocatorias): void {
+            $convocatorias->whereIn('estado', Convocatoria::MATRICULABLES)->where('cupos_disponibles', '>', 0);
+        };
+    }
+
+    /**
+     * Cursos con al menos una convocatoria matriculable.
+     *
+     * @param  Builder<Curso>  $query
+     */
+    public function scopeConConvocatoriaMatriculable(Builder $query): void
+    {
+        $query->whereHas('convocatorias', self::filtroConvocatoriaMatriculable());
+    }
+
+    /**
+     * Añade `convocatorias_abiertas` (cantidad) y `cupos_libres` (suma de cupos disponibles) de las convocatorias
+     * matriculables, sin consultas por fila.
+     *
+     * @param  Builder<Curso>  $query
+     */
+    public function scopeConOfertaDeConvocatorias(Builder $query): void
+    {
+        $query->withCount(['convocatorias as convocatorias_abiertas' => self::filtroConvocatoriaMatriculable()])
+            ->withSum(['convocatorias as cupos_libres' => self::filtroConvocatoriaMatriculable()], 'cupos_disponibles');
+    }
+
+    /** Igual que {@see scopeConOfertaDeConvocatorias()} para un curso ya cargado (ficha, restauración). */
+    public function cargarOfertaDeConvocatorias(): static
+    {
+        $this->loadCount(['convocatorias as convocatorias_abiertas' => self::filtroConvocatoriaMatriculable()])
+            ->loadSum(['convocatorias as cupos_libres' => self::filtroConvocatoriaMatriculable()], 'cupos_disponibles');
+
+        return $this;
     }
 
     /** @return HasOne<CursoPublicacion, $this> */

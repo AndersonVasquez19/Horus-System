@@ -13,13 +13,10 @@ import type { RolPanel } from '@/features/notificaciones/tipos';
 import { esquemaRol } from '@/lib/panel/esquemas';
 import { PERMISOS_CRITICOS_ADMIN, ROL_ADMIN } from '@/lib/panel/reglas';
 import { agruparPermisos } from '@/lib/permisos-etiquetas';
-import { permisoVisible } from '@/lib/funciones';
 
 interface FormularioRolProps {
   /** Sin rol: alta. Con rol: edición. */
   rol?: RolPanel;
-  /** Valores precargados al duplicar un rol existente sin asignarle id. */
-  inicial?: { nombre: string; permisos: readonly string[] };
   /** Catálogo de permisos asignables (sin los históricos que ya no corresponden a ningún módulo). */
   permisos: readonly string[];
   onGuardado: (mensaje: string) => void;
@@ -31,7 +28,7 @@ interface FormularioRolProps {
  * Alta y edición de roles. Laravel decide qué se puede conceder (quien no es administrador solo concede permisos
  * que ya posee) y protege el rol `admin` y los roles base; aquí solo se muestran sus errores.
  */
-export function FormularioRol({ rol, inicial, permisos, onGuardado, onCancelar, onOcupado }: FormularioRolProps) {
+export function FormularioRol({ rol, permisos, onGuardado, onCancelar, onOcupado }: FormularioRolProps) {
   const sesion = useSesionPanel();
   const { ejecutar } = useOperacionPanel();
   const esAdmin = sesion.roles.includes(ROL_ADMIN);
@@ -41,9 +38,9 @@ export function FormularioRol({ rol, inicial, permisos, onGuardado, onCancelar, 
   const f = useFormularioPanel({
     esquema: esquemaRol,
     valores: {
-      name: rol?.nombre ?? inicial?.nombre ?? '',
+      name: rol?.nombre ?? '',
       permissions: (() => {
-        const origen = rol?.permisos ?? inicial?.permisos ?? [];
+        const origen = rol?.permisos ?? [];
         return esAdmin ? [...origen] : origen.filter((p) => misPermisos.has(p));
       })(),
     },
@@ -57,7 +54,7 @@ export function FormularioRol({ rol, inicial, permisos, onGuardado, onCancelar, 
     onExito: (respuesta) => onGuardado(respuesta.message),
   });
   const seleccion = f.form.watch('permissions');
-  const grupos = useMemo(() => agruparPermisos(permisos.filter(permisoVisible)), [permisos]);
+  const grupos = useMemo(() => agruparPermisos(permisos), [permisos]);
   const gruposFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     if (!q) return grupos;
@@ -110,7 +107,7 @@ export function FormularioRol({ rol, inicial, permisos, onGuardado, onCancelar, 
 
       <fieldset className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <legend className="text-sm font-medium text-foreground">Permisos ({seleccion.filter(permisoVisible).length})</legend>
+          <legend className="text-sm font-medium text-foreground">Permisos ({seleccion.length})</legend>
           <Input
             type="search"
             maxLength={100}

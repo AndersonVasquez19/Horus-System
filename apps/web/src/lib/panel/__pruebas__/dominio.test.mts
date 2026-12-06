@@ -38,7 +38,6 @@ describe('rutas', () => {
     expect(rutas.matriculas.nueva({ curso_id: 3 })).toBe('/admin/academico/matriculas/nueva?curso_id=3');
     expect(rutas.cursos.publicacion(5, { preparar: true })).toBe('/admin/academico/cursos/5/publicacion?preparar=1');
     expect(rutas.estudiantes.ficha(9, 'busqueda=ana&ver=2')).toBe('/admin/academico/estudiantes?busqueda=ana&ver=9');
-    expect(rutas.buscar()).toBe('/admin/academico/buscar');
   });
 });
 

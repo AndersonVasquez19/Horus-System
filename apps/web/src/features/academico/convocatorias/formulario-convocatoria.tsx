@@ -8,6 +8,7 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
+import { Casilla } from '@/components/shared/ui/casilla';
 import { Campo, CampoSeleccion } from '@/components/shared/ui/campo';
 import { Dialogo } from '@/components/shared/ui/dialogo';
 import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
@@ -26,9 +27,8 @@ export interface CursoOpcion {
   id: number;
   codigo: string;
   nombre: string;
-  /** Con modalidad y cupos, el formulario los propone al elegir el curso. */
+  /** Con la modalidad, el formulario la propone al elegir el curso. Los cupos son de cada convocatoria, no del curso. */
   modalidad?: string;
-  cupos_maximos?: number;
 }
 
 /** Las convocatorias nuevas solo son presenciales o virtuales (`Convocatoria::MODALIDADES_NUEVAS` en Laravel). */
@@ -60,6 +60,8 @@ export function FormularioConvocatoria({
   });
   const [cursoElegido, setCursoElegido] = useState<CursoOpcion | null>(cursoInicial ?? null);
   const [cursosVistos, setCursosVistos] = useState<Record<number, CursoOpcion>>({});
+  // Solo en el alta: abrir inscripciones al guardar (si no, nace en borrador y nadie puede matricularse aún).
+  const [abrir, setAbrir] = useState(true);
   const [error, setError] = useState<ErrorPanel | null>(null);
   const [guardando, setGuardando] = useState(false);
   const cambiar = (campo: keyof DatosConvocatoria) => (evento: { target: { value: string } }) => setDatos((d) => ({ ...d, [campo]: evento.target.value }));
@@ -71,7 +73,7 @@ export function FormularioConvocatoria({
       if (!resultado.ok) return null;
       setCursosVistos((previos) => ({
         ...previos,
-        ...Object.fromEntries(resultado.datos.data.map((c) => [c.id, { id: c.id, codigo: c.codigo, nombre: c.nombre, modalidad: c.modalidad, cupos_maximos: c.cupos_maximos }])),
+        ...Object.fromEntries(resultado.datos.data.map((c) => [c.id, { id: c.id, codigo: c.codigo, nombre: c.nombre, modalidad: c.modalidad }])),
       }));
       return resultado.datos.data.map((c) => ({ id: c.id, texto: `${c.codigo} · ${c.nombre}` }));
     },
@@ -101,7 +103,7 @@ export function FormularioConvocatoria({
     };
     const resultado = convocatoria
       ? await ejecutar<RespuestaConvocatoria>(`academico/convocatorias/${convocatoria.identificador}`, 'PUT', { ...cuerpo, _revision: convocatoria.revision })
-      : await ejecutar<RespuestaConvocatoria>('academico/convocatorias', 'POST', { ...cuerpo, curso_id: cursoElegido?.id ?? null });
+      : await ejecutar<RespuestaConvocatoria>('academico/convocatorias', 'POST', { ...cuerpo, curso_id: cursoElegido?.id ?? null, abrir });
     setGuardando(false);
     onOcupado(false);
     if (resultado.ok) onGuardado(resultado.datos.message, resultado.datos.data.identificador);
@@ -168,7 +170,7 @@ export function FormularioConvocatoria({
           value={datos.cupos_maximos}
           onChange={cambiar('cupos_maximos')}
           error={err('cupos_maximos')}
-          ayuda={`Entre 1 y ${CUPOS_MAXIMOS_CONVOCATORIA}.`}
+          ayuda={`Cupos de esta convocatoria (1 a ${CUPOS_MAXIMOS_CONVOCATORIA}). Cada matrícula ocupa uno.`}
           required
         />
         <Campo etiqueta="Inicio" type="date" min={FECHA_MINIMA} max={FECHA_MAXIMA} value={datos.fecha_inicio} onChange={cambiar('fecha_inicio')} error={err('fecha_inicio')} required />
@@ -183,6 +185,19 @@ export function FormularioConvocatoria({
           required
         />
       </div>
+      {convocatoria ? null : (
+        <Casilla
+          etiqueta="Abrir inscripciones al guardar"
+          ayuda={
+            abrir
+              ? 'Quedará «Abierta» y podrás matricular estudiantes de inmediato.'
+              : 'Se guardará como «Borrador»: nadie podrá matricularse hasta que abras inscripciones desde su ficha.'
+          }
+          checked={abrir}
+          onChange={(evento) => setAbrir(evento.target.checked)}
+          disabled={guardando}
+        />
+      )}
       <div className="pie-acciones">
         <Boton variante="secundario" onClick={onCancelar} disabled={guardando}>
           Cancelar
@@ -214,7 +229,7 @@ export function BotonNuevaConvocatoria({ cursoInicial }: { cursoInicial?: CursoO
         lado="centro"
         ancho="xl"
         titulo="Registrar convocatoria"
-        descripcion="Abre un curso en unas fechas, con sus cupos y su horario."
+        descripcion="Define cuándo se dicta el curso y cuántos cupos tiene. El horario se completa después, en su ficha."
         onCerrar={() => setAbierto(false)}
         bloqueado={ocupado}
       >

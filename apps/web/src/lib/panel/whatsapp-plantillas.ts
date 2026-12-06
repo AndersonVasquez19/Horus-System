@@ -52,23 +52,6 @@ export async function copiarAlPortapapeles(texto: string): Promise<boolean> {
   }
 }
 
-export function mensajeBienvenidaMatricula(datos: {
-  estudiante: string;
-  curso: string;
-  edicion?: string | null;
-  horario?: string | null;
-}): string {
-  const lineas = [
-    `¡Hola ${datos.estudiante}! 👋`,
-    `Tu matrícula en *${datos.curso}*${datos.edicion ? ` (${datos.edicion})` : ''} ha sido registrada con éxito en *Horus Group*.`,
-  ];
-  if (datos.horario) {
-    lineas.push(`🕒 Horario: ${datos.horario}`);
-  }
-  lineas.push('Cualquier consulta, estamos atentos por este medio.');
-  return lineas.join('\n\n');
-}
-
 export function mensajeRecordatorioCuota(datos: {
   estudiante: string;
   curso: string;

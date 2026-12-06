@@ -66,7 +66,6 @@ export interface UsuarioPanel {
   bloqueado_hasta?: string | null;
   motivo_bloqueo?: string | null;
   debe_cambiar_clave?: boolean;
-  two_factor_habilitado?: boolean;
   eliminado?: boolean;
   /** ISO 8601. */
   creado_en: string | null;
@@ -198,7 +197,7 @@ export interface MetaExpediente {
   puede_responder: boolean;
   estudiante_relacionado?: { id: number; nombre: string } | null;
   /** Operaciones que admite el caso para este usuario; Laravel vuelve a comprobar cada una. */
-  operaciones: ('responsable' | 'tipo' | 'nota' | 'propuesta' | 'rechazo' | 'aceptacion' | 'respuesta')[];
+  operaciones: ('responsable' | 'tipo' | 'nota' | 'respuesta')[];
   canales_respuesta: ('correo' | 'carta')[];
   /** Estado del correo de respuesta mientras el caso sigue abierto. */
   respuesta_correo: 'pendiente' | 'procesando' | 'enviado' | 'fallido' | null;

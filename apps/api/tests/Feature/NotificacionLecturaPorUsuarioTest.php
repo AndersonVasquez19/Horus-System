@@ -71,6 +71,16 @@ class NotificacionLecturaPorUsuarioTest extends TestCase
         $this->assertNotContains('//externo.example/x', $vinculos);
     }
 
+    public function test_los_avisos_antiguos_de_pagos_llevan_a_matriculas_con_saldo(): void
+    {
+        $this->personal($this->a, 'Cuota por vencer', vinculo: '/admin/academico/pagos/0b7c2f9e-1d6a-4c1e-9a55-3f0f6f1d2a10');
+        $this->personal($this->a, 'Pagos vencidos', vinculo: '/admin/academico/pagos?estado=vencidas');
+
+        $vinculos = $this->panel($this->a, 'GET', 'notificaciones')->assertOk()->json('data.*.vinculo');
+
+        $this->assertSame(['/admin/academico/matriculas?estado_cobro=con_saldo'], array_values(array_unique($vinculos)));
+    }
+
     public function test_la_bandeja_filtra_por_estado_tipo_y_fecha_y_etiqueta_el_tipo(): void
     {
         $leida = $this->personal($this->a, 'Ya leída', leida: true);

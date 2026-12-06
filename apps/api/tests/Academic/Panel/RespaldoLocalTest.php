@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Models\AuditLog;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Process;
@@ -142,63 +141,4 @@ describe('comando horus:respaldo', function (): void {
         expect(Storage::disk('local')->files('respaldos'))->toHaveCount(8); // 4 copias + 4 sumas
         Process::assertNothingRan();
     });
-});
-
-describe('copias en el panel', function (): void {
-    it('solo respaldo.exportar (admin) lista y descarga; el coordinador, que ve el respaldo administrativo, no', function (): void {
-        copiaFalsa(nombreDeHoy(), 0, 'contenido');
-
-        // Primero sin sesión: `actingAs` persiste dentro de la misma prueba.
-        $this->panelComo(null, 'GET', 'compartido/respaldo/copias')->assertUnauthorized();
-        $this->panelComo($this->usuarioConRol('admin'), 'GET', 'compartido/respaldo/copias')
-            ->assertOk()
-            ->assertJsonPath('data.copias.0.nombre', nombreDeHoy())
-            ->assertJsonPath('data.copias.0.bytes', 9)
-            ->assertJsonPath('data.copias.0.sha256', hash('sha256', 'contenido'));
-        $this->panelComo($this->usuarioConRol('coordinador'), 'GET', 'compartido/respaldo/copias')->assertForbidden();
-        $this->panelComo($this->usuarioConRol('coordinador'), 'GET', 'compartido/respaldo/copias/'.nombreDeHoy())->assertForbidden();
-        $this->panelComo($this->usuarioConRol('secretaria'), 'GET', 'compartido/respaldo/copias')->assertForbidden();
-    });
-
-    it('no revela rutas del servidor en el listado', function (): void {
-        copiaFalsa(nombreDeHoy(), 0);
-
-        $texto = (string) $this->panelComo($this->usuarioConRol('admin'), 'GET', 'compartido/respaldo/copias')->getContent();
-
-        expect($texto)->not->toContain(Storage::disk('local')->path(''))->not->toContain('storage');
-    });
-
-    it('descarga una copia íntegra y deja constancia en la auditoría', function (): void {
-        copiaFalsa(nombreDeHoy(), 0, 'contenido-integro');
-        $admin = $this->usuarioConRol('admin');
-
-        $respuesta = $this->panelComo($admin, 'GET', 'compartido/respaldo/copias/'.nombreDeHoy())->assertOk();
-
-        expect($respuesta->baseResponse->getFile()->getPathname())->toEndWith(nombreDeHoy())
-            ->and((string) $respuesta->headers->get('Cache-Control'))->toContain('no-store');
-        $registro = AuditLog::query()->where('action', 'respaldo_copia_descargada')->firstOrFail();
-        expect($registro->user_id)->toBe($admin->id)->and($registro->changes)->toBe(['nombre' => nombreDeHoy()]);
-    });
-
-    it('no entrega una copia cuya suma ya no coincide (alterada o corrupta)', function (): void {
-        copiaFalsa(nombreDeHoy(), 0, 'original');
-        Storage::disk('local')->put('respaldos/'.nombreDeHoy(), 'alterado');
-
-        $this->panelComo($this->usuarioConRol('admin'), 'GET', 'compartido/respaldo/copias/'.nombreDeHoy())->assertStatus(409);
-
-        expect(AuditLog::query()->where('action', 'respaldo_copia_rechazada')->count())->toBe(1)
-            ->and(AuditLog::query()->where('action', 'respaldo_copia_descargada')->count())->toBe(0);
-    });
-
-    it('rechaza nombres fuera del patrón y copias inexistentes (sin salir de la carpeta)', function (string $nombre): void {
-        Storage::disk('local')->put('secreto.txt', 'no debe salir');
-        $admin = $this->usuarioConRol('admin');
-
-        $this->panelComo($admin, 'GET', 'compartido/respaldo/copias/'.$nombre)->assertNotFound();
-    })->with([
-        'recorrido de carpetas' => ['..%2F..%2Fsecreto.txt'],
-        'extensión distinta' => ['horus-20261123-020000.txt'],
-        'archivo de suma' => ['horus-20261123-020000.dump.sha256'],
-        'patrón válido pero inexistente' => ['horus-20200101-000000.dump'],
-    ]);
 });

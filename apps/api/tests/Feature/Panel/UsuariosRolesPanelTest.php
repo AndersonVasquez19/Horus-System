@@ -68,7 +68,6 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         $rol = Role::findByName('coordinador');
 
         $this->como($sinPermisos, 'GET', 'usuarios')->assertForbidden();
-        $this->como($sinPermisos, 'GET', "usuarios/{$objetivo->id}")->assertForbidden();
         $this->como($sinPermisos, 'POST', 'usuarios', $this->datosUsuario())->assertForbidden();
         $this->como($sinPermisos, 'PUT', "usuarios/{$objetivo->id}", ['name' => 'X', 'email' => 'x@example.test'])->assertForbidden();
         $this->como($sinPermisos, 'DELETE', "usuarios/{$objetivo->id}")->assertForbidden();
@@ -118,15 +117,6 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         User::factory()->create(['name' => 'Carlos', 'email' => 'carlos@example.test']);
 
         $this->assertSame([], $this->como($admin, 'GET', 'usuarios?busqueda=%25')->assertOk()->json('data'));
-    }
-
-    public function test_muestra_un_usuario_y_responde_404_si_no_existe(): void
-    {
-        $admin = $this->admin();
-        $otro = User::factory()->create(['email' => 'otro@example.test']);
-
-        $this->como($admin, 'GET', "usuarios/{$otro->id}")->assertOk()->assertJsonPath('data.email', 'otro@example.test');
-        $this->como($admin, 'GET', 'usuarios/999999')->assertNotFound();
     }
 
     public function test_roles_asignables_solo_requiere_gestionar_usuarios_no_ver_roles(): void

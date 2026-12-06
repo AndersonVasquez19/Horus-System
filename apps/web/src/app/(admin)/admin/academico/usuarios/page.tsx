@@ -29,14 +29,13 @@ const LISTADO = definirListado({
   ordenPredeterminado: 'nombre',
 });
 
-/** Vistas rápidas: la suspensión y la baja se eligen aquí; el filtro «Correo» queda para la vista de activas. */
+/** Vistas rápidas: la suspensión y la baja se eligen aquí. */
 const PESTANAS = [
   { id: 'activas', etiqueta: 'Activas', valores: {} },
   { id: 'suspendidas', etiqueta: 'Suspendidas', valores: { estado: 'suspendido' } },
   { id: 'baja', etiqueta: 'Dadas de baja', valores: { eliminados: '1' } },
 ] as const;
 
-const OPCIONES_CORREO: Record<string, string> = { verificado: 'Verificado', no_verificado: 'Sin verificar' };
 /** Roles base del sistema: aparecen en el filtro aunque ninguna fila de esta página los tenga. */
 const ROLES_BASE = [ROL_ADMIN, 'coordinador', 'secretaria'];
 
@@ -141,7 +140,6 @@ async function ListadoUsuarios({ searchParams }: { searchParams: Promise<Paramet
   const aplicados = l.aplicados({
     busqueda: (v) => `Búsqueda: ${v}`,
     rol: (v) => `Rol: ${opcionesRol[v] ?? v}`,
-    ...(vista === 'activas' ? { estado: (v: string) => `Correo: ${OPCIONES_CORREO[v] ?? v}` } : {}),
   });
   const hayFiltros = aplicados.length > 0;
   const valoresVista: Record<string, string> = PESTANAS.find((p) => p.id === vista)?.valores ?? {};
@@ -160,7 +158,6 @@ async function ListadoUsuarios({ searchParams }: { searchParams: Promise<Paramet
         acciones={<BotonExportarListado ruta="compartido/usuarios/exportar" filtros={l.consultaExportacion} permiso="usuarios.ver" />}
       >
         <SelectorFiltro nombre="rol" etiqueta="Rol" valor={l.valor('rol')} opciones={opcionesRol} />
-        {vista === 'activas' ? <SelectorFiltro nombre="estado" etiqueta="Correo" valor={l.valor('estado')} opciones={OPCIONES_CORREO} /> : null}
         <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 

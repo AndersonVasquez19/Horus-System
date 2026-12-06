@@ -11,7 +11,6 @@ use App\Models\CursoPublicacion;
 use App\Models\User;
 use App\Services\AsistenteVirtualService;
 use App\Services\CatalogoPublicoCursos;
-use App\Support\ChatKnowledge;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +39,7 @@ class CursoPublicacionTest extends TestCase
         // Este contrato histórico aísla la publicación editorial de su visualización web.
         config(['catalogo-publico.enabled' => false]);
         // La integración dinámica se prueba de forma explícita; queda apagada por defecto.
-        config(['matricula-mail.enabled' => false, 'services.openai.api_key' => 'fake-test-key', 'chatbot.public_catalog_enabled' => true]);
+        config(['matricula-mail.enabled' => false]);
         Http::preventStrayRequests();
     }
 
@@ -392,15 +391,11 @@ class CursoPublicacionTest extends TestCase
     public function test_public_catalog_is_disabled_by_default_and_does_not_query_editorial_data(): void
     {
         $this->publish(['horario' => 'Horario editorial reservado']);
-        $default = require config_path('chatbot.php');
-        $this->assertFalse($default['public_catalog_enabled']);
-        config(['chatbot.public_catalog_enabled' => false]);
         $queries = [];
         DB::listen(function ($query) use (&$queries): void {
             $queries[] = $query->sql;
         });
         $answer = app(AsistenteVirtualService::class)->procesarMensaje('cursos', 'default-static');
-        $original = collect(ChatKnowledge::intents())->firstWhere('nombre', 'consulta_cursos');
         $this->assertSame(AsistenteVirtualService::RESPUESTA_FALLBACK, $answer['respuesta']);
         $this->assertStringNotContainsString('curso_publicaciones', implode(' ', $queries));
         $this->assertStringNotContainsString('Python inicial', $answer['respuesta']);

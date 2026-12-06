@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\ChatIntent;
 use App\Models\ChatLog;
-use App\Support\ChatIntentMatcher;
-use App\Support\ChatKnowledge;
 use App\Support\Entrada;
 use App\Support\FiltroPrivacidadChat;
 use Closure;
@@ -234,38 +231,6 @@ class AsistenteVirtualService
 
         /** @var array<string, mixed> */
         return $guardado[$campo];
-    }
-
-    /** Diagnóstico histórico; no participa en procesarMensaje ni en rutas del chat. */
-    public function buscarIntent(string $mensaje): ?ChatIntent
-    {
-        return (new ChatIntentMatcher)->buscar($mensaje, $this->intentsDisponibles());
-    }
-
-    /** @return array<int, ChatIntent> */
-    private function intentsDisponibles(): array
-    {
-        $definitions = ChatKnowledge::intents();
-        $configured = ChatIntent::query()->where('activo', true)
-            ->orWhereIn('nombre', array_column($definitions, 'nombre'))->get()->keyBy('nombre');
-        $intents = [];
-        $builtinNames = [];
-
-        foreach ($definitions as $definition) {
-            $builtinNames[$definition['nombre']] = true;
-            $existente = $configured->get($definition['nombre']);
-            if ($existente === null || $existente->activo) {
-                $intents[] = new ChatIntent([...$definition, 'activo' => true]);
-            }
-        }
-
-        foreach ($configured as $intent) {
-            if ($intent->activo && ! isset($builtinNames[$intent->nombre])) {
-                $intents[] = $intent;
-            }
-        }
-
-        return $intents;
     }
 
     /**

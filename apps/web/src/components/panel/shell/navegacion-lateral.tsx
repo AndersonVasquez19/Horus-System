@@ -48,10 +48,11 @@ export function NavegacionLateral({ titulo, modelo, insignias = {}, plegada = fa
             ) : null}
             <ul aria-labelledby={grupo.etiqueta ? idGrupo : undefined} className="flex flex-col gap-0.5">
               {grupo.elementos.map((elemento) => {
+                const insignia = insignias[elemento.id] ?? 0;
+                if (elemento.soloConPendientes && insignia === 0) return null;
                 const activa = estaActiva(elemento, ruta);
                 const exacta = ruta === elemento.href;
                 const Icono = ICONOS_NAVEGACION[elemento.icono];
-                const insignia = insignias[elemento.id] ?? 0;
                 const textoInsignia = insignia > TOPE_INSIGNIA ? `${TOPE_INSIGNIA}+` : String(insignia);
                 const enlace = (
                   <Link

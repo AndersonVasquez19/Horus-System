@@ -12,24 +12,6 @@ const opcional = (max: number, nombre: string, multilinea = false) =>
     .max(max, `${nombre} admite hasta ${max} caracteres.`)
     .refine((v) => v === '' || esTextoSeguro(v, multilinea), `${nombre} contiene caracteres no permitidos.`);
 
-const titulo = z
-  .string()
-  .trim()
-  .min(L.titulo.min, `El título debe tener al menos ${L.titulo.min} caracteres.`)
-  .max(L.titulo.max, `El título admite hasta ${L.titulo.max} caracteres.`)
-  .refine((v) => esTextoSeguro(v), 'El título contiene caracteres no permitidos.');
-
-/** Nueva solicitud (`POST compartido/aprobaciones`). */
-export const esquemaSolicitud = z.object({
-  titulo,
-  tipo: z.string().min(1, 'Elige el tipo de solicitud.'),
-  descripcion: opcional(L.descripcion, 'La descripción', true),
-  referencia: opcional(L.referencia, 'La referencia'),
-});
-
-/** Edición de una pendiente (`PUT compartido/aprobaciones/{id}`): el tipo no cambia; suma el comentario. */
-export const esquemaEdicionSolicitud = esquemaSolicitud.omit({ tipo: true }).extend({ comentario: opcional(L.comentario, 'El comentario', true) });
-
 /** Aprobar (`POST …/aprobar`): comentario opcional. */
 export const esquemaAprobar = z.object({ comentario: opcional(L.comentarioDecision, 'El comentario', true) });
 

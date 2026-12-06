@@ -24,7 +24,6 @@ const seccion = (nombre: string) => `${BASE_PANEL}/${nombre}`;
 
 export const rutas = {
   inicio: BASE_PANEL,
-  buscar: (q?: string) => conConsulta(seccion('buscar'), { q }),
   perfil: seccion('perfil'),
   notificaciones: seccion('notificaciones'),
 

@@ -22,12 +22,15 @@ final class GestionCursos
 {
     private const ESTADOS_VIGENTES = ['pendiente', 'pagada'];
 
-    /** @param  array<string, mixed>  $datos  datos ya validados (StoreCursoRequest) */
+    /**
+     * Los cupos viven en cada convocatoria (05/12/2026). El contador del curso solo se conserva para las matrículas
+     * antiguas sin convocatoria, así que en el alta se fija siempre al tope configurado y no se acepta del cliente.
+     *
+     * @param  array<string, mixed>  $datos  datos ya validados (StoreCursoRequest)
+     */
     public function crear(array $datos, int $actor): Curso
     {
-        $cuposMaximos = isset($datos['cupos_maximos'])
-            ? Entrada::entero($datos['cupos_maximos'])
-            : Entrada::entero(config('academico.cupos_maximos', 10));
+        $cuposMaximos = Entrada::entero(config('academico.cupos_maximos', 10));
         $datos['cupos_maximos'] = $cuposMaximos;
         $datos['cupos_disponibles'] = $cuposMaximos;
 
@@ -41,28 +44,16 @@ final class GestionCursos
     }
 
     /**
-     * No se puede reducir el cupo máximo por debajo de las matrículas no anuladas que ocupan cupo del curso (sin edición).
+     * Los cupos del curso ya no se editan (viven en cada convocatoria): el contador heredado nunca se toca aquí.
      *
      * @param  array<string, mixed>  $datos  datos ya validados (UpdateCursoRequest)
      */
     public function actualizar(Curso $curso, array $datos, int $actor): Curso
     {
+        unset($datos['cupos_maximos'], $datos['cupos_disponibles']);
+
         return DB::transaction(function () use ($curso, $datos, $actor): Curso {
             $bloqueado = Curso::query()->lockForUpdate()->findOrFail($curso->id);
-            // Solo ocupan cupo del curso las matrículas sin edición: las de una edición descuentan el cupo de la edición.
-            $matriculasActivas = $bloqueado->matriculas()->where('estado', '!=', 'anulada')->whereNull('convocatoria_id')->count();
-
-            if (isset($datos['cupos_maximos'])) {
-                $cuposMaximos = Entrada::entero($datos['cupos_maximos']);
-                if ($cuposMaximos < $matriculasActivas) {
-                    throw ValidationException::withMessages([
-                        'cupos_maximos' => "No puedes reducir los cupos por debajo de las {$matriculasActivas} matrículas activas.",
-                    ]);
-                }
-                $datos['cupos_disponibles'] = $cuposMaximos - $matriculasActivas;
-            } else {
-                unset($datos['cupos_maximos']);
-            }
 
             // Un curso con convocatorias que admiten matrículas no se inactiva ni se archiva: primero se cierran o cancelan.
             if (($datos['estado'] ?? 'activo') !== 'activo' && $bloqueado->estado === 'activo') {

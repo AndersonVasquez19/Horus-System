@@ -134,10 +134,9 @@ class BackendRobustnessTest extends TestCase
         yield 'price' => ['precio', '100000000'];
         yield 'price exponent' => ['precio', '1e100'];
         yield 'duration' => ['duracion_horas', '2147483648'];
-        yield 'capacity' => ['cupos_maximos', '2147483648'];
-        // Topes de negocio vigentes: 2000 horas (StoreCursoRequest::DURACION_HORAS_MAXIMA) y 10 cupos (academico.cupos_maximos).
+        // Tope de negocio vigente: 2000 horas (StoreCursoRequest::DURACION_HORAS_MAXIMA). Los cupos ya no son un campo del
+        // curso (viven en las convocatorias, con su propio tope): ver test_course_capacity_is_ignored_on_create_and_update.
         yield 'duration over business limit' => ['duracion_horas', '2001'];
-        yield 'capacity over business limit' => ['cupos_maximos', '11'];
     }
 
     #[DataProvider('oversizedCourseNumbers')]
@@ -165,9 +164,25 @@ class BackendRobustnessTest extends TestCase
         $created = Curso::where('codigo', 'LIMIT')->sole();
         $this->assertSame('99999999.99', $created->precio);
         $this->assertSame(10, $created->cupos_disponibles);
-        $this->panelCursos('PUT', (string) $created->id, array_replace($data, ['precio' => 0, 'duracion_horas' => 1, 'cupos_maximos' => 1]))->assertOk();
+        $this->panelCursos('PUT', (string) $created->id, array_replace($data, ['precio' => 0, 'duracion_horas' => 1]))->assertOk();
         $this->assertSame('0.00', $created->fresh()->precio);
-        $this->assertSame(1, $created->fresh()->cupos_disponibles);
+        $this->assertSame(1, $created->fresh()->duracion_horas);
+    }
+
+    public function test_course_capacity_is_ignored_on_create_and_update(): void
+    {
+        [, $course] = $this->fixtures();
+        $data = $course->only(['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'estado']);
+        $original = $course->fresh()->only(['cupos_maximos', 'cupos_disponibles']);
+        $this->actingAs($this->adminUser());
+
+        foreach (['2147483648', '11', '0', 'muchos'] as $value) {
+            $this->panelCursos('PUT', (string) $course->id, array_replace($data, ['cupos_maximos' => $value, 'cupos_disponibles' => $value]))->assertOk();
+        }
+        $this->panelCursos('POST', '', array_replace($data, ['codigo' => 'NEW', 'cupos_maximos' => '2147483648']))->assertCreated();
+
+        $this->assertSame($original, $course->fresh()->only(['cupos_maximos', 'cupos_disponibles']));
+        $this->assertSame(10, Curso::where('codigo', 'NEW')->sole()->cupos_maximos);
     }
 
     public function test_duplicate_created_after_validation_does_not_consume_another_seat(): void

@@ -10,13 +10,10 @@ import { Dialogo } from '@/components/shared/ui/dialogo';
 import { ZonaImpresion, imprimirSoloZona } from '@/components/shared/ui/zona-impresion';
 import type { VistaPreviaReporte } from './vista-previa';
 
-type Formato = 'excel' | 'pdf' | 'pdf_completo';
+type Formato = 'excel' | 'pdf';
 
 interface AccionesReporteProps {
   filtros: string;
-  filtrosLote: string;
-  tipo: string;
-  variosLotes: boolean;
   vistaPrevia?: VistaPreviaReporte;
 }
 
@@ -66,7 +63,7 @@ function anexarParametro(query: string, clave: string, valor: string): string {
 /**
  * Exportaciones del reporte académico y vista previa imprimible dentro de la misma página.
  */
-export function AccionesReporte({ filtros, filtrosLote, tipo, variosLotes, vistaPrevia }: AccionesReporteProps) {
+export function AccionesReporte({ filtros, vistaPrevia }: AccionesReporteProps) {
   const puedeExcel = usePuede('reportes.exportar.excel');
   const puedePdf = usePuede('reportes.exportar.pdf');
   const { descargar } = useOperacionPanel();
@@ -83,11 +80,7 @@ export function AccionesReporte({ filtros, filtrosLote, tipo, variosLotes, vista
 
   async function exportar(formato: Formato) {
     setGenerando(formato);
-    const destino = formato === 'excel'
-      ? `academico/reportes/exportar/excel${filtros}`
-      : formato === 'pdf'
-        ? `academico/reportes/exportar/pdf${filtrosLote}`
-        : `academico/reportes/exportar/pdf${anexarParametro(filtros, 'completo', '1')}`;
+    const destino = formato === 'excel' ? `academico/reportes/exportar/excel${filtros}` : `academico/reportes/exportar/pdf${anexarParametro(filtros, 'completo', '1')}`;
 
     const resultado = await descargar(destino);
     setGenerando(null);
@@ -113,7 +106,7 @@ export function AccionesReporte({ filtros, filtrosLote, tipo, variosLotes, vista
           Excel
         </Boton>
       ) : null}
-      {puedePdf && tipo === 'matriculas' && variosLotes ? (
+      {puedePdf ? (
         <Boton
           variante="secundario"
           icono={<FileText className="size-4" aria-hidden="true" />}
@@ -121,18 +114,7 @@ export function AccionesReporte({ filtros, filtrosLote, tipo, variosLotes, vista
           disabled={generando !== null}
           onClick={() => void exportar('pdf')}
         >
-          PDF lote
-        </Boton>
-      ) : null}
-      {puedePdf ? (
-        <Boton
-          variante="secundario"
-          icono={<FileText className="size-4" aria-hidden="true" />}
-          cargando={generando === 'pdf_completo'}
-          disabled={generando !== null}
-          onClick={() => void exportar('pdf_completo')}
-        >
-          {tipo === 'matriculas' ? 'PDF completo' : 'PDF'}
+          PDF
         </Boton>
       ) : null}
 

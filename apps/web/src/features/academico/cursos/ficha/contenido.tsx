@@ -48,7 +48,7 @@ export async function ContenidoFichaCurso({
       ...(resultadoConvocatorias.estado === 'ok' ? { insignia: resultadoConvocatorias.datos.meta.total } : {}),
       contenido:
         resultadoConvocatorias.estado === 'ok' ? (
-          <ConvocatoriasCurso cursoId={curso.id} convocatorias={resultadoConvocatorias.datos.data} total={resultadoConvocatorias.datos.meta.total} />
+          <ConvocatoriasCurso curso={curso} convocatorias={resultadoConvocatorias.datos.data} total={resultadoConvocatorias.datos.meta.total} />
         ) : (
           <EstadoError integrado texto="No se pudieron cargar las convocatorias del curso." />
         ),

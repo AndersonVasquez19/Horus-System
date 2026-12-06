@@ -46,7 +46,7 @@ class AuditoriaCursosTest extends TestCase
         parent::setUp();
         $this->assertIsolatedTestDatabase();
         Http::preventStrayRequests();
-        config(['matricula-mail.enabled' => false, 'services.openai.api_key' => null]);
+        config(['matricula-mail.enabled' => false]);
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
@@ -153,7 +153,9 @@ class AuditoriaCursosTest extends TestCase
     {
         $this->actingAs($this->usuario('admin'))
             ->panelCursos('POST', '', $this->datos(['precio' => 'texto', 'cupos_maximos' => 0]))
-            ->assertUnprocessable()->assertJsonValidationErrors(['precio', 'cupos_maximos']);
+            ->assertUnprocessable()->assertJsonValidationErrors(['precio'])
+            // Los cupos ya no son un campo del curso: se ignoran y no generan error.
+            ->assertJsonMissingValidationErrors(['cupos_maximos']);
 
         $this->assertSame(0, Curso::count());
         $this->assertCount(0, $this->auditorias());
@@ -201,13 +203,14 @@ class AuditoriaCursosTest extends TestCase
         $cambios = $this->cambios($log);
         $this->assertSame(1, $cambios['esquema']);
         $this->assertEqualsCanonicalizing(
-            ['precio', 'cupos_maximos', 'cupos_disponibles', 'nombre', 'descripcion', 'horario', 'categoria', 'modalidad', 'estado', 'duracion_horas'],
+            ['precio', 'nombre', 'descripcion', 'horario', 'categoria', 'modalidad', 'estado', 'duracion_horas'],
             $cambios['campos'],
         );
-        $this->assertSame(['precio' => '250.00', 'cupos_maximos' => 10, 'cupos_disponibles' => 10], $cambios['antes']);
-        $this->assertSame(['precio' => '300.00', 'cupos_maximos' => 8, 'cupos_disponibles' => 8], $cambios['despues']);
+        $this->assertSame(['precio' => '250.00'], $cambios['antes']);
+        $this->assertSame(['precio' => '300.00'], $cambios['despues']);
         $this->assertSinMarcadores($log, ['salud', 'presencial', 'archivado', '1884', 'tecnologia', 'virtual']);
-        $this->assertDatabaseHas('cursos', ['id' => $curso->id, 'cupos_maximos' => 8, 'cupos_disponibles' => 8]);
+        // Los cupos viven en las convocatorias: el `cupos_maximos` enviado se ignora y el contador heredado no cambia.
+        $this->assertDatabaseHas('cursos', ['id' => $curso->id, 'cupos_maximos' => 10, 'cupos_disponibles' => 10]);
     }
 
     public function test_cambiar_solo_el_precio_registra_solo_el_precio(): void
@@ -224,7 +227,7 @@ class AuditoriaCursosTest extends TestCase
         $this->assertSame(['precio' => '199.50'], $cambios['despues']);
     }
 
-    public function test_cambiar_los_cupos_registra_el_derivado_con_matriculas_activas(): void
+    public function test_los_cupos_del_curso_no_se_editan_y_conservan_el_contador_de_matriculas_antiguas(): void
     {
         $curso = $this->curso(['cupos_maximos' => 3, 'cupos_disponibles' => 2]);
         $estudiante = Estudiante::create(['dni' => '70123456', 'nombres' => 'Est', 'apellidos' => 'Mat', 'estado' => 'activo']);
@@ -233,16 +236,13 @@ class AuditoriaCursosTest extends TestCase
             'fecha_matricula' => now()->toDateString(), 'estado' => 'pagada', 'monto_pagado' => 250,
         ]);
 
+        // Solo cambian los cupos: para el curso no hay diferencia real, así que no se audita nada.
         $this->actingAs($this->usuario('admin'))
-            ->panelCursos('PUT', (string) $curso->id, $this->datos(['cupos_maximos' => 5]))
+            ->panelCursos('PUT', (string) $curso->id, $this->datos(['cupos_maximos' => 5, 'cupos_disponibles' => 9]))
             ->assertOk();
 
-        $log = $this->auditorias()->sole();
-        $cambios = $this->cambios($log);
-        $this->assertEqualsCanonicalizing(['cupos_maximos', 'cupos_disponibles'], $cambios['campos']);
-        $this->assertSame(['cupos_maximos' => 3, 'cupos_disponibles' => 2], $cambios['antes']);
-        $this->assertSame(['cupos_maximos' => 5, 'cupos_disponibles' => 4], $cambios['despues']);
-        $this->assertStringNotContainsString('70123456', $this->crudo($log));
+        $this->assertCount(0, $this->auditorias());
+        $this->assertDatabaseHas('cursos', ['id' => $curso->id, 'cupos_maximos' => 3, 'cupos_disponibles' => 2]);
     }
 
     public function test_cambiar_solo_campos_sin_autorizacion_no_guarda_ningun_valor(): void
@@ -288,8 +288,8 @@ class AuditoriaCursosTest extends TestCase
         }
 
         $this->actingAs($this->usuario('admin'))
-            ->panelCursos('PUT', (string) $curso->id, $this->datos(['cupos_maximos' => 1, 'precio' => 999]))
-            ->assertUnprocessable()->assertJsonValidationErrors(['cupos_maximos']);
+            ->panelCursos('PUT', (string) $curso->id, $this->datos(['cupos_maximos' => 1, 'precio' => 'mucho']))
+            ->assertUnprocessable()->assertJsonValidationErrors(['precio']);
 
         $this->assertCount(0, $this->auditorias());
         $this->assertDatabaseHas('cursos', ['id' => $curso->id, 'cupos_maximos' => 2, 'cupos_disponibles' => 0, 'precio' => '250.00']);

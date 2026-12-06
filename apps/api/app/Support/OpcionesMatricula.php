@@ -124,10 +124,7 @@ final class OpcionesMatricula
             // Crear: cursos activos que tienen al menos una convocatoria matriculable con cupos disponibles.
             self::CREAR => Curso::query()
                 ->where('estado', 'activo')
-                ->whereHas('convocatorias', function (Builder $c): void {
-                    $c->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)
-                        ->where('cupos_disponibles', '>', 0);
-                }),
+                ->conConvocatoriaMatriculable(),
             // El filtro del listado incluye los cursos eliminados, como antes.
             self::FILTRO => Curso::withTrashed(),
             default => Curso::query(),

@@ -5,7 +5,8 @@ import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado
 import { Seccion } from '@/components/panel/seccion';
 import { TablaDatos, type ColumnaTabla } from '@/components/panel/tabla-datos';
 import { Button } from '@/components/ui/button';
-import type { ConvocatoriaResumen } from '@/features/academico/tipos';
+import { BotonNuevaConvocatoria } from '@/features/academico/convocatorias/formulario-convocatoria';
+import type { ConvocatoriaResumen, CursoResumen } from '@/features/academico/tipos';
 import { etiqueta, fecha, numero, plural } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
 
@@ -52,25 +53,45 @@ const COLUMNAS: readonly ColumnaTabla<ConvocatoriaResumen>[] = [
   },
 ];
 
-/** Pestaña «Convocatorias»: las más recientes del curso, cada una con enlace a su ficha. */
-export function ConvocatoriasCurso({ cursoId, convocatorias, total }: { cursoId: number; convocatorias: ConvocatoriaResumen[]; total: number }) {
+type CursoDeLaFicha = Pick<CursoResumen, 'id' | 'codigo' | 'nombre' | 'modalidad' | 'estado' | 'eliminado'>;
+
+/**
+ * Pestaña «Convocatorias»: las más recientes del curso, cada una con enlace a su ficha. Los cupos viven aquí: para
+ * matricular hace falta una convocatoria abierta o en curso con cupo libre, así que se puede crear desde la propia ficha.
+ */
+export function ConvocatoriasCurso({ curso, convocatorias, total }: { curso: CursoDeLaFicha; convocatorias: ConvocatoriaResumen[]; total: number }) {
   const recorte = total > convocatorias.length ? ` · se muestran las ${convocatorias.length} más recientes` : '';
+  // Laravel solo admite convocatorias nuevas para cursos activos y no archivados.
+  const admiteNueva = curso.estado === 'activo' && !curso.eliminado;
+  const nueva = admiteNueva ? <BotonNuevaConvocatoria cursoInicial={{ id: curso.id, codigo: curso.codigo, nombre: curso.nombre, modalidad: curso.modalidad }} /> : null;
   return (
     <Seccion
       id="ficha-convocatorias"
       titulo="Convocatorias del curso"
       descripcion={`${plural(total, 'convocatoria registrada', 'convocatorias registradas')}${recorte}`}
       acciones={
-        <Button asChild variant="outline" size="sm">
-          <Link href={rutas.convocatorias.listado({ curso_id: cursoId })}>
-            <CalendarDays aria-hidden="true" /> Ver todas
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href={rutas.convocatorias.listado({ curso_id: curso.id })}>
+              <CalendarDays aria-hidden="true" /> Ver todas
+            </Link>
+          </Button>
+          {convocatorias.length > 0 ? nueva : null}
+        </div>
       }
       sinRelleno
     >
       {convocatorias.length === 0 ? (
-        <EstadoVacio integrado titulo="Este curso todavía no tiene convocatorias" texto="Una convocatoria abre el curso en unas fechas, con sus cupos y su horario. Créala desde Convocatorias." />
+        <EstadoVacio
+          integrado
+          titulo="Este curso todavía no tiene convocatorias"
+          texto={
+            admiteNueva
+              ? 'Los cupos y las fechas se definen en cada convocatoria. Crea una para poder matricular estudiantes en este curso.'
+              : 'Los cupos y las fechas se definen en cada convocatoria. Activa el curso para poder crear una.'
+          }
+          accion={nueva}
+        />
       ) : (
         <div className="border-t border-border">
           <TablaDatos plana titulo="Convocatorias del curso" columnas={COLUMNAS} filas={convocatorias} clave={(c) => c.identificador} anchoMinimo="36rem" />

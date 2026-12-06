@@ -81,6 +81,9 @@ convocatoria no cambian: siguen descontando del cupo del curso. En SQLite se añ
 
 ## Next
 
+> **Superado (03/12 y 05/12/2026):** la convocatoria ya **no es opcional** ni existe el cupo del curso para matrículas nuevas;
+> ver `docs/sprint-08-reglas-matriculas.md`. Texto original conservado como histórico:
+
 El formulario de registro ofrece «Convocatoria (opcional)» al elegir curso, con las convocatorias `abierta` o `en_curso` con cupos
 (`GET academico/convocatorias?curso_id&vigentes=1`; sin permiso `convocatorias.ver` no se ofrece y el cupo es el del curso). En la edición se
 muestra fija y de solo lectura. La ficha de la matrícula enlaza a su convocatoria. El BFF acepta `convocatoria` solo en el alta.

@@ -30,7 +30,7 @@ class Sprint12AuthSecurityTest extends TestCase
     {
         parent::setUp();
         $this->assertIsolatedTestDatabase();
-        config(['matricula-mail.enabled' => false, 'services.openai.api_key' => null]);
+        config(['matricula-mail.enabled' => false]);
         Notification::fake();
         Http::preventStrayRequests();
     }

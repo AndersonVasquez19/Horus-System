@@ -27,7 +27,12 @@ use Illuminate\Validation\ValidationException;
  */
 class GestionConvocatorias
 {
-    /** @param array<string, mixed> $datos `curso_id`, `modalidad`, fechas, `cupos_maximos` y opcional `nombre` */
+    /**
+     * Con `abrir` verdadero nace `abierta` (mismas reglas que «Abrir siguiente convocatoria»: no se abre un periodo ya
+     * terminado); sin él, en `borrador`.
+     *
+     * @param  array<string, mixed>  $datos  `curso_id`, `modalidad`, fechas, `cupos_maximos` y opcionales `nombre`, `abrir`
+     */
     public function crear(Request $request, array $datos): Convocatoria
     {
         return DB::transaction(function () use ($request, $datos): Convocatoria {
@@ -43,15 +48,20 @@ class GestionConvocatorias
                 throw ValidationException::withMessages(['curso_id' => 'El curso seleccionado no está disponible.']);
             }
 
+            $abrir = (bool) ($datos['abrir'] ?? false);
+            if ($abrir && Entrada::texto($datos['fecha_fin'] ?? '') < HoraLocal::hoy()) {
+                throw ValidationException::withMessages(['fecha_fin' => 'No se puede abrir una convocatoria cuyo periodo ya terminó.']);
+            }
+
             $convocatoria = new Convocatoria(array_intersect_key($datos, array_flip(['nombre', 'modalidad', 'fecha_inicio', 'fecha_fin', 'cupos_maximos'])));
             $convocatoria->identificador = (string) Str::uuid();
             $convocatoria->codigo = CodigoSecuencial::siguiente('CNV');
             $convocatoria->curso_id = $curso->id;
-            $convocatoria->estado = 'borrador';
+            $convocatoria->estado = $abrir ? 'abierta' : 'borrador';
             $convocatoria->cupos_disponibles = $convocatoria->cupos_maximos;
             $convocatoria->revision = 1;
             $convocatoria->save();
-            AuditLog::record('convocatoria_creada', Convocatoria::class, $convocatoria->id, ['revision' => 1], $autor->id);
+            AuditLog::record('convocatoria_creada', Convocatoria::class, $convocatoria->id, ['revision' => 1, 'estado' => $convocatoria->estado], $autor->id);
 
             return $convocatoria;
         });

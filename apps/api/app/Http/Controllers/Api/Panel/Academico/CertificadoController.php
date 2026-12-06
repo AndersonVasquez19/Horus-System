@@ -107,7 +107,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             'certificados_exportados',
             Certificado::class,
             AuditoriaAcademica::actorDe($request),
-            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['buscar'] !== ''],
+            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['busqueda'] !== ''],
         );
     }
 
@@ -143,7 +143,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             Certificado::class,
             null,
             AuditoriaAcademica::actorDe($request),
-            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['buscar'] !== ''],
+            ['estado' => $filtros['estado'] ?: null, 'con_busqueda' => $filtros['busqueda'] !== ''],
             kpis: [
                 'Total certificados' => (string) $totalReal,
                 'Emitidos (en vista)' => (string) $emitidos,
@@ -154,11 +154,11 @@ final class CertificadoController extends Controller implements HasMiddleware
         );
     }
 
-    /** @return array{0: Builder<Certificado>, 1: array{buscar: string, estado: string, convocatoria: string, curso_id: int|null, estudiante_id: int|null, desde: string, hasta: string}} */
+    /** @return array{0: Builder<Certificado>, 1: array{busqueda: string, estado: string, convocatoria: string, curso_id: int|null, estudiante_id: int|null, desde: string, hasta: string}} */
     private function consultaFiltrada(Request $request): array
     {
         $filtros = [
-            'buscar' => ListFilter::text($request, 'buscar', 80),
+            'busqueda' => ListFilter::text($request, 'busqueda', 80),
             'estado' => ListFilter::in($request, 'estado', Certificado::ESTADOS),
             'convocatoria' => ListFilter::text($request, 'convocatoria', 40),
             'curso_id' => $this->idFiltro($request, 'curso_id'),
@@ -192,8 +192,8 @@ final class CertificadoController extends Controller implements HasMiddleware
             $consulta->whereHas('convocatoria', fn (Builder $q): Builder => $q->where('identificador', $identificador)->orWhere('codigo', $filtros['convocatoria']));
         }
 
-        if ($filtros['buscar'] !== '') {
-            $texto = $filtros['buscar'];
+        if ($filtros['busqueda'] !== '') {
+            $texto = $filtros['busqueda'];
             $consulta->where(function (Builder $q) use ($texto): void {
                 BusquedaLike::contiene($q, ['codigo'], $texto);
                 $q->orWhereHas('estudiante', function (Builder $est) use ($texto): void {
@@ -212,14 +212,6 @@ final class CertificadoController extends Controller implements HasMiddleware
         $valor = Entrada::texto($request->input($clave));
 
         return ctype_digit($valor) && strlen($valor) <= 18 && (int) $valor > 0 ? (int) $valor : null;
-    }
-
-    public function show(string $certificado): JsonResponse
-    {
-        $modelo = $this->buscar($certificado);
-
-        return response()->json(['data' => $this->representar($modelo)])
-            ->header('Cache-Control', 'no-store, private');
     }
 
     /** Vista previa de los requisitos para emitir (bloqueos por edición, cobro, deuda o acta) sin emitir. */

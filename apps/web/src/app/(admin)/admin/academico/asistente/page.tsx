@@ -25,19 +25,17 @@ const RUTA = rutas.asistente();
 const LISTADO = definirListado({
   api: 'compartido/asistente',
   ruta: RUTA,
-  parametros: ['vista', 'busqueda', 'etapa', 'intent', 'fuente', 'voto', 'canal', 'dias', 'page'] as const,
+  parametros: ['vista', 'busqueda', 'etapa', 'intent', 'fuente', 'dias', 'page'] as const,
 });
 type Parametro = (typeof LISTADO.definicion.parametros)[number];
 
 const VISTAS: readonly { id: VistaAsistente; etiqueta: string; href: string }[] = [
-  { id: 'resumen', etiqueta: 'Resumen', href: RUTA },
+  { id: 'probar', etiqueta: 'Probar asistente', href: RUTA },
   { id: 'conversaciones', etiqueta: 'Conversaciones', href: rutas.asistente({ vista: 'conversaciones' }) },
-  { id: 'probar', etiqueta: 'Probar asistente', href: rutas.asistente({ vista: 'probar' }) },
+  { id: 'resumen', etiqueta: 'Resumen', href: rutas.asistente({ vista: 'resumen' }) },
 ];
 
 const OPCIONES_FUENTE: Record<string, string> = { advisor: 'Respondida', respaldo: 'Contingencia o privacidad' };
-const OPCIONES_VOTO: Record<string, string> = { up: 'Útil', down: 'No útil' };
-const OPCIONES_CANAL: Record<string, string> = { admin: 'Probador del panel' };
 
 export default function AsistentePage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   return (
@@ -57,7 +55,7 @@ export default function AsistentePage({ searchParams }: { searchParams: Promise<
 async function Contenido({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const parametros = await searchParams;
   const l = LISTADO.leer(parametros);
-  const vista: VistaAsistente = VISTAS.find((v) => v.id === l.valor('vista'))?.id ?? 'resumen';
+  const vista: VistaAsistente = VISTAS.find((v) => v.id === l.valor('vista'))?.id ?? 'probar';
   const resultado = await consultarPanel<{ data: DatosAsistente; meta?: MetaListado }>(l.rutaApi, l.rutaPagina);
 
   const cabecera = (habilitado?: boolean) => (
@@ -97,20 +95,12 @@ function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: Meta
 
   const hayFiltros = Object.keys(l.actuales).some((n) => n !== 'vista' && n !== 'dias');
   const temas: Record<string, string> = Object.fromEntries([['sin_dato', etiquetaTema('sin_dato')], ...(datos.temas ?? []).map((t) => [t, etiquetaTema(t)])]);
-  const etapas: Record<string, string> = Object.fromEntries(
-    Object.entries(ETAPAS)
-      .filter(([clave]) => clave !== 'whatsapp' || datos.con_whatsapp)
-      // El filtro «Interesado» trae también a quien quiere matricularse, aunque su tarjeta no repita la etiqueta.
-      .map(([clave, etapa]) => [clave, clave === 'interesado' ? `${etapa.etiqueta} (incluye matrícula)` : etapa.etiqueta]),
-  );
   const rutaLimpia = rutas.asistente({ vista: 'conversaciones' });
   const aplicados = l.aplicados({
     busqueda: (v) => `Búsqueda: ${v}`,
     etapa: (v) => `Etapa: ${ETAPAS[v]?.etiqueta ?? v}`,
     intent: (v) => `Tema: ${etiquetaTema(v)}`,
     fuente: (v) => OPCIONES_FUENTE[v] ?? v,
-    voto: (v) => `Voto: ${OPCIONES_VOTO[v] ?? v}`,
-    canal: (v) => OPCIONES_CANAL[v] ?? v,
     dias: (v) => `Últimos ${v} días`,
   });
 
@@ -123,11 +113,8 @@ function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: Meta
         ocultos={{ vista: 'conversaciones', dias: l.valor('dias') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Buscar en las respuestas" />}
       >
-        <SelectorFiltro nombre="etapa" etiqueta="Etapa" valor={l.valor('etapa')} opciones={etapas} todos="Todas" />
         <SelectorFiltro nombre="intent" etiqueta="Tema" valor={l.valor('intent')} opciones={temas} />
         <SelectorFiltro nombre="fuente" etiqueta="Resultado" valor={l.valor('fuente')} opciones={OPCIONES_FUENTE} />
-        {datos.con_votos ? <SelectorFiltro nombre="voto" etiqueta="Voto" valor={l.valor('voto')} opciones={OPCIONES_VOTO} /> : null}
-        {datos.separa_canal ? <SelectorFiltro nombre="canal" etiqueta="Origen" valor={l.valor('canal')} opciones={OPCIONES_CANAL} todos="Sitio público" /> : null}
       </BarraFiltros>
 
       <p className="mb-4 text-sm text-muted-foreground">

@@ -4,14 +4,16 @@ namespace App\Http\Requests;
 
 use App\Models\Curso;
 use App\Rules\TextoSeguro;
-use App\Support\Entrada;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
-use Illuminate\Validation\Validator;
 
+/**
+ * Datos del curso. Los cupos ya no se editan aquí: viven en cada convocatoria (05/12/2026). Si un cliente antiguo
+ * envía `cupos_maximos`, se ignora porque no figura en las reglas.
+ */
 class UpdateCursoRequest extends FormRequest
 {
     public function authorize(): bool
@@ -51,38 +53,7 @@ class UpdateCursoRequest extends FormRequest
             'modalidad' => ['required', Rule::in(['presencial', 'semipresencial', 'virtual', 'hibrido'])],
             'horario' => ['required', 'string', 'min:3', 'max:100', new TextoSeguro],
             'enlace_grupo_whatsapp' => ['nullable', 'string', 'max:255', 'regex:/\Ahttps:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,120}\z/'],
-            'cupos_maximos' => ['nullable', 'integer', 'min:1', 'max:'.Entrada::entero(config('academico.cupos_maximos', 10))],
             'estado' => ['required', Rule::in(['activo', 'inactivo', 'archivado'])],
-        ];
-    }
-
-    /** @return list<\Closure(Validator): void> */
-    public function after(): array
-    {
-        return [
-            function (Validator $validator): void {
-                if ($validator->errors()->has('cupos_maximos') || $this->input('cupos_maximos') === null) {
-                    return;
-                }
-
-                $curso = $this->route('curso');
-                if (! $curso instanceof Curso) {
-                    return;
-                }
-
-                // Las matrículas de una edición ocupan el cupo de la edición, no el del curso.
-                $matriculasActivas = $curso->matriculas()
-                    ->where('estado', '!=', 'anulada')
-                    ->whereNull('convocatoria_id')
-                    ->count();
-
-                if (Entrada::entero($this->input('cupos_maximos')) < $matriculasActivas) {
-                    $validator->errors()->add(
-                        'cupos_maximos',
-                        "No puedes reducir los cupos por debajo de las {$matriculasActivas} matrículas activas.",
-                    );
-                }
-            },
         ];
     }
 
@@ -117,10 +88,6 @@ class UpdateCursoRequest extends FormRequest
             'horario.max' => 'El horario no debe superar los 100 caracteres.',
             'enlace_grupo_whatsapp.max' => 'El enlace del grupo no debe superar los 255 caracteres.',
             'enlace_grupo_whatsapp.regex' => 'El enlace debe pertenecer a un grupo válido de WhatsApp (https://chat.whatsapp.com/…).',
-            'cupos_maximos.required' => 'Debes indicar la cantidad de cupos.',
-            'cupos_maximos.integer' => 'Los cupos deben ser un número entero.',
-            'cupos_maximos.min' => 'Los cupos deben ser al menos 1.',
-            'cupos_maximos.max' => 'Un curso admite como máximo '.Entrada::entero(config('academico.cupos_maximos', 10)).' cupos.',
             'estado.required' => 'Debes seleccionar el estado del curso.',
             'estado.in' => 'El estado seleccionado no es válido.',
         ];

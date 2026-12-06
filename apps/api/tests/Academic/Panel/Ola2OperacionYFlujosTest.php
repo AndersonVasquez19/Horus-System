@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use App\Models\AprobacionInterna;
 use App\Models\AuditLog;
-use App\Models\ChatIntent;
 use App\Models\ChatLog;
 use App\Models\Convocatoria;
 use App\Models\Curso;
@@ -189,7 +188,6 @@ test('aprobaciones filtra alcance para_mi/mias/todas y guarda comentario al apro
 
 test('asistente pagina registros con meta y estado de horus_ai', function (): void {
     $admin = $this->usuarioConRol('admin');
-    ChatIntent::create(['nombre' => 'saludo', 'keywords' => ['hola'], 'respuesta' => 'Hola', 'prioridad' => 10, 'activo' => true]);
     foreach (range(1, 5) as $i) {
         ChatLog::create(['session_id' => "s-{$i}", 'mensaje_usuario' => "Msg {$i}", 'respuesta_bot' => "Resp {$i}", 'intent_detectado' => 'saludo', 'fuente' => 'respaldo']);
     }

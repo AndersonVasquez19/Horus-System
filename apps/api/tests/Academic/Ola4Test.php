@@ -19,7 +19,7 @@ beforeEach(function (): void {
     config(['app.url' => 'http://localhost', 'horus-web.service_token' => str_repeat('d', 32)]);
 });
 
-it('gestiona etiquetas en matrícula, cronograma público sin PII y encuesta post-clase', function (): void {
+it('expone el cronograma público sin PII y gestiona la encuesta post-clase', function (): void {
     $admin = User::factory()->create();
     $admin->assignRole('admin');
 
@@ -66,11 +66,6 @@ it('gestiona etiquetas en matrícula, cronograma público sin PII y encuesta pos
     ]);
 
     $headers = ['X-Horus-Web-Token' => str_repeat('d', 32)];
-
-    $this->actingAs($admin)->withHeaders($headers)
-        ->postJson("/api/panel/v1/academico/matriculas/{$mat->id}/etiqueta", ['etiqueta' => 'factura'])
-        ->assertOk()
-        ->assertJsonPath('data.etiqueta', 'factura');
 
     $cronograma = $this->withHeaders($headers)
         ->getJson("/api/public/v1/ediciones/{$conv->codigo}/cronograma")

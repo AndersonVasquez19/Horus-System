@@ -46,7 +46,7 @@ class AuditoriaEstudiantesTest extends TestCase
         parent::setUp();
         $this->assertIsolatedTestDatabase();
         Http::preventStrayRequests();
-        config(['matricula-mail.enabled' => false, 'services.openai.api_key' => null]);
+        config(['matricula-mail.enabled' => false]);
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 

@@ -4,6 +4,7 @@ import { Seccion } from '@/components/panel/seccion';
 import { BotonCopiarDato } from '@/components/panel/celdas-contacto';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { Pestanas, type ElementoPestana } from '@/components/panel/pestanas';
+import { BotonEditarEstudiante } from '@/features/academico/estudiantes/acciones';
 import { HistorialEntidad } from '@/features/academico/comun/historial';
 import type { CertificadoResumen, EstudianteDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
@@ -20,11 +21,9 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
   if (!/^\d{1,10}$/.test(id)) return <EstadoSinResultados titulo="El estudiante no existe" />;
 
   const rutaCertificados = `academico/certificados?estudiante_id=${id}`;
-  const [resultado, resultadoCertificados, resultadoVigentes] = await Promise.all([
+  const [resultado, resultadoCertificados] = await Promise.all([
     consultarPanel<{ data: EstudianteDetalle }>(`academico/estudiantes/${id}`, volverA),
     consultarPanel<Certificados>(`${rutaCertificados}&per_page=${CERTIFICADOS_EN_FICHA}`, volverA),
-    // Solo interesa el total: los vigentes pueden no estar todos entre los más recientes.
-    consultarPanel<Certificados>(`${rutaCertificados}&estado=emitido&per_page=1`, volverA),
   ]);
   if (resultado.estado === 'prohibido') return <EstadoProhibido />;
   if (resultado.estado === 'no_encontrado') return <EstadoSinResultados titulo="El estudiante no existe" texto="Puede que se haya escrito mal la dirección." />;
@@ -32,10 +31,9 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
 
   const estudiante = resultado.datos.data;
   const activo = !estudiante.eliminado && estudiante.estado === 'activo';
-  const certificadosVigentes = resultadoVigentes.estado === 'ok' ? resultadoVigentes.datos.meta.total : null;
 
   const pestanas: ElementoPestana[] = [
-    { id: 'resumen', etiqueta: 'Resumen', contenido: <ResumenEstudiante estudiante={estudiante} certificadosVigentes={certificadosVigentes} /> },
+    { id: 'resumen', etiqueta: 'Resumen', contenido: <ResumenEstudiante estudiante={estudiante} /> },
   ];
   // Sin `matriculas.ver` Laravel no envía las matrículas.
   if (estudiante.matriculas) {
@@ -74,7 +72,10 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
   const cabecera = (
     <div className="space-y-3 pb-1">
       <div className="min-w-0">
-        <p className="text-xl font-semibold tracking-tight wrap-break-word text-foreground">{estudiante.nombres} {estudiante.apellidos}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <p className="text-xl font-semibold tracking-tight wrap-break-word text-foreground">{estudiante.nombres} {estudiante.apellidos}</p>
+          <BotonEditarEstudiante estudiante={estudiante} />
+        </div>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <span className="font-panel-mono text-xs tabular">DNI {estudiante.dni}</span>

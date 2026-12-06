@@ -62,7 +62,10 @@ final class CursoController extends Controller implements HasMiddleware
         'codigo' => 'codigo',
         'precio' => 'precio',
         'duracion' => 'duracion_horas',
-        'cupos_disponibles' => 'cupos_disponibles',
+        // Cupos libres de sus convocatorias abiertas o en curso (el curso ya no tiene cupos propios). Se conserva la clave
+        // `cupos_disponibles` como alias para enlaces guardados.
+        'cupos_libres' => 'cupos_libres',
+        'cupos_disponibles' => 'cupos_libres',
         'creado' => 'created_at',
     ];
 
@@ -282,7 +285,7 @@ final class CursoController extends Controller implements HasMiddleware
     /** @return array{0: Builder<Curso>, 1: array<string, mixed>, 2: string} */
     private function consultaFiltrada(Request $request): array
     {
-        $query = Curso::query()->with('publicacion:id,curso_id,publicada');
+        $query = Curso::query()->with('publicacion:id,curso_id,publicada')->conOfertaDeConvocatorias();
 
         $eliminados = $request->boolean('eliminados');
         if ($eliminados) {
@@ -309,7 +312,8 @@ final class CursoController extends Controller implements HasMiddleware
             }
         }
         if ($conCupos) {
-            $query->where('cupos_disponibles', '>', 0);
+            // «Con cupos» = con al menos una convocatoria abierta o en curso con cupo libre.
+            $query->conConvocatoriaMatriculable();
         }
         if ($publicado === '1') {
             $query->whereHas('publicacion', fn ($q) => $q->where('publicada', true));
@@ -408,6 +412,16 @@ final class CursoController extends Controller implements HasMiddleware
         return $pivote instanceof Model ? $pivote->getAttribute($campo) : null;
     }
 
+    /** Carga la oferta de convocatorias si la consulta no la trajo ya (ficha, restauración). */
+    private static function conOferta(Curso $curso): Curso
+    {
+        if (! array_key_exists('convocatorias_abiertas', $curso->getAttributes())) {
+            $curso->cargarOfertaDeConvocatorias();
+        }
+
+        return $curso;
+    }
+
     /** @return array<string, mixed> */
     private static function resumen(Curso $curso): array
     {
@@ -422,8 +436,9 @@ final class CursoController extends Controller implements HasMiddleware
             'estado' => $curso->estado,
             'publicado' => $curso->relationLoaded('publicacion') && (bool) ($curso->publicacion->publicada ?? false),
             'enlace_grupo_whatsapp' => Curso::enlaceGrupoVisible($curso->enlace_grupo_whatsapp),
-            'cupos_maximos' => $curso->cupos_maximos,
-            'cupos_disponibles' => $curso->cupos_disponibles,
+            // Los cupos viven en las convocatorias (05/12/2026): el curso informa cuántas tiene abiertas y sus cupos libres.
+            'convocatorias_abiertas' => Entrada::entero(self::conOferta($curso)->getAttribute('convocatorias_abiertas') ?? 0),
+            'cupos_libres' => Entrada::entero($curso->getAttribute('cupos_libres') ?? 0),
             'eliminado' => $curso->trashed(),
             'creado_en' => $curso->created_at?->toIso8601String(),
         ];

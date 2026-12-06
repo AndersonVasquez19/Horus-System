@@ -27,7 +27,6 @@ const RUTAS_NEXT: Record<string, string> = {
   // Rutas de «Tecnologías»: solo se permiten si el área está visible (`@/lib/funciones`).
   ...(TECNOLOGIAS_VISIBLES
     ? {
-        '/solicitar-cotizacion': '/tecnologias/solicitar-cotizacion',
         '/tecnologias/camaras-seguridad': '/tecnologias/camaras-seguridad',
         '/tecnologias/cableado-estructurado': '/tecnologias/cableado-estructurado',
         '/tecnologias/soporte-mantenimiento': '/tecnologias/soporte-mantenimiento',

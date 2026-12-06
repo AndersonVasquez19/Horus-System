@@ -18,7 +18,6 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RolesAndPermissionsSeeder::class,
             SystemSettingsSeeder::class,
-            ChatIntentSeeder::class,
         ]);
     }
 }

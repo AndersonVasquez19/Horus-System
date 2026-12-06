@@ -74,7 +74,7 @@ const ID = '[1-9][0-9]{0,17}';
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
 const CAMPOS_ESTUDIANTE = ['dni', 'nombres', 'apellidos', 'email', 'telefono', 'fecha_nacimiento', 'direccion', 'estado'] as const;
-const CAMPOS_CURSO = ['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'cupos_maximos', 'estado'] as const;
+const CAMPOS_CURSO = ['codigo', 'nombre', 'descripcion', 'categoria', 'duracion_horas', 'precio', 'modalidad', 'horario', 'estado'] as const;
 const CAMPOS_FICHA = ['titulo', 'resumen', 'modalidad', 'horario', 'fecha_inicio', 'duracion', 'certificacion', 'temario', 'inscripcion', 'vigente_desde', 'vigente_hasta', 'confirmacion_publica', '_revision'] as const;
 const FILTROS_REPORTE = ['tipo', 'busqueda', 'estado', 'curso_id', 'convocatoria', 'desde', 'hasta', 'eliminados', 'completo', 'lote'] as const;
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -85,7 +85,7 @@ const CAMPOS_MATRICULA = ['estudiante_id', 'curso_id', 'fecha_matricula', 'estad
 const CAMPOS_MATRICULA_ALTA = [...CAMPOS_MATRICULA, 'convocatoria', 'crear_obligacion'] as const;
 const FILTROS_MATRICULAS = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados'] as const;
 /** Filtros del registro de certificados que se reenvían a sus exportaciones. */
-const FILTROS_CERTIFICADOS = ['buscar', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort'] as const;
+const FILTROS_CERTIFICADOS = ['busqueda', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort'] as const;
 
 const SESION = '[a-f0-9]{32}';
 const CAMPOS_GESTION_RECLAMACION = ['operacion', 'responsable_id', 'tipo', 'nota', 'asunto', 'cuerpo', 'fecha_recepcion', 'medio', 'constancia', 'respuesta', 'canal', 'envio_id', 'confirmar_envio'] as const;
@@ -93,16 +93,15 @@ const CAMPOS_USUARIO = ['name', 'email', 'password', 'password_confirmation', 't
 
 export const OPERACIONES: readonly Operacion[] = [
   // Cuenta propia compartida por los dos paneles: notificaciones, perfil y sesiones
-  { metodo: 'GET', patron: /^compartido\/notificaciones\/(recientes|conteos)$/ },
+  { metodo: 'GET', patron: /^compartido\/notificaciones\/recientes$/ },
   { metodo: 'POST', patron: /^compartido\/notificaciones\/leidas$/ },
   { metodo: 'POST', patron: new RegExp(`^compartido/notificaciones/${ID}/leida$`) },
   { metodo: 'PUT', patron: /^compartido\/perfil$/, campos: ['name', 'email', 'password', 'password_confirmation', 'current_password'] },
   { metodo: 'POST', patron: /^compartido\/auditoria\/exportar$/, consulta: ['accion', 'modelo', 'usuario', 'desde', 'hasta', 'formato'], archivo: ['application/json', XLSX] },
   { metodo: 'POST', patron: /^compartido\/respaldo\/exportar$/, consulta: ['tablas', 'desde', 'hasta'], archivo: ['application/zip'] },
-  // Copia local de la base de datos (`horus:respaldo`): nombre con patrón cerrado; Laravel exige `respaldo.exportar` y verifica la suma
-  { metodo: 'GET', patron: /^compartido\/respaldo\/copias\/horus-[0-9]{8}-[0-9]{6}\.dump$/, archivo: ['application/octet-stream'] },
   { metodo: 'POST', patron: /^compartido\/asistente\/mensaje$/, campos: ['mensaje', 'session_id'] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/exportar$/, consulta: ['formato', 'busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: [XLSX] },
+  { metodo: 'POST', patron: /^compartido\/reclamaciones\/pdf$/, consulta: ['busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/asignar-lote$/, campos: ['responsable_id'], listas: ['identificadores'] },
   { metodo: 'GET', patron: new RegExp(`^compartido/reclamaciones/${UUID}/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/reclamaciones/${UUID}/gestion$`), campos: CAMPOS_GESTION_RECLAMACION },
@@ -111,15 +110,11 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^compartido/reclamaciones-mensajes/${UUID}/atender$`) },
   // Aprobaciones internas: el servidor decide quién puede qué; aquí solo viajan los campos de cada operación
   { metodo: 'POST', patron: /^compartido\/aprobaciones\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'tipo', 'alcance'], archivo: [XLSX] },
-  { metodo: 'POST', patron: /^compartido\/aprobaciones$/, campos: ['titulo', 'tipo', 'descripcion', 'referencia', 'comentario'] },
-  { metodo: 'PUT', patron: new RegExp(`^compartido/aprobaciones/${ID}$`), campos: ['titulo', 'tipo', 'descripcion', 'referencia', 'comentario'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/aprobaciones/${ID}/aprobar$`), campos: ['comentario'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/aprobaciones/${ID}/(rechazar|reabrir)$`), campos: ['motivo'] },
-  { metodo: 'DELETE', patron: new RegExp(`^compartido/aprobaciones/${ID}$`) },
   { metodo: 'POST', patron: /^compartido\/usuarios\/exportar$/, consulta: ['formato', 'busqueda', 'rol', 'estado', 'eliminados', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/usuarios$/, campos: CAMPOS_USUARIO, listas: ['roles'] },
   { metodo: 'PUT', patron: new RegExp(`^compartido/usuarios/${ID}$`), campos: CAMPOS_USUARIO, listas: ['roles'] },
-  { metodo: 'DELETE', patron: new RegExp(`^compartido/usuarios/${ID}$`) },
   { metodo: 'POST', patron: new RegExp(`^compartido/usuarios/${ID}/(desactivar|restaurar|desbloquear|cerrar-sesiones|invitar)$`) },
   { metodo: 'POST', patron: new RegExp(`^compartido/usuarios/${ID}/suspender$`), campos: ['dias', 'motivo'] },
   { metodo: 'POST', patron: /^compartido\/roles$/, campos: ['name'], listas: ['permissions'] },
@@ -149,12 +144,7 @@ export const OPERACIONES: readonly Operacion[] = [
   // (Laravel crea la obligación si falta). Aviso de código de operación repetido.
   { metodo: 'GET', patron: /^academico\/matriculas$/, consulta: ['busqueda', 'estado', 'per_page'] },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/obligacion$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/pagos$`), campos: ['metodo', 'monto', 'fecha_pago', 'referencia', '_clave'] },
   { metodo: 'GET', patron: /^academico\/pagos\/verificar-referencia$/, consulta: ['referencia'] },
-  { metodo: 'GET', patron: /^academico\/pagos\/caja-diaria\/resumen$/, consulta: ['fecha'] },
-  { metodo: 'POST', patron: /^academico\/pagos\/caja-diaria\/pdf$/, consulta: ['fecha'], campos: ['fecha'], archivo: ['application/pdf'] },
-  { metodo: 'GET', patron: /^academico\/pagos\/caja-diaria\/cierres$/ },
-  { metodo: 'POST', patron: /^academico\/pagos\/caja-diaria\/cierre$/, campos: ['fecha', 'observacion'], mapas: ['declarado'] },
   { metodo: 'POST', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/anular$`), campos: ['motivo'] },
   { metodo: 'POST', patron: /^academico\/pagos\/exportar$/, consulta: ['busqueda', 'estado', 'desde', 'hasta', 'sort'], archivo: [XLSX] },
   // Captura del comprobante: una sola imagen (campo `imagen`); se muestra en línea y solo con permiso en Laravel
@@ -214,7 +204,8 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-aula/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matriculados/excel$`), consulta: ['formato'], archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/siguiente$`), campos: ['fecha_inicio', 'fecha_fin', 'cupos_maximos', 'nombre', 'abrir'] },
-  { metodo: 'POST', patron: /^academico\/convocatorias$/, campos: CAMPOS_CONVOCATORIA },
+  // Solo el alta admite `abrir` (abrir inscripciones al guardar); Laravel lo rechaza al editar.
+  { metodo: 'POST', patron: /^academico\/convocatorias$/, campos: [...CAMPOS_CONVOCATORIA, 'abrir'] },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}$`), campos: CAMPOS_CONVOCATORIA },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/estado$`), campos: ['estado', '_revision'] },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}/horarios$`), campos: ['_revision'], horarios: true },
@@ -235,7 +226,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}$`) },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/constancia$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/encuesta$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/etiqueta$`), campos: ['etiqueta'] },
   { metodo: 'POST', patron: /^academico\/matriculas$/, campos: CAMPOS_MATRICULA_ALTA },
   { metodo: 'PUT', patron: new RegExp(`^academico/matriculas/${ID}$`), campos: CAMPOS_MATRICULA },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/anular$`), campos: ['motivo'] },

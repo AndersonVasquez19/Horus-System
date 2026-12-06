@@ -3,13 +3,16 @@
 namespace App\Http\Requests;
 
 use App\Rules\TextoSeguro;
-use App\Support\Entrada;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
 
+/**
+ * Alta de un curso. Los cupos no se piden: viven en cada convocatoria (05/12/2026). `GestionCursos::crear()` fija
+ * internamente el contador heredado del curso, que solo usan las matrículas antiguas sin convocatoria.
+ */
 class StoreCursoRequest extends FormRequest
 {
     public const DURACION_HORAS_MAXIMA = 2000;
@@ -48,7 +51,6 @@ class StoreCursoRequest extends FormRequest
             'modalidad' => ['required', Rule::in(['presencial', 'semipresencial', 'virtual', 'hibrido'])],
             'horario' => ['required', 'string', 'min:3', 'max:100', new TextoSeguro],
             'enlace_grupo_whatsapp' => ['nullable', 'string', 'max:255', 'regex:/\Ahttps:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,120}\z/'],
-            'cupos_maximos' => ['nullable', 'integer', 'min:1', 'max:'.Entrada::entero(config('academico.cupos_maximos', 10))],
             'estado' => ['required', Rule::in(['activo', 'inactivo', 'archivado'])],
         ];
     }
@@ -84,10 +86,6 @@ class StoreCursoRequest extends FormRequest
             'horario.max' => 'El horario no debe superar los 100 caracteres.',
             'enlace_grupo_whatsapp.max' => 'El enlace del grupo no debe superar los 255 caracteres.',
             'enlace_grupo_whatsapp.regex' => 'El enlace debe pertenecer a un grupo válido de WhatsApp (https://chat.whatsapp.com/…).',
-            'cupos_maximos.required' => 'Debes indicar la cantidad de cupos.',
-            'cupos_maximos.integer' => 'Los cupos deben ser un número entero.',
-            'cupos_maximos.min' => 'Los cupos deben ser al menos 1.',
-            'cupos_maximos.max' => 'Un curso admite como máximo '.Entrada::entero(config('academico.cupos_maximos', 10)).' cupos.',
             'estado.required' => 'Debes seleccionar el estado del curso.',
             'estado.in' => 'El estado seleccionado no es válido.',
         ];

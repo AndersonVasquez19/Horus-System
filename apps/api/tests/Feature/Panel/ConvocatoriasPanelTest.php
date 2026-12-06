@@ -135,6 +135,41 @@ final class ConvocatoriasPanelTest extends PanelApiTestCase
         $this->como($coordinador, 'POST', '', $this->datos($curso))->assertCreated()->assertJsonPath('data.nombre', 'Curso ficticio')->assertJsonPath('data.nombre_propio', null);
     }
 
+    public function test_abrir_al_crear_la_deja_abierta_y_sin_abrir_queda_en_borrador(): void
+    {
+        $coordinador = $this->coordinador();
+        $curso = $this->curso();
+
+        $this->como($coordinador, 'POST', '', $this->datos($curso, ['abrir' => true]))->assertCreated()
+            ->assertJsonPath('data.estado', 'abierta')
+            ->assertJsonPath('message', 'Convocatoria abierta: ya puedes matricular estudiantes.');
+        $this->como($coordinador, 'POST', '', $this->datos($curso, ['abrir' => false]))->assertCreated()
+            ->assertJsonPath('data.estado', 'borrador')
+            ->assertJsonPath('message', 'Convocatoria guardada como borrador: abre inscripciones desde su ficha para poder matricular.');
+        $this->como($coordinador, 'POST', '', $this->datos($curso))->assertCreated()->assertJsonPath('data.estado', 'borrador');
+
+        $estados = AuditLog::query()->where('action', 'convocatoria_creada')->orderBy('id')->pluck('changes')
+            ->map(fn ($cambios) => (is_array($cambios) ? $cambios : json_decode((string) $cambios, true))['estado'] ?? null)->all();
+        $this->assertSame(['abierta', 'borrador', 'borrador'], $estados);
+    }
+
+    public function test_abrir_al_crear_rechaza_un_periodo_terminado_y_no_se_acepta_al_editar(): void
+    {
+        $coordinador = $this->coordinador();
+        $curso = $this->curso();
+
+        $this->como($coordinador, 'POST', '', $this->datos($curso, ['abrir' => true, 'fecha_inicio' => '2026-01-01', 'fecha_fin' => '2026-01-31']))
+            ->assertJsonValidationErrors('fecha_fin');
+        $this->como($coordinador, 'POST', '', $this->datos($curso, ['abrir' => 'quizas']))->assertJsonValidationErrors('abrir');
+        $this->assertSame(0, Convocatoria::query()->count());
+
+        $c = $this->crear($coordinador, $curso);
+        $base = $this->datos($curso);
+        unset($base['curso_id']);
+        $this->como($coordinador, 'PUT', $c->identificador, [...$base, 'abrir' => true, '_revision' => $c->etag()])->assertJsonValidationErrors('abrir');
+        $this->assertSame('borrador', $c->fresh()->estado);
+    }
+
     public function test_los_codigos_son_secuenciales_y_no_se_reutilizan(): void
     {
         $coordinador = $this->coordinador();

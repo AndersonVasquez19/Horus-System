@@ -199,7 +199,7 @@ export function ModalEditarMatricula({ abierto, onCerrar, matriculaId, matricula
       lado="centro"
       ancho="xl"
       titulo={idTitulo !== null ? `Editar matrícula #${idTitulo}` : 'Editar matrícula'}
-      descripcion="Cambiar el curso traslada el cupo; pasar a «Anulada» lo libera. Todo se vuelve a validar al guardar."
+      descripcion="Corrige la fecha o las observaciones. Para anular la matrícula y liberar su cupo, usa «Anular matrícula» en el menú."
       onCerrar={onCerrar}
       bloqueado={ocupado}
     >

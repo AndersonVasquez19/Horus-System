@@ -29,17 +29,10 @@ import { CampoArea } from '@/components/shared/ui/campo';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import type { MatriculaDetalle } from '@/features/academico/tipos';
 import { urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
-import { copiarAlPortapapeles, mensajeBienvenidaMatricula } from '@/lib/panel/whatsapp-plantillas';
+import { copiarAlPortapapeles } from '@/lib/panel/whatsapp-plantillas';
 import { ModalEditarMatricula, ModalNuevaMatricula } from './modal';
 import { rutas } from '@/lib/panel/rutas';
 
-
-export const ETIQUETAS_OPERATIVAS: Record<string, string> = {
-  factura: 'Requiere factura',
-  becado: 'Becado',
-  seguimiento: 'Seguimiento',
-  empresa: 'Empresa',
-};
 
 /**
  * Acciones de cabecera del listado: exportación CSV y «Nueva matrícula» (abre modal centrado amplio).
@@ -48,13 +41,11 @@ export const ETIQUETAS_OPERATIVAS: Record<string, string> = {
  */
 export function AccionesListadoMatriculas({
   filtros,
-  mostrarNueva = true,
   abrirNuevaInicial = false,
   estudianteInicialId = null,
   cursoInicialId = null,
 }: {
   filtros: string;
-  mostrarNueva?: boolean;
   abrirNuevaInicial?: boolean;
   estudianteInicialId?: string | null;
   cursoInicialId?: string | null;
@@ -67,8 +58,8 @@ export function AccionesListadoMatriculas({
   const { descargar } = useOperacionPanel();
   const { mostrar } = useAvisos();
   const [exportando, setExportando] = useState(false);
-  const [modalNueva, setModalNueva] = useState(abrirNuevaInicial && mostrarNueva);
-  const abiertoPorUrl = mostrarNueva && puedeCrear && searchParams.get('nueva') === '1';
+  const [modalNueva, setModalNueva] = useState(abrirNuevaInicial);
+  const abiertoPorUrl = puedeCrear && searchParams.get('nueva') === '1';
   const modalAbierto = modalNueva || abiertoPorUrl;
 
   const cerrarModalNueva = useCallback(() => {
@@ -98,12 +89,12 @@ export function AccionesListadoMatriculas({
           Exportar Excel
         </Boton>
       ) : null}
-      {mostrarNueva && puedeCrear ? (
+      {puedeCrear ? (
         <Boton icono={<Plus className="h-4 w-4" aria-hidden="true" />} onClick={() => setModalNueva(true)}>
           Nueva matrícula
         </Boton>
       ) : null}
-      {mostrarNueva && puedeCrear ? (
+      {puedeCrear ? (
         <ModalNuevaMatricula
           abierto={modalAbierto}
           onCerrar={cerrarModalNueva}
@@ -150,7 +141,7 @@ export function BotonGenerarCobro({ matriculaId }: { matriculaId: number }) {
       mostrar('error', r.error.message);
       return;
     }
-    mostrar('exito', r.datos?.message || 'Obligación generada. Ya aparece en Pendientes y deudores.');
+    mostrar('exito', r.datos?.message || 'Cobro generado. Ya puedes registrar sus pagos.');
     router.refresh();
   }
 
@@ -471,21 +462,8 @@ export function AccionesMatricula({
     }
   }, [pathname, router, searchParams]);
 
-  const textoBienvenida = mensajeBienvenidaMatricula({
-    estudiante: matricula.estudiante?.nombre ?? 'estudiante',
-    curso: matricula.curso?.nombre ?? 'curso',
-    edicion: matricula.convocatoria?.codigo,
-  });
-
   const masAcciones: ElementoMenuFila[] = [];
   if (puedeVer) {
-    masAcciones.push({
-      tipo: 'copiar',
-      etiqueta: 'Copiar mensaje de bienvenida',
-      valor: textoBienvenida,
-      aviso: 'Mensaje de bienvenida copiado para WhatsApp.',
-      icono: Copy,
-    });
     if (matricula.convocatoria && puedeEditar && !matricula.eliminado && matricula.estado !== 'anulada') {
       masAcciones.push({
         tipo: 'accion',

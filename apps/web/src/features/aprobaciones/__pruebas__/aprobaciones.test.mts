@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { rutas } from '@/lib/panel/rutas';
-import { esquemaAprobar, esquemaEdicionSolicitud, esquemaMotivoAprobacion, esquemaSolicitud, nulo } from '../esquemas';
+import { esquemaAprobar, esquemaMotivoAprobacion, nulo } from '../esquemas';
 import { rutaDeReferencia } from '../referencia';
 
 describe('rutaDeReferencia', () => {
@@ -17,16 +17,6 @@ describe('rutaDeReferencia', () => {
 });
 
 describe('esquemas de aprobaciones', () => {
-  it('la solicitud exige título de 3 caracteres y acepta opcionales vacíos', () => {
-    expect(esquemaSolicitud.safeParse({ titulo: 'Ab', tipo: 'compra', descripcion: '', referencia: '' }).success).toBe(false);
-    expect(esquemaSolicitud.safeParse({ titulo: 'Compra de tóner', tipo: 'compra', descripcion: '', referencia: '' }).success).toBe(true);
-  });
-
-  it('la edición no lleva tipo y valida el comentario', () => {
-    const r = esquemaEdicionSolicitud.safeParse({ titulo: 'Compra', descripcion: '', referencia: '', comentario: 'x'.repeat(2001) });
-    expect(r.success).toBe(false);
-  });
-
   it('aprobar admite comentario vacío; rechazar exige motivo', () => {
     expect(esquemaAprobar.safeParse({ comentario: '' }).success).toBe(true);
     expect(esquemaMotivoAprobacion.safeParse({ motivo: ' no ' }).success).toBe(false);

@@ -1,5 +1,5 @@
 /**
- * Búsqueda global (`GET academico/busqueda`): la usan la página «Buscar» y la paleta ⌘K. Laravel devuelve solo los
+ * Búsqueda global (`GET academico/busqueda`): la usa la paleta ⌘K (también con la tecla «/»). Laravel devuelve solo los
  * grupos que el rol puede ver, hasta 5 resultados por grupo; aquí se decide el orden, el destino de cada resultado y
  * el listado completo de cada grupo.
  */
@@ -79,8 +79,8 @@ export function agruparResultados(g: GruposBusqueda, q = ''): GrupoResultados[] 
     {
       id: 'certificados',
       titulo: 'Certificados',
-      verTodos: rutas.certificados.listado({ buscar: q }),
-      items: (g.certificados ?? []).map((c) => ({ ...c, clave: `k-${c.codigo}`, href: rutas.certificados.listado({ buscar: c.codigo }) })),
+      verTodos: rutas.certificados.listado({ busqueda: q }),
+      items: (g.certificados ?? []).map((c) => ({ ...c, clave: `k-${c.codigo}`, href: rutas.certificados.listado({ busqueda: c.codigo }) })),
     },
     {
       id: 'reclamaciones',

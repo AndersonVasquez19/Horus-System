@@ -1,10 +1,9 @@
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
 import { Suspense } from 'react';
-import { AccionesMatricula, TarjetaContactoMatricula } from '@/features/academico/matriculas/acciones';
+import { AccionesMatricula, BotonGenerarCobro, TarjetaContactoMatricula } from '@/features/academico/matriculas/acciones';
 import { BotonEmitirCertificadoMatricula } from '@/features/academico/certificados/emision';
 import { AccionesObligacion } from '@/features/academico/pagos/acciones-obligacion';
-import { BotonReciboPdf } from '@/features/academico/pagos/caja-y-documentos';
+import { BotonReciboPdf } from '@/features/academico/pagos/recibo-pdf';
 import { BotonCrearObligacion } from '@/features/academico/pagos/crear-obligacion';
 import { ResumenFinanciero } from '@/features/academico/pagos/resumen-financiero';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
@@ -13,7 +12,6 @@ import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado
 import { LineaTiempo, type EventoLinea } from '@/components/panel/linea-tiempo';
 import { ListaDatos, Seccion } from '@/components/panel/seccion';
 import { Alerta } from '@/components/shared/ui/alerta';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { EventoHistorial, MatriculaDetalle, ObligacionDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
@@ -61,8 +59,7 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
         migas={[{ etiqueta: 'Matrículas', href: LISTADO }, { etiqueta: `#${m.id}` }]}
         meta={
           <>
-            <EtiquetaEstado dominio="matricula" valor={m.estado} />
-            <EtiquetaEstado dominio="cobro" valor={m.estado_cobro ?? 'sin_obligacion'} />
+            {m.estado === 'anulada' ? <EtiquetaEstado dominio="matricula" valor="anulada" /> : <EtiquetaEstado dominio="cobro" valor={m.estado_cobro ?? 'sin_obligacion'} />}
             {m.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminada" /> : null}
           </>
         }
@@ -124,20 +121,7 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
         </div>
 
         <div className="min-w-0 space-y-6 xl:col-span-5">
-          <Seccion
-            id="titulo-estudiante"
-            titulo="Estudiante y contacto"
-            acciones={
-              m.estudiante ? (
-                <Button variant="link" size="sm" asChild>
-                  <Link href={rutas.estudiantes.detalle(m.estudiante.id)}>
-                    Ver perfil
-                    <ArrowUpRight aria-hidden="true" />
-                  </Link>
-                </Button>
-              ) : null
-            }
-          >
+          <Seccion id="titulo-estudiante" titulo="Estudiante y contacto">
             <TarjetaContactoMatricula
               estudiante={m.estudiante}
               mensajeWa={bienvenida}
@@ -200,10 +184,13 @@ async function Pagos({ matriculaId, permiteCrear }: { matriculaId: number; permi
   if (o === null) {
     if (!permiteCrear) return null;
     return (
-      <Seccion id="titulo-pagos" titulo="Pagos y comprobantes" descripcion="Obligación de pago en soles (PEN).">
+      <Seccion id="titulo-pagos" titulo="Pagos y comprobantes" descripcion="Cobro en soles (PEN).">
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-          <p className="text-sm text-muted-foreground">Esta matrícula todavía no tiene una obligación de pago.</p>
-          <BotonCrearObligacion matriculaId={matriculaId} lado="centro" ancho="lg" />
+          <p className="text-sm text-muted-foreground">Esta matrícula todavía no tiene un cobro.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <BotonGenerarCobro matriculaId={matriculaId} />
+            <BotonCrearObligacion matriculaId={matriculaId} lado="centro" ancho="lg" />
+          </div>
         </div>
       </Seccion>
     );

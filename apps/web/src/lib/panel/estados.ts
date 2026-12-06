@@ -103,6 +103,8 @@ export const ESTADOS = {
     reclamacion_rebote: e('Correo rebotado', 'peligro'),
     contacto: e('Contacto', 'info'),
     recordatorio_cuota: e('Recordatorio de cuota', 'aviso'),
+    recordatorio_mora: e('Cuotas vencidas', 'peligro'),
+    recordatorio_espera: e('Lista de espera', 'info'),
     recordatorio_contacto: e('Recordatorio de contacto', 'aviso'),
   },
   salud: {

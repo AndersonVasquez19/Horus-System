@@ -92,7 +92,7 @@ it('avisa una sola vez al día de los pagos vencidos, sin nombres, y enlaza a Pa
     expect($delAdmin)->toHaveCount(1)
         ->and($delAdmin->first()->titulo)->toBe('Pagos vencidos: 4 obligación(es)')
         ->and($delAdmin->first()->mensaje)->toBe('4 obligación(es) con cuotas vencidas por S/ 440.00.')
-        ->and($delAdmin->first()->vinculo)->toBe('/admin/academico/pagos?estado=vencidas');
+        ->and($delAdmin->first()->vinculo)->toBe('/admin/academico/matriculas?estado_cobro=con_saldo');
 });
 
 it('la cantidad del aviso coincide con el listado de Pagos filtrado por cuotas vencidas', function (): void {

@@ -12,8 +12,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Datos de una convocatoria. La revisión (`_revision`) la traslada `PrecondicionesPanel`. En el alta se indica el curso
- * (`curso_id`); después no cambia. `estado`, `codigo`, `cupos_disponibles`, `revision` e `identificador` no se aceptan: los
- * fijan las operaciones del servicio.
+ * (`curso_id`); después no cambia. En el alta, `abrir` (opcional) deja la convocatoria abierta en lugar de en borrador.
+ * `estado`, `codigo`, `cupos_disponibles`, `revision` e `identificador` no se aceptan: los fijan las operaciones del servicio.
  */
 class GuardarConvocatoriaRequest extends FormRequest
 {
@@ -49,6 +49,8 @@ class GuardarConvocatoriaRequest extends FormRequest
             'fecha_fin' => ['required', 'date_format:Y-m-d', ...$comparaConInicio, 'before_or_equal:2035-12-31'],
             'cupos_maximos' => ['required', 'integer', 'min:1', 'max:'.Entrada::entero(config('academico.cupos_maximos', 10))],
             'curso_id' => $this->isMethod('POST') ? ['required', 'integer', 'min:1'] : ['missing'],
+            // Solo en el alta: abrir inscripciones al guardar. El estado no se envía nunca; lo fija el servicio.
+            'abrir' => $this->isMethod('POST') ? ['sometimes', 'boolean'] : ['missing'],
             'estado' => ['missing'],
             'codigo' => ['missing'],
             'cupos_disponibles' => ['missing'],

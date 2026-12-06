@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import type { ResumenAcademico } from '@/features/academico/tipos';
 import { Seccion } from '@/components/panel/seccion';
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import type { Tono } from '@/lib/panel/estados';
 import { numero, plural } from '@/lib/panel/formato';
 import { SATISFACCION_ALERTA_PCT } from '@/lib/panel/reglas';
@@ -28,7 +27,7 @@ function pendientes(datos: ResumenAcademico): Pendiente[] {
   const sat = datos.academico?.satisfaccion;
   const lista: Pendiente[] = [];
 
-  if (RECLAMACIONES_EN_PANEL && a.reclamaciones) {
+  if (a.reclamaciones) {
     const { vencidas, vencen_hoy: hoy, por_vencer: pronto } = a.reclamaciones;
     if (vencidas + hoy + pronto > 0) {
       lista.push({

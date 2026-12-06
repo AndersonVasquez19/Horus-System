@@ -31,7 +31,7 @@ class Sprint12AtomicityTest extends TestCase
     {
         parent::setUp();
         $this->assertIsolatedTestDatabase();
-        config(['matricula-mail.enabled' => false, 'services.openai.api_key' => null]);
+        config(['matricula-mail.enabled' => false]);
         Http::preventStrayRequests();
     }
 

@@ -6,10 +6,7 @@ import { useAvisos } from '@/components/shared/ui/avisos';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { ExpedienteReclamacion, MetaExpediente } from '@/features/notificaciones/tipos';
 import {
-  FormularioAceptacion,
   FormularioNota,
-  FormularioPropuesta,
-  FormularioRechazo,
   FormularioRespuesta,
   FormularioResponsable,
   FormularioTipo,
@@ -22,9 +19,6 @@ const OPERACIONES: Record<OperacionGestion, { etiqueta: string; Formulario: Comp
   tipo: { etiqueta: 'Tipo', Formulario: FormularioTipo },
   nota: { etiqueta: 'Nota interna', Formulario: FormularioNota },
   respuesta: { etiqueta: 'Respuesta formal', Formulario: FormularioRespuesta },
-  propuesta: { etiqueta: 'Propuesta', Formulario: FormularioPropuesta },
-  rechazo: { etiqueta: 'Rechazo', Formulario: FormularioRechazo },
-  aceptacion: { etiqueta: 'Aceptación', Formulario: FormularioAceptacion },
 };
 
 /**
@@ -65,7 +59,7 @@ export function GestionReclamacion({ expediente, meta, modo }: { expediente: Exp
 
   return (
     <Tabs value={activa} onValueChange={(v) => setActiva(v as OperacionGestion)} className="gap-4">
-      <TabsList aria-label={modo === 'triage' ? 'Operaciones internas' : 'Operaciones de resolución'} className="h-auto w-full flex-wrap justify-start">
+      <TabsList aria-label={modo === 'gestion' ? 'Operaciones de gestión' : 'Operaciones de resolución'} className="h-auto w-full flex-wrap justify-start">
         {permitidas.map((op) => (
           <TabsTrigger key={op} value={op} className="h-8 flex-none px-3">
             {OPERACIONES[op].etiqueta}

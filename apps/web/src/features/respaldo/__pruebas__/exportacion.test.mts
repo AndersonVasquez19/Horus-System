@@ -1,37 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { agrupar, consultaExportacion, errorExportacion, rangoRapido, tamanoArchivo } from '../exportacion';
+import { clavesDePaquete, consultaExportacion, errorExportacion } from '../exportacion';
+
+const secciones = [
+  { clave: 'b', etiqueta: 'B' },
+  { clave: 'a', etiqueta: 'A', grupo: 'academico' as const },
+  { clave: 'f', etiqueta: 'F', grupo: 'finanzas' as const },
+];
 
 describe('exportación de datos', () => {
-  it('agrupa por área en orden fijo y manda lo que no tiene grupo a Administración', () => {
-    const grupos = agrupar([{ clave: 'b', etiqueta: 'B' }, { clave: 'a', etiqueta: 'A', grupo: 'academico' }]);
-    expect(grupos.map((g) => [g.grupo, g.secciones.map((s) => s.clave)])).toEqual([
-      ['academico', ['a']],
-      ['administracion', ['b']],
-    ]);
+  it('cada paquete incluye las secciones de su área, y «todo» las incluye todas', () => {
+    expect(clavesDePaquete(secciones, 'todo')).toEqual(['b', 'a', 'f']);
+    expect(clavesDePaquete(secciones, 'academico')).toEqual(['a']);
+    expect(clavesDePaquete(secciones, 'atencion')).toEqual([]);
   });
 
-  it('calcula los rangos rápidos desde hoy', () => {
-    expect(rangoRapido('mes', '2026-12-04')).toEqual({ desde: '2026-12-01', hasta: '2026-12-04' });
-    expect(rangoRapido('30d', '2026-12-04')).toEqual({ desde: '2026-11-05', hasta: '2026-12-04' });
-    expect(rangoRapido('anio', '2026-12-04')).toEqual({ desde: '2026-01-01', hasta: '2026-12-04' });
-    expect(rangoRapido('todo', '2026-12-04')).toEqual({ desde: '', hasta: '' });
-  });
-
-  it('solo envía la lista de tablas si no van todas o si es obligatoria', () => {
-    const base = { seleccionadas: ['a', 'b'], total: 2, desde: '', hasta: '', listaObligatoria: false };
+  it('solo envía la lista de tablas si no van todas', () => {
+    const base = { seleccionadas: ['a', 'b'], total: 2, desde: '', hasta: '' };
     expect(consultaExportacion(base)).toBe('');
     expect(consultaExportacion({ ...base, seleccionadas: ['a'] })).toBe('?tablas=a');
-    expect(consultaExportacion({ ...base, listaObligatoria: true, desde: '2026-01-01' })).toBe('?tablas=a%2Cb&desde=2026-01-01');
+    expect(consultaExportacion({ ...base, desde: '2026-01-01' })).toBe('?desde=2026-01-01');
   });
 
-  it('valida la selección y el orden de las fechas', () => {
-    expect(errorExportacion([], '', '')).toMatch(/al menos una sección/);
+  it('valida el paquete y el orden de las fechas', () => {
+    expect(errorExportacion([], '', '')).toMatch(/no tiene datos/);
     expect(errorExportacion(['a'], '2026-12-02', '2026-12-01')).toMatch(/posterior/);
     expect(errorExportacion(['a'], '2026-12-01', '2026-12-02')).toBeNull();
-  });
-
-  it('expresa el tamaño en KB o MB', () => {
-    expect(tamanoArchivo(10)).toBe('1 KB');
-    expect(tamanoArchivo(5 * 1024 * 1024)).toBe('5 MB');
   });
 });

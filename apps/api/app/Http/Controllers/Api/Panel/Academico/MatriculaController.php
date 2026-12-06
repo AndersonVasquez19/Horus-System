@@ -75,7 +75,7 @@ final class MatriculaController extends Controller implements HasMiddleware
         return [
             new Middleware('permission:matriculas.ver', only: ['index', 'show', 'constancia']),
             new Middleware('permission:matriculas.crear', only: ['store']),
-            new Middleware('permission:matriculas.editar', only: ['update', 'etiqueta', 'encuesta']),
+            new Middleware('permission:matriculas.editar', only: ['update', 'encuesta']),
             new Middleware('permission:matriculas.anular', only: ['anular']),
             new Middleware('permission:matriculas.eliminar', only: ['destroy']),
             new Middleware('permission:matriculas.restaurar', only: ['restaurar']),
@@ -187,33 +187,6 @@ final class MatriculaController extends Controller implements HasMiddleware
         return response()->json([
             'message' => 'La matrícula se actualizó correctamente.',
             'data' => $this->detalle($actualizada->refresh()->load(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones']), false, $this->puedeVerMontos($request)),
-        ]);
-    }
-
-    /** Asigna o limpia la etiqueta operativa fija de una matrícula. */
-    public function etiqueta(Request $request, int $matricula): JsonResponse
-    {
-        $datos = $request->validate([
-            'etiqueta' => ['nullable', 'string', 'in:factura,becado,seguimiento,empresa'],
-        ]);
-
-        $modelo = Matricula::query()->findOrFail($matricula);
-        $anterior = $modelo->getAttribute('etiqueta');
-        $nueva = $datos['etiqueta'] ?? null;
-        $modelo->setAttribute('etiqueta', $nueva);
-        $modelo->save();
-
-        \App\Models\AuditLog::record(
-            'matricula_etiqueta_actualizada',
-            Matricula::class,
-            $modelo->id,
-            ['anterior' => $anterior, 'nueva' => $nueva],
-            $request->user()?->id,
-        );
-
-        return response()->json([
-            'message' => 'Etiqueta actualizada.',
-            'data' => ['etiqueta' => $modelo->getAttribute('etiqueta')],
         ]);
     }
 
@@ -583,7 +556,6 @@ final class MatriculaController extends Controller implements HasMiddleware
                 'codigo' => $convocatoria->codigo,
             ],
             'estado' => $matricula->estado,
-            'etiqueta' => $matricula->getAttribute('etiqueta'),
             'estado_cobro' => $estadoCobro,
             'obligacion_identificador' => $obligacion?->identificador,
             'saldo_cobro' => $saldoCobro,
@@ -600,7 +572,8 @@ final class MatriculaController extends Controller implements HasMiddleware
             ...self::resumen($matricula, $mostrarMontos),
             'observaciones' => $matricula->observaciones,
             'motivo_anulacion' => $matricula->motivo_anulacion,
-            'curso_cupos_disponibles' => $matricula->curso?->cupos_disponibles,
+            // Solo las matrículas antiguas sin convocatoria ocupan cupo del curso; las demás, el de su convocatoria.
+            'curso_cupos_disponibles' => $matricula->convocatoria_id === null ? $matricula->curso?->cupos_disponibles : null,
             'creado_en' => $matricula->created_at?->toIso8601String(),
             'actualizado_en' => $matricula->updated_at?->toIso8601String(),
         ];

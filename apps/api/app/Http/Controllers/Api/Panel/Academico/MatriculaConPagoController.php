@@ -46,8 +46,10 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
 
         $datos = $request->validate([
             'estudiante_id' => ['required', 'integer', Rule::exists('estudiantes', 'id')->where('estado', 'activo')->whereNull('deleted_at')],
-            'convocatoria' => ['nullable', 'required_without:curso_id', 'string', 'uuid', Rule::exists('convocatorias', 'identificador')->whereNull('deleted_at')],
-            'curso_id' => ['nullable', 'required_without:convocatoria', 'integer', Rule::exists('cursos', 'id')->where('estado', 'activo')->whereNull('deleted_at')],
+            // Convocatoria obligatoria (03/12/2026): el cupo es siempre el de la convocatoria. El curso es opcional y, si
+            // llega, tiene que ser el de la convocatoria.
+            'convocatoria' => ['required', 'string', 'uuid', Rule::exists('convocatorias', 'identificador')->whereNull('deleted_at')],
+            'curso_id' => ['nullable', 'integer', Rule::exists('cursos', 'id')->where('estado', 'activo')->whereNull('deleted_at')],
             'metodo' => ['nullable', 'string', 'max:20', Rule::exists('metodos_pago', 'codigo')->where('activo', true)],
             'monto' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:99999999.99'],
             'fecha_pago' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:'.\App\Support\HoraLocal::hoy()],
@@ -58,9 +60,8 @@ final class MatriculaConPagoController extends Controller implements HasMiddlewa
         ], [
             'estudiante_id.required' => 'Selecciona el estudiante.',
             'estudiante_id.exists' => 'El estudiante seleccionado no está activo.',
-            'convocatoria.required_without' => 'Selecciona una convocatoria o un curso.',
+            'convocatoria.required' => 'Selecciona una convocatoria abierta del curso.',
             'convocatoria.exists' => 'La convocatoria seleccionada no existe.',
-            'curso_id.required_without' => 'Selecciona un curso o una convocatoria.',
             'curso_id.exists' => 'El curso seleccionado no está activo.',
             'metodo.exists' => 'El método de pago seleccionado no está disponible.',
             'fecha_pago.required' => 'Indica la fecha del pago.',

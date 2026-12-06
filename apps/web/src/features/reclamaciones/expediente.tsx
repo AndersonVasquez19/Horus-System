@@ -230,9 +230,9 @@ function Consumidor({ r, meta }: { r: Expediente; meta: MetaExpediente }) {
   );
 }
 
-/** Expediente de una hoja del libro: resolución formal en el área principal y triage interno en el lateral. */
+/** Expediente de una hoja del libro: resolución formal en el área principal y gestión interna en el lateral. */
 export function ExpedienteReclamacionVista({ r, meta }: { r: Expediente; meta: MetaExpediente }) {
-  const conTriage = operacionesDe(meta, 'triage').length > 0;
+  const conGestion = operacionesDe(meta, 'gestion').length > 0;
   return (
     <>
       <CabeceraPagina
@@ -279,9 +279,9 @@ export function ExpedienteReclamacionVista({ r, meta }: { r: Expediente; meta: M
               ]}
             />
           </Seccion>
-          {conTriage ? (
-            <Seccion id="titulo-triage" titulo="Triage interno" descripcion="Responsable, tipo y notas internas.">
-              <GestionReclamacion expediente={r} meta={meta} modo="triage" />
+          {conGestion ? (
+            <Seccion id="titulo-gestion" titulo="Gestión interna" descripcion="Responsable, tipo y notas internas.">
+              <GestionReclamacion expediente={r} meta={meta} modo="gestion" />
             </Seccion>
           ) : null}
           <Consumidor r={r} meta={meta} />

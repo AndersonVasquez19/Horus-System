@@ -110,7 +110,6 @@ class ChatbotRonda4Test extends TestCase
     public function test_fuentes_catalogo_incluyen_fragmentos_dinamicos_ronda_4(): void
     {
         config([
-            'chatbot.public_catalog_enabled' => true,
             'horus-catalog.sync_enabled' => true,
             'horus-advisor.signing_key' => str_repeat('k', 32),
         ]);

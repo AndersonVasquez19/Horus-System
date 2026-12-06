@@ -11,25 +11,23 @@ import { Skeleton } from '@/components/ui/skeleton';
 import type { ReclamacionFila } from '@/features/notificaciones/tipos';
 import { MensajesContacto } from '@/features/reclamaciones/mensajes';
 import { TablaReclamaciones } from '@/features/reclamaciones/tabla';
-import { RECLAMACIONES_EN_PANEL } from '@/lib/funciones';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { opcionesEstado } from '@/lib/panel/estados';
 import { fecha, hoyLima } from '@/lib/panel/formato';
 import { definirListado, parametro, type ParametrosUrl } from '@/lib/panel/listado';
 import { rutas } from '@/lib/panel/rutas';
 
-export const metadata = { title: RECLAMACIONES_EN_PANEL ? 'Libro de reclamaciones' : 'Mensajes de contacto' };
+export const metadata = { title: 'Libro de reclamaciones' };
 
 const RUTA = rutas.reclamaciones.listado();
 
 const LISTADO = definirListado({
   api: 'compartido/reclamaciones',
   ruta: RUTA,
-  parametros: ['busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort', 'per_page', 'page'] as const,
+  parametros: ['busqueda', 'tipo', 'estado', 'responsable', 'plazo', 'desde', 'hasta', 'sort', 'per_page', 'page'] as const,
   ordenPredeterminado: '-recibida',
 });
 
-const CANALES: Record<string, string> = { web: 'Libro web', respaldo: 'Hoja de respaldo' };
 const PLAZOS: Record<string, string> = { vencidas: 'Vencidas', vencen_hoy: 'Vencen hoy', por_vencer: 'Por vencer' };
 
 interface MetaBandeja extends MetaListado {
@@ -42,16 +40,6 @@ interface MetaBandeja extends MetaListado {
 const esqueleto = (etiqueta: string) => <Skeleton className="h-96 rounded-card" aria-label={etiqueta} />;
 
 export default function ReclamacionesPage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
-  if (!RECLAMACIONES_EN_PANEL) {
-    return (
-      <>
-        <CabeceraPagina titulo="Mensajes de contacto" descripcion="Mensajes enviados desde «Contáctanos». Contienen datos personales: úsalos solo para responder a la persona." />
-        <Suspense fallback={esqueleto('Cargando los mensajes')}>
-          <SoloMensajes searchParams={searchParams} />
-        </Suspense>
-      </>
-    );
-  }
   return (
     <Suspense
       fallback={
@@ -81,10 +69,6 @@ function Cabecera({ codigoLibro, acciones }: { codigoLibro?: string; acciones?: 
       acciones={acciones}
     />
   );
-}
-
-async function SoloMensajes({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
-  return <MensajesContacto parametros={await searchParams} conVista={false} />;
 }
 
 async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
@@ -132,7 +116,6 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
     busqueda: (v) => `Búsqueda: ${v}`,
     tipo: (v) => `Tipo: ${tipos[v] ?? v}`,
     estado: (v) => `Estado: ${estados[v] ?? v}`,
-    canal: (v) => `Canal: ${CANALES[v] ?? v}`,
     responsable: (v) => `Responsable: ${opcionesResponsable[v] ?? v}`,
     plazo: (v) => `Plazo: ${PLAZOS[v] ?? v}`,
     desde: (v) => `Desde ${fecha(v)}`,
@@ -152,7 +135,6 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
       >
         <SelectorFiltro nombre="tipo" etiqueta="Tipo" valor={l.valor('tipo')} opciones={tipos} />
         <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={estados} />
-        <SelectorFiltro nombre="canal" etiqueta="Canal" valor={l.valor('canal')} opciones={CANALES} />
         <SelectorFiltro nombre="responsable" etiqueta="Responsable" valor={l.valor('responsable')} opciones={opcionesResponsable} />
         <SelectorFiltro nombre="plazo" etiqueta="Plazo" valor={l.valor('plazo')} opciones={PLAZOS} />
         <CampoFecha nombre="desde" etiqueta="Recibida desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
