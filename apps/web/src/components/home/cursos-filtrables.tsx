@@ -93,12 +93,14 @@ function TarjetaCurso({ curso }: { curso: CursoPublico }) {
     curso.horario ? { termino: 'Horario', valor: curso.horario } : null,
   ].filter((d): d is { termino: string; valor: string } => d !== null);
 
+  // Como en /educacion/cursos: la imagen se recorta a 16:10 y los datos y el enlace van anclados abajo, para que las
+  // tarjetas de una fila queden alineadas aunque cambien la imagen o el largo del resumen.
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-md border border-hilo bg-white shadow-reposo">
-      <div className="relative aspect-[16/10] bg-ink">
+      <div className="relative aspect-[16/10] overflow-hidden bg-ink">
         {curso.imagen_url ? (
           // eslint-disable-next-line @next/next/no-img-element -- imagen servida por Laravel, igual que en /educacion/cursos
-          <img src={curso.imagen_url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          <img src={curso.imagen_url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
           // Sin foto: la fecha de inicio es la protagonista, sobre el campo azul con la lista fina de oro.
           <div className="flex h-full flex-col justify-end p-6 text-white">
@@ -113,17 +115,17 @@ function TarjetaCurso({ curso }: { curso: CursoPublico }) {
             )}
           </div>
         )}
-        <span className="absolute left-4 top-4 rounded-sm bg-white px-2.5 py-1 text-xs font-semibold text-ink">
+        <span className="absolute left-4 top-4 rounded-sm bg-white px-2.5 py-1 text-xs font-semibold text-ink shadow-reposo">
           {MODALIDADES[curso.modalidad] ?? 'Presencial'}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col p-6">
         <h3 className="font-heading text-xl font-bold leading-snug text-ink text-balance">{curso.titulo}</h3>
-        <p className="mt-3 line-clamp-3 text-[0.95rem] leading-relaxed text-tinta-suave">{curso.resumen}</p>
+        <p className="mt-3 mb-5 line-clamp-3 text-[0.95rem] leading-relaxed text-tinta-suave">{curso.resumen}</p>
 
         {datos.length > 0 && (
-          <dl className="mt-5 grid gap-2 border-t border-hilo pt-4 text-sm">
+          <dl className="mt-auto grid gap-2 border-t border-hilo pt-4 text-sm">
             {datos.map((d) => (
               <div key={d.termino} className="flex gap-3">
                 <dt className="w-20 shrink-0 text-tinta-suave">{d.termino}</dt>
@@ -135,7 +137,7 @@ function TarjetaCurso({ curso }: { curso: CursoPublico }) {
 
         <Link
           href="/educacion/cursos"
-          className="mt-auto inline-flex items-center gap-2 pt-6 text-sm font-semibold text-ink underline decoration-gold decoration-2 underline-offset-[6px] hover:decoration-ink"
+          className={cn('inline-flex items-center gap-2 pt-6 text-sm font-semibold text-ink underline decoration-gold decoration-2 underline-offset-[6px] hover:decoration-ink', datos.length === 0 && 'mt-auto')}
         >
           Ver detalles e inscripción
           <span className="sr-only">: {curso.titulo}</span>
