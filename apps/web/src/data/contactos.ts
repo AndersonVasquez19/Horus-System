@@ -5,7 +5,8 @@ export const CONTACT_INFO = {
   phoneClean: '51972021374',
   email: 'horusgroupcajamarca@gmail.com',
   address: 'Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca - Perú',
-  mapQuery: 'Jr. Silva Santisteban 1170, Barrio San Sebastián, Cajamarca, Perú',
+  mapQuery: '-7.1641306,-78.511414',
+  mapUrl: 'https://maps.app.goo.gl/GxXPVr6G7QbBuoZA8',
   hours: [
     { days: 'Lunes a Viernes', time: '9:00 AM - 1:00 PM | 3:00 PM - 6:00 PM' },
     { days: 'Sábados', time: '9:00 AM - 1:00 PM' },

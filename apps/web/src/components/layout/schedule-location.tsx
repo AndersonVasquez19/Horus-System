@@ -7,7 +7,7 @@ import { SelloTejido } from '@/components/home/tejido';
  * no se escriben a mano aquí para que no diverjan de Contactos.
  */
 export function ScheduleLocation({ title = 'Horarios y ubicación' }: { title?: string }) {
-  const mapa = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT_INFO.mapQuery)}`;
+  const mapa = CONTACT_INFO.mapUrl;
 
   return (
     <section aria-labelledby="ubicacion-titulo" className="superficie-clara bg-white">
@@ -59,7 +59,7 @@ export function ScheduleLocation({ title = 'Horarios y ubicación' }: { title?: 
           <div className="relative h-full min-h-[20rem] overflow-hidden rounded-md border border-hilo bg-niebla">
             <iframe
               title="Mapa: ubicación de Horus Group en Cajamarca"
-              src={`https://www.google.com/maps?q=${encodeURIComponent(CONTACT_INFO.mapQuery)}&z=16&output=embed`}
+              src={`https://www.google.com/maps?q=${encodeURIComponent(CONTACT_INFO.mapQuery)}&z=17&output=embed`}
               className="absolute inset-0 block h-full w-full border-0"
               loading="lazy"
               allowFullScreen

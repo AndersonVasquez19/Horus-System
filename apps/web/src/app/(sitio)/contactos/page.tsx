@@ -334,7 +334,7 @@ export default function ContactosPage() {
                     </div>
                   </div>
                   <a
-                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT_INFO.mapQuery)}`}
+                    href={CONTACT_INFO.mapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-stone-300 text-xs font-semibold text-slate-700 hover:bg-stone-200 transition-colors"
@@ -544,7 +544,7 @@ export default function ContactosPage() {
             <div className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-100">
               <iframe
                 title="Mapa de la ubicación de Horus Group en Cajamarca"
-                src={`https://www.google.com/maps?q=${encodeURIComponent(CONTACT_INFO.mapQuery)}&z=16&output=embed`}
+                src={`https://www.google.com/maps?q=${encodeURIComponent(CONTACT_INFO.mapQuery)}&z=17&output=embed`}
                 className="h-[340px] w-full border-0 block"
                 loading="lazy"
                 allowFullScreen
@@ -558,7 +558,7 @@ export default function ContactosPage() {
                 Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca
               </p>
               <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CONTACT_INFO.mapQuery)}`}
+                href={CONTACT_INFO.mapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-xs font-bold text-gold-dark hover:underline inline-flex items-center gap-1"
