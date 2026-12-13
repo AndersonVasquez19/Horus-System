@@ -179,6 +179,35 @@ una pausa envía unos 7 600 tokens sin caché y, si Azure va lento, supera los 2
 
 Para medir: `scripts/medir_oraciones.py --llm [--sin-interprete] --validar-laravel --archivo …` (gasta crédito).
 
+### Medición del 13/12/2026 (tras la auditoría, con permiso del propietario)
+
+Con `scripts/medir_oraciones.py --llm --validar-laravel --clasificador`, catálogo de prueba y ejecución secuencial desde
+Cajamarca. La columna «solo local» es la medición previa a las correcciones, sin clasificador.
+
+| Banco | Solo local, antes | Con Azure, después (acierta · aclara · equivocada · bloqueada) |
+| --- | --- | --- |
+| Visitante (225) | 90 % | **97 % · 0 % · 3 % · 0 %** |
+| Examen (120) | 79 % | **98 % · 0 % · 2 % · 0 %** |
+| Examen sellado (200) | 81 % | **88 % · 0 % · 11 % · 1 %** |
+
+- El examen sellado solo sirve para medir: no se escriben reglas para sus frases. Es la cifra más cercana a lo que
+  verá un visitante con frases no previstas.
+- En el banco de visitantes hubo 6 tiempos agotados (respondió el motor local) y un estado que Laravel descartaba
+  porque el intérprete dejaba en foco una ficha «dato no publicado»; quedó corregido después de la medición.
+- El widget se probó en el navegador (Laravel, Horus AI y Next en local) con listado, comparación, varias preguntas en
+  un mensaje y vigencia de un convenio, sin errores de consola.
+
+### Puesta en marcha en local
+
+- `apps/ai/.env`: `HORUS_AI_PORT=8001`, `HORUS_AI_REQUEST_TIMEOUT_SECONDS=6`,
+  `HORUS_AI_LLM_INTERPRETER_ENABLED=true` y las variables de Azure. `apps/api/.env`: `HORUS_ADVISOR_URL` con ese
+  puerto y `HORUS_ADVISOR_TIMEOUT=6.5`. La instalación de `ops/` usa su propio puerto
+  ([horus-ai-operacion.md](horus-ai-operacion.md)).
+- El modelo semántico se descarga una vez (`scripts\download_model.py`, unos 476 MB). Sin él, el arranque avisa
+  «Modelo semántico no encontrado» y la búsqueda local trabaja solo por palabras.
+- El catálogo firmado caduca a los 30 minutos: necesita el worker o una sincronización
+  (`horus:advisor-operacion sync --execute`).
+
 ## Plazos (decisión del propietario, 04/12/2026)
 
 Para no perder la IA cuando la caché de prompts está fría, se dio más plazo en lugar de pagar por mantenerla caliente:
