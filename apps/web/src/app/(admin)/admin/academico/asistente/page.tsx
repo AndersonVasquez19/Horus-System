@@ -6,12 +6,10 @@ import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '
 import { EtiquetaTono } from '@/components/panel/etiqueta-estado';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
 import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
-import { Seccion } from '@/components/panel/seccion';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConversacionesAsistente } from '@/features/asistente/conversaciones';
 import { MetricasAsistente } from '@/features/asistente/metricas';
-import { ProbadorAsistente } from '@/features/asistente/probador';
 import { ETAPAS, etiquetaTema } from '@/features/asistente/temas';
 import type { DatosAsistente, VistaAsistente } from '@/features/asistente/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
@@ -25,24 +23,28 @@ const RUTA = rutas.asistente();
 const LISTADO = definirListado({
   api: 'compartido/asistente',
   ruta: RUTA,
-  parametros: ['vista', 'busqueda', 'etapa', 'intent', 'fuente', 'dias', 'page'] as const,
+  parametros: ['vista', 'busqueda', 'etapa', 'intent', 'fuente', 'voto', 'dias', 'page'] as const,
 });
 type Parametro = (typeof LISTADO.definicion.parametros)[number];
 
 const VISTAS: readonly { id: VistaAsistente; etiqueta: string; href: string }[] = [
-  { id: 'probar', etiqueta: 'Probar asistente', href: RUTA },
+  { id: 'resumen', etiqueta: 'Resumen', href: RUTA },
   { id: 'conversaciones', etiqueta: 'Conversaciones', href: rutas.asistente({ vista: 'conversaciones' }) },
-  { id: 'resumen', etiqueta: 'Resumen', href: rutas.asistente({ vista: 'resumen' }) },
 ];
 
+const OPCIONES_ETAPA: Record<string, string> = Object.fromEntries(
+  Object.entries(ETAPAS).map(([clave, { etiqueta }]) => [clave, etiqueta]),
+);
 const OPCIONES_FUENTE: Record<string, string> = { advisor: 'Respondida', respaldo: 'Contingencia o privacidad' };
+const OPCIONES_DIAS: Record<string, string> = { '7': 'Últimos 7 días', '30': 'Últimos 30 días' };
+const OPCIONES_VOTO: Record<string, string> = { up: 'Útil', down: 'No útil' };
 
 export default function AsistentePage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   return (
     <Suspense
       fallback={
         <>
-          <CabeceraPagina titulo="Asistente virtual" descripcion="Revisa cómo se usa el asistente, lee sus conversaciones y pruébalo." />
+          <CabeceraPagina titulo="Asistente virtual" descripcion="Métricas de uso del asistente en la web pública y registro de conversaciones." />
           <Skeleton className="h-96 rounded-card" aria-label="Cargando el asistente" />
         </>
       }
@@ -55,13 +57,13 @@ export default function AsistentePage({ searchParams }: { searchParams: Promise<
 async function Contenido({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const parametros = await searchParams;
   const l = LISTADO.leer(parametros);
-  const vista: VistaAsistente = VISTAS.find((v) => v.id === l.valor('vista'))?.id ?? 'probar';
+  const vista: VistaAsistente = VISTAS.find((v) => v.id === l.valor('vista'))?.id ?? 'resumen';
   const resultado = await consultarPanel<{ data: DatosAsistente; meta?: MetaListado }>(l.rutaApi, l.rutaPagina);
 
   const cabecera = (habilitado?: boolean) => (
     <CabeceraPagina
       titulo="Asistente virtual"
-      descripcion="Revisa cómo se usa el asistente, lee sus conversaciones y pruébalo."
+      descripcion="Métricas de uso del asistente en la web pública y registro de conversaciones."
       meta={habilitado === undefined ? undefined : <EtiquetaTono tono={habilitado ? 'exito' : 'aviso'} texto={habilitado ? 'Horus AI activo' : 'Contingencia institucional'} />}
     />
   );
@@ -79,12 +81,6 @@ async function Contenido({ searchParams }: { searchParams: Promise<ParametrosUrl
       {vista === 'resumen' ? datos.metricas ? <MetricasAsistente metricas={datos.metricas} /> : <EstadoError texto="Inténtalo de nuevo en unos minutos." /> : null}
 
       {vista === 'conversaciones' ? <Conversaciones datos={datos} meta={resultado.datos.meta} l={l} /> : null}
-
-      {vista === 'probar' ? (
-        <Seccion id="titulo-probador" titulo="Probador" descripcion="Responde con Horus AI y, si no está disponible, con la contingencia institucional.">
-          <ProbadorAsistente />
-        </Seccion>
-      ) : null}
     </>
   );
 }
@@ -93,7 +89,7 @@ function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: Meta
   const conversaciones = datos.conversaciones;
   if (!conversaciones) return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
 
-  const hayFiltros = Object.keys(l.actuales).some((n) => n !== 'vista' && n !== 'dias');
+  const hayFiltros = Object.keys(l.actuales).some((n) => n !== 'vista');
   const temas: Record<string, string> = Object.fromEntries([['sin_dato', etiquetaTema('sin_dato')], ...(datos.temas ?? []).map((t) => [t, etiquetaTema(t)])]);
   const rutaLimpia = rutas.asistente({ vista: 'conversaciones' });
   const aplicados = l.aplicados({
@@ -101,7 +97,8 @@ function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: Meta
     etapa: (v) => `Etapa: ${ETAPAS[v]?.etiqueta ?? v}`,
     intent: (v) => `Tema: ${etiquetaTema(v)}`,
     fuente: (v) => OPCIONES_FUENTE[v] ?? v,
-    dias: (v) => `Últimos ${v} días`,
+    voto: (v) => `Valoración: ${OPCIONES_VOTO[v] ?? v}`,
+    dias: (v) => OPCIONES_DIAS[v] ?? `Últimos ${v} días`,
   });
 
   return (
@@ -110,15 +107,18 @@ function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: Meta
         ruta={RUTA}
         rutaLimpiar={rutaLimpia}
         aplicados={aplicados}
-        ocultos={{ vista: 'conversaciones', dias: l.valor('dias') }}
+        ocultos={{ vista: 'conversaciones' }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Buscar en las respuestas" />}
       >
+        <SelectorFiltro nombre="etapa" etiqueta="Etapa" valor={l.valor('etapa')} opciones={OPCIONES_ETAPA} />
         <SelectorFiltro nombre="intent" etiqueta="Tema" valor={l.valor('intent')} opciones={temas} />
         <SelectorFiltro nombre="fuente" etiqueta="Resultado" valor={l.valor('fuente')} opciones={OPCIONES_FUENTE} />
+        {datos.con_votos ? <SelectorFiltro nombre="voto" etiqueta="Valoración" valor={l.valor('voto')} opciones={OPCIONES_VOTO} /> : null}
+        <SelectorFiltro nombre="dias" etiqueta="Periodo" valor={l.valor('dias')} opciones={OPCIONES_DIAS} todos="Todo el historial" />
       </BarraFiltros>
 
       <p className="mb-4 text-sm text-muted-foreground">
-        Por privacidad no se guarda lo que escribe el visitante: verás el tema de su consulta y lo que respondió el asistente.
+        Por privacidad no se guarda lo que escribe el visitante: verás la etapa alcanzada, el tema de su consulta y la respuesta del asistente.
       </p>
 
       {conversaciones.length === 0 ? (
@@ -133,7 +133,7 @@ function Conversaciones({ datos, meta, l }: { datos: DatosAsistente; meta?: Meta
             }
           />
         ) : (
-          <EstadoVacio titulo="Todavía no hay conversaciones" texto="Aparecerán aquí las del sitio público." />
+          <EstadoVacio titulo="Todavía no hay conversaciones" texto="Aparecerán aquí las consultas que realicen los visitantes en el sitio público." />
         )
       ) : (
         <>

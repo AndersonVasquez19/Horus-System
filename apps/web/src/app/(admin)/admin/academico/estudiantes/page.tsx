@@ -147,9 +147,8 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
         ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="DNI, teléfono, nombres o apellidos" />}
         acciones={<BotonExportarListado ruta="academico/estudiantes/exportar" rutaPdf="academico/estudiantes/pdf" filtros={l.consultaExportacion} permiso="estudiantes.ver" />}
-      >
-        <SelectorPorPagina valor={l.valor('per_page')} />
-      </BarraFiltros>
+        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
+      />
 
       {estudiantes.length === 0 ? (
         l.hayFiltros ? (
@@ -162,7 +161,7 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
             }
           />
         ) : (
-          <EstadoVacio titulo="Todavía no hay estudiantes registrados" texto="Registra el primero con «Nuevo estudiante» o impórtalos desde una planilla Excel." />
+          <EstadoVacio titulo="Todavía no hay estudiantes registrados" texto="Registra el primero con «Nuevo estudiante»." />
         )
       ) : (
         <TablaDatos

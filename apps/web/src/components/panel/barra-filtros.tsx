@@ -4,11 +4,19 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { TAMANOS_PAGINA } from '@/lib/panel/reglas';
 import { cn } from '@/lib/utils';
-import { FormularioFiltrosAuto, InputBusquedaAuto, PliegueFiltros } from './formulario-filtros';
+import { contarFiltrosPanel } from './filtros-util';
+import {
+  FormularioFiltrosAuto,
+  InputBusquedaAuto,
+  InputFechaAuto,
+  PopoverFiltros,
+  SelectFiltroAuto,
+} from './formulario-filtros';
 
 /*
- * Barra de filtros única del panel. La búsqueda va siempre a la vista; el resto de filtros se pliega en el celular.
- * Debajo, los filtros aplicados como fichas que se quitan de una en una. Todo el estado vive en la URL.
+ * Barra de filtros única del panel. La búsqueda va siempre a la vista; todos los demás filtros, orden y tamaño de
+ * página se agrupan de forma ordenada en un solo botón «Filtros» (Popover de Radix UI). Debajo, los filtros aplicados
+ * como fichas quitables. Todo el estado vive en la URL.
  */
 
 /** Clases de un control de filtro (select, fecha, búsqueda). Iguales a `Input` de shadcn. */
@@ -26,25 +34,48 @@ interface BarraFiltrosProps {
   ruta: string;
   /** Destino de «Limpiar filtros» (por omisión, la ruta sin consulta). */
   rutaLimpiar?: string;
-  /** El campo de búsqueda (`CampoBusqueda`), que no se pliega. */
+  /** El campo de búsqueda (`CampoBusqueda`), que siempre permanece a la vista. */
   busqueda?: ReactNode;
   /** Filtros aplicados, para mostrarlos como fichas. */
   aplicados?: readonly FiltroAplicado[];
-  /** Parámetros que el formulario no muestra pero conserva (p. ej. `sort`). */
+  /** Parámetros que el formulario no muestra pero conserva (p. ej. `estado` de pestaña o `tipo` de reporte). */
   ocultos?: Record<string, string>;
-  /** Acciones a la derecha de la barra (exportar). */
+  /** Acciones a la derecha de la barra (exportar, marcar atendidos). */
   acciones?: ReactNode;
+  /** Controles de orden y visualización (`Ordenar por`, `Por página`) agrupados al pie del popover. */
+  opcionesVista?: ReactNode;
+  /** Filtros de datos (selectores y rangos de fecha) agrupados en la grilla principal del popover. */
   children?: ReactNode;
 }
 
-export function BarraFiltros({ ruta, rutaLimpiar, busqueda, aplicados = [], ocultos = {}, acciones, children }: BarraFiltrosProps) {
+export function BarraFiltros({
+  ruta,
+  rutaLimpiar,
+  busqueda,
+  aplicados = [],
+  ocultos = {},
+  acciones,
+  opcionesVista,
+  children,
+}: BarraFiltrosProps) {
   const hayFiltros = aplicados.length > 0;
+  const activosPanel = contarFiltrosPanel(aplicados);
+  const tienePopover = Boolean(children) || Boolean(opcionesVista);
+
   return (
     <div className="mb-4 space-y-3 print:hidden">
-      <FormularioFiltrosAuto ruta={ruta} className="flex flex-wrap items-end gap-3">
+      <FormularioFiltrosAuto ruta={ruta} clavesOcultas={Object.keys(ocultos)} className="flex flex-wrap items-center gap-2.5">
         {Object.entries(ocultos).map(([nombre, valor]) => (valor !== '' ? <input key={nombre} type="hidden" name={nombre} value={valor} /> : null))}
         {busqueda}
-        {children ? <PliegueFiltros activos={aplicados.length}>{children}</PliegueFiltros> : null}
+        {tienePopover ? (
+          <PopoverFiltros
+            activos={activosPanel}
+            rutaLimpiar={rutaLimpiar ?? ruta}
+            hayFiltros={hayFiltros}
+            filtros={children}
+            opcionesVista={opcionesVista}
+          />
+        ) : null}
         {/* Se aplica solo; el botón queda para Enter y como respaldo accesible. */}
         <button type="submit" className="sr-only">Aplicar filtros</button>
         {acciones ? <div className="ml-auto flex items-center gap-2">{acciones}</div> : null}
@@ -92,34 +123,40 @@ export function CampoBusqueda({ nombre = 'q', valor, marcador, etiqueta = 'Busca
   );
 }
 
-export function SelectorFiltro({ nombre, etiqueta, valor, opciones, todos = 'Todos' }: {
+export function SelectorFiltro({ nombre, etiqueta, valor, opciones, todos = 'Todos', className }: {
   nombre: string;
   etiqueta: string;
   valor: string;
   opciones: Record<string, string>;
   /** Texto de la opción vacía; `null` para no ofrecerla. */
   todos?: string | null;
+  className?: string;
 }) {
   return (
-    <div>
+    <div className="min-w-0">
       <Rotulo htmlFor={nombre}>{etiqueta}</Rotulo>
-      <select key={valor} id={nombre} name={nombre} defaultValue={valor} className={cn(CLASE_CONTROL, 'min-w-36 pr-8')}>
+      <SelectFiltroAuto key={valor} id={nombre} name={nombre} defaultValue={valor} className={cn(CLASE_CONTROL, 'w-full pr-8', className)}>
         {todos !== null ? <option value="">{todos}</option> : null}
         {Object.entries(opciones).map(([clave, texto]) => (
           <option key={clave} value={clave}>{texto}</option>
         ))}
-      </select>
+      </SelectFiltroAuto>
     </div>
   );
 }
 
 export function CampoFecha({ nombre, etiqueta, valor, min, max }: { nombre: string; etiqueta: string; valor: string; min?: string; max?: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <Rotulo htmlFor={nombre}>{etiqueta}</Rotulo>
-      <input key={valor} id={nombre} name={nombre} type="date" defaultValue={valor} min={min} max={max} className={cn(CLASE_CONTROL, 'tabular')} />
+      <InputFechaAuto key={valor} id={nombre} name={nombre} type="date" defaultValue={valor} min={min} max={max} className={cn(CLASE_CONTROL, 'w-full tabular')} />
     </div>
   );
+}
+
+/** Mantiene el par «Desde / Hasta» siempre emparejado lado a lado en la grilla de 2 columnas del popover. */
+export function RangoFechas({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">{children}</div>;
 }
 
 export function SelectorPorPagina({ valor }: { valor: string }) {

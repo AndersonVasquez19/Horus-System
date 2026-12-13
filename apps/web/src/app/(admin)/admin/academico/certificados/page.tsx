@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { BarraFiltros, CampoBusqueda, CampoFecha, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaEstado } from '@/components/panel/etiqueta-estado';
@@ -49,7 +49,7 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
     <>
       <CabeceraPagina
         titulo="Certificados"
-        descripcion="Diplomas emitidos con código verificable. Para emitir en lote, entra a la convocatoria correspondiente."
+        descripcion="Diplomas emitidos con código verificable. Para emitir uno nuevo, entra a la ficha del estudiante correspondiente."
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando certificados" />}>
         <ListadoCertificados searchParams={searchParams} />
@@ -185,6 +185,12 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
         ocultos={{ estado: l.valor('estado'), convocatoria: l.valor('convocatoria'), estudiante_id: l.valor('estudiante_id') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Código, DNI, estudiante o curso" etiqueta="Buscar certificado" />}
         acciones={<BotonExportarListado ruta="academico/certificados/exportar" rutaPdf="academico/certificados/pdf" filtros={l.consultaExportacion} permiso="certificados.ver" />}
+        opcionesVista={
+          <>
+            <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
+            <SelectorPorPagina valor={l.valor('per_page')} />
+          </>
+        }
       >
         {cursos.length > 0 ? (
           <SelectorFiltro
@@ -194,10 +200,10 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
             opciones={Object.fromEntries(cursos.map((c) => [String(c.id), `${c.codigo} · ${c.nombre}`]))}
           />
         ) : null}
-        <CampoFecha nombre="desde" etiqueta="Emitido desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
-        <CampoFecha nombre="hasta" etiqueta="Emitido hasta" valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
-        <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
+        <RangoFechas>
+          <CampoFecha nombre="desde" etiqueta="Emitido desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
+          <CampoFecha nombre="hasta" etiqueta="Emitido hasta" valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
+        </RangoFechas>
       </BarraFiltros>
 
       {certificados.length === 0 ? (
@@ -212,7 +218,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
             }
           />
         ) : (
-          <EstadoVacio titulo="Todavía no hay certificados emitidos" texto="Se emiten en lote desde la pestaña Certificados de cada convocatoria." />
+          <EstadoVacio titulo="Todavía no hay certificados emitidos" texto="Se emiten desde la ficha de cada estudiante cuando su matrícula cumple las condiciones." />
         )
       ) : (
         <TablaDatos

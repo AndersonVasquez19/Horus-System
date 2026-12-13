@@ -96,10 +96,10 @@ async function Lista({ searchParams }: { searchParams: Promise<ParametrosUrl> })
         ocultos={{ alcance: l.valor('alcance') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Título, descripción o referencia" etiqueta="Buscar solicitud" />}
         acciones={<BotonExportarListado ruta="compartido/aprobaciones/exportar" filtros={l.consultaExportacion} permiso="aprobaciones.ver" />}
+        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
       >
         <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={estados} />
         <SelectorFiltro nombre="tipo" etiqueta="Tipo" valor={l.valor('tipo')} opciones={ETIQUETAS_TIPO_APROBACION_LISTADO} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 
       {filas.length === 0 ? (

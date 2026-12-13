@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
-import { BarraFiltros, CampoBusqueda, CampoFecha, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
 import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
+import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -13,7 +14,7 @@ import { MensajesContacto } from '@/features/reclamaciones/mensajes';
 import { TablaReclamaciones } from '@/features/reclamaciones/tabla';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { opcionesEstado } from '@/lib/panel/estados';
-import { fecha, hoyLima } from '@/lib/panel/formato';
+import { fecha, hoyLima, numero, plural } from '@/lib/panel/formato';
 import { definirListado, parametro, type ParametrosUrl } from '@/lib/panel/listado';
 import { rutas } from '@/lib/panel/rutas';
 
@@ -58,7 +59,7 @@ function Cabecera({ codigoLibro, acciones }: { codigoLibro?: string; acciones?: 
   return (
     <CabeceraPagina
       titulo="Libro de reclamaciones"
-      descripcion="Quejas y reclamos (D.S. N.º 011-2011-PCM) y mensajes de «Contáctanos»."
+      descripcion="Atención de quejas y reclamos (D.S. N.º 011-2011-PCM) y mensajes de «Contáctanos»."
       meta={
         codigoLibro ? (
           <span>
@@ -68,6 +69,50 @@ function Cabecera({ codigoLibro, acciones }: { codigoLibro?: string; acciones?: 
       }
       acciones={acciones}
     />
+  );
+}
+
+function ResumenReclamaciones({ metricas, plazos, sinAtender }: { metricas: MetaBandeja['metricas']; plazos?: MetaBandeja['plazos']; sinAtender: number }) {
+  const vencidas = plazos?.vencidas ?? 0;
+  const hoy = plazos?.vencen_hoy ?? 0;
+  const porVencer = plazos?.por_vencer ?? 0;
+  const urgentes = vencidas + hoy + porVencer;
+  const destinoPlazo =
+    vencidas > 0
+      ? rutas.reclamaciones.listado({ plazo: 'vencidas' })
+      : hoy > 0
+        ? rutas.reclamaciones.listado({ plazo: 'vencen_hoy' })
+        : porVencer > 0
+          ? rutas.reclamaciones.listado({ plazo: 'por_vencer' })
+          : undefined;
+  const detallePlazo =
+    urgentes === 0
+      ? 'Ningún plazo próximo a vencer.'
+      : [vencidas > 0 && plural(vencidas, 'vencida'), hoy > 0 && `${numero(hoy)} vencen hoy`, porVencer > 0 && `${numero(porVencer)} por vencer`]
+          .filter(Boolean)
+          .join(' · ');
+
+  return (
+    <section aria-label="Resumen de reclamaciones" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      <TarjetaKpi
+        etiqueta="Casos abiertos"
+        valor={numero(metricas.abiertos)}
+        detalle={`${plural(metricas.total, 'hoja registrada', 'hojas registradas')} en total.`}
+        href={metricas.abiertos > 0 ? rutas.reclamaciones.listado({ estado: 'abierto' }) : undefined}
+      />
+      <TarjetaKpi etiqueta="Plazos por atender" valor={numero(urgentes)} detalle={detallePlazo} href={destinoPlazo} />
+      <TarjetaKpi
+        etiqueta="Reclamos y quejas"
+        valor={numero(metricas.reclamos + metricas.quejas)}
+        detalle={`${plural(metricas.reclamos, 'reclamo')} · ${plural(metricas.quejas, 'queja')}`}
+      />
+      <TarjetaKpi
+        etiqueta="Mensajes de contacto"
+        valor={numero(sinAtender)}
+        detalle={sinAtender > 0 ? 'Pendientes de atención.' : 'Todos atendidos.'}
+        href={rutas.reclamaciones.listado({ vista: 'mensajes' })}
+      />
+    </section>
   );
 }
 
@@ -85,10 +130,10 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
     <PestanasEnlace
       etiqueta="Vistas del libro"
       activa={vista}
-      className="mb-4"
+      className="mb-6"
       pestanas={[
         { id: 'libro', etiqueta: 'Reclamaciones', href: RUTA },
-        { id: 'mensajes', etiqueta: sinAtender > 0 ? `Mensajes de contacto (${sinAtender} sin atender)` : 'Mensajes de contacto', href: rutas.reclamaciones.listado({ vista: 'mensajes' }) },
+        { id: 'mensajes', etiqueta: 'Mensajes de contacto', cantidad: sinAtender > 0 ? sinAtender : undefined, href: rutas.reclamaciones.listado({ vista: 'mensajes' }) },
       ]}
     />
   );
@@ -122,25 +167,33 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
     hasta: (v) => `Hasta ${fecha(v)}`,
   });
 
+  const mostrarFiltros = filas.length > 0 || l.hayFiltros;
+
   return (
     <>
       <Cabecera codigoLibro={meta.codigo_libro} />
       {pestanas}
 
-      <BarraFiltros
-        ruta={RUTA}
-        aplicados={aplicados}
-        busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="N.º de hoja o consumidor" etiqueta="Buscar reclamación" />}
-        acciones={<BotonExportarListado ruta="compartido/reclamaciones/exportar" rutaPdf="compartido/reclamaciones/pdf" filtros={l.consultaExportacion} permiso="reclamaciones.ver" />}
-      >
-        <SelectorFiltro nombre="tipo" etiqueta="Tipo" valor={l.valor('tipo')} opciones={tipos} />
-        <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={estados} />
-        <SelectorFiltro nombre="responsable" etiqueta="Responsable" valor={l.valor('responsable')} opciones={opcionesResponsable} />
-        <SelectorFiltro nombre="plazo" etiqueta="Plazo" valor={l.valor('plazo')} opciones={PLAZOS} />
-        <CampoFecha nombre="desde" etiqueta="Recibida desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
-        <CampoFecha nombre="hasta" etiqueta="Recibida hasta" valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
-      </BarraFiltros>
+      <ResumenReclamaciones metricas={meta.metricas} plazos={meta.plazos} sinAtender={sinAtender} />
+
+      {mostrarFiltros ? (
+        <BarraFiltros
+          ruta={RUTA}
+          aplicados={aplicados}
+          busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="N.º de hoja o consumidor" etiqueta="Buscar reclamación" />}
+          acciones={<BotonExportarListado ruta="compartido/reclamaciones/exportar" rutaPdf="compartido/reclamaciones/pdf" filtros={l.consultaExportacion} permiso="reclamaciones.ver" />}
+          opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
+        >
+          <SelectorFiltro nombre="tipo" etiqueta="Tipo" valor={l.valor('tipo')} opciones={tipos} />
+          <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={estados} />
+          <SelectorFiltro nombre="responsable" etiqueta="Responsable" valor={l.valor('responsable')} opciones={opcionesResponsable} />
+          <SelectorFiltro nombre="plazo" etiqueta="Plazo" valor={l.valor('plazo')} opciones={PLAZOS} />
+          <RangoFechas>
+            <CampoFecha nombre="desde" etiqueta="Recibida desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
+            <CampoFecha nombre="hasta" etiqueta="Recibida hasta" valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
+          </RangoFechas>
+        </BarraFiltros>
+      ) : null}
 
       {filas.length === 0 ? (
         l.hayFiltros ? (
@@ -154,7 +207,19 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
             }
           />
         ) : (
-          <EstadoVacio titulo="Todavía no hay reclamaciones" texto="Las quejas y reclamos del libro virtual aparecerán aquí." />
+          <EstadoVacio
+            titulo="Todavía no hay reclamaciones registradas"
+            texto="Cuando ingresen quejas o reclamos desde la web, aquí podrás asignar responsables, vigilar el plazo legal, emitir la respuesta formal y descargar la hoja PDF."
+            accion={
+              sinAtender > 0 ? (
+                <Button variant="outline" asChild>
+                  <Link href={rutas.reclamaciones.listado({ vista: 'mensajes' })}>
+                    Ver mensajes de contacto ({numero(sinAtender)})
+                  </Link>
+                </Button>
+              ) : undefined
+            }
+          />
         )
       ) : (
         <TablaReclamaciones

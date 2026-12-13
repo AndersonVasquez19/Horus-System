@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { BotonNuevaConvocatoria } from '@/features/academico/convocatorias/formulario-convocatoria';
-import { BarraFiltros, CampoBusqueda, CampoFecha, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { BarraProgreso } from '@/components/panel/barra-progreso';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
@@ -54,7 +54,7 @@ export default function ConvocatoriasPage({ searchParams }: { searchParams: Prom
     <>
       <CabeceraPagina
         titulo="Convocatorias"
-        descripcion="Cada convocatoria abre un curso en unas fechas, con sus cupos y su horario."
+        descripcion="Control de cupos disponibles, fechas y horarios por convocatoria."
         acciones={<BotonNuevaConvocatoria />}
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando convocatorias" />}>
@@ -163,13 +163,19 @@ async function ListadoConvocatorias({ searchParams }: { searchParams: Promise<Pa
             permiso="convocatorias.ver"
           />
         }
+        opcionesVista={
+          <>
+            <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
+            <SelectorPorPagina valor={l.valor('per_page')} />
+          </>
+        }
       >
         {Object.keys(cursos).length > 0 ? <SelectorFiltro nombre="curso_id" etiqueta="Curso" valor={l.valor('curso_id')} opciones={cursos} /> : null}
         <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={opcionesEstado('convocatoria')} />
-        <CampoFecha nombre="desde" etiqueta="Inicio desde" valor={l.valor('desde')} />
-        <CampoFecha nombre="hasta" etiqueta="Inicio hasta" valor={l.valor('hasta')} />
-        <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
+        <RangoFechas>
+          <CampoFecha nombre="desde" etiqueta="Inicio desde" valor={l.valor('desde')} />
+          <CampoFecha nombre="hasta" etiqueta="Inicio hasta" valor={l.valor('hasta')} />
+        </RangoFechas>
       </BarraFiltros>
 
       {convocatorias.length === 0 ? (
@@ -183,7 +189,7 @@ async function ListadoConvocatorias({ searchParams }: { searchParams: Promise<Pa
             }
           />
         ) : (
-          <EstadoVacio titulo="Todavía no hay convocatorias" texto="Usa «Nueva convocatoria» para abrir un curso en unas fechas y empezar a matricular." />
+          <EstadoVacio titulo="Todavía no hay convocatorias" texto="Usa «Nueva convocatoria» para abrir un curso con sus cupos, fechas y horarios." />
         )
       ) : (
         <TablaDatos

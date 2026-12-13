@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Suspense, type ReactNode } from 'react';
-import { BarraFiltros, CampoBusqueda, CampoFecha, SelectorFiltro } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { Paginacion } from '@/components/panel/paginacion';
@@ -160,8 +160,10 @@ async function ContenidoReporte({ searchParams }: { searchParams: Promise<Parame
               />
             ) : null}
             {opcionesEstado ? <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={opcionesEstado} /> : null}
-            <CampoFecha nombre="desde" etiqueta={`${ETIQUETA_FECHA[tipo]} desde`} valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
-            <CampoFecha nombre="hasta" etiqueta={`${ETIQUETA_FECHA[tipo]} hasta`} valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
+            <RangoFechas>
+              <CampoFecha nombre="desde" etiqueta={`${ETIQUETA_FECHA[tipo]} desde`} valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
+              <CampoFecha nombre="hasta" etiqueta={`${ETIQUETA_FECHA[tipo]} hasta`} valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
+            </RangoFechas>
           </BarraFiltros>
 
           {reporte.filas.length === 0 ? (

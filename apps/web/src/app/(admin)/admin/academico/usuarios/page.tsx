@@ -156,9 +156,9 @@ async function ListadoUsuarios({ searchParams }: { searchParams: Promise<Paramet
         ocultos={{ eliminados: l.valor('eliminados'), ...(vista === 'suspendidas' ? { estado: 'suspendido' } : {}) }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Nombre o correo" etiqueta="Buscar usuario" />}
         acciones={<BotonExportarListado ruta="compartido/usuarios/exportar" filtros={l.consultaExportacion} permiso="usuarios.ver" />}
+        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
       >
         <SelectorFiltro nombre="rol" etiqueta="Rol" valor={l.valor('rol')} opciones={opcionesRol} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 
       {filas.length === 0 ? (

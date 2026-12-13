@@ -173,9 +173,9 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
         aplicados={aplicados}
         ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados'), curso_id: l.valor('curso_id'), estado_cobro: l.valor('estado_cobro') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Estudiante, DNI, teléfono o curso" />}
+        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
       >
         {Object.keys(convocatorias).length > 0 ? <SelectorFiltro nombre="convocatoria" etiqueta="Convocatoria" valor={l.valor('convocatoria')} opciones={convocatorias} todos="Todas" /> : null}
-        <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 
       {matriculas.length === 0 ? (

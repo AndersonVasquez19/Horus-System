@@ -171,12 +171,16 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
         ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Código o nombre" />}
         acciones={<BotonExportarListado ruta="academico/cursos/exportar" rutaPdf="academico/cursos/pdf" filtros={l.consultaExportacion} permiso="cursos.ver" />}
+        opcionesVista={
+          <>
+            <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
+            <SelectorPorPagina valor={l.valor('per_page')} />
+          </>
+        }
       >
         <SelectorFiltro nombre="modalidad" etiqueta="Modalidad" valor={l.valor('modalidad')} opciones={ETIQUETAS.modalidad} />
         <SelectorFiltro nombre="categoria" etiqueta="Categoría" valor={l.valor('categoria')} opciones={ETIQUETAS.categoria} />
         <SelectorFiltro nombre="publicado" etiqueta="Publicación" valor={l.valor('publicado')} opciones={OPCIONES_PUBLICACION} />
-        <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
       </BarraFiltros>
 
       {cursos.length === 0 ? (
