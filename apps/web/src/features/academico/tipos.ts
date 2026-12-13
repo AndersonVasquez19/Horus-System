@@ -374,10 +374,3 @@ export interface CertificadoResumen {
   correo_enviado_en?: string | null;
   correo_error?: string | null;
 }
-
-/** Vista previa o resultado de la importación de estudiantes desde Excel (`huella` solo en la vista previa). */
-export interface ImportacionEstudiantes {
-  huella?: string;
-  resumen: Partial<Record<'crear' | 'creado' | 'omitir' | 'error', number>>;
-  filas: { fila: number; dni: string; nombre: string; accion: string; motivo: string | null }[];
-}

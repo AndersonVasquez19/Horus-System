@@ -175,11 +175,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             ->middleware('throttle:admin-export')->name('convocatorias.pdf');
         Route::get('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'show'])->name('convocatorias.show');
         Route::get('convocatorias/{identificador}/encuestas', [Academico\ConvocatoriaController::class, 'encuestas'])->name('convocatorias.encuestas');
-        Route::get('estudiantes/importar/plantilla', [Academico\ImportacionEstudiantesController::class, 'plantilla'])->middleware('throttle:admin-export')->name('estudiantes.importar.plantilla');
-        Route::post('estudiantes/importar/vista-previa', [Academico\ImportacionEstudiantesController::class, 'vistaPrevia'])
-            ->middleware('throttle:admin-heavy-read')->name('estudiantes.importar.vista-previa');
-        Route::post('estudiantes/importar', [Academico\ImportacionEstudiantesController::class, 'confirmar'])
-            ->middleware('throttle:admin-write')->name('estudiantes.importar');
         Route::get('matriculas/masiva/plantilla', [Academico\MatriculaMasivaController::class, 'plantilla'])->middleware('throttle:admin-export')->name('matriculas.masiva.plantilla');
         Route::post('convocatorias/{identificador}/matricula-masiva/vista-previa', [Academico\MatriculaMasivaController::class, 'vistaPrevia'])
             ->middleware('throttle:admin-heavy-read')->name('convocatorias.matricula-masiva.vista-previa');

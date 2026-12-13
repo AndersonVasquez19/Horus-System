@@ -48,9 +48,6 @@ class RolesAndPermissionsSeeder extends Seeder
     /** Libro de Reclamaciones (Sprint 20). Solo admin por defecto; ampliar a otros roles es decisión del propietario. @var list<string> */
     public const RECLAMACIONES_PERMISSIONS = ['reclamaciones.ver', 'reclamaciones.gestionar', 'reclamaciones.responder'];
 
-    /** Importación de estudiantes desde Excel: solo admin por defecto. @var list<string> */
-    public const IMPORTACION_PERMISSIONS = ['estudiantes.importar'];
-
     /** Entrada al panel académico de apps/web (/admin/academico). */
     public const PANEL_ACADEMICO = 'panel.academico.acceder';
 
@@ -69,7 +66,6 @@ class RolesAndPermissionsSeeder extends Seeder
         ...self::PAGOS_PERMISSIONS,
         ...self::CERTIFICADOS_PERMISSIONS,
         ...self::RECLAMACIONES_PERMISSIONS,
-        ...self::IMPORTACION_PERMISSIONS,
         'estudiantes.ver',
         'estudiantes.crear',
         'estudiantes.editar',

@@ -14,7 +14,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EsqueletoFichaModal, ModalFicha } from '@/features/academico/comun/ficha-modal';
 import { BotonNuevoEstudiante, MenuFilaEstudiante } from '@/features/academico/estudiantes/acciones';
 import { ContenidoFichaEstudiante } from '@/features/academico/estudiantes/ficha/contenido';
-import { BotonImportarEstudiantes } from '@/features/academico/estudiantes/importar-estudiantes';
 import type { EstudianteResumen } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeEstudiante } from '@/lib/panel/contacto';
@@ -47,12 +46,7 @@ export default function EstudiantesPage({ searchParams }: { searchParams: Promis
       <CabeceraPagina
         titulo="Estudiantes"
         descripcion="Registro de estudiantes, sus datos de contacto y su estado."
-        acciones={
-          <>
-            <BotonImportarEstudiantes />
-            <BotonNuevoEstudiante />
-          </>
-        }
+        acciones={<BotonNuevoEstudiante />}
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando estudiantes" />}>
         <ListadoEstudiantes searchParams={searchParams} />

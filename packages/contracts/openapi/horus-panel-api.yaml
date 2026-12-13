@@ -934,45 +934,6 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '404': { $ref: '#/components/responses/Error' }
-  /academico/estudiantes/importar/plantilla:
-    get:
-      tags: [academico]
-      summary: "Descarga la planilla modelo de importación de estudiantes (.xlsx)"
-      description: "Permiso: `estudiantes.importar`."
-      x-estado: vigente
-      responses:
-        '200': { description: "Planilla Excel" }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/estudiantes/importar/vista-previa:
-    post:
-      tags: [academico]
-      summary: "Vista previa de la importación: valida la planilla sin escribir nada"
-      description: "Permiso: `estudiantes.importar`. Cuerpo multipart: `archivo` (.xlsx de hasta 1 MB, 1000 filas). Devuelve `huella`, `resumen` y cada fila como crear, omitir (DNI ya registrado) o error."
-      x-estado: vigente
-      parameters:
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/estudiantes/importar:
-    post:
-      tags: [academico]
-      summary: "Confirma la importación: vuelve a analizar la planilla y crea las filas válidas"
-      description: "Permiso: `estudiantes.importar`. Cuerpo multipart: `archivo` y `huella` de la vista previa. No modifica estudiantes existentes."
-      x-estado: vigente
-      parameters:
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
   /academico/matriculas/masiva/plantilla:
     get:
       tags: [academico]
