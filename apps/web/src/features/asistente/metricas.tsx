@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { GraficoBarras } from '@/components/panel/grafico-barras';
-import { Seccion, Tarjeta } from '@/components/panel/seccion';
+import { Seccion } from '@/components/panel/seccion';
 import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
+import { Card, CardContent } from '@/components/ui/card';
 import { plural } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
 import { cn } from '@/lib/utils';
@@ -15,15 +16,15 @@ const conversacionesDe = (dias: number, filtros: { etapa?: string; intent?: stri
 
 function SelectorPeriodo({ dias }: { dias: number }) {
   return (
-    <nav aria-label="Periodo del resumen" className="inline-flex rounded-control border border-border bg-card p-0.5">
+    <nav aria-label="Periodo del resumen" className="inline-flex rounded-control border border-border bg-card p-0.5 shadow-card">
       {[7, 30].map((opcion) => (
         <Link
           key={opcion}
-          href={rutas.asistente({ vista: 'resumen', dias: opcion })}
+          href={rutas.asistente({ dias: opcion })}
           aria-current={opcion === dias ? 'true' : undefined}
           className={cn(
             'inline-flex min-h-8 items-center rounded-[calc(var(--radius-control)-2px)] px-3 text-sm font-medium transition-colors duration-150',
-            opcion === dias ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground',
+            opcion === dias ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
           {opcion} días
@@ -33,19 +34,19 @@ function SelectorPeriodo({ dias }: { dias: number }) {
   );
 }
 
-/** Cuántas conversaciones llegaron a cada etapa. Cada fila abre esas conversaciones. */
+/** Embudo de intención: cuántas conversaciones llegaron a cada etapa. Cada fila abre esas conversaciones. */
 function Alcance({ metricas }: { metricas: Metricas }) {
   const { etapas, conversaciones: total, dias } = metricas;
   const filas: { nombre: string; valor: number | null; href: string; conPorcentaje: boolean }[] = [
     { nombre: 'Todas las conversaciones', valor: total, href: conversacionesDe(dias), conPorcentaje: false },
     { nombre: 'Mostraron interés', valor: etapas.interesado, href: conversacionesDe(dias, { etapa: 'interesado' }), conPorcentaje: true },
     { nombre: 'Quieren matricularse', valor: etapas.matricula, href: conversacionesDe(dias, { etapa: 'matricula' }), conPorcentaje: true },
-    { nombre: 'Abrieron WhatsApp', valor: etapas.whatsapp, href: conversacionesDe(dias, { etapa: 'whatsapp' }), conPorcentaje: true },
+    ...(etapas.whatsapp !== null ? [{ nombre: 'Abrieron WhatsApp', valor: etapas.whatsapp, href: conversacionesDe(dias, { etapa: 'whatsapp' }), conPorcentaje: true }] : []),
   ];
   const clase = 'grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 rounded-control px-2 py-2 text-sm sm:grid-cols-[13rem_1fr_6rem]';
 
   return (
-    <Seccion id="titulo-alcance" titulo="¿Hasta dónde llegan?" descripcion={`Conversaciones de los últimos ${dias} días.`}>
+    <Seccion id="titulo-alcance" titulo="¿Hasta dónde llegan?" descripcion={`Embudo de interés en las conversaciones de los últimos ${dias} días. Haz clic en una etapa para verlas.`}>
       <ul className="space-y-0.5">
         {filas.map(({ nombre, valor, href, conPorcentaje }) => {
           const contenido = (
@@ -65,7 +66,7 @@ function Alcance({ metricas }: { metricas: Metricas }) {
               {valor === null || valor === 0 ? (
                 <div className={clase}>{contenido}</div>
               ) : (
-                <Link href={href} className={cn(clase, 'transition-colors duration-150 hover:bg-muted')}>
+                <Link href={href} className={cn(clase, 'transition-colors duration-150 hover:bg-accent')}>
                   {contenido}
                 </Link>
               )}
@@ -73,22 +74,18 @@ function Alcance({ metricas }: { metricas: Metricas }) {
           );
         })}
       </ul>
-      <p className="mt-3 text-sm text-muted-foreground">
-        También:{' '}
-        <Link href={conversacionesDe(dias, { etapa: 'contacto' })} className="font-medium text-primary underline-offset-2 hover:underline">
-          {etapas.contacto} {etapas.contacto === 1 ? 'pidió' : 'pidieron'} contacto
-        </Link>{' '}
-        ·{' '}
-        <Link href={conversacionesDe(dias, { etapa: 'reclamos' })} className="font-medium text-primary underline-offset-2 hover:underline">
-          {etapas.reclamos} {etapas.reclamos === 1 ? 'consultó' : 'consultaron'} reclamos
-        </Link>
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {etapas.whatsapp === null
-          ? 'Los clics en WhatsApp se medirán al actualizar la base. '
-          : '«Abrieron WhatsApp» es el clic en el botón del chat, no un mensaje enviado. '}
-        En las conversaciones antiguas, la etapa se estima por las respuestas.
-      </p>
+      {etapas.contacto > 0 || etapas.reclamos > 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Derivaciones:{' '}
+          <Link href={conversacionesDe(dias, { etapa: 'contacto' })} className="font-medium text-primary underline-offset-2 hover:underline">
+            {etapas.contacto} {etapas.contacto === 1 ? 'pidió' : 'pidieron'} contacto
+          </Link>{' '}
+          ·{' '}
+          <Link href={conversacionesDe(dias, { etapa: 'reclamos' })} className="font-medium text-primary underline-offset-2 hover:underline">
+            {etapas.reclamos} {etapas.reclamos === 1 ? 'consultó' : 'consultaron'} reclamos
+          </Link>
+        </p>
+      ) : null}
     </Seccion>
   );
 }
@@ -129,12 +126,12 @@ export function MetricasAsistente({ metricas }: { metricas: Metricas }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">
-          {metricas.separa_canal ? 'Consultas del sitio público. Las pruebas del panel no cuentan.' : 'Incluye las pruebas del panel hasta que se actualice la base.'}
+          {metricas.separa_canal ? 'Consultas registradas en el sitio público.' : `Actividad registrada en los últimos ${dias} días.`}
         </p>
         <SelectorPeriodo dias={dias} />
       </div>
 
-      <section aria-label="Cifras del asistente" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <section aria-label="Cifras del asistente" className={cn('grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4', votos !== null ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
         <TarjetaKpi
           etiqueta="Conversaciones"
           valor={String(metricas.conversaciones)}
@@ -147,17 +144,13 @@ export function MetricasAsistente({ metricas }: { metricas: Metricas }) {
           valor={porcentaje(metricas.respondidas, metricas.respondidas + metricas.contingencia)}
           detalle={`${metricas.contingencia} con contingencia o bloqueo de privacidad${metricas.sin_origen > 0 ? ` · ${metricas.sin_origen} antiguas sin ese dato` : ''}.`}
         />
-        <TarjetaKpi
-          etiqueta="Votos útiles"
-          valor={votos === null ? '—' : porcentaje(votos.utiles, totalVotos)}
-          detalle={
-            votos === null
-              ? 'Disponible al actualizar la base.'
-              : totalVotos === 0
-                ? 'Todavía no hay votos.'
-                : `${plural(votos.utiles, 'útil', 'útiles')} y ${plural(votos.no_utiles, 'no útil', 'no útiles')}.`
-          }
-        />
+        {votos !== null ? (
+          <TarjetaKpi
+            etiqueta="Votos útiles"
+            valor={porcentaje(votos.utiles, totalVotos)}
+            detalle={totalVotos === 0 ? 'Todavía no hay votos.' : `${plural(votos.utiles, 'útil', 'útiles')} y ${plural(votos.no_utiles, 'no útil', 'no útiles')}.`}
+          />
+        ) : null}
       </section>
 
       <Alcance metricas={metricas} />
@@ -169,20 +162,21 @@ export function MetricasAsistente({ metricas }: { metricas: Metricas }) {
         <Temas metricas={metricas} />
       </div>
 
-      <Tarjeta className="px-5 py-4">
-        <p className="text-sm text-foreground">
-          <span className="font-medium">Preguntas sin dato publicado: </span>
-          {metricas.con_tema === 0
-            ? '— (todavía no hay consultas con tema registrado).'
-            : `${metricas.sin_dato} de ${plural(metricas.con_tema, 'consulta con tema', 'consultas con tema')}.${metricas.sin_dato > 0 ? ' El asistente lo dice en vez de inventar.' : ''}`}{' '}
-          {metricas.sin_dato > 0 ? (
-            <Link href={conversacionesDe(dias, { intent: 'sin_dato' })} className="font-medium text-primary underline-offset-2 hover:underline">
-              Ver cuáles
-            </Link>
-          ) : null}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">Las consultas anteriores al registro de métricas no tienen tema guardado.</p>
-      </Tarjeta>
+      <Card>
+        <CardContent className="py-4">
+          <p className="text-sm text-foreground">
+            <span className="font-medium">Consultas sin dato publicado: </span>
+            {metricas.con_tema === 0
+              ? '— (todavía no hay consultas con tema registrado).'
+              : `${metricas.sin_dato} de ${plural(metricas.con_tema, 'consulta con tema', 'consultas con tema')}.${metricas.sin_dato > 0 ? ' El asistente indica que no cuenta con el dato en lugar de inventarlo.' : ''}`}{' '}
+            {metricas.sin_dato > 0 ? (
+              <Link href={conversacionesDe(dias, { intent: 'sin_dato' })} className="font-medium text-primary underline-offset-2 hover:underline">
+                Ver conversaciones
+              </Link>
+            ) : null}
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

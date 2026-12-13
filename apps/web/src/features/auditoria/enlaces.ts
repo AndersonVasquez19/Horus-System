@@ -16,11 +16,14 @@ export function enlaceEntidad(modelo: string | null, id: number | null): string 
     case 'Convocatoria':
       return rutas.convocatorias.listado();
     case 'ObligacionPago':
+    case 'TransaccionPago':
       return rutas.matriculas.listado();
     case 'Certificado':
       return rutas.certificados.listado();
     case 'User':
       return rutas.usuarios();
+    case 'Role':
+      return rutas.roles;
     case 'AprobacionInterna':
       return rutas.aprobaciones();
     default:

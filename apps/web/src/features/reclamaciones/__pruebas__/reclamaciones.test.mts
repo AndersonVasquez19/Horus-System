@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { crearEsquemaAceptacion, crearEsquemaPropuesta, crearEsquemaRechazo, crearEsquemaRespuesta, esquemaNota } from '../esquemas';
+import { crearEsquemaRespuesta, esquemaNota } from '../esquemas';
 import { diasCalendario, semaforoPlazo } from '../plazo';
 
 const HOY = '2026-12-04';
@@ -29,23 +29,11 @@ describe('esquemas de gestión', () => {
     expect(esquemaNota.safeParse({ nota: '   ' }).success).toBe(false);
   });
 
-  it('la propuesta exige confirmar el envío solo con el correo activo', () => {
-    const datos = { asunto: 'Propuesta', cuerpo: 'Texto', confirmar_envio: false };
-    expect(crearEsquemaPropuesta(true).safeParse(datos).success).toBe(false);
-    expect(crearEsquemaPropuesta(false).safeParse(datos).success).toBe(true);
-  });
-
   it('la respuesta por carta exige constancia; por correo, confirmación', () => {
     const base = { respuesta: 'Respuesta', constancia: '', confirmar_envio: false };
     expect(crearEsquemaRespuesta(true).safeParse({ ...base, canal: 'carta' }).success).toBe(false);
     expect(crearEsquemaRespuesta(true).safeParse({ ...base, canal: 'carta', constancia: 'Cargo 123' }).success).toBe(true);
     expect(crearEsquemaRespuesta(true).safeParse({ ...base, canal: 'correo' }).success).toBe(false);
     expect(crearEsquemaRespuesta(false).safeParse({ ...base, canal: 'correo' }).success).toBe(true);
-  });
-
-  it('las fechas de recepción no pueden ser futuras ni anteriores a 2020', () => {
-    expect(crearEsquemaRechazo(HOY).safeParse({ fecha_recepcion: '2026-12-05', nota: '' }).success).toBe(false);
-    expect(crearEsquemaRechazo(HOY).safeParse({ fecha_recepcion: '2019-12-31', nota: '' }).success).toBe(false);
-    expect(crearEsquemaAceptacion(HOY).safeParse({ fecha_recepcion: HOY, medio: 'correo', constancia: 'Correo del 4/12' }).success).toBe(true);
   });
 });

@@ -1,6 +1,6 @@
 /** Respuesta de `GET compartido/asistente`: cada vista trae solo lo suyo. */
 
-export type VistaAsistente = 'resumen' | 'conversaciones' | 'probar';
+export type VistaAsistente = 'resumen' | 'conversaciones';
 
 export interface Metricas {
   dias: number;

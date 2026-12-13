@@ -1,10 +1,10 @@
 import Link from 'next/link';
-import { BarraFiltros, CampoBusqueda, CampoFecha, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaTono } from '@/components/panel/etiqueta-estado';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
-import { Tarjeta } from '@/components/panel/seccion';
 import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeRespuestaContacto } from '@/lib/panel/contacto';
 import { fecha } from '@/lib/panel/formato';
@@ -73,12 +73,14 @@ export async function MensajesContacto({ parametros, conVista }: { parametros: P
         ocultos={base}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Nombre, correo, asunto o texto" etiqueta="Buscar mensaje" />}
         acciones={<BotonAtender identificadores={nuevosVisibles} />}
+        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
       >
         <SelectorFiltro nombre="estado" etiqueta="Estado" valor={l.valor('estado')} opciones={ESTADOS} />
         {asuntos.length > 0 ? <SelectorFiltro nombre="asunto" etiqueta="Asunto" valor={l.valor('asunto')} opciones={Object.fromEntries(asuntos.map((a) => [a, a]))} /> : null}
-        <CampoFecha nombre="desde" etiqueta="Desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
-        <CampoFecha nombre="hasta" etiqueta="Hasta" valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
-        <SelectorPorPagina valor={l.valor('per_page')} />
+        <RangoFechas>
+          <CampoFecha nombre="desde" etiqueta="Desde" valor={l.valor('desde')} max={l.valor('hasta') || undefined} />
+          <CampoFecha nombre="hasta" etiqueta="Hasta" valor={l.valor('hasta')} min={l.valor('desde') || undefined} />
+        </RangoFechas>
       </BarraFiltros>
 
       {mensajes.length === 0 ? (
@@ -100,21 +102,23 @@ export async function MensajesContacto({ parametros, conVista }: { parametros: P
           <ul className="space-y-3" aria-label={`Mensajes (${meta.total})`}>
             {mensajes.map((m) => (
               <li key={m.id}>
-                <Tarjeta className="p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                <Card>
+                  <CardHeader>
                     <div className="min-w-0 flex-1 basis-56">
-                      <h2 className="text-base font-semibold text-foreground">{m.nombre}</h2>
-                      <p className="mt-0.5 text-xs break-all text-muted-foreground">
+                      <CardTitle>{m.nombre}</CardTitle>
+                      <CardDescription className="break-all">
                         {[m.telefono, m.correo].filter(Boolean).join(' · ') || 'Sin datos de contacto'} · {m.recibido_local ?? '—'}
-                      </p>
+                      </CardDescription>
                     </div>
-                    <span className="flex flex-wrap gap-1.5">
+                    <CardAction>
                       <EtiquetaTono tono="info" texto={m.asunto} />
                       <EtiquetaTono tono={m.estado === 'nuevo' ? 'aviso' : 'exito'} texto={m.estado === 'nuevo' ? 'Sin atender' : 'Atendido'} />
-                    </span>
-                  </div>
-                  <p className="mt-3 text-sm whitespace-pre-line text-foreground">{m.mensaje}</p>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                    </CardAction>
+                  </CardHeader>
+                  <CardContent className="pt-2">
+                    <p className="text-sm whitespace-pre-line text-foreground">{m.mensaje}</p>
+                  </CardContent>
+                  <CardFooter className="justify-between gap-3 border-t border-border pt-3">
                     <MenuContacto
                       etiqueta={`Contactar a ${m.nombre}`}
                       telefono={m.telefono}
@@ -130,8 +134,8 @@ export async function MensajesContacto({ parametros, conVista }: { parametros: P
                         {m.atendido_local ? ` el ${m.atendido_local}` : ''}.
                       </p>
                     )}
-                  </div>
-                </Tarjeta>
+                  </CardFooter>
+                </Card>
               </li>
             ))}
           </ul>
