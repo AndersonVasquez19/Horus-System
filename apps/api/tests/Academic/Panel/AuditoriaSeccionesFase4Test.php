@@ -14,8 +14,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 /*
- * Fase 4 de la auditoría de las secciones académicas (30/11/2026): los importes pagados solo salen con `pagos.ver` y el
- * enlace de encuesta (que escribe un registro) exige `matriculas.editar`.
+ * Fase 4 de la auditoría de las secciones académicas (30/11/2026): los importes pagados solo salen con `pagos.ver`.
  */
 
 function f4Matricula(): Matricula
@@ -45,15 +44,6 @@ test('sin pagos.ver el reporte de matrículas no entrega importes y lo declara',
         ->assertJsonPath('meta.montos', false)->assertJsonPath('data.0.monto_pagado', null)
         ->assertJsonMissingPath('resumen.ingresos');
     expect($respuesta->getContent())->not->toContain('437');
-});
-
-test('generar el enlace de encuesta exige matriculas.editar', function (): void {
-    $matricula = f4Matricula();
-    $usuario = $this->usuarioConRol('secretaria');
-    Role::findByName('secretaria', 'web')->revokePermissionTo('matriculas.editar');
-    app(PermissionRegistrar::class)->forgetCachedPermissions();
-
-    $this->panelComo($usuario->fresh(), 'POST', "academico/matriculas/{$matricula->id}/encuesta")->assertForbidden();
 });
 
 test('el Excel de matrículas no incluye importes ni totales sin pagos.ver', function (): void {

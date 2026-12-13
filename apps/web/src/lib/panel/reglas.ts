@@ -51,9 +51,6 @@ export const LONGITUD = {
 /** Días de suspensión de una cuenta. */
 export const SUSPENSION_DIAS = { min: 1, max: 3650 } as const;
 
-/** Tamaño máximo de los archivos de importación (estudiantes, matrícula masiva). */
-export const IMPORTACION_MAX_BYTES = 1024 * 1024;
-
 /** Una reclamación «por vencer» es la que vence en este número de días o menos. */
 export const RECLAMACION_DIAS_POR_VENCER = 3;
 
@@ -71,9 +68,6 @@ export const ROL_ADMIN = 'admin';
 
 /** Tablero: una convocatoria con al menos este porcentaje de cupos ocupados se muestra como «casi llena». */
 export const CUPOS_CASI_LLENOS_PCT = 80;
-
-/** Tablero: por debajo de este porcentaje de alumnos satisfechos, la tarjeta de satisfacción se marca como alerta. */
-export const SATISFACCION_ALERTA_PCT = 60;
 
 /** Cupos máximos de una convocatoria (espejo de `academico.cupos_maximos` en Laravel, que es quien lo impone). */
 export const CUPOS_MAXIMOS_CONVOCATORIA = 10;

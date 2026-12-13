@@ -19,7 +19,7 @@ beforeEach(function (): void {
     config(['app.url' => 'http://localhost', 'horus-web.service_token' => str_repeat('d', 32)]);
 });
 
-it('expone el cronograma público sin PII y gestiona la encuesta post-clase', function (): void {
+it('expone el cronograma público sin PII', function (): void {
     $admin = User::factory()->create();
     $admin->assignRole('admin');
 
@@ -74,32 +74,4 @@ it('expone el cronograma público sin PII y gestiona la encuesta post-clase', fu
         ->assertJsonMissingPath('data.sesiones')
         ->assertJsonStructure(['data' => ['horarios']]);
     expect($cronograma->getContent())->not->toContain('Sofía', '72334455');
-
-    $enc = $this->actingAs($admin)->withHeaders($headers)
-        ->postJson("/api/panel/v1/academico/matriculas/{$mat->id}/encuesta")
-        ->assertOk();
-    $token = $enc->json('data.identificador');
-
-    $this->withHeaders($headers)
-        ->getJson("/api/public/v1/encuestas/{$token}")
-        ->assertOk()
-        ->assertJsonPath('data.respondida', false);
-
-    $this->withHeaders($headers)
-        ->postJson("/api/public/v1/encuestas/{$token}", [
-            'calificacion' => 3,
-            'sugerencia_curso' => 'Machine Learning',
-        ])
-        ->assertOk();
-
-    $this->withHeaders($headers)
-        ->postJson("/api/public/v1/encuestas/{$token}", ['calificacion' => 2])
-        ->assertStatus(409);
-
-    $this->actingAs($admin)->withHeaders($headers)
-        ->getJson("/api/panel/v1/academico/convocatorias/{$conv->identificador}/encuestas")
-        ->assertOk()
-        ->assertJsonPath('data.total_respondidas', 1)
-        ->assertJsonPath('data.feliz', 1)
-        ->assertJsonPath('data.sugerencias.0', 'Machine Learning');
 });

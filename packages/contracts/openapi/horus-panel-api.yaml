@@ -672,21 +672,6 @@ paths:
         '401': { description: "No autenticado (`no_autenticado`) o sesión caducada (`sesion_expirada`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: "Sin el permiso exigido por la acción (`prohibido`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: "El recurso no existe o fue eliminado", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-  /academico/matriculas/{matricula}/encuesta:
-    post:
-      tags: [academico]
-      summary: "Crea o devuelve el token de encuesta post-clase de la matrícula"
-      description: "Permiso: `matriculas.editar`."
-      x-estado: vigente
-      parameters:
-        - { name: matricula, in: path, required: true, schema: { type: integer } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
   /academico/matriculas/{matricula}/anular:
     post:
       tags: [academico]
@@ -921,19 +906,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /academico/convocatorias/{identificador}/encuestas:
-    get:
-      tags: [academico]
-      summary: "Resumen agregado de encuestas post-clase de la edición"
-      description: "Permiso: `convocatorias.ver`."
-      x-estado: vigente
-      parameters:
-        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
   /academico/matriculas/masiva/plantilla:
     get:
       tags: [academico]
@@ -1186,18 +1158,6 @@ paths:
         '401': { $ref: '#/components/responses/Error' }
         '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /academico/pagos/caja-diaria/resumen:
-    get:
-      tags: [academico]
-      summary: "Resumen JSON de la caja del día: pagos menos reversos, por método y por usuario, con el cierre si existe"
-      description: "Permiso: `pagos.ver`. Un reverso cuenta el día en que se hizo. `total` es neto (cobrado menos reversado)."
-      x-estado: vigente
-      parameters:
-        - { name: fecha, in: query, schema: { type: string, format: date } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
   /academico/pagos/transacciones/{transaccion}/reversar/solicitar:
     post:
       tags: [academico]
@@ -1214,58 +1174,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/pagos/caja-diaria/cierres:
-    get:
-      tags: [academico]
-      summary: "Cierres de caja ya hechos, el más reciente primero (hasta 31)"
-      description: "Permiso: `pagos.ver`."
-      x-estado: vigente
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-  /academico/pagos/caja-diaria/cierre:
-    post:
-      tags: [academico]
-      summary: "Cierra la caja de una fecha con el importe contado por método; un cierre por fecha, inmutable"
-      description: "Permiso: `pagos.cerrar_caja` (solo admin por defecto). Cuerpo: `fecha`, `declarado` (código de método → importe) y `observacion`, obligatoria si hay diferencia."
-      x-estado: vigente
-      parameters:
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '201': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/pagos/caja-diaria/pdf:
-    post:
-      tags: [academico]
-      summary: "Reporte PDF de 1 página con la caja diaria"
-      description: "Permiso: `pagos.ver`."
-      x-estado: vigente
-      parameters:
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { description: Archivo PDF }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-  /academico/pagos/obligaciones:
-    get:
-      tags: [academico]
-      summary: "Listado de obligaciones con saldo"
-      description: "Permiso: `pagos.ver`."
-      parameters:
-        - { $ref: '#/components/parameters/Pagina' }
-        - { $ref: '#/components/parameters/PorPagina' }
-        - { name: busqueda, in: query, schema: { type: string, maxLength: 200 } }
-        - { name: estado, in: query, schema: { type: string, enum: [pendiente, parcial, pagada, anulada] } }
-      responses:
-        '200': { $ref: '#/components/responses/Listado' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /academico/matriculas/con-pago:
     post:
@@ -1435,20 +1343,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
-  /academico/pagos/obligaciones/{obligacion}:
-    get:
-      tags: [academico]
-      summary: "Obligación con cuotas, saldo e historial inmutable (pagos y reversos enlazados)"
-      description: "Permiso: `pagos.ver`."
-      parameters:
-        - { name: obligacion, in: path, required: true, schema: { type: string, format: uuid } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
   /academico/pagos/obligaciones/{obligacion}/recibo:
     get:
       tags: [academico]
@@ -1510,25 +1404,6 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '428': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/pagos/comprobantes:
-    get:
-      tags: [academico]
-      summary: "Pagos registrados con su comprobante y el saldo pendiente de cada matrícula (más recientes primero)"
-      description: "Permiso: `pagos.ver`."
-      parameters:
-        - { name: busqueda, in: query, schema: { type: string } }
-        - { name: estado, in: query, schema: { type: string, enum: [por_confirmar, confirmada, rechazada] } }
-        - { name: comprobante, in: query, schema: { type: string, enum: [sin] } }
-        - { name: desde, in: query, schema: { type: string, format: date } }
-        - { name: hasta, in: query, schema: { type: string, format: date } }
-        - { name: sort, in: query, schema: { type: string, enum: [fecha, -fecha, monto, -monto] } }
-        - { name: per_page, in: query, schema: { type: integer } }
-        - { name: page, in: query, schema: { type: integer } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /academico/pagos/obligaciones/{obligacion}/anular:
     post:
@@ -1640,19 +1515,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/pagos/exportar:
-    post:
-      tags: [academico]
-      summary: "Exporta pagos (sin datos de tarjeta; protegido contra inyección de fórmulas)"
-      description: "Permiso: `pagos.exportar`."
-
-      parameters:
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { description: Archivo de descarga (no se conserva en el servidor) }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /compartido/aprobaciones:
     get:

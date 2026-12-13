@@ -63,11 +63,10 @@ it('una captura sigue mostrándose en línea y se informa su tipo', function ():
     $sec = pagoOperador($this, 'sec-img@example.invalid', ['pagos.ver', 'pagos.registrar']);
     $tx = pdfPago($this, $sec);
 
-    pagoComprobante($this, $sec, $tx)->assertOk()->assertJsonPath('data.transacciones.0.tipo_comprobante', 'imagen');
+    $subida = pagoComprobante($this, $sec, $tx)->assertOk()->assertJsonPath('data.transacciones.0.tipo_comprobante', 'imagen');
     $r = $this->panelComo($sec, 'GET', "academico/pagos/transacciones/{$tx}/comprobante")->assertOk();
-    expect($r->headers->get('Content-Disposition'))->toBe('inline');
-    $lista = $this->panelComo($sec, 'GET', 'academico/pagos/comprobantes')->assertOk()->json('data.0.tipo_comprobante');
-    expect($lista)->toBe('imagen');
+    expect($r->headers->get('Content-Disposition'))->toBe('inline')
+        ->and($subida->json('data.transacciones.0.tipo_comprobante'))->toBe('imagen');
 });
 
 it('rechaza un PDF con JavaScript, con acciones que lanzan o abren archivos, formularios con envío o cifrado', function (string $catalogo): void {

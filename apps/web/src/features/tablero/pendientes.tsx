@@ -4,7 +4,6 @@ import type { ResumenAcademico } from '@/features/academico/tipos';
 import { Seccion } from '@/components/panel/seccion';
 import type { Tono } from '@/lib/panel/estados';
 import { numero, plural } from '@/lib/panel/formato';
-import { SATISFACCION_ALERTA_PCT } from '@/lib/panel/reglas';
 import { rutas } from '@/lib/panel/rutas';
 import { cn } from '@/lib/utils';
 import { PUNTO_TONO } from '@/components/panel/etiqueta-estado';
@@ -24,7 +23,6 @@ interface Pendiente {
 function pendientes(datos: ResumenAcademico): Pendiente[] {
   const a = datos.acciones ?? {};
   const sg = datos.seguimiento ?? {};
-  const sat = datos.academico?.satisfaccion;
   const lista: Pendiente[] = [];
 
   if (a.reclamaciones) {
@@ -63,16 +61,6 @@ function pendientes(datos: ResumenAcademico): Pendiente[] {
         .join(' · '),
       cifra: numero(a.ediciones.por_cerrar + a.ediciones.por_iniciar),
       tono: 'info',
-      href: rutas.convocatorias.listado(),
-    });
-  }
-  if (sat && sat.felices_pct !== null && sat.felices_pct < SATISFACCION_ALERTA_PCT) {
-    lista.push({
-      id: 'satisfaccion',
-      titulo: 'Satisfacción baja (90 días)',
-      detalle: `${numero(sat.respondidas)} de ${numero(sat.emitidas)} encuestas respondidas.`,
-      cifra: `${numero(sat.felices_pct)} %`,
-      tono: 'peligro',
       href: rutas.convocatorias.listado(),
     });
   }

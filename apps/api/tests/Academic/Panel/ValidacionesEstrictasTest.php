@@ -109,13 +109,6 @@ it('rechaza duración excesiva en curso, fecha_inicio como array en edición, fe
         ->assertStatus(422)
         ->assertJsonValidationErrors(['fecha_inicio']);
 
-    $this->panelComo($admin, 'POST', 'academico/pagos/caja-diaria/cierre', [
-        'fecha' => '2099-01-01',
-        'declarado' => ['yape' => '0.00'],
-    ])
-        ->assertStatus(422)
-        ->assertJsonValidationErrors(['fecha']);
-
     $est = Estudiante::create([
         'dni' => '71234568',
         'nombres' => 'Ana María',

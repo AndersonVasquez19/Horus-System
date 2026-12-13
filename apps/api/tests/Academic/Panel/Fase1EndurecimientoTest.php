@@ -102,14 +102,3 @@ describe('consulta de DNI', function (): void {
         Http::assertNothingSent();
     });
 });
-
-it('audita la generación del PDF de caja diaria sin guardar los movimientos', function (): void {
-    $admin = $this->usuarioConRol('admin');
-
-    $this->panelComo($admin, 'POST', 'academico/pagos/caja-diaria/pdf')->assertOk();
-
-    $registro = AuditLog::query()->where('action', 'caja_diaria_pdf')->firstOrFail();
-    expect($registro->user_id)->toBe($admin->id)
-        ->and($registro->changes)->toHaveKeys(['fecha', 'cantidad'])
-        ->and($registro->changes)->not->toHaveKey('movimientos');
-});

@@ -32,7 +32,7 @@ use LogicException;
  * puede consultar):
  *  - `acciones`  → pagos por confirmar y saldo pendiente (`pagos.ver`), ediciones que requieren acción (`convocatorias.ver`);
  *  - `negocio`   → cobrado del mes y saldo por cobrar (`pagos.ver`); las matrículas del mes y del mes anterior van en `indicadores`;
- *  - `academico` → cupos por edición y satisfacción (`convocatorias.ver`).
+ *  - `academico` → cupos por edición (`convocatorias.ver`).
  * Los importes salen del libro de pagos (confirmado neto de reversos), nunca de `matriculas.monto_pagado`.
  */
 final class ResumenAcademico
@@ -127,7 +127,6 @@ final class ResumenAcademico
                 ])->all(),
             ];
 
-            $academico['satisfaccion'] = $this->recordar('satisfaccion', fn (): array => app(\App\Services\SatisfaccionEncuestas::class)->resumen(null, \App\Services\SatisfaccionEncuestas::DIAS_KPI));
             $academico['cupos'] =Convocatoria::query()->with('curso:id,nombre')->whereIn('estado', ['abierta', 'en_curso'])
                 ->orderBy('cupos_disponibles')->orderBy('id')->limit(8)->get()->map(fn (Convocatoria $c): array => [
                     'identificador' => $c->identificador, 'codigo' => $c->codigo, 'curso' => $c->curso?->nombre, 'maximo' => $c->cupos_maximos,

@@ -104,17 +104,6 @@ it('genera constancia PDF con QR, caja diaria, lista aula, contactos CSV e histo
         ->assertHeader('Content-Type', 'application/pdf');
 
     $this->actingAs($admin)->withHeaders($headers)
-        ->getJson('/api/panel/v1/academico/pagos/caja-diaria/resumen')
-        ->assertOk()
-        ->assertJsonPath('data.cantidad', 1)
-        ->assertJsonPath('data.total', '280.00');
-
-    $this->actingAs($admin)->withHeaders($headers)
-        ->post('/api/panel/v1/academico/pagos/caja-diaria/pdf')
-        ->assertOk()
-        ->assertHeader('Content-Type', 'application/pdf');
-
-    $this->actingAs($admin)->withHeaders($headers)
         ->post("/api/panel/v1/academico/convocatorias/{$conv->identificador}/lista-aula/pdf")
         ->assertOk()
         ->assertHeader('Content-Type', 'application/pdf');

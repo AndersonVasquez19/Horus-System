@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Panel\Academico;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\CerrarCajaRequest;
 use App\Models\AuditLog;
 use App\Models\Matricula;
 use App\Models\MetodoPago;
@@ -13,29 +12,17 @@ use App\Models\ObligacionPago;
 use App\Models\TransaccionPago;
 use App\Models\User;
 use App\Services\AprobacionReverso;
-use App\Services\CajaDiaria;
 use App\Services\ComprobantesPago;
 use App\Services\GestionPagos;
-use App\Services\PagosExcel;
-use App\Support\BusquedaLike;
 use App\Support\HoraLocal;
-use App\Support\ListFilter;
-use App\Support\Panel\Listado;
 use App\Support\Panel\PrecondicionesPanel;
-use App\Support\TemporaryExportFile;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use RuntimeException;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Throwable;
 
 /**
  * Finanzas (`pagos.ver|planificar|registrar|confirmar|reversar`). Toda escritura pasa por {@see GestionPagos}. Las respuestas
@@ -43,25 +30,17 @@ use Throwable;
  */
 final class PagoController extends Controller implements HasMiddleware
 {
-    private const LIMITE_EXPORTACION = 5000;
-
-    private const ORDENABLES = ['creado' => 'obligaciones_pago.created_at', 'monto' => 'obligaciones_pago.monto_total'];
-
-    private const ORDENABLES_COMPROBANTES = ['fecha' => 'transacciones_pago.fecha_pago', 'monto' => 'transacciones_pago.monto'];
-
     public function __construct(private readonly GestionPagos $gestion) {}
 
     /** @return list<Middleware> */
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:pagos.ver', only: ['metodos', 'index', 'comprobantes', 'show', 'deMatricula', 'verComprobante', 'recibo', 'cajaDiariaResumen', 'cajaDiariaPdf', 'cajaCierres']),
+            new Middleware('permission:pagos.ver', only: ['metodos', 'deMatricula', 'verComprobante', 'recibo']),
             new Middleware('permission:pagos.registrar', only: ['adjuntarComprobante', 'registrar', 'registrarDeMatricula', 'generarObligacion', 'verificarReferencia']),
             new Middleware('permission:pagos.planificar', only: ['crearObligacion', 'anular']),
             new Middleware('permission:pagos.confirmar', only: ['confirmar', 'rechazar']),
             new Middleware('permission:pagos.reversar', only: ['reversar', 'solicitarReverso']),
-            new Middleware('permission:pagos.cerrar_caja', only: ['cajaCerrar']),
-            new Middleware('permission:pagos.exportar', only: ['exportar']),
         ];
     }
 
@@ -108,219 +87,9 @@ final class PagoController extends Controller implements HasMiddleware
         ]);
     }
 
-    /** Resumen JSON de pagos confirmados del día (o fecha indicada) agrupado por método. */
-    public function cajaDiariaResumen(Request $request): JsonResponse
-    {
-        return response()->json(['data' => $this->datosCajaDiaria($request)]);
-    }
-
-    /** Reporte PDF de 1 hoja con el cierre de caja diario. */
-    public function cajaDiariaPdf(Request $request): Response
-    {
-        $datos = $this->datosCajaDiaria($request);
-        // Lectura sensible (nombres y montos del día): solo se registra fecha y cantidad, nunca los movimientos.
-        AuditLog::record('caja_diaria_pdf', null, null, ['fecha' => $datos['fecha'], 'cantidad' => $datos['cantidad']], $request->user()?->id);
-        $pdf = Pdf::loadView('pdf.caja-diaria', [
-            'fechaCaja' => $datos['fecha'],
-            'fechaEmision' => HoraLocal::ahora()->format('d/m/Y H:i'),
-            'cantidad' => $datos['cantidad'],
-            'total' => $datos['total'],
-            'porMetodo' => $datos['por_metodo'],
-            'movimientos' => $datos['movimientos'],
-        ]);
-
-        return response($pdf->output(), 200, [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"caja-diaria-{$datos['fecha']}.pdf\"",
-            'Cache-Control' => 'no-store, private',
-        ]);
-    }
-
-    /** Cierres de caja ya hechos, el más reciente primero (hasta 31). */
-    public function cajaCierres(CajaDiaria $caja): JsonResponse
-    {
-        return response()->json(['data' => $caja->cierres()])->header('Cache-Control', 'no-store, private');
-    }
-
-    /** Cierra la caja de una fecha con lo contado por método (`pagos.cerrar_caja`). Un cierre por fecha; no se modifica. */
-    public function cajaCerrar(CerrarCajaRequest $request, CajaDiaria $caja): JsonResponse
-    {
-        $usuario = $request->user();
-        abort_unless($usuario instanceof User, 401);
-        $datos = $request->validated();
-        $observacion = $datos['observacion'] ?? null;
-
-        return response()->json(['data' => $caja->cerrar(
-            $usuario,
-            \App\Support\Entrada::texto($datos['fecha']),
-            \is_array($datos['declarado']) ? $datos['declarado'] : [],
-            \is_string($observacion) ? $observacion : null,
-        )], 201);
-    }
-
-    /** @return array{fecha: string, cantidad: int, cantidad_reversos: int, cobrado: string, reversado: string, total: string, por_metodo: list<array{codigo: string, metodo: string, cantidad: int, cantidad_reversos: int, cobrado: string, reversado: string, total: string}>, por_usuario: list<array{usuario: string, cantidad: int, total: string}>, movimientos: list<array{tipo: string, matricula_id: int, estudiante: string, metodo: string, referencia: string|null, monto: string}>, pendientes_por_confirmar: int, cierre: array<string, mixed>|null} */
-    private function datosCajaDiaria(Request $request): array
-    {
-        return app(CajaDiaria::class)->resumen(ListFilter::date($request, 'fecha') ?: HoraLocal::hoy());
-    }
-
     public function metodos(): JsonResponse
     {
         return $this->json(['data' => MetodoPago::query()->where('activo', true)->orderBy('nombre')->get(['codigo', 'nombre'])->all()]);
-    }
-
-    public function index(Request $request): JsonResponse
-    {
-        [$consulta, $filtros] = $this->consultaFiltrada($request);
-        $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, '-creado');
-        $paginas = Listado::paginar($consulta, $request);
-
-        return Listado::responder($paginas, fn (ObligacionPago $o): array => $this->resumen($o), $orden, $filtros)->header('Cache-Control', 'no-store, private');
-    }
-
-    /**
-     * Pagos registrados con su comprobante (uno por fila, el más reciente primero) y lo que aún debe cada matrícula. Es la vista
-     * principal de Pagos: lo que la persona pagó, no la planificación de cobro. Solo pagos; los reversos no se listan.
-     */
-    public function comprobantes(Request $request): JsonResponse
-    {
-        $filtros = [
-            'busqueda' => ListFilter::text($request, 'busqueda'),
-            'estado' => ListFilter::in($request, 'estado', ['por_confirmar', 'confirmada', 'rechazada']),
-            'comprobante' => ListFilter::in($request, 'comprobante', ['sin']),
-            'desde' => ListFilter::date($request, 'desde'),
-            'hasta' => ListFilter::date($request, 'hasta'),
-        ];
-
-        $consulta = TransaccionPago::query()
-            ->select('transacciones_pago.*')
-            ->where('transacciones_pago.tipo', 'pago')
-            ->with(['metodo', 'comprobante:id,transaccion_pago_id,mime','obligacion.transacciones', 'obligacion.matricula.estudiante', 'obligacion.matricula.convocatoria']);
-
-        if ($filtros['busqueda'] !== '') {
-            $busqueda = $filtros['busqueda'];
-            $consulta->where(function (Builder $q) use ($busqueda): void {
-                $q->whereHas('obligacion.matricula.estudiante', fn (Builder $e) => BusquedaLike::contiene($e, ['dni', 'nombres', 'apellidos'], $busqueda))
-                    ->orWhereHas('obligacion.matricula.convocatoria', fn (Builder $cv) => BusquedaLike::contiene($cv, ['codigo'], $busqueda));
-                BusquedaLike::contiene($q, ['transacciones_pago.referencia'], $busqueda, or: true);
-            });
-        }
-        if ($filtros['estado'] !== '') {
-            $consulta->where('transacciones_pago.estado', $filtros['estado'] === 'por_confirmar' ? 'pendiente' : $filtros['estado']);
-        }
-        if ($filtros['comprobante'] === 'sin') {
-            $consulta->whereDoesntHave('comprobante');
-        }
-        if ($filtros['desde'] !== '') {
-            $consulta->whereDate('transacciones_pago.fecha_pago', '>=', $filtros['desde']);
-        }
-        if ($filtros['hasta'] !== '') {
-            $consulta->whereDate('transacciones_pago.fecha_pago', '<=', $filtros['hasta']);
-        }
-
-        $orden = Listado::ordenar($consulta, $request, self::ORDENABLES_COMPROBANTES, '-fecha');
-        $paginas = Listado::paginar($consulta, $request);
-        $repetidas = $this->gestion->imagenesRepetidas(array_values(array_map(static fn (TransaccionPago $t): int => $t->id, $paginas->items())));
-
-        return Listado::responder($paginas, fn (TransaccionPago $t): array => $this->filaComprobante($t, $repetidas[$t->id] ?? null), $orden, $filtros)->header('Cache-Control', 'no-store, private');
-    }
-
-    /**
-     * @param  array{matricula_id: int, fecha_pago: string}|null  $repetida
-     * @return array<string, mixed>
-     */
-    private function filaComprobante(TransaccionPago $t, ?array $repetida): array
-    {
-        $o = $t->obligacion;
-        $matricula = $o?->matricula;
-        $e = $matricula?->estudiante;
-        if ($o === null || $matricula === null || $e === null) {
-            throw new RuntimeException("El pago {$t->identificador} no tiene matrícula o estudiante asociado.");
-        }
-        $s = $this->gestion->saldos($o);
-
-        return [
-            'identificador' => $t->identificador,
-            'obligacion' => $o->identificador,
-            'matricula_id' => $matricula->id,
-            'estudiante' => ['id' => $e->id, 'dni' => $e->dni, 'nombre' => trim($e->apellidos.', '.$e->nombres)],
-            'edicion' => $matricula->convocatoria?->codigo,
-            'monto' => GestionPagos::formato(GestionPagos::leer($t->monto)),
-            'metodo' => $t->metodo->nombre ?? '',
-            'fecha_pago' => substr((string) $t->fecha_pago, 0, 10),
-            'referencia' => $t->referencia,
-            'estado' => $t->estado,
-            'tiene_comprobante' => $t->comprobante !== null,
-            'tipo_comprobante' => self::tipoComprobante($t),
-            'imagen_repetida' => $repetida,
-            'revertida' => $o->transacciones->contains(fn (TransaccionPago $x): bool => $x->reversa_de_id === $t->id),
-            'total' => GestionPagos::formato($s['total']),
-            'pagado' => GestionPagos::formato($s['confirmado']),
-            'por_confirmar' => GestionPagos::formato($s['pendiente']),
-            'saldo' => GestionPagos::formato(max(0, $s['total'] - $s['confirmado'] - $s['pendiente'])),
-        ];
-    }
-
-    /** Excel de las obligaciones (hasta 5000, respetando filtros y orden), sin conservarlo en el servidor y con constancia sin datos personales. */
-    public function exportar(Request $request): BinaryFileResponse
-    {
-        /** @var User $usuario */
-        $usuario = $request->user();
-        [$consulta, $filtros] = $this->consultaFiltrada($request);
-        Listado::ordenar($consulta, $request, self::ORDENABLES, '-creado');
-
-        $coleccion = $consulta->limit(self::LIMITE_EXPORTACION + 1)->get();
-        $truncado = $coleccion->count() > self::LIMITE_EXPORTACION;
-        $filas = array_values($coleccion->take(self::LIMITE_EXPORTACION)->map(fn (ObligacionPago $o): array => $this->resumen($o))->all());
-
-        $nombre = 'pagos-'.now()->format('Ymd-His').'.xlsx';
-        $disco = Storage::disk('local');
-        if (! $disco->makeDirectory('exports')) {
-            throw new RuntimeException('No se pudo crear el directorio temporal de exportación.');
-        }
-        $archivo = $disco->path('exports/'.Str::uuid()->toString().'.xlsx');
-        $temporal = new TemporaryExportFile($archivo, false);
-
-        try {
-            app(PagosExcel::class)->write($filas, $archivo);
-            clearstatcache(true, $archivo);
-            if (! is_file($archivo) || filesize($archivo) === 0) {
-                throw new RuntimeException('No se pudo completar el archivo de exportación.');
-            }
-            AuditLog::record('pagos_exportados', ObligacionPago::class, null, [
-                'filename' => $nombre,
-                'obligaciones' => count($filas),
-                'truncado' => $truncado,
-                'filtros' => [
-                    'estado' => $filtros['estado'] !== '' ? $filtros['estado'] : null,
-                    'desde' => $filtros['desde'] !== '' ? $filtros['desde'] : null,
-                    'hasta' => $filtros['hasta'] !== '' ? $filtros['hasta'] : null,
-                    'con_busqueda' => $filtros['busqueda'] !== '',
-                ],
-            ], $usuario->id);
-
-            $cabeceras = [
-                'Cache-Control' => 'no-store, private',
-                'X-Export-Truncated' => $truncado ? 'true' : 'false',
-                'X-Export-Limit' => (string) self::LIMITE_EXPORTACION,
-            ];
-            if ($truncado) {
-                $cabeceras['X-Export-Message'] = 'Se exportaron los primeros '.self::LIMITE_EXPORTACION.' registros mas recientes. Aplica filtros para acotar la descarga.';
-            }
-
-            return response()->download($temporal, $nombre, $cabeceras)->deleteFileAfterSend(true);
-        } catch (Throwable $error) {
-            if (is_file($archivo)) {
-                unlink($archivo);
-            }
-
-            throw $error;
-        }
-    }
-
-    public function show(string $obligacion): JsonResponse
-    {
-        return $this->json(['data' => $this->detalle($this->buscar($obligacion))]);
     }
 
     /** Recibo e historial de pagos confirmados en PDF (sin claves ni enlaces privados). */
@@ -537,68 +306,6 @@ final class PagoController extends Controller implements HasMiddleware
 
         return ObligacionPago::query()->with(['matricula.estudiante', 'matricula.convocatoria', 'cuotas', 'transacciones.metodo', 'transacciones.reversaDe', 'transacciones.comprobante'])
             ->where('identificador', strtolower($identificador))->firstOrFail();
-    }
-
-    /**
-     * Consulta de obligaciones con sumas de transacciones calculadas en SQL para filtrar el estado de cobro antes de paginar
-     * y evitar consultas N+1 al presentar cada fila.
-     *
-     * @return array{0: Builder<ObligacionPago>, 1: array{busqueda: string, estado: string, desde: string, hasta: string}}
-     */
-    private function consultaFiltrada(Request $request): array
-    {
-        $filtros = [
-            'busqueda' => ListFilter::text($request, 'busqueda'),
-            'estado' => ListFilter::in($request, 'estado', ['pendiente', 'parcial', 'con_saldo', 'pagada', 'anulada', 'por_confirmar', 'vencidas']),
-            'desde' => ListFilter::date($request, 'desde'),
-            'hasta' => ListFilter::date($request, 'hasta'),
-        ];
-
-        $sqlConfirmado = "(SELECT ROUND(COALESCE(SUM(CASE WHEN t.tipo = 'pago' THEN t.monto ELSE -t.monto END), 0), 2) FROM transacciones_pago t WHERE t.obligacion_pago_id = obligaciones_pago.id AND t.estado = 'confirmada')";
-        $sqlPendiente = "(SELECT ROUND(COALESCE(SUM(t.monto), 0), 2) FROM transacciones_pago t WHERE t.obligacion_pago_id = obligaciones_pago.id AND t.tipo = 'pago' AND t.estado = 'pendiente')";
-
-        $consulta = ObligacionPago::query()
-            ->select('obligaciones_pago.*')
-            ->selectRaw("{$sqlConfirmado} as monto_confirmado_calculado, {$sqlPendiente} as monto_pendiente_calculado")
-            ->with(['matricula.estudiante', 'matricula.convocatoria', 'cuotas']);
-
-        if ($filtros['busqueda'] !== '') {
-            $busqueda = $filtros['busqueda'];
-            $consulta->where(function (Builder $q) use ($busqueda): void {
-                $q->whereHas('matricula.estudiante', fn (Builder $e) => BusquedaLike::contiene($e, ['dni', 'nombres', 'apellidos'], $busqueda))
-                    ->orWhereHas('matricula.convocatoria', fn (Builder $cv) => BusquedaLike::contiene($cv, ['codigo'], $busqueda));
-                BusquedaLike::contiene($q, ['obligaciones_pago.concepto'], $busqueda, or: true);
-            });
-        }
-
-        if ($filtros['estado'] === 'anulada') {
-            $consulta->where('obligaciones_pago.estado', 'anulada');
-        } elseif ($filtros['estado'] !== '') {
-            $consulta->where('obligaciones_pago.estado', 'vigente');
-            match ($filtros['estado']) {
-                'pendiente' => $consulta->whereRaw("{$sqlConfirmado} <= 0"),
-                'pagada' => $consulta->whereRaw("{$sqlConfirmado} >= ROUND(obligaciones_pago.monto_total, 2)"),
-                'parcial' => $consulta->whereRaw("{$sqlConfirmado} > 0 AND {$sqlConfirmado} < ROUND(obligaciones_pago.monto_total, 2)"),
-                'con_saldo' => $consulta->whereRaw("{$sqlConfirmado} < ROUND(obligaciones_pago.monto_total, 2)"),
-                'por_confirmar' => $consulta->whereRaw("{$sqlPendiente} > 0"),
-                'vencidas' => $consulta->whereRaw("{$sqlConfirmado} < ROUND(obligaciones_pago.monto_total, 2)")
-                    ->whereHas('matricula', fn (Builder $m) => $m->where('estado', '!=', 'anulada'))
-                    ->whereHas('cuotas', function (Builder $c) use ($sqlConfirmado): void {
-                        $c->where('vence', '<', HoraLocal::hoy())
-                            ->whereRaw("ROUND(COALESCE((SELECT SUM(c2.monto) FROM cuotas_obligacion c2 WHERE c2.obligacion_pago_id = obligaciones_pago.id AND c2.numero <= cuotas_obligacion.numero), 0), 2) > {$sqlConfirmado}");
-                    }),
-                default => null,
-            };
-        }
-
-        if ($filtros['desde'] !== '') {
-            $consulta->where('obligaciones_pago.created_at', '>=', Carbon::parse($filtros['desde'], HoraLocal::ZONA)->startOfDay()->utc());
-        }
-        if ($filtros['hasta'] !== '') {
-            $consulta->where('obligaciones_pago.created_at', '<=', Carbon::parse($filtros['hasta'], HoraLocal::ZONA)->endOfDay()->utc());
-        }
-
-        return [$consulta, $filtros];
     }
 
     /** @param  array{total: int, confirmado: int, pendiente: int, saldo: int}|null  $saldos */

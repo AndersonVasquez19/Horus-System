@@ -80,7 +80,7 @@ const FILTROS_REPORTE = ['tipo', 'busqueda', 'estado', 'curso_id', 'convocatoria
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const IMAGENES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 const CAMPOS_CONVOCATORIA = ['curso_id', 'nombre', 'modalidad', 'fecha_inicio', 'fecha_fin', 'cupos_maximos', '_revision'] as const;
-const CAMPOS_MATRICULA = ['estudiante_id', 'curso_id', 'fecha_matricula', 'estado', 'motivo', 'observaciones'] as const;
+const CAMPOS_MATRICULA = ['estudiante_id', 'curso_id', 'fecha_matricula', 'estado', 'motivo'] as const;
 /** La convocatoria y la creación automática de obligación solo se eligen al registrar. */
 const CAMPOS_MATRICULA_ALTA = [...CAMPOS_MATRICULA, 'convocatoria', 'crear_obligacion'] as const;
 const FILTROS_MATRICULAS = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados'] as const;
@@ -88,7 +88,7 @@ const FILTROS_MATRICULAS = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'e
 const FILTROS_CERTIFICADOS = ['busqueda', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort'] as const;
 
 const SESION = '[a-f0-9]{32}';
-const CAMPOS_GESTION_RECLAMACION = ['operacion', 'responsable_id', 'tipo', 'nota', 'asunto', 'cuerpo', 'fecha_recepcion', 'medio', 'constancia', 'respuesta', 'canal', 'envio_id', 'confirmar_envio'] as const;
+const CAMPOS_GESTION_RECLAMACION = ['operacion', 'responsable_id', 'tipo', 'nota', 'constancia', 'respuesta', 'canal', 'envio_id', 'confirmar_envio'] as const;
 const CAMPOS_USUARIO = ['name', 'email', 'password', 'password_confirmation', 'temporal'] as const;
 
 export const OPERACIONES: readonly Operacion[] = [
@@ -98,8 +98,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: new RegExp(`^compartido/notificaciones/${ID}/leida$`) },
   { metodo: 'PUT', patron: /^compartido\/perfil$/, campos: ['name', 'email', 'password', 'password_confirmation', 'current_password'] },
   { metodo: 'POST', patron: /^compartido\/auditoria\/exportar$/, consulta: ['accion', 'modelo', 'usuario', 'desde', 'hasta', 'formato'], archivo: ['application/json', XLSX] },
-  { metodo: 'POST', patron: /^compartido\/respaldo\/exportar$/, consulta: ['tablas', 'desde', 'hasta'], archivo: ['application/zip'] },
-  { metodo: 'POST', patron: /^compartido\/asistente\/mensaje$/, campos: ['mensaje', 'session_id'] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/exportar$/, consulta: ['formato', 'busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/pdf$/, consulta: ['busqueda', 'tipo', 'estado', 'canal', 'responsable', 'plazo', 'desde', 'hasta', 'sort'], archivo: ['application/pdf'] },
   { metodo: 'POST', patron: /^compartido\/reclamaciones\/asignar-lote$/, campos: ['responsable_id'], listas: ['identificadores'] },
@@ -132,7 +130,7 @@ export const OPERACIONES: readonly Operacion[] = [
 
 
   // Caja del administrador: matrícula + pago parcial o completo + comprobante (obligatorio Yape/Plin, opcional otros)
-  { metodo: 'POST', patron: /^academico\/matriculas\/con-pago$/, multipart: ['estudiante_id', 'convocatoria', 'curso_id', 'metodo', 'monto', 'fecha_pago', 'referencia', 'fecha_matricula', 'observaciones', '_clave'], pdf: true },
+  { metodo: 'POST', patron: /^academico\/matriculas\/con-pago$/, multipart: ['estudiante_id', 'convocatoria', 'curso_id', 'metodo', 'monto', 'fecha_pago', 'referencia', 'fecha_matricula', '_clave'], pdf: true },
 
   // Finanzas (solo PEN y métodos activos): la clave de idempotencia viaja como `_clave` y Laravel la convierte en cabecera
   { metodo: 'GET', patron: /^academico\/pagos\/metodos$/ },
@@ -146,7 +144,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/obligacion$`) },
   { metodo: 'GET', patron: /^academico\/pagos\/verificar-referencia$/, consulta: ['referencia'] },
   { metodo: 'POST', patron: new RegExp(`^academico/pagos/obligaciones/${UUID}/anular$`), campos: ['motivo'] },
-  { metodo: 'POST', patron: /^academico\/pagos\/exportar$/, consulta: ['busqueda', 'estado', 'desde', 'hasta', 'sort'], archivo: [XLSX] },
   // Captura del comprobante: una sola imagen (campo `imagen`); se muestra en línea y solo con permiso en Laravel
   // Una captura se muestra en línea; un PDF solo se descarga (el BFF lo fuerza, aunque `enLinea` esté activo).
   { metodo: 'GET', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/comprobante$`), archivo: [...IMAGENES, 'application/pdf'], enLinea: true },
@@ -192,12 +189,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: /^academico\/convocatorias$/, consulta: ['curso_id', 'vigentes'] },
   { metodo: 'POST', patron: /^academico\/convocatorias\/exportar$/, consulta: ['formato', 'busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^academico\/convocatorias\/pdf$/, consulta: ['busqueda', 'estado', 'curso_id', 'desde', 'hasta', 'vigentes', 'atencion', 'sort'], archivo: ['application/pdf'] },
-  { metodo: 'GET', patron: /^academico\/matriculas\/masiva\/plantilla$/, archivo: [XLSX] },
-  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matricula-masiva/vista-previa$`), multipart: [], planilla: true },
-  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matricula-masiva$`), multipart: ['crear_obligacion'], planilla: true },
-  { metodo: 'GET', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera$`), campos: ['estudiante_id', 'nota'] },
-  { metodo: 'DELETE', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-espera/${UUID}$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/lista-aula/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/matriculados/excel$`), consulta: ['formato'], archivo: [XLSX] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/siguiente$`), campos: ['fecha_inicio', 'fecha_fin', 'cupos_maximos', 'nombre', 'abrir'] },
@@ -214,7 +205,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/certificados/${UUID}/pdf$`), archivo: ['application/pdf'] },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/certificado/elegibilidad$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/certificado$`), campos: ['motivo_excepcion'] },
-  { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/certificados/emitir-lote$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/certificados/${UUID}/anular$`), campos: ['motivo'] },
   { metodo: 'POST', patron: new RegExp(`^academico/certificados/${UUID}/enviar-correo$`) },
 
@@ -222,7 +212,6 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: /^academico\/matriculas\/opciones\/(estudiantes|cursos)$/, consulta: ['q', 'contexto'] },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}$`) },
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/constancia$`), archivo: ['application/pdf'] },
-  { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/encuesta$`) },
   { metodo: 'POST', patron: /^academico\/matriculas$/, campos: CAMPOS_MATRICULA_ALTA },
   { metodo: 'PUT', patron: new RegExp(`^academico/matriculas/${ID}$`), campos: CAMPOS_MATRICULA },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/anular$`), campos: ['motivo'] },

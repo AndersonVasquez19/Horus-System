@@ -23,7 +23,7 @@ use Tests\Support\PreparaReclamaciones;
 
 uses(PreparaReclamaciones::class);
 
-test('pagos filtra por_confirmar y vencidas exactas sin falsos positivos, expone proxima_cuota y genera recibo PDF', function (): void {
+test('pagos expone proxima_cuota vencida/vigente por matrícula y genera recibo PDF', function (): void {
     $admin = $this->usuarioConRol('admin');
     MetodoPago::query()->firstOrCreate(['codigo' => 'yape'], ['nombre' => 'Yape', 'activo' => true]);
 
@@ -89,22 +89,17 @@ test('pagos filtra por_confirmar y vencidas exactas sin falsos positivos, expone
     ], ['X-Horus-Web-Token' => self::TOKEN_BFF, 'Accept' => 'application/json'])->assertOk();
     $this->panelComo($admin, 'POST', "academico/pagos/transacciones/{$txB}/confirmar")->assertOk();
 
-    // Filtro por_confirmar: solo A
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=por_confirmar')
-        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.identificador', $obA);
-
-    // Filtro vencidas: solo A (B ya pagó su cuota vencida, así que no debe aparecer)
-    $rVencidas = $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=vencidas')->assertOk();
-    $rVencidas->assertJsonCount(1, 'data')
-        ->assertJsonPath('data.0.identificador', $obA)
-        ->assertJsonPath('data.0.proxima_cuota.numero', 1)
-        ->assertJsonPath('data.0.proxima_cuota.vencida', true);
+    // Obligación A tiene cuota 1 vencida y un pago pendiente por confirmar
+    $rVencida = $this->panelComo($admin, 'GET', "academico/matriculas/{$mA->id}/obligacion")->assertOk();
+    $rVencida->assertJsonPath('data.identificador', $obA)
+        ->assertJsonPath('data.proxima_cuota.numero', 1)
+        ->assertJsonPath('data.proxima_cuota.vencida', true);
 
     // Próxima cuota de B apunta a la cuota 2 (no vencida)
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?busqueda=75000002')
+    $this->panelComo($admin, 'GET', "academico/matriculas/{$mB->id}/obligacion")
         ->assertOk()
-        ->assertJsonPath('data.0.proxima_cuota.numero', 2)
-        ->assertJsonPath('data.0.proxima_cuota.vencida', false);
+        ->assertJsonPath('data.proxima_cuota.numero', 2)
+        ->assertJsonPath('data.proxima_cuota.vencida', false);
 
     // Recibo PDF
     $pdf = $this->panelComo($admin, 'GET', "academico/pagos/obligaciones/{$obB}/recibo")->assertOk();

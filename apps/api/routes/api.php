@@ -26,8 +26,6 @@ Route::prefix('public/v1')->name('api.publico.')->middleware([AutenticarServicio
     Route::get('/cursos', [CatalogoPublicoController::class, 'cursos'])->name('cursos');
     Route::get('/ediciones/{codigo}/cronograma', [AcademicoPublicoController::class, 'cronograma'])->name('ediciones.cronograma');
     Route::get('/certificados/{codigo}', [CertificadoPublicoController::class, 'verificar'])->where('codigo', '[A-Za-z0-9-]{4,32}')->name('certificados.verificar');
-    Route::get('/encuestas/{identificador}', [AcademicoPublicoController::class, 'verEncuesta'])->whereUuid('identificador')->name('encuestas.show');
-    Route::post('/encuestas/{identificador}', [AcademicoPublicoController::class, 'responderEncuesta'])->whereUuid('identificador')->name('encuestas.responder');
     // Fase 2b: chat de Horus AI; límite propio por visitante además del global del BFF.
     Route::post('/chat', [ChatPublicoController::class, 'mensaje'])->middleware('throttle:chat-bff')->name('chat');
     // 👍/👎 de una respuesta propia (referencia firmada); límite aparte para que votar no gaste el del chat.

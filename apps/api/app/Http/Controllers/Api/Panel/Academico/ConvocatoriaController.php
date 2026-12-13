@@ -52,7 +52,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('permission:convocatorias.ver', only: ['index', 'show', 'exportar', 'exportarPdf', 'encuestas']),
+            new Middleware('permission:convocatorias.ver', only: ['index', 'show', 'exportar', 'exportarPdf']),
             new Middleware('permission:matriculas.ver', only: ['listaAulaPdf', 'matriculadosExcel']),
             // Llevan documento y contacto de los estudiantes: además de ver, exigen `matriculas.exportar-listas` (solo admin por defecto).
             new Middleware('permission:matriculas.exportar-listas', only: ['listaAulaPdf', 'matriculadosExcel']),
@@ -351,39 +351,6 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"lista-aula-{$convocatoria->codigo}.pdf\"",
             'Cache-Control' => 'no-store, private',
-        ]);
-    }
-
-    /** Resumen agregado de encuestas post-clase de la edición. */
-    public function encuestas(string $identificador): JsonResponse
-    {
-        $convocatoria = $this->buscar($identificador);
-        $respondidas = \App\Models\EncuestaCurso::query()
-            ->where('convocatoria_id', $convocatoria->id)
-            ->whereNotNull('respondida_at')
-            ->get();
-
-        $conteos = [1 => 0, 2 => 0, 3 => 0];
-        $sugerencias = [];
-        foreach ($respondidas as $e) {
-            $cal = (int) ($e->calificacion ?? 0);
-            if (isset($conteos[$cal])) {
-                $conteos[$cal]++;
-            }
-            if ($e->sugerencia_curso !== null && trim($e->sugerencia_curso) !== '') {
-                $sugerencias[] = trim($e->sugerencia_curso);
-            }
-        }
-
-        return response()->json([
-            'data' => [
-                ...app(\App\Services\SatisfaccionEncuestas::class)->resumen((int) $convocatoria->id),
-                'total_respondidas' => $respondidas->count(),
-                'triste' => $conteos[1],
-                'normal' => $conteos[2],
-                'feliz' => $conteos[3],
-                'sugerencias' => array_values(array_unique($sugerencias)),
-            ],
         ]);
     }
 

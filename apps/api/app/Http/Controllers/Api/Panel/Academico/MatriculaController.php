@@ -75,7 +75,7 @@ final class MatriculaController extends Controller implements HasMiddleware
         return [
             new Middleware('permission:matriculas.ver', only: ['index', 'show', 'constancia']),
             new Middleware('permission:matriculas.crear', only: ['store']),
-            new Middleware('permission:matriculas.editar', only: ['update', 'encuesta']),
+            new Middleware('permission:matriculas.editar', only: ['update']),
             new Middleware('permission:matriculas.anular', only: ['anular']),
             new Middleware('permission:matriculas.eliminar', only: ['destroy']),
             new Middleware('permission:matriculas.restaurar', only: ['restaurar']),
@@ -187,30 +187,6 @@ final class MatriculaController extends Controller implements HasMiddleware
         return response()->json([
             'message' => 'La matrícula se actualizó correctamente.',
             'data' => $this->detalle($actualizada->refresh()->load(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones']), false, $this->puedeVerMontos($request)),
-        ]);
-    }
-
-    /** Crea o devuelve el enlace de encuesta post-clase de la matrícula. */
-    public function encuesta(int $matricula): JsonResponse
-    {
-        $modelo = Matricula::query()->findOrFail($matricula);
-        abort_if($modelo->estado === 'anulada', 409, 'No se puede generar encuesta para una matrícula anulada.');
-        abort_if($modelo->convocatoria_id === null, 422, 'La matrícula debe pertenecer a una convocatoria.');
-
-        $encuesta = \App\Models\EncuestaCurso::query()->where('matricula_id', $modelo->id)->first();
-        if ($encuesta === null) {
-            $encuesta = new \App\Models\EncuestaCurso();
-            $encuesta->identificador = (string) \Illuminate\Support\Str::uuid();
-            $encuesta->matricula_id = $modelo->id;
-            $encuesta->convocatoria_id = (int) $modelo->convocatoria_id;
-            $encuesta->save();
-        }
-
-        return response()->json([
-            'data' => [
-                'identificador' => $encuesta->identificador,
-                'respondida' => $encuesta->respondida_at !== null,
-            ],
         ]);
     }
 

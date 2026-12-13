@@ -113,13 +113,12 @@ it('secretaría y coordinación suben un comprobante de punta a punta, pero no c
     $r = pagoDeMatricula($this, $operador, $m->id, '25', 'clave-operador-rol')->assertCreated();
     $tx = $r->json('transaccion');
     pagoComprobante($this, $operador, $tx)->assertOk();
-    $this->panelComo($operador, 'GET', 'academico/pagos/comprobantes')->assertOk()->assertJsonPath('meta.total', 1);
+    $this->panelComo($operador, 'GET', "academico/matriculas/{$m->id}/obligacion")->assertOk()->assertJsonPath('data.transacciones.0.tiene_comprobante', true);
 
     $this->panelComo($operador, 'POST', "academico/pagos/transacciones/{$tx}/confirmar")->assertForbidden();
     $this->panelComo($operador, 'POST', "academico/pagos/transacciones/{$tx}/rechazar", ['motivo' => 'Motivo suficiente'])->assertForbidden();
     $this->panelComo($operador, 'POST', "academico/pagos/transacciones/{$tx}/reversar", ['motivo' => 'Motivo suficiente'])->assertForbidden();
     $this->panelComo($operador, 'POST', "academico/matriculas/{$m->id}/obligacion", ['concepto' => 'Otra', 'plan' => 'completo', 'monto_total' => '50'])->assertForbidden();
-    $this->panelComo($operador, 'POST', 'academico/pagos/exportar')->assertForbidden();
     // Pedir confirmar al registrar tampoco: confirmar es de admin.
     pagoDeMatricula($this, $operador, $m->id, '10', 'clave-operador-conf', ['confirmar' => true])->assertForbidden();
 

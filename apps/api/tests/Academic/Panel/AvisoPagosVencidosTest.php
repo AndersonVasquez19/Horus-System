@@ -95,14 +95,15 @@ it('avisa una sola vez al día de los pagos vencidos, sin nombres, y enlaza a Pa
         ->and($delAdmin->first()->vinculo)->toBe('/admin/academico/matriculas?estado_cobro=con_saldo');
 });
 
-it('la cantidad del aviso coincide con el listado de Pagos filtrado por cuotas vencidas', function (): void {
+it('el monto vencido del aviso coincide con el resumen del tablero', function (): void {
     pvEscenario();
     $admin = $this->usuarioConRol('admin');
     config(['recordatorios.internos_enabled' => true]);
 
     $this->artisan('horus:recordatorios-diarios')->assertSuccessful();
 
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=vencidas')->assertOk()->assertJsonPath('meta.total', 4);
+    $cuotas = $this->panelComo($admin, 'GET', 'academico/resumen')->assertOk()->json('data.acciones.cuotas');
+    expect($cuotas['vencidas'])->toBe(5)->and($cuotas['monto_vencido'])->toBe('440.00');
 });
 
 it('no cuenta matrículas anuladas y no avisa si no hay nada vencido', function (): void {

@@ -25,7 +25,6 @@ export interface ResumenAcademico {
   };
   negocio?: { cobrado_mes?: string; saldo_por_cobrar?: string };
   academico?: {
-    satisfaccion?: { emitidas: number; respondidas: number; tasa_respuesta: number | null; promedio: number | null; felices_pct: number | null };
     cupos?: { identificador: string; codigo: string; curso: string | null; maximo: number; ocupados: number; libres: number }[];
   };
   /** Pendientes y actividad reciente; cada bloque llega solo con su permiso (`aprobaciones.ver`, `auditoria.ver`). */
@@ -257,26 +256,6 @@ export interface PersonaDni {
   estudiante_eliminado?: boolean;
 }
 
-export interface MatriculaMasivaAnalisis {
-  puede_crear_estudiantes: boolean;
-  cupos_disponibles: number;
-  resumen: { matricular: number; crear_y_matricular: number; omitir: number; sin_cupo: number; error: number };
-  filas: { fila: number; dni: string; nombre: string; accion: string; motivo: string | null }[];
-}
-
-export interface MatriculaMasivaResultado {
-  resumen: { matriculadas: number; estudiantes_creados: number; omitir: number; sin_cupo: number; error: number };
-  filas: { fila: number; dni: string; nombre: string; accion: string; motivo: string | null }[];
-}
-
-export interface ListaEsperaVista {
-  cupos_disponibles: number;
-  hay_cupo: boolean;
-  admite_matriculas: boolean;
-  total: number;
-  items: { identificador: string; posicion: number; estudiante: { id: number; nombre: string; dni: string; telefono: string | null } | null; nota: string | null; desde: string | null }[];
-}
-
 export type EstadoCobro = 'pendiente' | 'parcial' | 'pagada' | 'anulada';
 
 export interface ObligacionResumen {
@@ -363,8 +342,6 @@ export interface CertificadoResumen {
   estudiante: { id: number | null; dni: string; nombre: string };
   curso: { id: number | null; codigo: string; nombre: string; duracion_horas: number | null };
   edicion: { identificador: string; codigo: string; nombre: string | null } | null;
-  porcentaje_asistencia: number | null;
-  nota_final: number | null;
   emitido_en: string;
   emitido_por: string | null;
   motivo_excepcion: string | null;

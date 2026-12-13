@@ -12,7 +12,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 /*
  * Horus Academic, Fase 7: libro de pagos. SQLite en memoria: los CHECK, los disparadores de inmutabilidad y el bloqueo de filas
@@ -210,17 +209,14 @@ it('anula la obligación solo sin pagos y bloquea anular una matrícula con pago
     expect(ObligacionPago::first()->estado)->toBe('anulada');
 });
 
-it('lista con saldos y filtros, sin ids internos, claves ni referencias en la auditoría', function (): void {
+it('consulta el detalle de obligación de matrícula con saldos, sin ids internos, claves ni referencias en la auditoría', function (): void {
     $m = pagoMatricula();
     $admin = $this->usuarioConRol('admin');
     $id = pagoObligacion($this, $admin, $m);
     pagoRegistrar($this, $admin, $id, '100', 'clave-secreta-001', ['confirmar' => true])->assertCreated();
 
-    $r = $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones')->assertOk();
-    $r->assertJsonPath('data.0.pagado', '100.00')->assertJsonPath('data.0.saldo', '200.00')->assertJsonPath('data.0.estado', 'parcial')->assertJsonMissingPath('data.0.id');
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=pagada')->assertJsonCount(0, 'data');
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?busqueda=60000001')->assertJsonCount(1, 'data');
-    $detalle = $this->panelComo($admin, 'GET', "academico/pagos/obligaciones/{$id}")->assertOk();
+    $detalle = $this->panelComo($admin, 'GET', "academico/matriculas/{$m->id}/obligacion")->assertOk();
+    $detalle->assertJsonPath('data.pagado', '100.00')->assertJsonPath('data.saldo', '200.00')->assertJsonPath('data.estado', 'parcial')->assertJsonMissingPath('data.id');
     expect($detalle->getContent())->not->toContain('clave-secreta')->not->toContain('huella');
 
     $auditoria = json_encode(AuditLog::all()->map->only(['action', 'changes'])->all());
@@ -230,22 +226,9 @@ it('lista con saldos y filtros, sin ids internos, claves ni referencias en la au
 
 it('responde 404 ante identificadores mal formados', function (): void {
     $admin = $this->usuarioConRol('admin');
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones/no-es-uuid')->assertNotFound();
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones/'.Str::uuid())->assertNotFound();
+    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones/no-es-uuid/recibo')->assertNotFound();
+    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones/'.Str::uuid().'/recibo')->assertNotFound();
     $this->panelComo($admin, 'POST', 'academico/pagos/transacciones/'.Str::uuid().'/confirmar')->assertNotFound();
-});
-
-it('exporta las obligaciones a XLSX solo con pagos.exportar, sin conservarlo y con constancia', function (): void {
-    $m = pagoMatricula();
-    $admin = $this->usuarioConRol('admin', 'a@example.invalid');
-    $coord = pagoOperador($this, 'c@example.invalid', ['pagos.ver', 'pagos.planificar', 'pagos.registrar']);
-    pagoObligacion($this, $admin, $m);
-
-    $this->panelComo($coord, 'POST', 'academico/pagos/exportar')->assertForbidden();
-    $r = $this->panelComo($admin, 'POST', 'academico/pagos/exportar')->assertOk();
-    expect($r->headers->get('content-disposition'))->toContain('pagos-')->and($r->headers->get('Cache-Control'))->toContain('no-store')
-        ->and(AuditLog::where('action', 'pagos_exportados')->count())->toBe(1)
-        ->and(json_encode(AuditLog::where('action', 'pagos_exportados')->first()->changes))->not->toContain('60000001');
 });
 
 it('verifica el libro (solo lectura): consistente tras operar y detecta un monto_pagado alterado', function (): void {
@@ -339,68 +322,6 @@ it('solo adjunta a pagos por confirmar y exige el comprobante para confirmar', f
     expect(DB::table('comprobantes_pago')->count())->toBe(1);
 });
 
-it('filtra por estado de cobro en SQL antes de paginar y sin consultas N+1', function (): void {
-    $admin = $this->usuarioConRol('admin');
-    $estados = ['pendiente', 'pendiente', 'pendiente', 'parcial', 'pagada', 'pendiente'];
-    foreach ($estados as $i => $tipo) {
-        $m = pagoMatricula('6100000'.$i);
-        $id = pagoObligacion($this, $admin, $m, 'completo', '200.00');
-        if ($tipo === 'parcial') {
-            pagoRegistrar($this, $admin, $id, '50.00', 'clave-sql-'.$i, ['confirmar' => true])->assertCreated();
-        } elseif ($tipo === 'pagada') {
-            pagoRegistrar($this, $admin, $id, '200.00', 'clave-sql-'.$i, ['confirmar' => true])->assertCreated();
-        }
-    }
-
-    $p1 = $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=pendiente&per_page=2&page=1')->assertOk();
-    $p1->assertJsonPath('meta.total', 4)->assertJsonPath('meta.paginas', 2)->assertJsonCount(2, 'data');
-    $p2 = $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=pendiente&per_page=2&page=2')->assertOk();
-    $p2->assertJsonPath('meta.total', 4)->assertJsonPath('meta.paginas', 2)->assertJsonCount(2, 'data');
-
-    $conSaldo = $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?estado=con_saldo&per_page=10')->assertOk();
-    $conSaldo->assertJsonPath('meta.total', 5);
-
-    // Calentamiento de permisos y medición sin N+1 por fila.
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?per_page=2')->assertOk();
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?per_page=2')->assertOk();
-    $consultasDosFilas = count(DB::getQueryLog());
-    DB::disableQueryLog();
-
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $this->panelComo($admin, 'GET', 'academico/pagos/obligaciones?per_page=10')->assertOk();
-    $consultasSeisFilas = count(DB::getQueryLog());
-    DB::disableQueryLog();
-
-    expect($consultasSeisFilas)->toBe($consultasDosFilas);
-});
-
-it('exporta obligaciones respetando los filtros y expone cabeceras de límite', function (): void {
-    $admin = $this->usuarioConRol('admin');
-    $m1 = pagoMatricula('62000001');
-    $m2 = pagoMatricula('62000002');
-    $id1 = pagoObligacion($this, $admin, $m1, 'completo', '100.00');
-    pagoObligacion($this, $admin, $m2, 'completo', '100.00');
-    pagoRegistrar($this, $admin, $id1, '100.00', 'clave-exp-1', ['confirmar' => true])->assertCreated();
-
-    $r = $this->panelComo($admin, 'POST', 'academico/pagos/exportar?estado=pagada&busqueda=62000001')->assertOk();
-    expect($r->headers->get('X-Export-Limit'))->toBe('5000')
-        ->and($r->headers->get('X-Export-Truncated'))->toBe('false');
-
-    $archivo = $r->baseResponse->getFile()->getPathname();
-    try {
-        $hoja = IOFactory::load($archivo)->getActiveSheet();
-        expect($hoja->getHighestDataRow())->toBe(2)
-            ->and($hoja->getCell('A2')->getValue())->toBe('62000001');
-    } finally {
-        if (is_file($archivo)) {
-            unlink($archivo);
-        }
-    }
-});
-
 it('crea la obligación sola al registrar el primer pago de una matrícula, con el precio del curso', function (): void {
     $m = pagoMatricula();
     $sec = pagoOperador($this, 'sec-auto@example.invalid', ['pagos.ver', 'pagos.registrar']);
@@ -477,44 +398,6 @@ it('un pago por matrícula que completa el precio deja la matrícula pagada al c
     expect($m->refresh()->estado)->toBe('pagada')->and((string) $m->monto_pagado)->toBe('100.00');
 });
 
-it('lista los pagos con su comprobante y el saldo pendiente de cada matrícula, con filtros', function (): void {
-    $a = pagoMatricula('60000021');
-    $b = pagoMatricula('60000022');
-    $sec = pagoOperador($this, 'sec-lista@example.invalid', ['pagos.ver', 'pagos.registrar']);
-
-    $p1 = pagoDeMatricula($this, $sec, $a->id, '30', 'clave-lista-0001')->assertCreated();
-    pagoComprobante($this, $sec, $p1->json('transaccion'))->assertOk();
-    pagoDeMatricula($this, $sec, $b->id, '100', 'clave-lista-0002', ['referencia' => 'OP-SIN-IMG'])->assertCreated();
-
-    $r = $this->panelComo($sec, 'GET', 'academico/pagos/comprobantes')->assertOk();
-    expect($r->json('meta.total'))->toBe(2);
-    $porDni = collect($r->json('data'))->keyBy('estudiante.dni');
-    expect($porDni['60000021']['tiene_comprobante'])->toBeTrue()
-        ->and($porDni['60000021']['monto'])->toBe('30.00')
-        ->and($porDni['60000021']['saldo'])->toBe('70.00')
-        ->and($porDni['60000021']['estado'])->toBe('pendiente')
-        ->and($porDni['60000022']['tiene_comprobante'])->toBeFalse()
-        ->and($porDni['60000022']['saldo'])->toBe('0.00');
-
-    expect($this->panelComo($sec, 'GET', 'academico/pagos/comprobantes?comprobante=sin')->json('meta.total'))->toBe(1);
-    expect($this->panelComo($sec, 'GET', 'academico/pagos/comprobantes?busqueda=60000021')->json('meta.total'))->toBe(1);
-    expect($this->panelComo($sec, 'GET', 'academico/pagos/comprobantes?busqueda=OP-SIN-IMG')->json('data.0.estudiante.dni'))->toBe('60000022');
-    expect($this->panelComo($sec, 'GET', 'academico/pagos/comprobantes?estado=confirmada')->json('meta.total'))->toBe(0);
-    expect($this->panelComo($sec, 'GET', 'academico/pagos/comprobantes?estado=por_confirmar')->json('meta.total'))->toBe(2);
-});
-
-it('el listado por comprobante exige autenticación y pagos.ver y no expone claves ni rutas de archivo', function (): void {
-    $m = pagoMatricula('60000031');
-    $sec = pagoOperador($this, 'sec-ver@example.invalid', ['pagos.ver', 'pagos.registrar']);
-    $sinVer = pagoOperador($this, 'sin-ver@example.invalid', ['pagos.registrar']);
-    $this->panelComo(null, 'GET', 'academico/pagos/comprobantes')->assertUnauthorized();
-    pagoDeMatricula($this, $sec, $m->id, '10', 'clave-ver-000001')->assertCreated();
-
-    $this->panelComo($sinVer, 'GET', 'academico/pagos/comprobantes')->assertForbidden();
-    $texto = $this->panelComo($sec, 'GET', 'academico/pagos/comprobantes')->assertOk()->getContent();
-    expect($texto)->not->toContain('clave-ver-000001')->and($texto)->not->toContain('comprobantes/');
-});
-
 it('acepta métodos manuales como efectivo sin exigir comprobante, y rechaza métodos inválidos', function (): void {
     $m = pagoMatricula('60000051');
     $admin = $this->usuarioConRol('admin', 'adm-efectivo@example.invalid');
@@ -545,11 +428,11 @@ it('avisa cuando la misma captura ya respalda otro pago vigente, sin bloquear, y
     expect($r->json('advertencias.imagen_repetida.fecha_pago'))->toBe(now('America/Lima')->toDateString())
         ->and(AuditLog::query()->where('action', 'comprobante_imagen_repetida')->count())->toBe(1);
 
-    // Se ve en el detalle y en la lista de comprobantes (en ambos pagos), para quien revisa antes de confirmar.
+    // Se ve en el detalle de la obligación de ambas matrículas, para quien revisa antes de confirmar.
     $detalle = collect($r->json('data.transacciones'))->firstWhere('identificador', $p2->json('transaccion'));
     expect($detalle['imagen_repetida']['matricula_id'])->toBe($a->id);
-    $lista = collect($this->panelComo($sec, 'GET', 'academico/pagos/comprobantes')->assertOk()->json('data'))->keyBy('matricula_id');
-    expect($lista[$b->id]['imagen_repetida']['matricula_id'])->toBe($a->id)->and($lista[$a->id]['imagen_repetida']['matricula_id'])->toBe($b->id);
+    $obA = $this->panelComo($sec, 'GET', "academico/matriculas/{$a->id}/obligacion")->assertOk()->json('data.transacciones.0');
+    expect($obA['imagen_repetida']['matricula_id'])->toBe($b->id);
 });
 
 it('una captura repetida no se señala si el otro pago fue rechazado o reversado', function (): void {

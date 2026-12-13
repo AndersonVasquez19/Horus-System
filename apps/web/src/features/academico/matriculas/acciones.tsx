@@ -4,7 +4,6 @@ import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
 import {
   ArchiveRestore,
   Ban,
-  Copy,
   Download,
   FileText,
   Mail,
@@ -29,7 +28,6 @@ import { CampoArea } from '@/components/shared/ui/campo';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import type { MatriculaDetalle } from '@/features/academico/tipos';
 import { urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
-import { copiarAlPortapapeles } from '@/lib/panel/whatsapp-plantillas';
 import { ModalEditarMatricula, ModalNuevaMatricula } from './modal';
 import { rutas } from '@/lib/panel/rutas';
 
@@ -438,15 +436,12 @@ export function AccionesMatricula({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { mostrar } = useAvisos();
-  const { ejecutar } = useOperacionPanel();
   const puedeVer = usePuede('matriculas.ver');
   const puedeEditar = usePuede('matriculas.editar');
   const puedeAnular = usePuede('matriculas.anular');
   const puedeEliminar = usePuede('matriculas.eliminar');
   const puedeRestaurar = usePuede('matriculas.restaurar');
   const [operacion, setOperacion] = useState<Operacion | null>(null);
-  const [copiandoEncuesta, setCopiandoEncuesta] = useState(false);
   const [editando, setEditando] = useState(abrirEditarInicial && !matricula.eliminado);
   const { descargando: descargandoConstancia, descargarConstancia } = useConstancia(matricula.id);
   const editarPorUrl = !matricula.eliminado && puedeEditar && searchParams.get('editar') === '1';
@@ -463,30 +458,6 @@ export function AccionesMatricula({
   }, [pathname, router, searchParams]);
 
   const masAcciones: ElementoMenuFila[] = [];
-  if (puedeVer) {
-    if (matricula.convocatoria && puedeEditar && !matricula.eliminado && matricula.estado !== 'anulada') {
-      masAcciones.push({
-        tipo: 'accion',
-        etiqueta: copiandoEncuesta ? 'Generando enlace…' : 'Copiar enlace de encuesta',
-        icono: Copy,
-        onClick: () => {
-          if (copiandoEncuesta) return;
-          void (async () => {
-            setCopiandoEncuesta(true);
-            const r = await ejecutar<{ data: { identificador: string } }>(`academico/matriculas/${matricula.id}/encuesta`, 'POST', {});
-            setCopiandoEncuesta(false);
-            if (!r.ok) {
-              mostrar('error', r.error.message);
-              return;
-            }
-            const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/encuesta/${r.datos.data.identificador}`;
-            const ok = await copiarAlPortapapeles(url);
-            mostrar(ok ? 'exito' : 'error', ok ? 'Enlace de encuesta copiado.' : 'No se pudo copiar.');
-          })();
-        },
-      });
-    }
-  }
   if (!matricula.eliminado && puedeAnular && matricula.estado !== 'anulada') {
     masAcciones.push({ tipo: 'accion', etiqueta: 'Anular matrícula', icono: Ban, peligro: true, onClick: () => setOperacion('anular') });
   }

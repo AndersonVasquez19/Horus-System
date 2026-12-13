@@ -33,7 +33,7 @@ function tieneContenido(d: ResumenAcademico): boolean {
     i.matriculas_mes !== undefined ||
     d.negocio?.cobrado_mes !== undefined ||
     Object.keys(d.acciones ?? {}).length > 0 ||
-    Boolean(d.academico?.satisfaccion || d.academico?.cupos) ||
+    Boolean(d.academico?.cupos) ||
     Boolean(d.salud_grupo?.cuotas_vencidas) ||
     (d.seguimiento?.aprobaciones_pendientes ?? 0) > 0 ||
     Boolean(b.matriculas_por_mes || b.ultimas_matriculas)

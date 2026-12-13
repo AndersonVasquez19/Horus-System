@@ -174,7 +174,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('convocatorias/pdf', [Academico\ConvocatoriaController::class, 'exportarPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.pdf');
         Route::get('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'show'])->name('convocatorias.show');
-        Route::get('convocatorias/{identificador}/encuestas', [Academico\ConvocatoriaController::class, 'encuestas'])->name('convocatorias.encuestas');
         Route::get('matriculas/masiva/plantilla', [Academico\MatriculaMasivaController::class, 'plantilla'])->middleware('throttle:admin-export')->name('matriculas.masiva.plantilla');
         Route::post('convocatorias/{identificador}/matricula-masiva/vista-previa', [Academico\MatriculaMasivaController::class, 'vistaPrevia'])
             ->middleware('throttle:admin-heavy-read')->name('convocatorias.matricula-masiva.vista-previa');
@@ -214,23 +213,11 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             Route::post('certificados/{certificado}/anular',[Academico\CertificadoController::class, 'anular'])->whereUuid('certificado')->name('certificados.anular');
         });
 
-        // Finanzas (Horus Academic, Fase 7): libro de pagos inmutable. El permiso (`pagos.*`) lo declara el controlador.
+        // Finanzas (Horus Academic): libro de pagos integrado a Matrículas. El permiso (`pagos.*`) lo declara el controlador.
         Route::get('pagos/metodos', [Academico\PagoController::class, 'metodos'])->name('pagos.metodos');
         Route::get('pagos/verificar-referencia', [Academico\PagoController::class, 'verificarReferencia'])
             ->middleware('throttle:admin-opciones')->name('pagos.verificar-referencia');
-        Route::get('pagos/caja-diaria/resumen', [Academico\PagoController::class, 'cajaDiariaResumen'])->name('pagos.caja-diaria.resumen');
-        Route::post('pagos/caja-diaria/pdf', [Academico\PagoController::class, 'cajaDiariaPdf'])
-            ->middleware('throttle:admin-export')->name('pagos.caja-diaria.pdf');
-        Route::get('pagos/caja-diaria/cierres', [Academico\PagoController::class, 'cajaCierres'])->name('pagos.caja-diaria.cierres');
-        Route::post('pagos/caja-diaria/cierre', [Academico\PagoController::class, 'cajaCerrar'])
-            ->middleware('throttle:pagos-resolver')->name('pagos.caja-diaria.cerrar');
-        Route::get('pagos/comprobantes', [Academico\PagoController::class, 'comprobantes'])
-            ->middleware('throttle:admin-heavy-read')->name('pagos.comprobantes.index');
-        Route::get('pagos/obligaciones', [Academico\PagoController::class, 'index'])
-            ->middleware('throttle:admin-heavy-read')->name('pagos.obligaciones.index');
         Route::get('pagos/transacciones/{transaccion}/comprobante', [Academico\PagoController::class, 'verComprobante'])->middleware('throttle:comprobante-ver')->name('pagos.comprobante.ver');
-        Route::post('pagos/exportar', [Academico\PagoController::class, 'exportar'])->middleware('throttle:admin-export')->name('pagos.exportar');
-        Route::get('pagos/obligaciones/{obligacion}',[Academico\PagoController::class, 'show'])->name('pagos.obligaciones.show');
         Route::get('pagos/obligaciones/{obligacion}/recibo', [Academico\PagoController::class, 'recibo'])
             ->middleware('throttle:admin-export')->name('pagos.obligaciones.recibo');
         Route::get('matriculas/{matricula}/obligacion', [Academico\PagoController::class, 'deMatricula'])->whereNumber('matricula')->name('pagos.obligaciones.matricula');
@@ -293,7 +280,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('matriculas', [Academico\MatriculaController::class, 'store'])->name('matriculas.store');
             Route::put('matriculas/{matricula}', [Academico\MatriculaController::class, 'update'])->whereNumber('matricula')->name('matriculas.update');
-            Route::post('matriculas/{matricula}/encuesta', [Academico\MatriculaController::class, 'encuesta'])->whereNumber('matricula')->name('matriculas.encuesta');
             Route::post('matriculas/{matricula}/anular', [Academico\MatriculaController::class, 'anular'])->whereNumber('matricula')->name('matriculas.anular');
             Route::delete('matriculas/{matricula}', [Academico\MatriculaController::class, 'destroy'])->whereNumber('matricula')->name('matriculas.destroy');
             Route::post('matriculas/{matricula}/restaurar', [Academico\MatriculaController::class, 'restaurar'])->whereNumber('matricula')->name('matriculas.restaurar');
