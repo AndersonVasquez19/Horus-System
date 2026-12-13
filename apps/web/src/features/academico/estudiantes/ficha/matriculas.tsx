@@ -1,9 +1,11 @@
 import { ListChecks } from 'lucide-react';
 import Link from 'next/link';
+import { BotonEmitirCertificadoMatricula } from '@/features/academico/certificados/emision';
 import { EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaEstado } from '@/components/panel/etiqueta-estado';
 import { Seccion } from '@/components/panel/seccion';
 import { TablaDatos, type ColumnaTabla } from '@/components/panel/tabla-datos';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { EstudianteDetalle } from '@/features/academico/tipos';
 import { esPositivo, fecha, moneda, plural } from '@/lib/panel/formato';
@@ -26,7 +28,7 @@ function Cobro({ matricula: m }: { matricula: Matricula }) {
   return <span className="text-muted-foreground">Sin cobro registrado</span>;
 }
 
-const COLUMNAS: readonly ColumnaTabla<Matricula>[] = [
+const COLUMNAS_BASE: readonly ColumnaTabla<Matricula>[] = [
   {
     id: 'curso',
     cabecera: 'Curso y convocatoria',
@@ -57,17 +59,41 @@ const COLUMNAS: readonly ColumnaTabla<Matricula>[] = [
 
 const COLUMNA_COBRO: ColumnaTabla<Matricula> = { id: 'cobro', cabecera: 'Cobro', celda: (m) => <Cobro matricula={m} /> };
 
-/** Pestaña «Matrículas»: todas las del estudiante, incluidas las anuladas. */
-export function MatriculasEstudiante({ estudiante, matriculas }: { estudiante: EstudianteDetalle; matriculas: Matricula[] }) {
+/** Pestaña «Matrículas»: todas las del estudiante, con emisión directa de certificados para matrículas vigentes. */
+export function MatriculasEstudiante({
+  estudiante,
+  matriculas,
+  certificadosPorMatricula = {},
+}: {
+  estudiante: EstudianteDetalle;
+  matriculas: Matricula[];
+  certificadosPorMatricula?: Record<number, { codigo: string }>;
+}) {
   // Sin `pagos.ver` Laravel no envía el cobro: la columna no existe.
   const conCobro = matriculas.some((m) => m.estado_cobro !== undefined);
   const puedeMatricularse = !estudiante.eliminado && estudiante.estado === 'activo';
+
+  const columnaCertificado: ColumnaTabla<Matricula> = {
+    id: 'certificado',
+    cabecera: 'Certificado',
+    alinear: 'derecha',
+    celda: (m) => {
+      if (m.estado === 'anulada') return <span className="text-muted-foreground">—</span>;
+      const existente = certificadosPorMatricula[m.id];
+      if (existente) {
+        return <Badge variant="exito" className="font-panel-mono">{existente.codigo}</Badge>;
+      }
+      return <BotonEmitirCertificadoMatricula matriculaId={m.id} tamano="sm" fallback={<span className="text-muted-foreground">—</span>} />;
+    },
+  };
+
+  const columnas = [...COLUMNAS_BASE, ...(conCobro ? [COLUMNA_COBRO] : []), columnaCertificado];
 
   return (
     <Seccion
       id="estudiante-matriculas"
       titulo="Matrículas"
-      descripcion={`${plural(matriculas.length, 'matrícula')} en total, incluidas las anuladas.`}
+      descripcion={`${plural(matriculas.length, 'matrícula')} en total, incluidas las anuladas. Emite certificados desde aquí.`}
       acciones={
         matriculas.length > 0 ? (
           <Button asChild variant="outline" size="sm">
@@ -94,10 +120,10 @@ export function MatriculasEstudiante({ estudiante, matriculas }: { estudiante: E
           <TablaDatos
             plana
             titulo={`Matrículas de ${estudiante.nombres} ${estudiante.apellidos}`}
-            columnas={conCobro ? [...COLUMNAS, COLUMNA_COBRO] : COLUMNAS}
+            columnas={columnas}
             filas={matriculas}
             clave={(m) => m.id}
-            anchoMinimo="40rem"
+            anchoMinimo="44rem"
           />
         </div>
       )}

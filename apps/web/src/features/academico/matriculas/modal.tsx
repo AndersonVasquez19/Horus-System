@@ -1,9 +1,7 @@
 'use client';
 
-import { UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
@@ -59,30 +57,6 @@ export function ModalNuevaMatricula({
         />
       ) : null}
     </Dialogo>
-  );
-}
-
-/**
- * «Matricular» desde la ficha de una edición: abre el mismo modal de Nueva matrícula con el curso y la edición ya elegidos.
- * Quien además tiene los permisos de pagos puede registrar el cobro inicial en el mismo paso (sustituye a «Matricular con pago»).
- */
-export function BotonMatricularEnEdicion({ cursoId, convocatoria, disponible }: { cursoId: number | null; convocatoria: string; disponible: boolean }) {
-  const puede = usePuede('matriculas.crear');
-  const [abierto, setAbierto] = useState(false);
-  if (!puede || !disponible || cursoId === null) return null;
-
-  return (
-    <>
-      <Boton icono={<UserPlus className="h-4 w-4" aria-hidden="true" />} onClick={() => setAbierto(true)}>
-        Matricular
-      </Boton>
-      <ModalNuevaMatricula
-        abierto={abierto}
-        onCerrar={() => setAbierto(false)}
-        cursoInicialId={String(cursoId)}
-        convocatoriaInicial={convocatoria}
-      />
-    </>
   );
 }
 
@@ -199,7 +173,7 @@ export function ModalEditarMatricula({ abierto, onCerrar, matriculaId, matricula
       lado="centro"
       ancho="xl"
       titulo={idTitulo !== null ? `Editar matrícula #${idTitulo}` : 'Editar matrícula'}
-      descripcion="Corrige la fecha o las observaciones. Para anular la matrícula y liberar su cupo, usa «Anular matrícula» en el menú."
+      descripcion="Corrige los datos de la matrícula. Para anular la matrícula y liberar su cupo, usa «Anular matrícula» en el menú."
       onCerrar={onCerrar}
       bloqueado={ocupado}
     >

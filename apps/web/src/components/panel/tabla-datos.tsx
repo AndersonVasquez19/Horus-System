@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Card } from '@/components/ui/card';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
 /*
- * Tabla de datos del panel (Server Component). Se define por columnas: cada columna sabe pintar su celda a partir de
- * la fila, así que las páginas ya no repiten <th>/<td> ni clases. En el celular cada fila se convierte en una tarjeta
- * (la columna `principal` como título, el resto como pares etiqueta y valor) sin duplicar el DOM. La columna de
- * acciones (menú ⋯) queda fija al borde derecho cuando la tabla se desplaza.
+ * Tabla de datos del panel (Server Component), construida con las primitivas `Table` y `Card` de shadcn/ui.
+ * En el celular cada fila se convierte en una tarjeta (la columna `principal` como título, el resto como pares
+ * etiqueta y valor) sin duplicar el DOM. La columna de acciones (menú ⋯) queda fija al borde derecho al desplazar.
  */
 
 export interface ColumnaTabla<T> {
@@ -77,49 +78,49 @@ function CabeceraOrdenable({ texto, campo, orden, derecha }: { texto: string; ca
 export function TablaDatos<T>({ titulo, columnas, filas, clave, acciones, orden, pie, plana = false, anchoMinimo = '48rem' }: TablaDatosProps<T>) {
   const conAcciones = acciones !== undefined;
 
-  return (
-    <div className={cn('overflow-hidden bg-card', !plana && 'rounded-card border border-border shadow-card')}>
+  const contenido = (
+    <>
       <div className="overflow-x-auto focus-visible:-outline-offset-2" tabIndex={0} role="region" aria-label={titulo}>
-        <table className="w-full text-left text-sm max-md:block md:min-w-(--ancho-tabla)" style={{ '--ancho-tabla': anchoMinimo } as React.CSSProperties}>
-          <caption className="sr-only">{titulo}</caption>
-          <thead className="border-b border-border bg-muted/60 max-md:sr-only">
-            <tr>
+        <Table className="max-md:block md:min-w-(--ancho-tabla)" style={{ '--ancho-tabla': anchoMinimo } as React.CSSProperties}>
+          <TableCaption className="sr-only">{titulo}</TableCaption>
+          <TableHeader className="bg-muted/60 max-md:sr-only">
+            <TableRow className="hover:bg-transparent">
               {columnas.map((col) => {
                 const activo = orden !== undefined && col.orden !== undefined && orden.actual.replace(/^-/, '') === col.orden;
                 const ariaSort = orden && col.orden ? (activo ? (orden.actual.startsWith('-') ? 'descending' : 'ascending') : 'none') : undefined;
                 return (
-                  <th
+                  <TableHead
                     key={col.id}
                     scope="col"
                     aria-sort={ariaSort}
-                    className={cn('h-10 px-4 text-xs font-medium whitespace-nowrap text-muted-foreground', col.alinear === 'derecha' && 'text-right', col.className)}
+                    className={cn(col.alinear === 'derecha' && 'text-right', col.className)}
                   >
                     {orden && col.orden ? <CabeceraOrdenable texto={col.cabecera} campo={col.orden} orden={orden} derecha={col.alinear === 'derecha'} /> : col.cabecera}
-                  </th>
+                  </TableHead>
                 );
               })}
               {conAcciones ? (
-                <th scope="col" className="sticky right-0 w-12 bg-muted/60 px-2">
+                <TableHead scope="col" className="sticky right-0 w-12 bg-muted/60 px-2">
                   <span className="sr-only">Acciones</span>
-                </th>
+                </TableHead>
               ) : null}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border max-md:block">
+            </TableRow>
+          </TableHeader>
+          <TableBody className="max-md:block">
             {filas.map((fila) => (
-              <tr
+              <TableRow
                 key={clave(fila)}
                 className={cn(
-                  'group/fila transition-colors duration-150 hover:bg-accent/60',
+                  'group/fila',
                   'max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-1.5 max-md:px-4 max-md:py-3.5',
                 )}
               >
                 {columnas.map((col) => (
-                  <td
+                  <TableCell
                     key={col.id}
                     data-etiqueta={col.cabecera}
                     className={cn(
-                      'px-4 py-3 align-middle text-foreground md:h-14',
+                      'md:h-14',
                       col.alinear === 'derecha' && 'text-right tabular',
                       col.className,
                       // Tarjeta del celular.
@@ -131,19 +132,23 @@ export function TablaDatos<T>({ titulo, columnas, filas, clave, acciones, orden,
                     )}
                   >
                     {col.celda(fila)}
-                  </td>
+                  </TableCell>
                 ))}
                 {conAcciones ? (
-                  <td className="sticky right-0 w-12 bg-card px-2 py-2 text-right align-middle transition-colors duration-150 group-hover/fila:bg-[color-mix(in_srgb,var(--panel-accent)_60%,var(--panel-card))] max-md:col-start-2 max-md:row-start-1 max-md:bg-transparent max-md:p-0">
+                  <TableCell className="sticky right-0 w-12 bg-card px-2 py-2 text-right transition-colors duration-150 group-hover/fila:bg-[color-mix(in_srgb,var(--panel-accent)_60%,var(--panel-card))] max-md:col-start-2 max-md:row-start-1 max-md:bg-transparent max-md:p-0">
                     {acciones(fila)}
-                  </td>
+                  </TableCell>
                 ) : null}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {pie}
-    </div>
+    </>
   );
+
+  if (plana) return <div className="overflow-hidden bg-card">{contenido}</div>;
+
+  return <Card className="overflow-hidden">{contenido}</Card>;
 }

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 export interface Variacion {
@@ -84,15 +85,19 @@ function IndicadorVariacion({ valor, referencia, subirEsMalo = false }: Variacio
 export function TarjetaKpi({ etiqueta, valor, detalle, variacion, serie, descripcionSerie, href }: TarjetaKpiProps) {
   const conCurva = serie !== undefined && serie.length >= 2;
   const contenido = (
-    <div className={cn('@container h-full rounded-card border border-border bg-card p-4 shadow-card sm:p-5', href && 'transition-colors duration-150 group-hover:border-border-strong')}>
-      <p className="text-sm font-medium text-muted-foreground">{etiqueta}</p>
-      <div className="mt-2 flex items-end justify-between gap-4">
-        <p className="min-w-0 text-2xl font-semibold wrap-break-word text-foreground tabular @[12rem]:text-cifra">{valor}</p>
-        {conCurva ? <Curva serie={serie} descripcion={descripcionSerie} /> : null}
+    <Card className={cn('@container h-full justify-between p-4 sm:p-5', href && 'transition-colors duration-150 group-hover:border-border-strong')}>
+      <div>
+        <p className="text-sm font-medium text-muted-foreground">{etiqueta}</p>
+        <div className="mt-2 flex items-end justify-between gap-4">
+          <p className="min-w-0 text-2xl font-semibold wrap-break-word text-foreground tabular @[12rem]:text-cifra">{valor}</p>
+          {conCurva ? <Curva serie={serie} descripcion={descripcionSerie} /> : null}
+        </div>
       </div>
-      {variacion ? <IndicadorVariacion {...variacion} /> : null}
-      {detalle ? <div className="mt-2 text-sm text-muted-foreground">{detalle}</div> : null}
-    </div>
+      <div>
+        {variacion ? <IndicadorVariacion {...variacion} /> : null}
+        {detalle ? <div className="mt-2 text-sm text-muted-foreground">{detalle}</div> : null}
+      </div>
+    </Card>
   );
 
   return href ? (

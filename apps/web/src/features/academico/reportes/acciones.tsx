@@ -8,6 +8,9 @@ import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Dialogo } from '@/components/shared/ui/dialogo';
 import { ZonaImpresion, imprimirSoloZona } from '@/components/shared/ui/zona-impresion';
+import { Card } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import type { VistaPreviaReporte } from './vista-previa';
 
 type Formato = 'excel' | 'pdf';
@@ -21,10 +24,10 @@ function ResumenVista({ vista }: { vista: VistaPreviaReporte }) {
   return (
     <div className="grid gap-3 sm:grid-cols-4">
       {vista.resumen.map((item) => (
-        <div key={item.etiqueta} className="rounded-control border border-border bg-muted px-3 py-2">
+        <Card key={item.etiqueta} className="bg-muted/50 px-3 py-2 shadow-none">
           <p className="text-xs text-muted-foreground">{item.etiqueta}</p>
           <p className="text-sm font-semibold text-foreground tabular">{item.valor}</p>
-        </div>
+        </Card>
       ))}
     </div>
   );
@@ -32,24 +35,24 @@ function ResumenVista({ vista }: { vista: VistaPreviaReporte }) {
 
 function TablaVista({ vista, escritorio }: { vista: VistaPreviaReporte; escritorio: boolean }) {
   return (
-    <table className={`w-full text-left ${escritorio ? 'text-xs' : 'text-sm'}`}>
-      <thead className={`border-b border-border bg-muted font-semibold text-muted-foreground ${escritorio ? 'sticky top-0' : ''}`}>
-        <tr>
+    <Table className={escritorio ? 'text-xs' : 'text-sm'}>
+      <TableHeader className={cn('bg-muted font-semibold [&_th]:h-9 [&_th]:px-3 [&_th]:py-2', escritorio && 'sticky top-0 z-10')}>
+        <TableRow className="hover:bg-transparent">
           {vista.cabeceras.map((c) => (
-            <th key={c} scope="col" className="px-3 py-2">{c}</th>
+            <TableHead key={c} scope="col">{c}</TableHead>
           ))}
-        </tr>
-      </thead>
-      <tbody className="divide-y divide-border bg-card">
+        </TableRow>
+      </TableHeader>
+      <TableBody className="bg-card">
         {vista.filas.map((fila, idx) => (
-          <tr key={idx}>
+          <TableRow key={idx} className="hover:bg-transparent">
             {fila.map((celda, cIdx) => (
-              <td key={cIdx} className="px-3 py-2 text-foreground">{celda}</td>
+              <TableCell key={cIdx} className="px-3 py-2">{celda}</TableCell>
             ))}
-          </tr>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }
 

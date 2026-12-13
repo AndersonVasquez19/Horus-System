@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCheck, CircleX, Copy, CopyPlus, DoorOpen, Pencil, Play, type LucideIcon } from 'lucide-react';
+import { CheckCheck, CircleX, Copy, CopyPlus, DoorOpen, Pencil, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -15,18 +15,19 @@ import { copiarAlPortapapeles } from '@/lib/panel/whatsapp-plantillas';
 import { DialogoAbrirSiguiente } from './abrir-siguiente';
 import { FormularioConvocatoria, MODALIDADES_NUEVAS, type RespuestaConvocatoria } from './formulario-convocatoria';
 
-/** Botón de cada transición (secundario: la acción principal de la ficha es «Matricular»). Cancelar va a «Más acciones». */
-const ACCION_ESTADO: Record<Exclude<EstadoConvocatoria, 'borrador' | 'cancelada'>, { texto: string; icono: LucideIcon }> = {
+type AccionVisible = 'abierta' | 'cerrada';
+
+const ACCION_ESTADO: Record<AccionVisible, { texto: string; icono: LucideIcon }> = {
   abierta: { texto: 'Abrir inscripciones', icono: DoorOpen },
-  en_curso: { texto: 'Iniciar', icono: Play },
   cerrada: { texto: 'Cerrar convocatoria', icono: CheckCheck },
 };
 
 type Confirmable = 'cerrada' | 'cancelada';
 
 /**
- * Acciones de la ficha: la transición siguiente (botón principal), «Editar» y, en «Más acciones», abrir la siguiente
- * convocatoria, copiar el enlace del cronograma y cancelar. Cerrar y cancelar piden confirmación y `convocatorias.cerrar`.
+ * Acciones de la ficha de convocatoria: «Abrir inscripciones» (desde borrador), «Cerrar convocatoria» (desde abierta o
+ * en curso, encadenando el paso técnico `en_curso` en el cliente para no exigir un botón «Iniciar»), «Editar» y
+ * «Más acciones» (siguiente convocatoria, cronograma público y cancelar).
  */
 export function AccionesConvocatoria({ convocatoria: c, transiciones }: { convocatoria: ConvocatoriaDetalle; transiciones: readonly EstadoConvocatoria[] }) {
   const puedeEditar = usePuede('convocatorias.editar');
@@ -39,25 +40,46 @@ export function AccionesConvocatoria({ convocatoria: c, transiciones }: { convoc
   const [siguiente, setSiguiente] = useState(false);
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [estadoEnCurso, setEstadoEnCurso] = useState<EstadoConvocatoria | null>(null);
+  const [estadoEnCurso, setEstadoEnCurso] = useState<AccionVisible | null>(null);
   const [errorConfirmacion, setErrorConfirmacion] = useState<string | null>(null);
 
-  const puedeTransicion = (estado: EstadoConvocatoria) => (estado === 'cerrada' || estado === 'cancelada' ? puedeCerrar : puedeEditar);
-  const botones = transiciones.filter((e): e is keyof typeof ACCION_ESTADO => e in ACCION_ESTADO && puedeTransicion(e));
+  const botones: AccionVisible[] = [];
+  if (transiciones.includes('abierta') && puedeEditar) botones.push('abierta');
+  if ((c.estado === 'abierta' || c.estado === 'en_curso') && puedeCerrar) botones.push('cerrada');
   const vigente = transiciones.length > 0;
 
   async function cambiarEstado(estado: EstadoConvocatoria) {
-    setEstadoEnCurso(estado);
+    setEstadoEnCurso(estado === 'abierta' || estado === 'cerrada' ? estado : null);
     setOcupado(true);
     setErrorConfirmacion(null);
-    const resultado = await ejecutar<RespuestaConvocatoria>(`academico/convocatorias/${c.identificador}/estado`, 'POST', { estado, _revision: c.revision });
+
+    let revisionActual = c.revision;
+    if (estado === 'cerrada' && c.estado === 'abierta') {
+      const pasoIntermedio = await ejecutar<RespuestaConvocatoria>(`academico/convocatorias/${c.identificador}/estado`, 'POST', {
+        estado: 'en_curso',
+        _revision: revisionActual,
+      });
+      if (!pasoIntermedio.ok) {
+        setOcupado(false);
+        setEstadoEnCurso(null);
+        setErrorConfirmacion(pasoIntermedio.error.message);
+        if (pasoIntermedio.estado === 412) router.refresh();
+        return;
+      }
+      revisionActual = pasoIntermedio.datos.data.revision;
+    }
+
+    const resultado = await ejecutar<RespuestaConvocatoria>(`academico/convocatorias/${c.identificador}/estado`, 'POST', {
+      estado,
+      _revision: revisionActual,
+    });
     setOcupado(false);
     setEstadoEnCurso(null);
     if (!resultado.ok) {
       if (confirmar) setErrorConfirmacion(resultado.error.message);
       else mostrar('error', resultado.error.message);
-      // La revisión quedó obsoleta: se relee para que el siguiente intento use la vigente.
-      if (resultado.estado === 412) router.refresh();
+      // La revisión quedó obsoleta (o cambió en el paso intermedio): se relee para usar la vigente.
+      if (resultado.estado === 412 || (estado === 'cerrada' && c.estado === 'abierta')) router.refresh();
       return;
     }
     setConfirmar(null);

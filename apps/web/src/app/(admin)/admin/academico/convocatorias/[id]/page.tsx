@@ -1,10 +1,5 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { MenuFilaCertificado } from '@/features/academico/certificados/acciones';
-import { BotonEmitirLoteCertificados } from '@/features/academico/certificados/emision';
-import { PanelListaEspera } from '@/features/academico/convocatorias/lista-espera';
-import { BotonMatriculaMasiva } from '@/features/academico/convocatorias/matricula-masiva';
-import { BotonMatricularEnEdicion } from '@/features/academico/matriculas/modal';
 import { BarraProgreso } from '@/components/panel/barra-progreso';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoNoEncontrado, EstadoProhibido } from '@/components/panel/estados-vista';
@@ -18,12 +13,11 @@ import { Pestanas, type ElementoPestana } from '@/components/panel/pestanas';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AccionesConvocatoria } from '@/features/academico/convocatorias/acciones-convocatoria';
 import { EditorHorarios } from '@/features/academico/convocatorias/editor-horarios';
-import { TRANSICIONES_CONVOCATORIA, type CertificadoResumen, type ConvocatoriaDetalle, type ListaEsperaVista, type MatriculadoEdicion } from '@/features/academico/tipos';
+import { TRANSICIONES_CONVOCATORIA, type ConvocatoriaDetalle, type MatriculadoEdicion } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
 import { esPositivo, etiqueta, fecha, moneda } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
-import { obtenerSesion } from '@/lib/panel/sesion';
 
 export const metadata = { title: 'Convocatoria · Gestión académica' };
 
@@ -44,23 +38,21 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return <EstadoNoEncontrado volver={LISTADO} />;
 
-  const [resultado, sesionRes] = await Promise.all([consultarPanel<{ data: ConvocatoriaDetalle }>(`academico/convocatorias/${id}`, rutas.convocatorias.detalle(id)), obtenerSesion()]);
+  const resultado = await consultarPanel<{ data: ConvocatoriaDetalle }>(`academico/convocatorias/${id}`, rutas.convocatorias.detalle(id));
   if (resultado.estado === 'prohibido') return <EstadoProhibido />;
   if (resultado.estado === 'no_encontrado') return <EstadoNoEncontrado volver={LISTADO} />;
   if (resultado.estado !== 'ok') return <EstadoError />;
 
   const c = resultado.datos.data;
   const transiciones = TRANSICIONES_CONVOCATORIA[c.estado];
-  const admiteMatriculas = (c.estado === 'abierta' || c.estado === 'en_curso') && c.cupos.disponibles > 0;
-  const puedeVerCertificados = sesionRes.estado === 'autenticado' && sesionRes.sesion.permisos.includes('certificados.ver');
 
   const pestanas: ElementoPestana[] = [
     {
       id: 'resumen',
-      etiqueta: 'Resumen y horario',
+      etiqueta: 'Cupos y horario',
       contenido: (
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-5">
-          <Seccion id="titulo-datos" titulo="Datos" className="min-w-0 xl:col-span-2">
+          <Seccion id="titulo-datos" titulo="Datos y cupos" className="min-w-0 xl:col-span-2">
             <ListaDatos
               filas={[
                 ['Código', <span key="codigo" className="font-panel-mono">{c.codigo}</span>],
@@ -92,29 +84,9 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   if (c.matriculados !== undefined) {
     pestanas.push({
       id: 'matriculados',
-      etiqueta: 'Matriculados',
+      etiqueta: 'Ocupación de cupos',
       insignia: c.matriculados.length,
       contenido: <Matriculados convocatoria={c} matriculados={c.matriculados} />,
-    });
-  }
-  pestanas.push({
-    id: 'espera',
-    etiqueta: 'Lista de espera',
-    contenido: (
-      <Suspense fallback={<Skeleton className="h-40 rounded-card" aria-label="Cargando la lista de espera" />}>
-        <ListaEspera identificador={id} />
-      </Suspense>
-    ),
-  });
-  if (puedeVerCertificados) {
-    pestanas.push({
-      id: 'certificados',
-      etiqueta: 'Certificados',
-      contenido: (
-        <Suspense fallback={<Skeleton className="h-40 rounded-card" aria-label="Cargando certificados" />}>
-          <Certificados convocatoria={c} />
-        </Suspense>
-      ),
     });
   }
 
@@ -125,16 +97,10 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
         descripcion={c.curso ? `${c.codigo} · ${c.curso.nombre}` : c.codigo}
         migas={[{ etiqueta: 'Convocatorias', href: LISTADO }, { etiqueta: c.codigo }]}
         meta={<EtiquetaEstado dominio="convocatoria" valor={c.estado} />}
-        acciones={
-          <>
-            <BotonMatricularEnEdicion cursoId={c.curso?.id ?? null} convocatoria={c.identificador} disponible={admiteMatriculas} />
-            <BotonMatriculaMasiva convocatoria={c.identificador} disponible={admiteMatriculas} />
-            <AccionesConvocatoria convocatoria={c} transiciones={transiciones} />
-          </>
-        }
+        acciones={<AccionesConvocatoria convocatoria={c} transiciones={transiciones} />}
       />
 
-      <MotivoSinMatriculas convocatoria={c} />
+      <AvisoEstadoCupos convocatoria={c} />
       {c.avisos && c.avisos.length > 0 ? <Alerta tipo="aviso">{c.avisos.join(' ')}</Alerta> : null}
 
       <Pestanas etiquetaAria={`Secciones de la convocatoria ${c.codigo}`} elementos={pestanas} />
@@ -142,27 +108,23 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-/**
- * Por qué «Matricular» no aparece: así nadie se queda buscando el botón. Solo admiten matrículas las convocatorias
- * abiertas o en curso con cupo libre (`Convocatoria::MATRICULABLES` en Laravel).
- */
-function MotivoSinMatriculas({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {
+function AvisoEstadoCupos({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {
   if (c.estado === 'borrador') {
     return (
       <Alerta tipo="info" titulo="Convocatoria en borrador">
-        Nadie puede matricularse todavía. Revisa fechas, cupos y horario y pulsa «Abrir inscripciones» cuando esté lista.
+        Los cupos todavía no están abiertos. Revisa fechas, cupos y horario y pulsa «Abrir inscripciones» cuando esté lista.
       </Alerta>
     );
   }
   if ((c.estado === 'abierta' || c.estado === 'en_curso') && c.cupos.disponibles <= 0) {
     return (
-      <Alerta tipo="aviso" titulo="Convocatoria llena">
-        No quedan cupos libres. Anota a los interesados en la lista de espera o abre la siguiente convocatoria desde «Más acciones».
+      <Alerta tipo="aviso" titulo="Cupos agotados">
+        No quedan cupos libres en esta convocatoria. Puedes abrir la siguiente convocatoria desde «Más acciones».
       </Alerta>
     );
   }
   if (c.estado === 'cerrada' || c.estado === 'cancelada') {
-    return <Alerta tipo="info">Esta convocatoria está {c.estado === 'cerrada' ? 'cerrada' : 'cancelada'} y ya no admite matrículas.</Alerta>;
+    return <Alerta tipo="info">Esta convocatoria está {c.estado === 'cerrada' ? 'cerrada' : 'cancelada'} y ya no tiene cupos disponibles.</Alerta>;
   }
   return null;
 }
@@ -228,8 +190,8 @@ function Matriculados({ convocatoria: c, matriculados }: { convocatoria: Convoca
   return (
     <Seccion
       id="titulo-matriculados"
-      titulo="Matriculados"
-      descripcion="Estudiantes inscritos, su cobro y contacto rápido."
+      titulo="Estudiantes en esta convocatoria"
+      descripcion="Ocupación actual de los cupos, su cobro y contacto rápido."
       sinRelleno={matriculados.length > 0}
       acciones={
         <BotonExportarListado
@@ -241,80 +203,9 @@ function Matriculados({ convocatoria: c, matriculados }: { convocatoria: Convoca
       }
     >
       {matriculados.length === 0 ? (
-        <p className="py-4 text-center text-sm text-muted-foreground">Todavía no hay estudiantes matriculados en esta convocatoria.</p>
+        <p className="py-4 text-center text-sm text-muted-foreground">Todavía no hay estudiantes ocupando cupos en esta convocatoria.</p>
       ) : (
         <TablaDatos plana titulo={`Matriculados en ${c.codigo}`} columnas={columnas} filas={matriculados} clave={(m) => m.id} anchoMinimo="48rem" />
-      )}
-    </Seccion>
-  );
-}
-
-/** Lista de espera (`convocatorias.ver`; agregar y quitar, con `matriculas.crear`). */
-async function ListaEspera({ identificador }: { identificador: string }) {
-  const resultado = await consultarPanel<{ data: ListaEsperaVista }>(`academico/convocatorias/${identificador}/lista-espera`, rutas.convocatorias.detalle(identificador));
-  return (
-    <Seccion id="titulo-espera" titulo="Lista de espera" descripcion="Personas que esperan un cupo, en orden de llegada. Solo se anota a alguien cuando la convocatoria está llena.">
-      {resultado.estado === 'ok' ? <PanelListaEspera convocatoria={identificador} datos={resultado.datos.data} /> : <EstadoError titulo="No se pudo cargar la lista de espera" integrado />}
-    </Seccion>
-  );
-}
-
-const COLUMNAS_CERTIFICADOS: readonly ColumnaTabla<CertificadoResumen>[] = [
-  {
-    id: 'estudiante',
-    cabecera: 'Estudiante',
-    principal: true,
-    celda: (cert) => (
-      <div className="min-w-0">
-        <p className="font-medium text-foreground">{cert.estudiante.nombre}</p>
-        <p className="mt-0.5 font-panel-mono text-xs text-muted-foreground">DNI {cert.estudiante.dni}</p>
-      </div>
-    ),
-  },
-  { id: 'codigo', cabecera: 'Código', celda: (cert) => <span className="font-panel-mono text-sm whitespace-nowrap">{cert.codigo}</span> },
-  { id: 'estado', cabecera: 'Estado', celda: (cert) => <EtiquetaEstado dominio="certificado" valor={cert.estado} /> },
-  { id: 'emitido', cabecera: 'Emitido', ocultarEnMovil: true, celda: (cert) => <span className="whitespace-nowrap text-muted-foreground tabular">{fecha(cert.emitido_en)}</span> },
-];
-
-/** Certificados de la convocatoria y emisión en lote (solo con `certificados.ver`). */
-async function Certificados({ convocatoria: c }: { convocatoria: ConvocatoriaDetalle }) {
-  const resultado = await consultarPanel<{ data: CertificadoResumen[]; meta: { total: number } }>(
-    `academico/certificados?convocatoria=${encodeURIComponent(c.identificador)}&per_page=100`,
-    rutas.convocatorias.detalle(c.identificador),
-  );
-  if (resultado.estado === 'prohibido') return null;
-  if (resultado.estado !== 'ok') return <EstadoError titulo="No se pudieron cargar los certificados de esta convocatoria" />;
-
-  const { data: lista, meta } = resultado.datos;
-  return (
-    <Seccion
-      id="titulo-certificados"
-      titulo={`Certificados (${meta.total})`}
-      descripcion="Emite diplomas en lote para los matriculados sin deuda pendiente, o descarga cada PDF."
-      sinRelleno={lista.length > 0}
-      acciones={<BotonEmitirLoteCertificados convocatoriaId={c.identificador} codigoEdicion={c.codigo} />}
-    >
-      {lista.length === 0 ? (
-        <p className="py-4 text-center text-sm text-muted-foreground">Todavía no se han emitido certificados para esta convocatoria.</p>
-      ) : (
-        <TablaDatos
-          plana
-          titulo={`Certificados de ${c.codigo}`}
-          columnas={COLUMNAS_CERTIFICADOS}
-          filas={lista}
-          clave={(cert) => cert.identificador}
-          acciones={(cert) => <MenuFilaCertificado certificado={{ identificador: cert.identificador, codigo: cert.codigo, estado: cert.estado }} />}
-          pie={
-            meta.total > lista.length ? (
-              <p className="text-xs text-muted-foreground">
-                Se muestran {lista.length} de {meta.total}.{' '}
-                <Link href={rutas.certificados.listado({ convocatoria: c.identificador })} className="font-medium text-primary hover:underline">
-                  Ver todos
-                </Link>
-              </p>
-            ) : undefined
-          }
-        />
       )}
     </Seccion>
   );

@@ -7,7 +7,6 @@ const valores = (cambios: Partial<ValoresMatricula> = {}): ValoresMatricula => (
   estudianteId: 1,
   cursoId: 2,
   fechaMatricula: HOY,
-  observaciones: '',
   fechaPago: HOY,
   referencia: '',
   monto: '',

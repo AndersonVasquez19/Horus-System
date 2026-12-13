@@ -1,9 +1,8 @@
 'use client';
 
 import { Award } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useFormularioPanel } from '@/components/shared/use-formulario-panel';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
@@ -13,105 +12,7 @@ import { Boton } from '@/components/shared/ui/boton';
 import { CampoArea } from '@/components/shared/ui/campo';
 import { Dialogo } from '@/components/shared/ui/dialogo';
 import { LONGITUD } from '@/lib/panel/reglas';
-import { rutas } from '@/lib/panel/rutas';
 import { esquemaExcepcion } from './esquemas';
-
-interface ResultadoLote {
-  emitidos: number;
-  ya_emitidos: number;
-  omitidos: number;
-  omitidos_por_deuda: number;
-  omitidos_sin_cobro: number;
-  detalle_omitidos: { matricula_id: number; estudiante: string; motivo: string }[];
-}
-
-/** Emite en lote los certificados elegibles de una convocatoria y lista al terminar las matrículas que quedaron fuera. */
-export function BotonEmitirLoteCertificados({ convocatoriaId, codigoEdicion }: { convocatoriaId: string; codigoEdicion: string }) {
-  const router = useRouter();
-  const { mostrar } = useAvisos();
-  const { ejecutar } = useOperacionPanel();
-  const puedeEmitir = usePuede('certificados.emitir');
-  const [ocupado, setOcupado] = useState(false);
-  const [confirmar, setConfirmar] = useState(false);
-  const [omisiones, setOmisiones] = useState<ResultadoLote | null>(null);
-
-  if (!puedeEmitir) return null;
-
-  async function emitirLote() {
-    if (ocupado) return;
-    setOcupado(true);
-    const r = await ejecutar<{ message?: string; data?: ResultadoLote }>(
-      `academico/convocatorias/${encodeURIComponent(convocatoriaId)}/certificados/emitir-lote`,
-      'POST',
-    );
-    setOcupado(false);
-    setConfirmar(false);
-    if (!r.ok) return mostrar('error', r.error.message);
-    const d = r.datos?.data;
-    const detalle = d
-      ? `Emitidos: ${d.emitidos} · Ya emitidos: ${d.ya_emitidos} · Omitidos por requisitos: ${d.omitidos}.`
-      : r.datos?.message || `Lote procesado para ${codigoEdicion}.`;
-    mostrar(d && d.emitidos > 0 ? 'exito' : 'aviso', detalle);
-    if (d && d.omitidos > 0) setOmisiones(d);
-    router.refresh();
-  }
-
-  return (
-    <>
-      <Boton variante="primario" icono={<Award className="size-4" aria-hidden="true" />} onClick={() => setConfirmar(true)} cargando={ocupado}>
-        Emitir certificados elegibles
-      </Boton>
-      <Dialogo
-        abierto={confirmar}
-        onCerrar={() => setConfirmar(false)}
-        bloqueado={ocupado}
-        titulo="Emitir certificados en lote"
-        descripcion={`Se emitirán los certificados de las matrículas de la convocatoria ${codigoEdicion} que tengan el cobro saldado y aún no tengan uno vigente. Las demás se listan al terminar.`}
-      >
-        <div className="pie-acciones">
-          <Boton variante="secundario" onClick={() => setConfirmar(false)} disabled={ocupado}>
-            Cancelar
-          </Boton>
-          <Boton cargando={ocupado} icono={<Award className="size-4" aria-hidden="true" />} onClick={() => void emitirLote()}>
-            Confirmar emisión
-          </Boton>
-        </div>
-      </Dialogo>
-      <Dialogo
-        abierto={omisiones !== null}
-        onCerrar={() => setOmisiones(null)}
-        ancho="xl"
-        titulo="Matrículas sin certificado"
-        descripcion={
-          omisiones
-            ? `Quedaron fuera ${omisiones.omitidos}: ${omisiones.omitidos_por_deuda} con saldo pendiente y ${omisiones.omitidos_sin_cobro} sin cobro registrado. Un administrador puede emitirlos uno por uno con un motivo.`
-            : undefined
-        }
-      >
-        <div className="space-y-4">
-          <ul className="divide-y divide-border rounded-card border border-border text-sm">
-            {(omisiones?.detalle_omitidos ?? []).map((o) => (
-              <li key={o.matricula_id} className="px-4 py-3">
-                <Link href={rutas.matriculas.detalle(o.matricula_id)} className="font-medium text-foreground hover:text-primary">
-                  {o.estudiante || `Matrícula #${o.matricula_id}`}
-                </Link>
-                <p className="text-muted-foreground">{o.motivo}</p>
-              </li>
-            ))}
-          </ul>
-          {omisiones && omisiones.omitidos > omisiones.detalle_omitidos.length ? (
-            <p className="text-sm text-muted-foreground">Se muestran las primeras {omisiones.detalle_omitidos.length}.</p>
-          ) : null}
-          <div className="pie-acciones">
-            <Boton variante="secundario" type="button" onClick={() => setOmisiones(null)}>
-              Cerrar
-            </Boton>
-          </div>
-        </div>
-      </Dialogo>
-    </>
-  );
-}
 
 interface Elegibilidad {
   elegible: boolean;
@@ -121,10 +22,19 @@ interface Elegibilidad {
 }
 
 /**
- * Emite el certificado de una matrícula. Antes consulta los requisitos: si hay bloqueos (convocatoria, cobro o deuda)
- * los explica, y solo un administrador puede seguir indicando un motivo.
+ * Emite el certificado de una matrícula (desde la ficha del estudiante o de la matrícula). Antes consulta los
+ * requisitos: si hay bloqueos (convocatoria, cobro o deuda) los explica, y solo un administrador puede seguir
+ * indicando un motivo.
  */
-export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: number }) {
+export function BotonEmitirCertificadoMatricula({
+  matriculaId,
+  tamano = 'default',
+  fallback = null,
+}: {
+  matriculaId: number;
+  tamano?: 'default' | 'sm' | 'xs';
+  fallback?: ReactNode;
+}) {
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
@@ -132,7 +42,7 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
   const [revisando, setRevisando] = useState(false);
   const [bloqueos, setBloqueos] = useState<Pick<Elegibilidad, 'bloqueos' | 'puede_excepcion'> | null>(null);
 
-  if (!puedeEmitir) return null;
+  if (!puedeEmitir) return fallback;
 
   const ruta = `academico/matriculas/${matriculaId}/certificado`;
 
@@ -166,7 +76,7 @@ export function BotonEmitirCertificadoMatricula({ matriculaId }: { matriculaId: 
 
   return (
     <>
-      <Boton variante="secundario" icono={<Award className="size-4" aria-hidden="true" />} onClick={() => void revisar()} cargando={revisando}>
+      <Boton variante="secundario" tamano={tamano} icono={<Award className="size-4" aria-hidden="true" />} onClick={() => void revisar()} cargando={revisando}>
         Emitir certificado
       </Boton>
       {bloqueos ? (

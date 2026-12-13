@@ -13,6 +13,7 @@ import { MatriculasEstudiante } from './matriculas';
 import { ResumenEstudiante } from './resumen';
 
 const CERTIFICADOS_EN_FICHA = 20;
+const CERTIFICADOS_CONSULTA = 100;
 
 type Certificados = { data: CertificadoResumen[]; meta: { total: number } };
 
@@ -23,7 +24,7 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
   const rutaCertificados = `academico/certificados?estudiante_id=${id}`;
   const [resultado, resultadoCertificados] = await Promise.all([
     consultarPanel<{ data: EstudianteDetalle }>(`academico/estudiantes/${id}`, volverA),
-    consultarPanel<Certificados>(`${rutaCertificados}&per_page=${CERTIFICADOS_EN_FICHA}`, volverA),
+    consultarPanel<Certificados>(`${rutaCertificados}&per_page=${CERTIFICADOS_CONSULTA}`, volverA),
   ]);
   if (resultado.estado === 'prohibido') return <EstadoProhibido />;
   if (resultado.estado === 'no_encontrado') return <EstadoSinResultados titulo="El estudiante no existe" texto="Puede que se haya escrito mal la dirección." />;
@@ -31,6 +32,14 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
 
   const estudiante = resultado.datos.data;
   const activo = !estudiante.eliminado && estudiante.estado === 'activo';
+  const certificadosVigentesPorMatricula =
+    resultadoCertificados.estado === 'ok'
+      ? Object.fromEntries(
+          resultadoCertificados.datos.data
+            .filter((cert) => cert.estado === 'emitido')
+            .map((cert) => [cert.matricula_id, { codigo: cert.codigo }]),
+        )
+      : {};
 
   const pestanas: ElementoPestana[] = [
     { id: 'resumen', etiqueta: 'Resumen', contenido: <ResumenEstudiante estudiante={estudiante} /> },
@@ -41,7 +50,7 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
       id: 'matriculas',
       etiqueta: 'Matrículas',
       insignia: estudiante.matriculas.length,
-      contenido: <MatriculasEstudiante estudiante={estudiante} matriculas={estudiante.matriculas} />,
+      contenido: <MatriculasEstudiante estudiante={estudiante} matriculas={estudiante.matriculas} certificadosPorMatricula={certificadosVigentesPorMatricula} />,
     });
   }
   // Sin `certificados.ver` la pestaña no aparece; si la consulta falla, se dice en lugar de ocultarla.
@@ -52,7 +61,11 @@ export async function ContenidoFichaEstudiante({ id, volverA }: { id: string; /*
       ...(resultadoCertificados.estado === 'ok' ? { insignia: resultadoCertificados.datos.meta.total } : {}),
       contenido:
         resultadoCertificados.estado === 'ok' ? (
-          <CertificadosEstudiante estudianteId={estudiante.id} certificados={resultadoCertificados.datos.data} total={resultadoCertificados.datos.meta.total} />
+          <CertificadosEstudiante
+            estudianteId={estudiante.id}
+            certificados={resultadoCertificados.datos.data.slice(0, CERTIFICADOS_EN_FICHA)}
+            total={resultadoCertificados.datos.meta.total}
+          />
         ) : (
           <EstadoError integrado texto="No se pudieron cargar los certificados del estudiante." />
         ),

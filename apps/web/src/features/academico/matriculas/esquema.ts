@@ -27,7 +27,6 @@ export interface ValoresMatricula {
   estudianteId: number | null;
   cursoId: number | null;
   fechaMatricula: string;
-  observaciones: string;
   fechaPago: string;
   referencia: string;
   monto: string;
@@ -46,7 +45,6 @@ function esquema(ctx: ContextoMatricula) {
       estudianteId: z.number().nullable(),
       cursoId: z.number().nullable(),
       fechaMatricula: z.string(),
-      observaciones: z.string(),
       fechaPago: z.string(),
       referencia: z.string(),
       monto: z.string(),
@@ -58,7 +56,6 @@ function esquema(ctx: ContextoMatricula) {
       if (v.estudianteId === null) error('estudiante_id', 'Selecciona un estudiante.');
       if (v.cursoId === null) error('curso_id', 'Selecciona un curso.');
       if (!fechaEnRango(v.fechaMatricula, ctx.hoy)) error('fecha_matricula', 'La fecha de matrícula debe estar entre 2020 y hoy.');
-      if (v.observaciones.trim() !== '' && !esTextoSeguro(v.observaciones, true)) error('observaciones', 'Las observaciones contienen caracteres no permitidos.');
 
       if (ctx.registraPago) {
         if (!fechaEnRango(v.fechaPago, ctx.hoy)) error('fecha_pago', 'La fecha de pago debe estar entre 2020 y hoy.');

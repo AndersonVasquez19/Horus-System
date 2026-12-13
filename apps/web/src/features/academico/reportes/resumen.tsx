@@ -1,5 +1,5 @@
-import { Tarjeta } from '@/components/panel/seccion';
 import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
+import { Card, CardContent } from '@/components/ui/card';
 import { moneda } from '@/lib/panel/formato';
 import { cifra, type Reporte } from './definicion';
 import { resumenDe } from './vista-previa';
@@ -35,24 +35,26 @@ function AvanceCobro({ facturado, cobrado, saldo }: { facturado: number; cobrado
   const descripcion = `Avance de cobro: ${segmentos.map((s) => `${s.etiqueta} ${entero(porcentaje(s.valor, facturado))}`).join(', ')}`;
 
   return (
-    <Tarjeta className="p-5">
-      <figure>
-        <figcaption className="text-sm font-medium text-muted-foreground">Avance de cobro</figcaption>
-        <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground tabular">{entero(porcentaje(cobrado, facturado))} cobrado</p>
-        <div role="img" aria-label={descripcion} className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted">
-          {segmentos.map((s) => (s.valor > 0 ? <div key={s.etiqueta} className={s.clase} style={{ width: `${porcentaje(s.valor, facturado)}%` }} /> : null))}
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-foreground">
-          {segmentos.map((s) => (
-            <li key={s.etiqueta} className="flex items-center gap-2">
-              <span className={`size-2 rounded-full ${s.clase}`} aria-hidden="true" />
-              <span>
-                {s.etiqueta}: <strong className="font-semibold tabular">{moneda(String(s.valor))}</strong>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </figure>
-    </Tarjeta>
+    <Card>
+      <CardContent className="pt-5">
+        <figure>
+          <figcaption className="text-sm font-medium text-muted-foreground">Avance de cobro</figcaption>
+          <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground tabular">{entero(porcentaje(cobrado, facturado))} cobrado</p>
+          <div role="img" aria-label={descripcion} className="mt-3 flex h-2 overflow-hidden rounded-full bg-muted">
+            {segmentos.map((s) => (s.valor > 0 ? <div key={s.etiqueta} className={s.clase} style={{ width: `${porcentaje(s.valor, facturado)}%` }} /> : null))}
+          </div>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-foreground">
+            {segmentos.map((s) => (
+              <li key={s.etiqueta} className="flex items-center gap-2">
+                <span className={`size-2 rounded-full ${s.clase}`} aria-hidden="true" />
+                <span>
+                  {s.etiqueta}: <strong className="font-semibold tabular">{moneda(String(s.valor))}</strong>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </figure>
+      </CardContent>
+    </Card>
   );
 }

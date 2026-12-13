@@ -14,6 +14,7 @@ const VARIANTE: Record<Variante, 'default' | 'outline' | 'destructive' | 'ghost'
 
 interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variante?: Variante;
+  tamano?: 'default' | 'sm' | 'xs';
   cargando?: boolean;
   icono?: ReactNode;
   /** React 19 entrega `ref` como prop: llega al `<button>` por `...resto`. */
@@ -24,13 +25,13 @@ interface BotonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
  * Botón con estado de carga, sobre las variantes de `components/ui/button` (shadcn). Mientras `cargando`, queda
  * deshabilitado y anuncia `aria-busy`.
  */
-export function Boton({ variante = 'primario', cargando = false, icono, className, disabled, children, type = 'button', ...resto }: BotonProps) {
+export function Boton({ variante = 'primario', tamano = 'default', cargando = false, icono, className, disabled, children, type = 'button', ...resto }: BotonProps) {
   return (
     <button
       type={type}
       disabled={disabled || cargando}
       aria-busy={cargando || undefined}
-      className={cn(buttonVariants({ variant: VARIANTE[variante] }), className)}
+      className={cn(buttonVariants({ variant: VARIANTE[variante], size: tamano }), className)}
       {...resto}
     >
       {cargando ? <Loader2 className="animate-spin" aria-hidden="true" /> : icono}

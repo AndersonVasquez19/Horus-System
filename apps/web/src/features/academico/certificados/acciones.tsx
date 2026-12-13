@@ -22,16 +22,15 @@ const recurso = (identificador: string) => `academico/certificados/${encodeURICo
 
 /**
  * Menú ⋯ de una fila de certificado: descargar el PDF, enviarlo por correo, copiar el código y anular (al final).
- * Con `soloLectura` (ficha del estudiante) solo quedan la descarga y la copia.
  */
-export function MenuFilaCertificado({ certificado, soloLectura = false }: { certificado: Certificado; soloLectura?: boolean }) {
+export function MenuFilaCertificado({ certificado }: { certificado: Certificado }) {
   const { identificador, codigo } = certificado;
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar, descargar } = useOperacionPanel();
   const permisoAnular = usePuede('certificados.anular');
   const permisoEmitir = usePuede('certificados.emitir');
-  const vigente = certificado.estado !== 'anulado' && !soloLectura;
+  const vigente = certificado.estado !== 'anulado';
 
   const [descargando, setDescargando] = useState(false);
   const [confirmarCorreo, setConfirmarCorreo] = useState(false);

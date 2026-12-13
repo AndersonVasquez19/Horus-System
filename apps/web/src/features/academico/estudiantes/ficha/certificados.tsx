@@ -37,7 +37,7 @@ export function CertificadosEstudiante({ estudianteId, certificados, total }: { 
       sinRelleno
     >
       {certificados.length === 0 ? (
-        <EstadoVacio integrado titulo="Todavía no tiene certificados" texto="Se emiten desde cada matrícula o desde la convocatoria, cuando cumple las condiciones." />
+        <EstadoVacio integrado titulo="Todavía no tiene certificados" texto="Se emiten desde la pestaña Matrículas de esta misma ficha cuando cumple las condiciones." />
       ) : (
         <div className="border-t border-border">
           <TablaDatos
@@ -46,7 +46,7 @@ export function CertificadosEstudiante({ estudianteId, certificados, total }: { 
             columnas={COLUMNAS}
             filas={certificados}
             clave={(c) => c.identificador}
-            acciones={(c) => <MenuFilaCertificado certificado={{ identificador: c.identificador, codigo: c.codigo, estado: c.estado }} soloLectura />}
+            acciones={(c) => <MenuFilaCertificado certificado={{ identificador: c.identificador, codigo: c.codigo, estado: c.estado }} />}
             anchoMinimo="40rem"
           />
         </div>

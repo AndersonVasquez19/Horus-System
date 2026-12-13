@@ -10,7 +10,7 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
-import { Campo, CampoArchivo, CampoArea, CampoSeleccion } from '@/components/shared/ui/campo';
+import { Campo, CampoArchivo, CampoSeleccion } from '@/components/shared/ui/campo';
 import { SelectorRemoto, type OpcionRemota } from '@/components/shared/ui/selector-remoto';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ConvocatoriaResumen, CursoResumen, MatriculaDetalle, OpcionSelector } from '@/features/academico/tipos';
@@ -87,7 +87,6 @@ export function FormularioMatricula({
   // En el registro es la modalidad de cobro. Parte en «Pago parcial»: como exige escribir un monto, no se cobra por descuido.
   // Al editar no se cambia el estado: «Pagada» sale de los pagos y anular se hace con la acción «Anular matrícula».
   const [estado, setEstado] = useState<string>(matricula?.estado ?? 'parcial');
-  const [observaciones, setObservaciones] = useState(matricula?.observaciones ?? '');
 
   // Primer pago de una matrícula nueva.
   const [metodosPago, setMetodosPago] = useState(METODOS_PAGO_RESPALDO);
@@ -222,7 +221,7 @@ export function FormularioMatricula({
     setErrorCaptura(null);
 
     const errores = validarMatricula(
-      { estudianteId: estudiante?.id ?? null, cursoId: cursoId ?? null, fechaMatricula, observaciones, fechaPago, referencia: referenciaPago, monto: montoPago, motivo: '' },
+      { estudianteId: estudiante?.id ?? null, cursoId: cursoId ?? null, fechaMatricula, fechaPago, referencia: referenciaPago, monto: montoPago, motivo: '' },
       { hoy: hoyLima(), registraPago: registraPagoAhora, modalidad: estado, precioCentimos, requiereMotivo: false },
     );
     if (errores) return setError({ code: 'validacion', message: 'Revisa los campos marcados.', errors: errores });
@@ -244,7 +243,6 @@ export function FormularioMatricula({
       if (monto !== null) formulario.append('monto', monto);
       formulario.append('fecha_pago', fechaPago);
       formulario.append('fecha_matricula', fechaMatricula);
-      if (observaciones.trim() !== '') formulario.append('observaciones', observaciones.trim());
       if (referenciaLimpia !== '') formulario.append('referencia', referenciaLimpia);
       formulario.append('_clave', claveIdempotencia.current);
       if (captura !== null) formulario.append('imagen', captura);
@@ -263,7 +261,6 @@ export function FormularioMatricula({
       fecha_matricula: fechaMatricula || null,
       // Sin cobro en este paso (sin permisos de pago o curso de S/ 0), la matrícula nueva nace pendiente.
       estado: matricula ? estado : 'pendiente',
-      observaciones: observaciones.trim() === '' ? null : observaciones.trim(),
     };
     cambiarGuardando(true);
     const resultado = matricula
@@ -486,18 +483,6 @@ export function FormularioMatricula({
           </div>
         </details>
       )}
-
-      <div className={matricula ? 'border-t border-border pt-4' : ''}>
-        <CampoArea
-          etiqueta="Observaciones (opcional)"
-          rows={2}
-          maxLength={2000}
-          value={observaciones}
-          onChange={(e) => setObservaciones(e.target.value)}
-          error={err('observaciones')}
-          placeholder="Notas de seguimiento, horarios o acuerdo de pago"
-        />
-      </div>
 
       <div className="pie-acciones">
         <Boton
