@@ -18,11 +18,13 @@ from tests.test_phase_c import make_engine
 def test_convenios_enumera_solo_las_tarjetas_y_no_agrega_beneficios(engine, query):
     reply = engine.chat(query)
     cards = [r for r in engine.kb.records if r.public_card]
-    assert reply.answer == "Tenemos convenios con:\n" + "\n".join(f"- {r.title}" for r in cards)
+    # 13/12/2026: cada convenio lleva su fecha de vigencia para no presentar uno vencido como si siguiera vigente.
+    lines = "\n".join(f"- {r.title} (vigencia hasta el {r.public_card.vigencia})" for r in cards)
+    assert reply.answer == f"Tenemos convenios con:\n{lines}\nLa renovación de una vigencia cumplida la confirma un asesor."
     assert len(cards) == 5
     assert not reply.abstained and not reply.needs_clarification
     assert [s.id for s in reply.sources] == ["convenios_resumen"]
-    for irrelevant in ("decano", "certificados", "postulaciones", "2027", "2029"):
+    for irrelevant in ("decano", "certificados", "postulaciones"):
         assert irrelevant not in reply.answer.lower()
 
 
@@ -52,9 +54,11 @@ def test_gemini_respeta_la_respuesta_breve_y_la_ampliacion_explicita(kb):
 
 
 def test_vigencia_es_solo_la_de_la_tarjeta_consultada(engine):
+    from app.services.chat_engine import _date_passed
+
     reply = engine.chat("Vigencia del convenio con CORLAD")
     card = engine.kb.get("convenio_administracion")
-    assert reply.answer == f"{card.title}: el convenio está vigente hasta el {card.public_card.vigencia}."
+    assert reply.answer == engine._validity_sentence(card.title, card.public_card.vigencia, _date_passed(card.public_card.vigencia))
     assert "certificados" not in reply.answer
 
 

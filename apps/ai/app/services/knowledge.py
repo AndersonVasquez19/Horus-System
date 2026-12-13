@@ -99,7 +99,10 @@ def load_knowledge_file(path: Path) -> KnowledgeFile:
             raise KnowledgeError("El conocimiento repite identificadores de tarjetas de convenios.")
         listing = next((r for r in data.records if r.id == "convenios_resumen"), None)
         if listing is not None:
-            listing.answer = "Tenemos convenios con:\n" + "\n".join(f"- {r.title}" for r in cards)
+            # Misma lista que App\Services\ConveniosPublicos::listado(). Con la fecha a la vista, no caduca en silencio.
+            listing.answer = "Tenemos convenios con:\n" + "\n".join(
+                f"- {r.title} (vigencia hasta el {r.public_card.vigencia})" for r in cards if r.public_card
+            ) + "\nLa renovación de una vigencia cumplida la confirma un asesor."
     return data
 
 

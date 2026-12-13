@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -208,7 +207,12 @@ def test_dias_restantes_y_ya_empezo_y_vigencia(motor: AdvisorEngine) -> None:
     assert r_started.answer.startswith("No, todavía no ha iniciado.")
     r_deadline = motor.chat("¿Hasta cuándo me puedo inscribir en Matemática?")
     assert "vigente hasta el" in r_deadline.answer.lower()
-    r_month = motor.chat("¿Hay cursos en enero?")
+    # Los inicios son relativos a hoy: se pregunta por un mes sin ningún curso.
+    months = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
+              "noviembre", "diciembre")
+    busy = {c.start_date.month for c in motor._published_courses() if c.start_date is not None}
+    free = next(name for number, name in enumerate(months, 1) if number not in busy)
+    r_month = motor.chat(f"¿Hay cursos en {free}?")
     assert "no encontré un curso" not in r_month.answer.lower() and "no tenemos cursos" in r_month.answer.lower()
     r_ends = motor.chat("¿Cuál curso termina primero?")
     assert "Comunicación" in r_ends.answer

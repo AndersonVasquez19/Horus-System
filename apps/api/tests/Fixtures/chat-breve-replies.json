@@ -2,7 +2,7 @@
   {
     "query": "Que convenios tienen",
     "reply": {
-      "answer": "Tenemos convenios con:\n- Colegio de Enfermeros de Cajamarca - CR XIII\n- Colegio Regional de Licenciados en Administración de Cajamarca\n- Colegio de Economistas de Cajamarca\n- Instituto de Educación Superior ISAM\n- Colegio de Enfermeros del Perú - CR II La Libertad",
+      "answer": "Tenemos convenios con:\n- Colegio de Enfermeros de Cajamarca - CR XIII (vigencia hasta el 20 de noviembre del 2026)\n- Colegio Regional de Licenciados en Administración de Cajamarca (vigencia hasta el 10 de diciembre del 2026)\n- Colegio de Economistas de Cajamarca (vigencia hasta el 6 de febrero del 2027)\n- Instituto de Educación Superior ISAM (vigencia hasta el 6 de enero del 2027)\n- Colegio de Enfermeros del Perú - CR II La Libertad (vigencia hasta el 4 de junio del 2029)\nLa renovación de una vigencia cumplida la confirma un asesor.",
       "intent": "agreement_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -50,7 +50,7 @@
   {
     "query": "Vigencia del convenio con CORLAD",
     "reply": {
-      "answer": "Colegio Regional de Licenciados en Administración de Cajamarca: el convenio está vigente hasta el 10 de diciembre del 2026.",
+      "answer": "Colegio Regional de Licenciados en Administración de Cajamarca: según nuestra información, su vigencia fue hasta el 10 de diciembre del 2026; si se renovó lo confirma un asesor.",
       "intent": "agreement_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -148,7 +148,7 @@
     "reply": {
       "answer": "Horus Group ofrece asesoramiento legal: asesoría especializada y respaldo profesional para brindarte seguridad jurídica. El tipo de caso que atienden debe confirmarse con un asesor.",
       "intent": "advisory_info",
-      "match_level": "media",
+      "match_level": "alta",
       "needs_clarification": false,
       "clarification_question": null,
       "abstained": false,
@@ -163,27 +163,15 @@
         }
       ],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [
-          "legal"
-        ],
-        "level": null,
-        "modality": null,
-        "focus_ids": [],
-        "topic_changed": false,
-        "referential": false
-      },
+      "context": null,
       "state": {
-        "topics": [
-          "legal"
-        ],
+        "topics": [],
         "objectives": [],
         "level": "desconocido",
         "modality": "cualquiera",
         "audience": "desconocido",
         "goal": "unknown",
-        "profile_age": 0,
+        "profile_age": null,
         "cue_age": null,
         "focus_ids": [
           "asesoramiento_legal"

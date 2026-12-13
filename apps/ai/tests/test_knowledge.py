@@ -46,7 +46,9 @@ def test_public_url_paths_exist_as_next_pages(kb: KnowledgeBase) -> None:
     for record in kb.records:
         path = (record.source.url_path or "").split("#")[0]
         if path and path != "/":
-            assert (app / path.strip("/") / "page.tsx").exists(), f"{record.id}: {path} no es una página de apps/web"
+            # Las páginas públicas viven en grupos de rutas de Next («(sitio)»), que no forman parte de la URL.
+            route = path.strip("/")
+            assert (app / route / "page.tsx").exists() or list(app.glob(f"(*)/{route}/page.tsx")), f"{record.id}: {path} no es una página de apps/web"
 
 
 def test_no_private_data_in_knowledge(kb: KnowledgeBase) -> None:

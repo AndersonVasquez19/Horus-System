@@ -30,6 +30,8 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
+        <!-- El plazo del asistente se prueba con el valor por defecto, no con el del .env local. -->
+        <env name="HORUS_ADVISOR_TIMEOUT" value="4.5" force="true"/>
         <!-- Las pruebas no escriben en storage/logs: así el registro local refleja solo el uso real. -->
         <env name="LOG_CHANNEL" value="null" force="true"/>
         <env name="CACHE_STORE" value="array"/>

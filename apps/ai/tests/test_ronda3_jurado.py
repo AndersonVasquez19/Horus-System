@@ -193,7 +193,13 @@ def test_que_curso_empieza_manana(motor_fechas: AdvisorEngine) -> None:
     assert not reply.needs_clarification
 
 
-def test_ningun_curso_empieza_manana_da_el_proximo(motor: AdvisorEngine) -> None:
+def test_ningun_curso_empieza_manana_da_el_proximo() -> None:
+    from datetime import datetime, timedelta
+
+    from app.services.office_hours import LIMA
+
+    despues = (datetime.now(LIMA).date() + timedelta(days=30)).isoformat()
+    motor = make_engine([{**item, "start_date": despues} if item.get("start_date") else item for item in CATALOGO_RONDA2])
     reply = motor.chat("¿Qué curso empieza mañana?")
     assert reply.answer.startswith("Ningún curso vigente inicia en esa fecha."), reply.answer
     assert "El primero en iniciar es" in reply.answer

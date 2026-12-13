@@ -53,7 +53,11 @@ from app.services.intent_classifier import OTHER as CLASSIFIER_OTHER
 from app.services.intent_classifier import IntentClassifier
 from app.services.knowledge import KnowledgeBase
 from app.services.lexical_search import LexicalIndex
-from app.services.office_hours import current_office_status, evaluate_office_hours_query, extract_office_day_key
+from app.services.office_hours import (
+    current_office_status,
+    evaluate_office_hours_query,
+    extract_office_day_key,
+)
 from app.services.query_plan import QUERY_WORDS, plan_query
 from app.services.recommendations import (
     AUDIENCE_LABEL,
@@ -1074,6 +1078,13 @@ class AdvisorEngine:
                             f"({dated[0].start_text})."),
                     intent="followup_attribute", match_level="alta", sources=[self._source(dated[0])],
                 )
+            published = sorted([r for r in courses if r.start_date is not None], key=lambda r: r.start_date)  # type: ignore[arg-type,return-value]
+            if published:
+                lines = [self._attribute_line(r, "fechas", understand("", self.kb))[0] for r in published[:5]]
+                return self._reply(
+                    answer="Ningún curso vigente inicia en esa fecha. Estos son los inicios actuales:\n" + "\n".join(lines),
+                    intent="followup_attribute", match_level="alta", sources=[self._source(r) for r in published[:5]],
+                )
             return None
         corrected = self.corrected(message)
         course = self._course_by_title(corrected, set())
@@ -1852,11 +1863,7 @@ class AdvisorEngine:
             vigencia = record.public_card.vigencia
             if not vigencia:
                 return None
-            if _date_passed(vigencia):
-                lines.append(f"{record.title}: según nuestra información, su vigencia fue hasta el {vigencia}; "
-                             "si se renovó lo confirma un asesor.")
-            else:
-                lines.append(f"{record.title}: el convenio está vigente hasta el {vigencia}.")
+            lines.append(self._validity_sentence(record.title, vigencia, _date_passed(vigencia)))
             sources.append(self._source(record))
         # Un bloque por convenio, separados por línea en blanco: Laravel verifica cada uno como texto exacto.
         return self._reply(answer="\n\n".join(lines), intent="agreement_info", match_level="alta", sources=sources)
@@ -1865,15 +1872,15 @@ class AdvisorEngine:
         vigencia = record.public_card.vigencia if record.public_card is not None else None
         if not vigencia:
             return None
+        return self._reply(answer=self._validity_sentence(record.title, vigencia, passed), intent="agreement_info",
+                           match_level="alta", sources=[self._source(record)])
+
+    @staticmethod
+    def _validity_sentence(title: str, vigencia: str, passed: bool) -> str:
+        """Frase de vigencia que Laravel reconstruye (HorusAdvisorClient::conocimiento). Vencida, nunca dice «vigente»."""
         if passed:
-            # Vigencia publicada ya vencida (CR XIII, 20/11/2026): no se afirma que siga vigente; se responde la
-            # frase verificada que lo dice y remite a un asesor por si se renovó.
-            sentence = next((s.strip() for s in split_sentences(record.detail_answer or "") if vigencia in s), None)
-            if sentence is None:
-                return None
-            return self._reply(answer=sentence, intent="agreement_info", match_level="alta", sources=[self._source(record)])
-        return self._reply(answer=f"{record.title}: el convenio está vigente hasta el {vigencia}.",
-                           intent="agreement_info", match_level="alta", sources=[self._source(record)])
+            return f"{title}: según nuestra información, su vigencia fue hasta el {vigencia}; si se renovó lo confirma un asesor."
+        return f"{title}: el convenio está vigente hasta el {vigencia}."
 
     def _previous_was_enrollment(self, users: list[str]) -> bool:
         if not users:
@@ -2179,7 +2186,7 @@ class AdvisorEngine:
             return f"{title}: el precio lo confirma un asesor.", False
         if attr == "fechas":
             if rec.start_text and rec.schedule:
-                return f"{title}: inicia el {rec.start_text}; el horario es {rec.schedule}.", True
+                return f"{title}: inicia el {rec.start_text}; el horario es {rec.schedule.rstrip('.')}.", True
             if rec.start_text:
                 return f"{title}: inicia el {rec.start_text}.", True
             if rec.schedule:
@@ -2235,6 +2242,9 @@ class AdvisorEngine:
         unavailable_only = all(a in self.kb.intents.unavailable_attributes for a in u.attributes)
         if not affirmed:
             lines.append(self.contact.confirm_line)
+        if affirmed and len(lines) == 1 and len(focus) == 1 and focus[0].category == "politica":
+            # Una política se cita con su frase exacta: con el título delante, Laravel rechaza la respuesta.
+            lines = [lines[0].removeprefix(f"«{focus[0].title}»: ")]
         return self._reply(
             answer="\n".join(lines),
             intent="unavailable_info" if (not affirmed and unavailable_only) else "followup_attribute",
@@ -2669,15 +2679,7 @@ class AdvisorEngine:
                 return False
             if evaluate_office_hours_query(message) is not None:
                 return False
-            if (
-                glue.is_identity_question(message)
-                or glue.is_data_sharing_question(message)
-                or glue.asks_trust_reliability(message)
-                or glue.asks_when_unknown(message)
-                or glue.asks_public_team(message)
-            ):
-                return False
-            return True
+            return not (glue.is_identity_question(message) or glue.is_data_sharing_question(message) or glue.asks_trust_reliability(message) or glue.asks_when_unknown(message) or glue.asks_public_team(message))
         about_reply = self._about(message)
         if about_reply is not None:
             parts_multi = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
@@ -2694,14 +2696,15 @@ class AdvisorEngine:
                 return False
         if reply.intent == "followup_attribute" and reply.match_level == "alta" and not reply.abstained:
             return False
+        parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
+        parts = [p for p in parts if p and content_tokens(p)]
         # Comparación de cursos y ficha directa de un curso nombrado: el motor local ya da todos los cursos y campos exactos.
-        if not reply.abstained and not reply.needs_clarification:
+        # Con más preguntas en el mensaje, nombrar un curso no basta para darlo por resuelto.
+        if not reply.abstained and not reply.needs_clarification and len(reply.sources) >= len(parts):
             if glue.comparison_kind(message) is not None and reply.sources:
                 return False
             if len(reply.sources) == 1 and self._course_by_title(self.corrected(message), set()) is not None:
                 return False
-        parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
-        parts = [p for p in parts if p and content_tokens(p)]
         if len(parts) >= 2 and len(reply.sources) < len(parts):
             return True
         if (
@@ -2871,7 +2874,9 @@ class AdvisorEngine:
         logger.info("llm.interpret decision=cambio local=%s", reply.intent)
         out.interpreted = "cambio"
         if reply.state is not None:
-            out.state = reply.state.model_copy(update={"focus_ids": [record.id], "focus_age": 0})
+            # Solo una ficha verificada puede quedar en foco: con otra, Laravel descarta el estado completo.
+            focus = [record.id] if record.status == "verified" else []
+            out.state = reply.state.model_copy(update={"focus_ids": focus, "focus_age": 0 if focus else None})
         return out, False
 
     def _chat_reply(
@@ -3115,6 +3120,8 @@ class AdvisorEngine:
             reply = shortcut or self._decide(message, corrected, u, current, profile, continued, focus, previous_quote)
             if depth == 0 and not focus and shortcut is None:
                 reply = self._several_questions(message, reply)
+            if depth == 0 and reply.intent == "followup_attribute":
+                reply = self._course_plus_info(message, reply)
             if depth == 0 and has_context and not focus and not u.topic_change:
                 reply = self._stay_on_topic(reply, message, list(prior.focus) if prior is not None else self._focus(users))
         # «¿Tienen el curso de contabilidad?»: antes de pedir una aclaración se dice que ese curso no está.
@@ -3223,9 +3230,18 @@ class AdvisorEngine:
         blocks: list[str] = []
         sources: list[SourceRef] = []
         seen_advisory = False
+        price_note = False
         for part in parts:
             partial = self._respond(part, [], depth=1)
             found = self._verified_blocks(partial)
+            if found is None and "precio" in understand(self.corrected(part), self.kb).attributes:
+                # El precio no se publica: se dice, en vez de responder solo la otra pregunta y callarlo.
+                record = self.kb.get("no_disponible_precios")
+                if record is None:
+                    return reply
+                price_note = True
+                blocks.append(record.answer)
+                continue
             if found is None:
                 return reply
             part_has_advisory = any(
@@ -3240,12 +3256,44 @@ class AdvisorEngine:
             for source in partial.sources:
                 if all(s.id != source.id for s in sources):
                     sources.append(source)
-        if len(blocks) < 2 or len(blocks) > 3 or len(sources) <= len(reply.sources):
+        if len(blocks) < 2 or len(blocks) > 3 or not sources or (len(sources) <= len(reply.sources) and not price_note):
             return reply
         first = self.kb.get(sources[0].id)
         assert first is not None
         return self._reply(answer="\n\n".join(blocks), intent=CATEGORY_INTENTS[first.category], match_level="media",
                            sources=sources)
+
+    def _course_plus_info(self, message: str, reply: AdvisorReply) -> AdvisorReply:
+        """«¿Cuánto dura mate y cómo pago?»: al dato del curso se le suma la respuesta institucional de las otras partes.
+
+        Cada bloque sigue siendo una línea de la ficha del curso o el texto exacto de una ficha verificada, hasta tres.
+        """
+        # «abstained» también marca la respuesta de curso que declara un dato sin publicar: la otra pregunta se
+        # responde igual.
+        if reply.needs_clarification or not reply.sources:
+            return reply
+        parts = [p.strip(" ,.") for p in SEVERAL_QUESTIONS.split(message)]
+        parts = [p for p in parts if p and content_tokens(p)]
+        if len(parts) < 2:
+            return reply
+        extra: list[str] = []
+        sources = list(reply.sources)
+        for part in parts:
+            partial = self._respond(part, [], depth=1)
+            found = self._verified_blocks(partial)
+            if found is None or any(s.id == t.id for s in partial.sources for t in sources):
+                continue
+            records = [self.kb.get(s.id) for s in partial.sources]
+            if not all(r is not None and r.category in {"contacto", "faq", "politica", "empresa"} for r in records):
+                continue
+            extra.extend(b for b in found if b not in extra)
+            sources.extend(partial.sources)
+        # El cierre genérico de contacto cede su sitio: cada dato pendiente ya dice que lo confirma un asesor.
+        closing = {self.contact.confirm_line, self.contact.advisor_line}
+        lines = [line for line in reply.answer.split("\n") if line and line not in closing]
+        if not extra or len(lines) + len(extra) > 3:
+            return reply
+        return reply.model_copy(update={"answer": "\n\n".join([*lines, *extra]), "sources": sources})
 
     def _decide(
         self,
@@ -3271,7 +3319,7 @@ class AdvisorEngine:
             generic = {"convenio", "convenios", "alianza", "alianzas", "institucion", "instituciones",
                 "colegio", "colegios", "profesionales", "horus", "group", "tienen", "tiene", "cuentan",
                 "trabajan", "cuales", "cuantos", "actualmente", "lista", "listado", "son", "hay", "estrategicos",
-                "interinstitucionales", "informacion", "saber", "con", "quien", "quienes"}
+                "interinstitucionales", "informacion", "saber", "con", "quien", "quienes", "vigente", "vigentes"}
             listing = self.kb.get("convenios_resumen")
             if listing is not None and listing.status == "verified" and not terms - generic:
                 return self._reply(answer=listing.answer, intent="agreement_info", match_level="alta",

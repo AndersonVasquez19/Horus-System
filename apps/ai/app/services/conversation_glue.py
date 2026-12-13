@@ -786,7 +786,15 @@ _UNPUBLISHED_STUDY = re.compile(
 )
 
 
+_ASKS_SHIFT = re.compile(
+    r"\b(?:tienen|hay|dictan|manejan|ofrecen)\b(?: \w+){0,3} turnos? (?:de (?:la )?|en la |por la )?(?:manana|tarde|noche)\b"
+)
+
+
 def asks_unpublished_study_fact(message: str) -> bool:
+    # «¿Tienen turno noche?» pregunta qué turnos hay (dato no publicado); «prefiero turno noche» es una preferencia.
+    if _ASKS_SHIFT.search(normalize(message)):
+        return True
     normalized = " ".join(content_words(message))
     if re.search(
         r"\b(?:horarios?\s+flexibles?|personalizad[ao]s?|turno\s+(?:cambia|rotativ\w*|de\s+trabajo|laboral|"

@@ -113,7 +113,7 @@ class FuentesCatalogoAdvisor
                     $partes[] = 'Inicio: '.$inicio.'.';
                 }
                 if (! empty($item['schedule_text'])) {
-                    $partes[] = 'Horario: '.$item['schedule_text'].'.';
+                    $partes[] = 'Horario: '.rtrim((string) $item['schedule_text'], '.').'.';
                 }
                 if (! empty($item['requirements'])) {
                     $partes[] = 'Requisitos: '.implode('; ', $item['requirements']).'.';
@@ -146,7 +146,7 @@ class FuentesCatalogoAdvisor
                     $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: la duración la confirma un asesor.';
                 }
                 if (! empty($item['schedule_text'])) {
-                    $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: el horario es '.$item['schedule_text'].'.';
+                    $fuentes[$id]['fragments'][] = '«'.$item['title'].'»: el horario es '.rtrim((string) $item['schedule_text'], '.').'.';
                 }
                 // Frases de seguimiento de Python (chat_engine._attribute_line y _course_claims), carácter por carácter.
                 if (! empty($item['valid_until'])) {
@@ -156,7 +156,7 @@ class FuentesCatalogoAdvisor
                 if ($inicio !== null) {
                     $lineaInicio = empty($item['schedule_text'])
                         ? '«'.$item['title'].'»: inicia el '.$inicio.'.'
-                        : '«'.$item['title'].'»: inicia el '.$inicio.'; el horario es '.$item['schedule_text'].'.';
+                        : '«'.$item['title'].'»: inicia el '.$inicio.'; el horario es '.rtrim((string) $item['schedule_text'], '.').'.';
                     $fuentes[$id]['fragments'][] = $lineaInicio;
                     $fuentes[$id]['fragments'][] = 'No, todavía no ha iniciado. '.$lineaInicio;
                     $fuentes[$id]['fragments'][] = 'Sí, ya inició. '.$lineaInicio;

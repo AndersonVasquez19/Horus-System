@@ -17,6 +17,7 @@ Soporta dos modos:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -438,10 +439,9 @@ class GeminiSelector:
 
         def _ping_loop() -> None:
             while True:
-                try:
+                # Sin red, la consulta siguiente abrirá la conexión.
+                with contextlib.suppress(httpx.HTTPError):
                     self._grounded_client.get(self._backend.warmup_url)
-                except httpx.HTTPError:
-                    pass  # sin red: la consulta siguiente abrirá la conexión
                 if self._keepalive_stop.wait(interval_seconds):
                     return
 

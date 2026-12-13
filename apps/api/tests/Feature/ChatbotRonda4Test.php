@@ -162,6 +162,6 @@ class ChatbotRonda4Test extends TestCase
 
         $this->assertContains('«Comunicación»: la ficha está vigente hasta el '.$vigenteTexto.'.', $fragmentos);
         $this->assertContains('«Comunicación»: inicia el '.$inicioTexto.' (faltan 12 días).', $fragmentos);
-        $this->assertContains('No, todavía no ha iniciado. «Comunicación»: inicia el '.$inicioTexto.'; el horario es 2:00 p. m. a 5:00 p. m..', $fragmentos);
+        $this->assertContains('No, todavía no ha iniciado. «Comunicación»: inicia el '.$inicioTexto.'; el horario es 2:00 p. m. a 5:00 p. m.', $fragmentos);
     }
 }

@@ -58,7 +58,8 @@ def test_encuestas_de_satisfaccion(engine: AdvisorEngine) -> None:
     r = engine.chat("¿Qué son las encuestas de satisfacción que envían?")
     assert not r.abstained
     assert any(s.id == "encuestas_satisfaccion" for s in r.sources)
-    assert "opcionales" in r.answer.lower()
+    # Las encuestas post-curso se retiraron del sistema: el chat no afirma que se envían.
+    assert "opinión" in r.answer and "enlace" not in r.answer
 
 
 # --- Grupo B: bugs críticos de enrutamiento y seguridad ---

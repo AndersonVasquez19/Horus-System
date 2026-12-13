@@ -893,7 +893,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "No tenemos cuentas oficiales publicadas en otras redes como LinkedIn o X.",
+        "answer": "Horus Group SRL publica sus convocatorias y novedades en sus cuentas oficiales de Facebook, Instagram (@horusgroupsrl), TikTok (@horus.group.srl) y YouTube (@HORUSGROUPSRL). No tenemos cuentas oficiales publicadas en otras redes como LinkedIn o X.",
         "intent": "contact_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -1175,7 +1175,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "No. Según nuestra información, la vigencia de este convenio fue hasta el 20 de noviembre del 2026, y si se renovó lo confirma un asesor.",
+        "answer": "No. Colegio de Enfermeros de Cajamarca - CR XIII: según nuestra información, su vigencia fue hasta el 20 de noviembre del 2026; si se renovó lo confirma un asesor.",
         "intent": "agreement_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -1227,7 +1227,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "Colegio Regional de Licenciados en Administración de Cajamarca: el convenio está vigente hasta el 10 de diciembre del 2026.",
+        "answer": "Colegio Regional de Licenciados en Administración de Cajamarca: según nuestra información, su vigencia fue hasta el 10 de diciembre del 2026; si se renovó lo confirma un asesor.",
         "intent": "agreement_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -2497,7 +2497,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "No. Colegio Regional de Licenciados en Administración de Cajamarca: el convenio está vigente hasta el 10 de diciembre del 2026.",
+        "answer": "Sí. Colegio Regional de Licenciados en Administración de Cajamarca: según nuestra información, su vigencia fue hasta el 10 de diciembre del 2026; si se renovó lo confirma un asesor.",
         "intent": "agreement_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -2749,7 +2749,8 @@
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "office_day": "viernes"
         },
         "suggestions": []
       }
@@ -2926,7 +2927,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "No, los sábados por la tarde no atendemos (solo atendemos de 9:00 a. m. a 1:00 p. m.). Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. (los domingos no atendemos).",
+        "answer": "No, los sábados por la tarde no atendemos (solo atendemos de 9:00 a. m. a 1:00 p. m.). Nuestro horario de atención es de lunes a viernes de 9:00 a. m. a 1:00 p. m. y de 3:00 p. m. a 6:00 p. m., y los sábados de 9:00 a. m. a 1:00 p. m. (los domingos no atendemos).\n\nSobre cursos vigentes, tenemos: Ofimática para oficinas, Redes para principiantes, Comunicacion. Pregúntame por el que te interese.",
         "intent": "contact_info",
         "match_level": "alta",
         "needs_clarification": false,
@@ -2940,6 +2941,11 @@
             "id": "horario_atencion",
             "title": "Horario de atención",
             "url_path": "/contactos"
+          },
+          {
+            "id": "cat_listado_formacion",
+            "title": "Cursos y capacitaciones vigentes",
+            "url_path": "/educacion/cursos"
           }
         ],
         "mode": "lexical",
@@ -2954,11 +2960,13 @@
           "profile_age": null,
           "cue_age": 0,
           "focus_ids": [
-            "horario_atencion"
+            "horario_atencion",
+            "cat_listado_formacion"
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "office_day": "sabado"
         },
         "suggestions": []
       }
@@ -3268,40 +3276,26 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "No tengo precios de cursos ni capacitaciones, así que no puedo darte un monto. Para consultar costos, escribe a un asesor por WhatsApp: https://wa.me/51972021374?text=Hola%2C%20deseo%20solicitar%20una%20cotizaci%C3%B3n.",
+        "answer": "No tengo confirmado el costo ni las condiciones de envío del certificado físico a otras ciudades. Un asesor puede confirmártelo por WhatsApp al +51 972 021 374 o en horusgroupcajamarca@gmail.com.",
         "intent": "unavailable_info",
-        "match_level": "media",
+        "match_level": "alta",
         "needs_clarification": false,
         "clarification_question": null,
         "abstained": true,
         "recommendations": [],
-        "missing_data": [
-          "precios y tarifas"
-        ],
+        "missing_data": [],
         "general_guidance": null,
         "sources": [],
         "mode": "lexical",
-        "context": {
-          "turns_considered": 0,
-          "topics": [
-            "certificacion"
-          ],
-          "level": null,
-          "modality": null,
-          "focus_ids": [],
-          "topic_changed": false,
-          "referential": false
-        },
+        "context": null,
         "state": {
-          "topics": [
-            "certificacion"
-          ],
+          "topics": [],
           "objectives": [],
           "level": "desconocido",
           "modality": "cualquiera",
           "audience": "desconocido",
           "goal": "unknown",
-          "profile_age": 0,
+          "profile_age": null,
           "cue_age": null,
           "focus_ids": [],
           "focus_age": null,
@@ -3512,7 +3506,8 @@
           ],
           "focus_age": 0,
           "out_of_scope": false,
-          "quote": false
+          "quote": false,
+          "office_day": "domingo"
         },
         "suggestions": []
       }
@@ -3694,7 +3689,7 @@
       "expect_member_cards": false,
       "expect_recommendations": [],
       "reply": {
-        "answer": "«Libro de Reclamaciones»: Horus Group SRL se compromete a responder en un plazo máximo de 15 días hábiles.",
+        "answer": "Puedes registrar una queja o reclamo en el Libro de Reclamaciones virtual conforme al Código de Protección y Defensa del Consumidor (Ley N.° 29571 – INDECOPI), con respuesta en un plazo máximo de 15 días hábiles.",
         "intent": "followup_attribute",
         "match_level": "media",
         "needs_clarification": false,

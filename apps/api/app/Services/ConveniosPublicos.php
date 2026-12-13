@@ -28,6 +28,10 @@ class ConveniosPublicos
 
     public function listado(): string
     {
-        return "Tenemos convenios con:\n".implode("\n", array_map(static fn (array $tarjeta): string => '- '.Entrada::texto($tarjeta['nombre']), $this->tarjetas()));
+        // Misma lista que arma Horus AI (app/services/knowledge.py).
+        $lineas = array_map(static fn (array $tarjeta): string => '- '.Entrada::texto($tarjeta['nombre'])
+            .' (vigencia hasta el '.Entrada::texto($tarjeta['vigencia']).')', $this->tarjetas());
+
+        return "Tenemos convenios con:\n".implode("\n", $lineas)."\nLa renovación de una vigencia cumplida la confirma un asesor.";
     }
 }

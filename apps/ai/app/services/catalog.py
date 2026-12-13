@@ -139,7 +139,7 @@ def _answer(item: CatalogItem, catalog: PublicCatalog) -> str:
     if item.start_date:
         parts.append(f"Inicio: {long_date(item.start_date)}.")
     if item.schedule_text:
-        parts.append(f"Horario: {item.schedule_text}.")
+        parts.append(f"Horario: {item.schedule_text.rstrip('.')}.")
     if item.requirements:
         parts.append("Requisitos: " + "; ".join(item.requirements) + ".")
     if item.certification_text:

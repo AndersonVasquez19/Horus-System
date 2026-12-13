@@ -2825,7 +2825,7 @@
   {
     "query": "¿Tienen convenios?",
     "reply": {
-      "answer": "Tenemos convenios con:\n- Colegio de Enfermeros de Cajamarca - CR XIII\n- Colegio Regional de Licenciados en Administración de Cajamarca\n- Colegio de Economistas de Cajamarca\n- Instituto de Educación Superior ISAM\n- Colegio de Enfermeros del Perú - CR II La Libertad",
+      "answer": "Tenemos convenios con:\n- Colegio de Enfermeros de Cajamarca - CR XIII (vigencia hasta el 20 de noviembre del 2026)\n- Colegio Regional de Licenciados en Administración de Cajamarca (vigencia hasta el 10 de diciembre del 2026)\n- Colegio de Economistas de Cajamarca (vigencia hasta el 6 de febrero del 2027)\n- Instituto de Educación Superior ISAM (vigencia hasta el 6 de enero del 2027)\n- Colegio de Enfermeros del Perú - CR II La Libertad (vigencia hasta el 4 de junio del 2029)\nLa renovación de una vigencia cumplida la confirma un asesor.",
       "intent": "agreement_info",
       "match_level": "alta",
       "needs_clarification": false,
@@ -4903,7 +4903,7 @@
   {
     "query": "¿Tienen convenios y hacen asesoría de tesis?",
     "reply": {
-      "answer": "Tenemos convenios con:\n- Colegio de Enfermeros de Cajamarca - CR XIII\n- Colegio Regional de Licenciados en Administración de Cajamarca\n- Colegio de Economistas de Cajamarca\n- Instituto de Educación Superior ISAM\n- Colegio de Enfermeros del Perú - CR II La Libertad\n\nEl asesoramiento educativo te ayuda a estructurar, redactar y finalizar tu tesis o trabajo de grado con rigor académico y claridad, con metodología rigurosa y acompañamiento continuo.",
+      "answer": "Tenemos convenios con:\n- Colegio de Enfermeros de Cajamarca - CR XIII (vigencia hasta el 20 de noviembre del 2026)\n- Colegio Regional de Licenciados en Administración de Cajamarca (vigencia hasta el 10 de diciembre del 2026)\n- Colegio de Economistas de Cajamarca (vigencia hasta el 6 de febrero del 2027)\n- Instituto de Educación Superior ISAM (vigencia hasta el 6 de enero del 2027)\n- Colegio de Enfermeros del Perú - CR II La Libertad (vigencia hasta el 4 de junio del 2029)\nLa renovación de una vigencia cumplida la confirma un asesor.\n\nEl asesoramiento educativo te ayuda a estructurar, redactar y finalizar tu tesis o trabajo de grado con rigor académico y claridad, con metodología rigurosa y acompañamiento continuo.",
       "intent": "agreement_info",
       "match_level": "media",
       "needs_clarification": false,
@@ -5184,18 +5184,22 @@
   {
     "query": "¿Dónde están y cuánto cuesta?",
     "reply": {
-      "answer": "No tengo precios de cursos ni capacitaciones, así que no puedo darte un monto. Para consultar costos, escribe a un asesor por WhatsApp: https://wa.me/51972021374?text=Hola%2C%20deseo%20solicitar%20una%20cotizaci%C3%B3n.",
-      "intent": "unavailable_info",
+      "answer": "La sede está en Jr. Silva Santisteban 1170 - Barrio San Sebastián, Cajamarca, Perú. Puedes ver el mapa en la página de contacto.\n\nNo tengo precios de cursos ni capacitaciones, así que no puedo darte un monto. Para consultar costos, escribe a un asesor por WhatsApp: https://wa.me/51972021374?text=Hola%2C%20deseo%20solicitar%20una%20cotizaci%C3%B3n.",
+      "intent": "contact_info",
       "match_level": "media",
       "needs_clarification": false,
       "clarification_question": null,
-      "abstained": true,
+      "abstained": false,
       "recommendations": [],
-      "missing_data": [
-        "precios y tarifas"
-      ],
+      "missing_data": [],
       "general_guidance": null,
-      "sources": [],
+      "sources": [
+        {
+          "id": "ubicacion_sede",
+          "title": "Ubicación de la sede",
+          "url_path": "/contactos"
+        }
+      ],
       "mode": "lexical",
       "context": {
         "turns_considered": 0,
@@ -5215,8 +5219,10 @@
         "goal": "unknown",
         "profile_age": null,
         "cue_age": null,
-        "focus_ids": [],
-        "focus_age": null,
+        "focus_ids": [
+          "ubicacion_sede"
+        ],
+        "focus_age": 0,
         "out_of_scope": false,
         "quote": false
       },

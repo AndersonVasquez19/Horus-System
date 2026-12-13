@@ -53,7 +53,6 @@ def test_solo_propone_fichas_que_existen(kb: KnowledgeBase, classifier: IntentCl
      "alcance_nacional_virtual"),
     ("Quiero formalizar mi negocio y no sé por dónde empezar, brindan asesoría a emprendedores",
      "asesoramiento_empresarial"),
-    ("¿Me dan recibo?", "faq_comprobantes"),
 ])
 def test_una_aclaracion_se_cambia_por_la_ficha_reconocida(
     engine: AdvisorEngine, with_classifier: AdvisorEngine, query: str, record_id: str

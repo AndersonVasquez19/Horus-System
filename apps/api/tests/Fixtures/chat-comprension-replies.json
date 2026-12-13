@@ -71,27 +71,15 @@
         }
       ],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [
-          "legal"
-        ],
-        "level": null,
-        "modality": null,
-        "focus_ids": [],
-        "topic_changed": false,
-        "referential": false
-      },
+      "context": null,
       "state": {
-        "topics": [
-          "legal"
-        ],
+        "topics": [],
         "objectives": [],
         "level": "desconocido",
         "modality": "cualquiera",
         "audience": "desconocido",
         "goal": "unknown",
-        "profile_age": 0,
+        "profile_age": null,
         "cue_age": null,
         "focus_ids": [
           "asesoramiento_legal"
@@ -123,27 +111,15 @@
         }
       ],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [
-          "legal"
-        ],
-        "level": null,
-        "modality": null,
-        "focus_ids": [],
-        "topic_changed": false,
-        "referential": false
-      },
+      "context": null,
       "state": {
-        "topics": [
-          "legal"
-        ],
+        "topics": [],
         "objectives": [],
         "level": "desconocido",
         "modality": "cualquiera",
         "audience": "desconocido",
         "goal": "unknown",
-        "profile_age": 0,
+        "profile_age": null,
         "cue_age": null,
         "focus_ids": [
           "asesoramiento_legal"
@@ -175,27 +151,15 @@
         }
       ],
       "mode": "lexical",
-      "context": {
-        "turns_considered": 0,
-        "topics": [
-          "legal"
-        ],
-        "level": null,
-        "modality": null,
-        "focus_ids": [],
-        "topic_changed": false,
-        "referential": true
-      },
+      "context": null,
       "state": {
-        "topics": [
-          "legal"
-        ],
+        "topics": [],
         "objectives": [],
         "level": "desconocido",
         "modality": "cualquiera",
         "audience": "desconocido",
         "goal": "unknown",
-        "profile_age": 0,
+        "profile_age": null,
         "cue_age": null,
         "focus_ids": [
           "asesoramiento_legal"
