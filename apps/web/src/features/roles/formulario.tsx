@@ -54,7 +54,8 @@ export function FormularioRol({ rol, permisos, onGuardado, onCancelar, onOcupado
     onExito: (respuesta) => onGuardado(respuesta.message),
   });
   const seleccion = f.form.watch('permissions');
-  const grupos = useMemo(() => agruparPermisos(permisos), [permisos]);
+  const visiblesSeleccionados = seleccion.filter((p) => !p.startsWith('respaldo.')).length;
+  const grupos = useMemo(() => agruparPermisos(permisos).filter((g) => g.modulo !== 'respaldo'), [permisos]);
   const gruposFiltrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
     if (!q) return grupos;
@@ -107,7 +108,7 @@ export function FormularioRol({ rol, permisos, onGuardado, onCancelar, onOcupado
 
       <fieldset className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <legend className="text-sm font-medium text-foreground">Permisos ({seleccion.length})</legend>
+          <legend className="text-sm font-medium text-foreground">Permisos ({visiblesSeleccionados})</legend>
           <Input
             type="search"
             maxLength={100}

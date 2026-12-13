@@ -21,7 +21,6 @@ export type IconoNavegacion =
   | 'usuarios'
   | 'roles'
   | 'auditoria'
-  | 'respaldo'
   | 'notificaciones'
   | 'perfil';
 
@@ -92,7 +91,6 @@ export const NAVEGACION: ModeloNavegacion = [
       { id: 'usuarios', etiqueta: 'Usuarios', href: rutas.usuarios(), icono: 'usuarios', permisosRequeridos: ['usuarios.ver'], palabras: 'usuarios cuentas personal' },
       { id: 'roles', etiqueta: 'Roles y permisos', href: rutas.roles, icono: 'roles', permisosRequeridos: ['roles.ver'], palabras: 'roles permisos seguridad accesos' },
       { id: 'auditoria', etiqueta: 'Historial de actividad', href: rutas.auditoria(), icono: 'auditoria', permisosRequeridos: ['auditoria.ver'], palabras: 'historial actividad auditoria registros' },
-      { id: 'respaldo', etiqueta: 'Exportar datos', href: rutas.respaldo, icono: 'respaldo', permisosRequeridos: ['respaldo.ver'], palabras: 'exportar datos respaldo copias salud' },
     ],
   },
 ];

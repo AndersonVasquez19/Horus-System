@@ -12,7 +12,6 @@ const PREFIJOS = [
   '/admin/usuarios',
   '/admin/roles',
   '/admin/auditoria',
-  '/admin/respaldo',
   '/admin/asistente',
 ] as const;
 

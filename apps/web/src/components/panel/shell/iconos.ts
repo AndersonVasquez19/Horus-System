@@ -6,7 +6,6 @@ import {
   Bot,
   CalendarRange,
   ClipboardCheck,
-  Download,
   GraduationCap,
   History,
   LayoutDashboard,
@@ -39,7 +38,6 @@ export const ICONOS_NAVEGACION: Record<IconoNavegacion, LucideIcon> = {
   usuarios: UserCog,
   roles: ShieldCheck,
   auditoria: History,
-  respaldo: Download,
   notificaciones: Bell,
   perfil: UserCircle,
 };

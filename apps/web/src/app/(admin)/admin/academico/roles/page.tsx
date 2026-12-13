@@ -63,7 +63,7 @@ async function Roles() {
 }
 
 function TarjetaRol({ rol, permisos }: { rol: RolPanel; permisos: readonly string[] }) {
-  const visibles = rol.permisos;
+  const visibles = rol.permisos.filter((p) => !p.startsWith('respaldo.'));
   const grupos = agruparPermisos(visibles);
 
   return (

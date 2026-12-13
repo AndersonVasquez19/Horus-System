@@ -67,7 +67,6 @@ export const rutas = {
   usuarios: (consulta?: Consulta) => conConsulta(seccion('usuarios'), consulta),
   roles: seccion('roles'),
   auditoria: (consulta?: Consulta) => conConsulta(seccion('auditoria'), consulta),
-  respaldo: seccion('respaldo'),
 } as const;
 
 /** Rutas de las páginas de acceso (fuera del panel). */
