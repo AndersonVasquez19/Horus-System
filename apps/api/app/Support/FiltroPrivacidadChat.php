@@ -88,7 +88,7 @@ final class FiltroPrivacidadChat
         'piura', 'libertad', 'universidad', 'nacional', 'privada', 'instituto', 'colegio', 'escuela',
         'municipalidad', 'gobierno', 'regional', 'ministerio', 'sunat', 'reniec', 'sunedu', 'minedu', 'essalud',
         'wi', 'fi', 'facebook', 'instagram', 'tiktok', 'youtube', 'whatsapp', 'yape', 'plin', 'bcp', 'interbank', 'bbva',
-        'libro', 'reclamaciones', 'ciencia', 'ciencias', 'administrativas', 'economica', 'economicas', 'aceptan',
+        'libro', 'reclamaciones', 'ciencia', 'ciencias', 'administrativas', 'economica', 'economicas', 'aceptan', 'aseptan',
         'economistas', 'licenciados', 'enfermeros', 'trabajan',
         'espana', 'estados', 'unidos', 'indecopi', 'plazuela', 'plaza',
     ];
@@ -280,7 +280,7 @@ final class FiltroPrivacidadChat
     ];
 
     /** Saludos y despedidas con letras repetidas, también como mensaje completo («holaaaa», «holiii», «chauu»). */
-    private const SALUDO_ALARGADO = '/\A(?:hol+a+|holi+|wena+s+|chau{2,})\z/';
+    private const SALUDO_ALARGADO = '/\A(?:hol+a+|holi+|wena+s+|chau{2,}|gracia+s{2,})\z/';
 
     private function esMensajeCompletoSeguro(string $mensaje): bool
     {
@@ -446,7 +446,11 @@ final class FiltroPrivacidadChat
                 $partesDeclaracion = preg_split('/\s+/u', $declaracion);
                 $primera = $partesDeclaracion === false ? '' : $partesDeclaracion[0];
                 // «El alumno es principiante» describe un rol, no entrega un nombre.
-                if (! in_array($primera, array_merge(self::PALABRAS_NO_PERSONALES, self::TERMINOS_INSTITUCIONALES, self::VOCABULARIO_COMUN, ['especialista', 'responsable']), true)) {
+                // Un oficio seguido de «y», «de» o del final no es un nombre; «es economista Carlos…» sigue bloqueado.
+                if (preg_match('/\A(?:economista|enfermer[oa]|administrador[a]?|contador[a]?|abogad[oa]|docente|ingenier[oa])(?:\s+(?:y|e|que|de|en|pero)\b|\s*\z)/u', $declaracion) === 1) {
+                    continue;
+                }
+                if (! in_array($primera, array_merge(self::PALABRAS_NO_PERSONALES, self::TERMINOS_INSTITUCIONALES, self::VOCABULARIO_COMUN, ['especialista', 'responsable', 'videos', 'video']), true)) {
                     return true;
                 }
             }
@@ -719,6 +723,12 @@ final class FiltroPrivacidadChat
             // «factura a nombre de mi empresa con RUC» sin cifras pide un comprobante para una organización: no entrega su número.
             $mensaje = preg_replace('/\b(?:mi|nuestra)\s+(?:empresa|instituci[oó]n|organizaci[oó]n|compa[nñ][ií]a|negocio)\s+con\s+(?:su\s+)?r\.?u\.?c\.?(?![\p{L}\d]|\s*(?:es\b|[:=#]|n[°º.]|nro|n[uú]mero))/iu', ' ', $mensaje) ?? $mensaje;
             $mensaje = preg_replace('/\b(?:cu[aá]l\s+es|conocer|saber|ver|pedir|solicitar|me\s+dan|me\s+pasan|p[aá]same|dame)\s+(?:su\s+raz[oó]n\s+social\s*(?:,|y)\s*)?(?:el|su)\s+r\.?u\.?c\.?(?![\p{L}\d]|\s*(?:es\b|[:=#]|n[°º.]|nro|n[uú]mero))/iu', ' ', $mensaje) ?? $mensaje;
+        }
+        if (! $conDigitos) {
+            // «factura con RUC de mi empresa» pide un comprobante; «me pueden pasar su número de RUC» pide el de Horus.
+            $sinValor = '(?![\p{L}\d]|\s*(?:es\b|[:=#]|n[°º.]|nro|n[uú]mero))';
+            $mensaje = preg_replace('/\b(?:factura|boleta|comprobante)\s+con\s+(?:el\s+)?r\.?u\.?c\.?\s+de\s+(?:mi|nuestra)\s+(?:empresa|instituci[oó]n|organizaci[oó]n|compa[nñ][ií]a|negocio)'.$sinValor.'/iu', ' ', $mensaje) ?? $mensaje;
+            $mensaje = preg_replace('/\b(?:pueden|podr[ií]an|puedes|podr[ií]as)\s+(?:pasar|dar|indicar|compartir|brindar)(?:me)?\s+su\s+(?:n[uú]mero\s+de\s+)?r\.?u\.?c\.?'.$sinValor.'/iu', ' ', $mensaje) ?? $mensaje;
         }
         // Una pregunta sin cifras con «su/sus» se dirige a la empresa («¿Cuál es su RUC?»): es información pública.
         // Con cifras, con posesivo propio o atribuida a una persona, sigue siendo identificación personal.
@@ -1506,6 +1516,12 @@ final class FiltroPrivacidadChat
         // pago?») no entregan ningún dato; en afirmación («mi comprobante ya está enviado») siguen siendo ambiguas.
         if (preg_match('/[¿?]/u', $mensaje) === 1 && preg_match('/\d/u', $mensaje) !== 1) {
             $mensaje = preg_replace('/\bmi\s+(?:pago|certificado|cotizaci[oó]n|boleta|factura|recibo|comprobante|voucher|matr[ií]cula|inscripci[oó]n|cuenta|usuario|perfil|c[oó]digo)\b/iu', ' ', $mensaje) ?? $mensaje;
+        }
+
+        if (preg_match('/\d/u', $mensaje) !== 1
+            && (preg_match('/[¿?]/u', $mensaje) === 1 || preg_match('/(?:\A|[,.;]\s*)(?:c[oó]mo|cu[aá]l|d[oó]nde|cu[aá]ndo)\b/iu', trim($mensaje)) === 1)) {
+            $mensaje = preg_replace('/\bdevoluci[oó]n\s+de\s+mi\s+(?:pago|dinero)\b/iu', ' ', $mensaje) ?? $mensaje;
+            $mensaje = preg_replace('/\bd[oó]nde\s+(?:puedo\s+)?(?:poner|presentar|registrar|hacer|dejar)\s+mi\s+(?:reclamo|queja)\b/iu', ' ', $mensaje) ?? $mensaje;
         }
 
         // Referencias ambiguas a expedientes, trámites o datos propios del visitante.
