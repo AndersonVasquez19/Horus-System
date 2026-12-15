@@ -154,12 +154,12 @@ function FilaTransaccion({
     <li className="space-y-1.5 px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-medium text-foreground">
-          {esPago ? 'Pago ' : 'Reverso '}
+          {esPago ? 'Pago ' : 'Anulación de pago '}
           <span className="tabular">{moneda(t.monto)}</span> · {t.metodo} · <span className="tabular">{fecha(t.fecha_pago)}</span>
         </p>
         <div className="flex gap-1">
           <EtiquetaEstado dominio="transaccion" valor={t.estado} />
-          {t.revertida ? <EtiquetaTono tono="neutro" texto="Revertido" /> : null}
+          {t.revertida ? <EtiquetaTono tono="neutro" texto="Anulado" /> : null}
         </div>
       </div>
       {t.referencia ? (
@@ -222,12 +222,12 @@ function BotonReverso({ transaccion: t, onMotivo }: { transaccion: TransaccionPa
       onClick={() =>
         onMotivo(
           solicitar
-            ? { tipo: 'solicitar_reverso', destino: rutaTransaccion(t, 'reversar/solicitar'), titulo: 'Solicitar aprobación del reverso', boton: 'Solicitar aprobación' }
-            : { tipo: 'reversar', destino: rutaTransaccion(t, 'reversar'), titulo: 'Reversar pago', boton: 'Reversar' },
+            ? { tipo: 'solicitar_reverso', destino: rutaTransaccion(t, 'reversar/solicitar'), titulo: 'Solicitar permiso para anular el pago', boton: 'Solicitar aprobación' }
+            : { tipo: 'reversar', destino: rutaTransaccion(t, 'reversar'), titulo: 'Anular pago', boton: 'Anular pago' },
         )
       }
     >
-      {solicitar ? 'Solicitar reverso' : 'Reversar'}
+      {solicitar ? 'Solicitar anulación' : 'Anular pago'}
     </Boton>
   );
 }

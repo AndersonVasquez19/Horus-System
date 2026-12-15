@@ -36,7 +36,12 @@ export function EditorHorarios({ convocatoria, editable }: { convocatoria: Convo
     setError(null);
     setEditando(true);
   };
-  const cambiar = (indice: number, campo: keyof BloqueHorario, valor: string) => setBloques((actuales) => actuales.map((b, i) => (i === indice ? { ...b, [campo]: valor } : b)));
+  // Cualquier cambio en los bloques deja obsoleto el aviso anterior: se vuelve a validar al guardar.
+  const editarBloques = (cambio: (actuales: BloqueHorario[]) => BloqueHorario[]) => {
+    setError(null);
+    setBloques(cambio);
+  };
+  const cambiar = (indice: number, campo: keyof BloqueHorario, valor: string) => editarBloques((actuales) => actuales.map((b, i) => (i === indice ? { ...b, [campo]: valor } : b)));
 
   async function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -103,14 +108,14 @@ export function EditorHorarios({ convocatoria, editable }: { convocatoria: Convo
                   className="w-full"
                   aria-label={`Quitar bloque ${i + 1}`}
                   icono={<Trash2 aria-hidden="true" />}
-                  onClick={() => setBloques((actuales) => actuales.filter((_, j) => j !== i))}
+                  onClick={() => editarBloques((actuales) => actuales.filter((_, j) => j !== i))}
                 >
                   Quitar
                 </Boton>
               </div>
             </fieldset>
           ))}
-          <Boton variante="secundario" icono={<Plus aria-hidden="true" />} onClick={() => setBloques((actuales) => [...actuales, { dia_semana: '1', hora_inicio: '', hora_fin: '' }])}>
+          <Boton variante="secundario" icono={<Plus aria-hidden="true" />} onClick={() => editarBloques((actuales) => [...actuales, { dia_semana: '1', hora_inicio: '', hora_fin: '' }])}>
             Agregar bloque
           </Boton>
           <div className="pie-acciones">

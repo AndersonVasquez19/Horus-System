@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\EstadoCertificado;
+use App\Models\AuditLog;
+use App\Models\Certificado;
 use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
@@ -140,7 +143,7 @@ final class GestionMatriculas
             }
             if ($estadoAnterior === 'pagada' && $datos['estado'] === 'pendiente') {
                 throw ValidationException::withMessages([
-                    'estado' => 'Una matrícula pagada solo vuelve a pendiente al reversar su pago en Finanzas.',
+                    'estado' => 'Una matrícula pagada solo vuelve a pendiente al anular su pago.',
                 ]);
             }
 
@@ -148,11 +151,6 @@ final class GestionMatriculas
             $nuevaActiva = $datos['estado'] !== 'anulada';
             if ($anteriorActiva && ! $nuevaActiva) {
                 abort_unless($usuario?->can('matriculas.anular') === true, 403);
-                if (mb_strlen($motivo) < 3) {
-                    throw ValidationException::withMessages([
-                        'motivo' => 'Debes indicar un motivo de al menos 3 caracteres para anular la matrícula.',
-                    ]);
-                }
                 $this->asegurarSinPagosEnLibro($matricula);
             }
             $cursoAnteriorId = (int) $matricula->curso_id;
@@ -230,7 +228,7 @@ final class GestionMatriculas
             // un único evento «matricula_anulada» con todas las diferencias permitidas, nunca dos eventos.
             $matricula->fill($datos);
             if ($anteriorActiva && ! $nuevaActiva) {
-                $matricula->motivo_anulacion = $motivo;
+                $matricula->motivo_anulacion = $motivo !== '' ? $motivo : null;
             } elseif (! $anteriorActiva && $nuevaActiva) {
                 $matricula->motivo_anulacion = null;
             }
@@ -264,6 +262,8 @@ final class GestionMatriculas
             $matricula->save();
             $matricula->delete();
 
+            $this->anularCertificados($matricula, $actor);
+
             // Última escritura de la transacción. El efecto y el estado salen de la fila bloqueada: eliminar una
             // vigente libera su cupo; eliminar una anulada no mueve ninguno.
             AuditoriaAcademica::registrarOperacionMatricula(
@@ -274,6 +274,24 @@ final class GestionMatriculas
                 $actor,
             );
         });
+    }
+
+    /** Un certificado no puede seguir vigente si su matrícula ya no existe. */
+    private function anularCertificados(Matricula $matricula, int $actor): void
+    {
+        $emitidos = Certificado::query()->where('matricula_id', $matricula->id)
+            ->where('estado', EstadoCertificado::Emitido)->lockForUpdate()->get();
+
+        foreach ($emitidos as $certificado) {
+            $certificado->estado = EstadoCertificado::Anulado;
+            $certificado->anulado_en = now();
+            $certificado->anulado_por = $actor;
+            $certificado->motivo_anulacion = 'La matrícula fue eliminada.';
+            $certificado->save();
+
+            AuditLog::record('certificado_anulado', Certificado::class, $certificado->id,
+                ['codigo' => $certificado->codigo, 'matricula_id' => $matricula->id], $actor);
+        }
     }
 
     public function anular(Matricula $matricula, int $actor, string $motivo): void
@@ -289,7 +307,7 @@ final class GestionMatriculas
 
                 $estadoAnterior = (string) $matricula->estado;
                 $matricula->fill(['estado' => 'anulada']);
-                $matricula->motivo_anulacion = $motivo;
+                $matricula->motivo_anulacion = $motivo !== '' ? $motivo : null;
                 $diferencias = AuditoriaAcademica::diferencias($matricula, AuditoriaAcademica::MATRICULA);
                 $matricula->save();
 
@@ -467,7 +485,7 @@ final class GestionMatriculas
         abort_if(
             $saldos['confirmado'] > 0 || $saldos['pendiente'] > 0,
             409,
-            'La matrícula tiene pagos: reviértelos o recházalos antes de anularla o eliminarla.',
+            'La matrícula tiene pagos: anúlalos o recházalos antes de anularla o eliminarla.',
         );
     }
 

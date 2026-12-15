@@ -149,7 +149,7 @@ export function MenuFilaCurso({ curso, hrefFicha }: { curso: CursoResumen; hrefF
       retiro={{
         verbo: 'Archivar',
         icono: Archive,
-        pregunta: '¿Archivar el curso?',
+        pregunta: `¿Archivar el curso ${curso.codigo}?`,
         explicacion: (
           <p>
             Dejará de aparecer en los listados y en las nuevas matrículas. Su historial se conserva y puede restaurarse. Si tiene matrículas

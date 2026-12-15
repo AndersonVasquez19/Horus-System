@@ -62,9 +62,6 @@ test('exige motivo al anular o eliminar matrÃ­cula y nunca lo expone en auditorÃ
         'fecha_matricula' => '2026-11-19', 'estado' => 'pendiente', 'monto_pagado' => '0.00',
     ]);
 
-    $this->panelComo($admin, 'POST', "academico/matriculas/{$matricula->id}/anular", [])
-        ->assertUnprocessable()->assertJsonValidationErrors(['motivo']);
-
     $motivo = 'Retiro voluntario del estudiante por cruce horario';
     $this->panelComo($admin, 'POST', "academico/matriculas/{$matricula->id}/anular", ['motivo' => $motivo])
         ->assertOk();

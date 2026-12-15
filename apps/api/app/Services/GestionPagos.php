@@ -264,7 +264,7 @@ class GestionPagos
                 return $obligacion;
             }
             $s = $this->saldos($obligacion);
-            abort_if($s['confirmado'] !== 0 || $s['pendiente'] !== 0, 409, 'La obligación tiene pagos: reviértelos o recházalos antes de anularla.');
+            abort_if($s['confirmado'] !== 0 || $s['pendiente'] !== 0, 409, 'La obligación tiene pagos: anúlalos o recházalos antes de anularla.');
 
             $obligacion->estado = 'anulada';
             $obligacion->motivo_anulacion = $motivo;
@@ -525,7 +525,7 @@ class GestionPagos
         return DB::transaction(function () use ($request, $identificador, $motivo): TransaccionPago {
             [$obligacion, $original] = $this->bloquearTransaccion($identificador);
             $autor = $this->autorizar($request, 'pagos.reversar');
-            abort_unless($original->tipo === 'pago' && $original->estado === 'confirmada', 409, 'Solo se reversa un pago confirmado.');
+            abort_unless($original->tipo === 'pago' && $original->estado === 'confirmada', 409, 'Solo se anula un pago confirmado.');
             $existente = TransaccionPago::query()->where('reversa_de_id', $original->id)->first();
             if ($existente !== null) {
                 return $existente;
@@ -619,7 +619,7 @@ class GestionPagos
     }
 
     /**
-     * Cifras de la deuda vencida para el aviso diario: obligaciones vigentes (sin matrículas anuladas) con cuotas ya vencidas y sin
+     * Cifras de la deuda vencida para el aviso diario: obligaciones cobrables (ver ObligacionPago::cobrable) con cuotas ya vencidas y sin
      * pagar, y la suma de lo vencido (neto de reversos, calculada en céntimos).
      *
      * @return array{obligaciones: int, monto_vencido: string}
@@ -631,9 +631,8 @@ class GestionPagos
         $monto = 0;
 
         ObligacionPago::query()
-            ->where('estado', 'vigente')
+            ->cobrable()
             ->whereHas('cuotas', fn (Builder $c) => $c->where('vence', '<', $hoy))
-            ->whereHas('matricula', fn (Builder $m) => $m->where('estado', '!=', 'anulada'))
             ->with('cuotas')
             ->chunkById(500, function (Collection $lote) use ($hoy, &$obligaciones, &$monto): void {
                 $pagado = [];

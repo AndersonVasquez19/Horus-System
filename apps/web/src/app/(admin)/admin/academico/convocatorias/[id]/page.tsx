@@ -124,7 +124,7 @@ function AvisoEstadoCupos({ convocatoria: c }: { convocatoria: ConvocatoriaDetal
     );
   }
   if (c.estado === 'cerrada' || c.estado === 'cancelada') {
-    return <Alerta tipo="info">Esta convocatoria está {c.estado === 'cerrada' ? 'cerrada' : 'cancelada'} y ya no tiene cupos disponibles.</Alerta>;
+    return <Alerta tipo="info">Esta convocatoria está {c.estado === 'cerrada' ? 'cerrada' : 'cancelada'} y ya no admite matrículas.</Alerta>;
   }
   return null;
 }

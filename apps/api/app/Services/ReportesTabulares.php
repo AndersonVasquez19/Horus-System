@@ -133,6 +133,8 @@ final class ReportesTabulares
     }
 
     /**
+     * Los cupos y la ocupación de ediciones solo cuentan las que se ofertan (ni borrador ni cancelada).
+     *
      * @param  Builder<covariant Model>  $consulta
      * @return Resumen
      */
@@ -142,8 +144,10 @@ final class ReportesTabulares
 
         if ($tipo === 'ediciones') {
             $ids = (clone $consulta)->reorder()->pluck('convocatorias.id');
-            $cupos = Entrada::entero(Convocatoria::query()->whereIn('id', $ids)->sum('cupos_maximos'));
-            $matriculados = DB::table('matriculas')->whereIn('convocatoria_id', $ids)->whereNull('deleted_at')->where('estado', '!=', 'anulada')->count();
+            // Una convocatoria cancelada o en borrador se lista, pero no ofrece cupos: no entra en la ocupación.
+            $ofertadas = Convocatoria::query()->whereIn('id', $ids)->whereNotIn('estado', ['borrador', 'cancelada'])->pluck('id');
+            $cupos = Entrada::entero(Convocatoria::query()->whereIn('id', $ofertadas)->sum('cupos_maximos'));
+            $matriculados = DB::table('matriculas')->whereIn('convocatoria_id', $ofertadas)->whereNull('deleted_at')->where('estado', '!=', 'anulada')->count();
 
             return [
                 $dato('Convocatorias', $ids->count()),

@@ -35,7 +35,7 @@ const ACCIONES: Record<string, string> = {
   exportar: 'Exportar',
   registrar: 'Registrar',
   confirmar: 'Confirmar o rechazar pagos',
-  reversar: 'Reversar pagos',
+  reversar: 'Anular pagos',
   cerrar_caja: 'Cerrar la caja del día',
   planificar: 'Planificar cobros',
   gestionar: 'Gestionar',

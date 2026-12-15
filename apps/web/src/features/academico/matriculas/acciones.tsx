@@ -5,6 +5,7 @@ import {
   ArchiveRestore,
   Ban,
   Download,
+  Eye,
   FileText,
   Mail,
   MessageCircle,
@@ -161,13 +162,13 @@ export type Operacion = 'anular' | 'eliminar' | 'restaurar';
 const TEXTOS: Record<Operacion, { titulo: string; texto: string; confirmar: string; peligro: boolean }> = {
   anular: {
     titulo: 'Anular matrícula',
-    texto: 'La matrícula pasará a «Anulada» y su cupo quedará libre. Indica el motivo de anulación (obligatorio).',
+    texto: 'La matrícula pasará a «Anulada» y su cupo quedará libre. El motivo es opcional.',
     confirmar: 'Anular matrícula',
     peligro: true,
   },
   eliminar: {
     titulo: 'Eliminar matrícula',
-    texto: 'Dejará de aparecer en los listados y, si estaba vigente, liberará su cupo. Indica el motivo (obligatorio).',
+    texto: 'Dejará de aparecer en los listados y, si estaba vigente, liberará su cupo. Si tiene certificado, quedará anulado. Indica el motivo (obligatorio).',
     confirmar: 'Eliminar matrícula',
     peligro: true,
   },
@@ -180,7 +181,7 @@ const TEXTOS: Record<Operacion, { titulo: string; texto: string; confirmar: stri
 };
 
 /**
- * Diálogo de anulación, eliminación (ambas con motivo obligatorio) o restauración de una matrícula.
+ * Diálogo de anulación (motivo opcional), eliminación (motivo obligatorio) o restauración de una matrícula.
  * Compartido entre el menú del listado y la ficha de detalle.
  */
 export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matriculaId: number; operacion: Operacion | null; onCerrar: () => void }) {
@@ -202,11 +203,12 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
     if (operacion === null) return;
     if (operacion !== 'restaurar') {
       const limpio = motivo.trim();
-      if (limpio.length < 3 || limpio.length > 200) {
+      const opcional = operacion === 'anular' && limpio === '';
+      if (!opcional && (limpio.length < 3 || limpio.length > 200)) {
         setError('Indica un motivo de entre 3 y 200 caracteres.');
         return;
       }
-      if (!esTextoSeguro(limpio)) {
+      if (!opcional && !esTextoSeguro(limpio)) {
         setError('El motivo contiene caracteres no permitidos.');
         return;
       }
@@ -236,21 +238,21 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
       <Dialogo
         abierto={operacion === 'anular' || operacion === 'eliminar'}
         titulo={textos?.titulo ?? ''}
-        descripcion={textos?.texto}
+        descripcion={textos ? `Matrícula #${matriculaId}. ${textos.texto}` : undefined}
         ancho="sm"
         bloqueado={ocupado}
         onCerrar={cerrar}
       >
         <form onSubmit={confirmarConMotivo} noValidate className="space-y-4">
           <CampoArea
-            etiqueta="Motivo"
+            etiqueta={operacion === 'anular' ? 'Motivo (opcional)' : 'Motivo'}
             rows={3}
             minLength={3}
             maxLength={200}
             value={motivo}
             onChange={(e) => setMotivo(e.target.value)}
             placeholder="Describe el motivo (entre 3 y 200 caracteres)"
-            required
+            required={operacion !== 'anular'}
           />
           {error ? <p role="alert" className="rounded-control border border-danger-border bg-danger-bg p-3 text-sm text-danger-fg">{error}</p> : null}
           <div className="pie-acciones">
@@ -263,7 +265,7 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
       <DialogoConfirmacion
         abierto={operacion === 'restaurar'}
         titulo={textos?.titulo ?? ''}
-        texto={<p>{textos?.texto}</p>}
+        texto={<p>{`Matrícula #${matriculaId}. ${textos?.texto ?? ''}`}</p>}
         confirmar={textos?.confirmar ?? ''}
         peligro={false}
         cargando={ocupado}
@@ -309,6 +311,8 @@ export function MenuFilaMatricula({ matricula }: { matricula: { id: number; esta
   const vigente = !matricula.eliminado;
 
   const elementos: ElementoMenuFila[] = [];
+  // Los pagos viven en la ficha: se llega a ella desde aquí y desde el nombre del estudiante.
+  if (puedeVer) elementos.push({ tipo: 'enlace', etiqueta: 'Ver ficha y pagos', href: rutas.matriculas.detalle(matricula.id), icono: Eye });
   if (vigente && puedeEditar) elementos.push({ tipo: 'accion', etiqueta: 'Editar matrícula', icono: Pencil, onClick: () => setEditando(true) });
   if (puedeVer) elementos.push({ tipo: 'accion', etiqueta: 'Descargar constancia PDF', icono: FileText, onClick: () => void descargarConstancia() });
   if (matricula.eliminado && puedeRestaurar) elementos.push({ tipo: 'accion', etiqueta: 'Restaurar matrícula', icono: ArchiveRestore, onClick: () => setOperacion('restaurar') });

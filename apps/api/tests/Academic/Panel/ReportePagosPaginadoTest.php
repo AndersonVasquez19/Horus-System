@@ -52,3 +52,20 @@ test('clasifica y totaliza en la base igual que fila por fila, y pagina de 50 en
         ->and($ver('&estado=anulada')['resumen']['obligaciones'])->toBe(0);
     $this->panelComo($admin, 'GET', 'academico/reportes?tipo=cobranza&lote=3')->assertNotFound();
 });
+
+test('el reporte de pagos ignora las matrículas eliminadas y las anuladas, y las recupera al restaurar', function (): void {
+    rpObligacion(1, '100.00', []);
+    rpObligacion(2, '100.00', []);
+    rpObligacion(3, '100.00', []);
+    [$eliminada, $anulada] = Matricula::query()->orderBy('id')->get()->slice(1)->values()->all();
+    $eliminada->delete();
+    $anulada->update(['estado' => 'anulada']);
+    $admin = $this->usuarioConRol('admin');
+    $ver = fn () => $this->panelComo($admin, 'GET', 'academico/reportes?tipo=cobranza')->assertOk()->json();
+
+    expect($ver()['resumen'])->toBe(['obligaciones' => 1, 'total_facturado' => '100.00', 'cobrado' => '0.00', 'saldo_pendiente' => '100.00'])
+        ->and($ver()['data'])->toHaveCount(1);
+
+    $eliminada->restore();
+    expect($ver()['resumen']['obligaciones'])->toBe(2);
+});

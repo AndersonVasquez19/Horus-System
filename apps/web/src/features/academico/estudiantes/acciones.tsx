@@ -120,11 +120,12 @@ export function MenuFilaEstudiante({ estudiante, hrefFicha }: { estudiante: Estu
       retiro={{
         verbo: 'Eliminar',
         icono: UserMinus,
-        pregunta: '¿Eliminar al estudiante?',
+        pregunta: `¿Eliminar para siempre a ${estudiante.nombres} ${estudiante.apellidos}?`,
         explicacion: (
           <p>
-            Dejará de aparecer en los listados y en las nuevas matrículas. Su historial se conserva y puede restaurarse. Si tiene matrículas
-            vigentes, primero hay que anularlas.
+            Se borrarán sus datos y todo su historial: matrículas, pagos, comprobantes y certificados. Las cifras cobradas cambiarán y sus
+            certificados dejarán de verificarse. No se puede deshacer. Si tiene matrículas vigentes, primero hay que anularlas. Si solo quieres
+            que no se matricule, ponlo como «Inactivo».
           </p>
         ),
         preguntaRestaurar: '¿Restaurar al estudiante?',

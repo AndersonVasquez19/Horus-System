@@ -211,6 +211,7 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             Route::post('convocatorias/{identificador}/certificados/emitir-lote', [Academico\CertificadoController::class, 'emitirLote'])->whereUuid('identificador')->name('certificados.emitir-lote');
             Route::post('certificados/{certificado}/enviar-correo', [Academico\CertificadoController::class, 'enviarCorreo'])->whereUuid('certificado')->name('certificados.enviar-correo');
             Route::post('certificados/{certificado}/anular',[Academico\CertificadoController::class, 'anular'])->whereUuid('certificado')->name('certificados.anular');
+            Route::delete('certificados/{certificado}', [Academico\CertificadoController::class, 'destroy'])->whereUuid('certificado')->name('certificados.destroy');
         });
 
         // Finanzas (Horus Academic): libro de pagos integrado a Matrículas. El permiso (`pagos.*`) lo declara el controlador.
@@ -237,7 +238,7 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             });
         });
 
-        // Consulta de DNI (JSON.pe) para el alta de personas: solo consulta, limitada por usuario; el permiso lo declara el controlador.
+        // Consulta de DNI (Decolecta) para el alta de personas: solo consulta, limitada por usuario; el permiso lo declara el controlador.
         Route::post('consultas/dni', Academico\ConsultaDniController::class)->middleware('throttle:consulta-dni')->name('consultas.dni');
 
         // Estudiantes: mismas reglas que /admin/estudiantes (GestionEstudiantes). Las escrituras, con throttle de panel.
@@ -253,7 +254,7 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('estudiantes', [Academico\EstudianteController::class, 'store'])->name('estudiantes.store');
             Route::put('estudiantes/{estudiante}', [Academico\EstudianteController::class, 'update'])->whereNumber('estudiante')->name('estudiantes.update');
-            Route::delete('estudiantes/{estudiante}', [Academico\EstudianteController::class, 'destroy'])->whereNumber('estudiante')->name('estudiantes.destroy');
+            Route::delete('estudiantes/{estudiante}', [Academico\EstudianteController::class, 'destroy'])->whereNumber('estudiante')->withTrashed()->name('estudiantes.destroy');
             Route::post('estudiantes/{estudiante}/restaurar', [Academico\EstudianteController::class, 'restaurar'])->whereNumber('estudiante')->name('estudiantes.restaurar');
         });
 

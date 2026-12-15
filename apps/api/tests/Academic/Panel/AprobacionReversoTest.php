@@ -69,7 +69,7 @@ it('flujo completo: solicitar, aprobar otro admin, reversar una sola vez', funct
     $this->panelComo($uno, 'POST', "{$url}/solicitar", ['motivo' => APR_MOTIVO])->assertStatus(409);
 
     $solicitud = AprobacionInterna::query()->firstOrFail();
-    expect($solicitud->tipo)->toBe('reverso_pago')->and($solicitud->titulo)->toBe('Reverso de pago de S/ 150.00');
+    expect($solicitud->tipo)->toBe('reverso_pago')->and($solicitud->titulo)->toBe('Anulación de pago de S/ 150.00');
 
     // El solicitante no resuelve su propia solicitud; sin aprobación el reverso sigue bloqueado.
     expect(fn () => app(GestionAprobaciones::class)->aprobar($uno, (int) $solicitud->id, null))->toThrow(HttpException::class);

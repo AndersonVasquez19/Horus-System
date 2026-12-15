@@ -61,7 +61,7 @@ class RecordatoriosService
         $limiteFecha = $hoyLima->addDays($dias)->toDateString();
 
         $obligaciones = ObligacionPago::query()
-            ->where('estado', 'vigente')
+            ->cobrable()
             ->with(['matricula.estudiante', 'cuotas' => fn ($q) => $q->orderBy('numero')])
             ->whereHas('cuotas', fn ($q) => $q->whereBetween('vence', [$hoyIso, $limiteFecha]))
             ->orderBy('id') // determinista: sin orden, el tope `limit` dejaba fuera obligaciones distintas en cada corrida

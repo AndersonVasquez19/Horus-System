@@ -268,7 +268,7 @@ final class PagoController extends Controller implements HasMiddleware
     {
         $t = $this->gestion->reversar($request, $transaccion, $this->motivo($request));
 
-        return $this->json(['message' => 'El pago se reversó.', 'data' => $this->detalle($t->obligacion()->firstOrFail())]);
+        return $this->json(['message' => 'El pago se anuló.', 'data' => $this->detalle($t->obligacion()->firstOrFail())]);
     }
 
     /** Solicita a Gerencia la aprobación del reverso de un pago desde el umbral configurado (motivo obligatorio). */
@@ -280,7 +280,7 @@ final class PagoController extends Controller implements HasMiddleware
         $t = TransaccionPago::query()->where('identificador', strtolower($transaccion))->firstOrFail();
         $aprobacion->solicitar($usuario, $t, $this->motivo($request));
 
-        return $this->json(['message' => 'Solicitud enviada a Gerencia. Cuando la aprueben podrás reversar el pago.', 'data' => $this->detalle($t->obligacion()->firstOrFail())], 201);
+        return $this->json(['message' => 'Solicitud enviada a Gerencia. Cuando la aprueben podrás anular el pago.', 'data' => $this->detalle($t->obligacion()->firstOrFail())], 201);
     }
 
     /** `imagen`, `pdf` o `null` (sin comprobante). El navegador lo usa para elegir entre mostrar la captura o descargar el PDF. */

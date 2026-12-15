@@ -75,8 +75,8 @@ function esquema(ctx: ContextoMatricula) {
       if (ctx.requiereMotivo) {
         const motivo = v.motivo.trim();
         const { min, max } = LONGITUD.motivoMatricula;
-        if (motivo.length < min || motivo.length > max) error('motivo', `Indica un motivo de entre ${min} y ${max} caracteres para anular la matrícula.`);
-        else if (!esTextoSeguro(motivo)) error('motivo', 'El motivo contiene caracteres no permitidos.');
+        if (motivo !== '' && (motivo.length < min || motivo.length > max)) error('motivo', `El motivo debe tener entre ${min} y ${max} caracteres, o quedar vacío.`);
+        else if (motivo !== '' && !esTextoSeguro(motivo)) error('motivo', 'El motivo contiene caracteres no permitidos.');
       }
     });
 }

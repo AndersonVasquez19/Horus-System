@@ -269,15 +269,15 @@ class AuditoriaEstudiantesTest extends TestCase
         $this->actingAs($admin);
         $this->panelEstudiantes('DELETE', (string) $estudiante->id)
             ->assertOk()
-            ->assertJsonPath('message', 'El estudiante se desactivó correctamente.');
+            ->assertJsonPath('message', 'El estudiante se eliminó correctamente.');
 
-        $this->assertSoftDeleted('estudiantes', ['id' => $estudiante->id]);
+        $this->assertDatabaseMissing('estudiantes', ['id' => $estudiante->id]);
         $log = $this->auditorias()->sole();
         $this->assertSame('estudiante_eliminado', $log->action);
         $this->assertSame($admin->id, $log->user_id);
         $this->assertSame(Estudiante::class, $log->model_type);
         $this->assertSame($estudiante->id, (int) $log->model_id);
-        $this->assertSame(['esquema' => 1, 'operacion' => 'eliminacion_logica'], $this->cambios($log));
+        $this->assertSame(['esquema' => 1, 'operacion' => 'eliminacion_definitiva'], $this->cambios($log));
         $this->assertSinMarcadores($log);
     }
 

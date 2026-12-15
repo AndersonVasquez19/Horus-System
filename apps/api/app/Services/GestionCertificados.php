@@ -187,7 +187,7 @@ class GestionCertificados
     public function anular(Certificado $certificado, User $actor, string $motivo): Certificado
     {
         $motivoLimpio = trim($motivo);
-        if (mb_strlen($motivoLimpio) < 5) {
+        if ($motivoLimpio !== '' && mb_strlen($motivoLimpio) < 5) {
             throw ValidationException::withMessages(['motivo' => 'Indica un motivo de anulación de al menos 5 caracteres.']);
         }
 
@@ -200,7 +200,7 @@ class GestionCertificados
             $bloqueado->estado = EstadoCertificado::Anulado;
             $bloqueado->anulado_en = now();
             $bloqueado->anulado_por = $actor->id;
-            $bloqueado->motivo_anulacion = $motivoLimpio;
+            $bloqueado->motivo_anulacion = $motivoLimpio !== '' ? $motivoLimpio : null;
             $bloqueado->save();
 
             AuditLog::record(
@@ -212,6 +212,27 @@ class GestionCertificados
             );
 
             return $bloqueado->load(['estudiante', 'curso', 'convocatoria', 'emisor', 'anulador']);
+        });
+    }
+
+    /** Borrado definitivo de un certificado ya anulado: su código deja de existir también en la verificación pública. */
+    public function eliminar(Certificado $certificado, User $actor): void
+    {
+        DB::transaction(function () use ($certificado, $actor): void {
+            /** @var Certificado $bloqueado */
+            $bloqueado = Certificado::query()->lockForUpdate()->findOrFail($certificado->id);
+
+            abort_if($bloqueado->estado !== EstadoCertificado::Anulado, 409, 'Solo se puede eliminar un certificado anulado. Anúlalo primero.');
+
+            $bloqueado->delete();
+
+            AuditLog::record(
+                'certificado_eliminado',
+                Certificado::class,
+                $bloqueado->id,
+                ['codigo' => $bloqueado->codigo, 'matricula_id' => $bloqueado->matricula_id],
+                $actor->id,
+            );
         });
     }
 

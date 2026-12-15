@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Services\GestionPagos;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -32,6 +33,18 @@ class ObligacionPago extends Model
     ];
 
     protected $hidden = ['id', 'matricula_id', 'creado_por'];
+
+    /**
+     * Deuda que se puede cobrar: obligación vigente de una matrícula no eliminada ni anulada. La relación `matricula` incluye
+     * las eliminadas (para mostrar el histórico), así que aquí se excluyen expresamente.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCobrable(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('estado'), 'vigente')
+            ->whereHas('matricula', fn (Builder $m) => $m->whereNull('deleted_at')->where('estado', '!=', 'anulada'));
+    }
 
     /** @return BelongsTo<Matricula, $this> */
     public function matricula(): BelongsTo

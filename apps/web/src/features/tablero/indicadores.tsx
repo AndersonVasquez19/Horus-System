@@ -40,7 +40,7 @@ export function IndicadoresTablero({ datos }: { datos: ResumenAcademico }) {
       />
     ),
     n.cobrado_mes !== undefined && (
-      <TarjetaKpi key="cobrado" etiqueta="Cobrado en el mes" valor={moneda(n.cobrado_mes)} detalle="Pagos confirmados, menos reversos." />
+      <TarjetaKpi key="cobrado" etiqueta="Cobrado en el mes" valor={moneda(n.cobrado_mes)} detalle="Pagos confirmados, menos anulaciones." />
     ),
     a.matriculas_con_saldo && (
       <TarjetaKpi

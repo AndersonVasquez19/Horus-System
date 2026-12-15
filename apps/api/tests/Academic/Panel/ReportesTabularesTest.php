@@ -62,6 +62,19 @@ test('ediciones muestra ocupación y recaudado solo con pagos.ver', function ():
         ->and($sin['meta']['tipos'])->not->toContain('cobranza');
 });
 
+test('las convocatorias canceladas y en borrador no suman cupos ni ocupación', function (): void {
+    $d = rtDatos();
+    foreach (['cancelada', 'borrador'] as $i => $estado) {
+        Convocatoria::forceCreate(['identificador' => (string) Str::uuid(), 'codigo' => "CNV-RT-X{$i}", 'curso_id' => $d['curso']->id, 'modalidad' => 'virtual',
+            'fecha_inicio' => '2026-11-10', 'fecha_fin' => '2026-12-10', 'cupos_maximos' => 10, 'cupos_disponibles' => 10, 'estado' => $estado, 'revision' => 1]);
+    }
+
+    $r = $this->panelComo($this->usuarioConRol('admin'), 'GET', 'academico/reportes?tipo=ediciones')->assertOk()->json();
+    $resumen = array_column($r['resumen'], 'valor', 'etiqueta');
+
+    expect($resumen['Convocatorias'])->toBe('3')->and($resumen['Cupos ofertados'])->toBe('4')->and($resumen['Ocupación'])->toBe('25 %');
+});
+
 test('certificados se filtran por día de emisión en Lima y por estado', function (): void {
     $d = rtDatos();
     Certificado::forceCreate(['identificador' => (string) Str::uuid(), 'codigo' => 'HORUS-RT-1', 'matricula_id' => $d['matricula']->id,

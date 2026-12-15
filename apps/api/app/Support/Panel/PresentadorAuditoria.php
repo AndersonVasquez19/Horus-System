@@ -99,13 +99,14 @@ final class PresentadorAuditoria
         'acta_cerrada' => 'Acta cerrada',
         'certificado_emitido' => 'Certificado emitido',
         'certificado_anulado' => 'Certificado anulado',
+        'certificado_eliminado' => 'Certificado eliminado',
         'certificado_pdf_descargado' => 'Certificado PDF descargado',
         'obligacion_pago_creada' => 'Cobro planificado',
         'obligacion_pago_anulada' => 'Cobro anulado',
         'pago_registrado' => 'Pago registrado',
         'pago_confirmado' => 'Pago confirmado',
         'pago_rechazado' => 'Pago rechazado',
-        'pago_reversado' => 'Pago reversado',
+        'pago_reversado' => 'Pago anulado',
         'comprobante_adjuntado' => 'Comprobante de pago adjuntado',
         'comprobante_consultado' => 'Comprobante de pago consultado',
         'pago_recibo_pdf' => 'Recibo de pago PDF generado',
@@ -259,7 +260,7 @@ final class PresentadorAuditoria
     /** @var array<string, string> */
     private const ESTADOS = [
         'pendiente' => 'Pendiente', 'pagada' => 'Pagada', 'anulada' => 'Anulada', 'activo' => 'Activo', 'inactivo' => 'Inactivo',
-        'archivado' => 'Archivado', 'confirmada' => 'Confirmada', 'rechazada' => 'Rechazada', 'reversada' => 'Reversada',
+        'archivado' => 'Archivado', 'confirmada' => 'Confirmada', 'rechazada' => 'Rechazada', 'reversada' => 'Anulada',
         'abierta' => 'Abierta', 'cerrada' => 'Cerrada', 'cancelada' => 'Cancelada', 'realizada' => 'Realizada', 'programada' => 'Programada',
     ];
 

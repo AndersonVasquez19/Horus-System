@@ -105,7 +105,7 @@ class ArchivadoConMatriculasVigentesTest extends TestCase
         $this->panelEstudiantes('DELETE', (string) $estudiante->id)->assertOk();
         $this->panelCursos('DELETE', (string) $curso->id)->assertOk();
 
-        $this->assertNotNull(Estudiante::withTrashed()->find($estudiante->id)->deleted_at);
+        $this->assertNull(Estudiante::withTrashed()->find($estudiante->id));
         $this->assertNotNull(Curso::withTrashed()->find($curso->id)->deleted_at);
     }
 }

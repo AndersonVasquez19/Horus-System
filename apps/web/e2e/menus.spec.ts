@@ -16,7 +16,7 @@ test.describe('Menú ⋯ de una fila', () => {
 
     const menu = page.getByRole('menu', { name: MENU });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem')).toHaveCount(4);
+    await expect(menu.getByRole('menuitem')).toHaveCount(5);
     // Lo destructivo va al final, separado del resto.
     await expect(menu.getByRole('separator')).toHaveCount(1);
     // El panel no hereda la alineación a la derecha de la celda de la tabla.
@@ -24,6 +24,8 @@ test.describe('Menú ⋯ de una fila', () => {
     await capturar(page, info, 'menu-fila');
 
     // El foco empieza en el primer ítem; las flechas lo recorren.
+    await expect(menu.getByRole('menuitem', { name: 'Ver ficha y pagos' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: 'Editar matrícula' })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: 'Descargar constancia PDF' })).toBeFocused();
@@ -70,7 +72,7 @@ test.describe('Menú ⋯ de una fila', () => {
     // Una matrícula ya anulada no ofrece «Anular».
     await pulsarBotonDeMenu(page.getByRole('button', { name: 'Más acciones para matrícula #2' }));
     const menu = page.getByRole('menu', { name: 'Más acciones para matrícula #2' });
-    await expect(menu.getByRole('menuitem')).toHaveCount(3);
+    await expect(menu.getByRole('menuitem')).toHaveCount(4);
     await expect(menu.getByRole('menuitem', { name: 'Anular matrícula' })).toHaveCount(0);
     await expect(menu.getByText('Contactar')).toHaveCount(0);
   });

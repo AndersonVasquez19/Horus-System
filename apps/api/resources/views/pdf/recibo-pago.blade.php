@@ -129,7 +129,7 @@
             @forelse ($transaccionesVisibles as $tx)
                 <tr>
                     <td>{{ $tx['fecha_pago'] }}</td>
-                    <td>{{ ucfirst((string) $tx['tipo']) }}</td>
+                    <td>{{ $tx['tipo'] === 'reverso' ? 'Anulación' : ucfirst((string) $tx['tipo']) }}</td>
                     <td>{{ $tx['metodo'] }}</td>
                     <td>{{ ucfirst((string) $tx['estado']) }}</td>
                     <td class="text-right">

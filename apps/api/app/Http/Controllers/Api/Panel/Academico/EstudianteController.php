@@ -257,7 +257,7 @@ final class EstudianteController extends Controller implements HasMiddleware
             abort(409, GestionEstudiantes::mensajeMatriculasVigentes($vigentes));
         }
 
-        return response()->json(['message' => 'El estudiante se desactivó correctamente.']);
+        return response()->json(['message' => 'El estudiante se eliminó correctamente.']);
     }
 
     public function restaurar(Request $request, int $estudiante): JsonResponse

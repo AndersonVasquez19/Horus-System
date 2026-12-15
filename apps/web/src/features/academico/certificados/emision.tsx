@@ -10,13 +10,13 @@ import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { CampoArea } from '@/components/shared/ui/campo';
-import { Dialogo } from '@/components/shared/ui/dialogo';
+import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import { LONGITUD } from '@/lib/panel/reglas';
 import { esquemaExcepcion } from './esquemas';
 
 interface Elegibilidad {
   elegible: boolean;
-  certificado_vigente?: { codigo: string } | null;
+  certificado_vigente?: string | null;
   bloqueos: { codigo: string; mensaje: string }[];
   puede_excepcion: boolean;
 }
@@ -40,6 +40,8 @@ export function BotonEmitirCertificadoMatricula({
   const { ejecutar } = useOperacionPanel();
   const puedeEmitir = usePuede('certificados.emitir');
   const [revisando, setRevisando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const [emitiendo, setEmitiendo] = useState(false);
   const [bloqueos, setBloqueos] = useState<Pick<Elegibilidad, 'bloqueos' | 'puede_excepcion'> | null>(null);
 
   if (!puedeEmitir) return fallback;
@@ -52,6 +54,15 @@ export function BotonEmitirCertificadoMatricula({
     router.refresh();
   }
 
+  async function emitir() {
+    setEmitiendo(true);
+    const emision = await ejecutar<{ message?: string }>(ruta, 'POST', {});
+    setEmitiendo(false);
+    setConfirmando(false);
+    if (!emision.ok) return mostrar('error', emision.error.message);
+    emitido(emision.datos?.message);
+  }
+
   async function revisar() {
     setRevisando(true);
     const r = await ejecutar<{ data: Elegibilidad }>(`${ruta}/elegibilidad`, 'GET');
@@ -62,16 +73,14 @@ export function BotonEmitirCertificadoMatricula({
     const { certificado_vigente, bloqueos: lista, puede_excepcion } = r.datos.data;
     if (certificado_vigente) {
       setRevisando(false);
-      return mostrar('aviso', `Esta matrícula ya tiene el certificado vigente ${certificado_vigente.codigo}.`);
+      return mostrar('aviso', `Esta matrícula ya tiene el certificado vigente ${certificado_vigente}.`);
     }
     if (lista.length > 0) {
       setRevisando(false);
       return setBloqueos({ bloqueos: lista, puede_excepcion });
     }
-    const emision = await ejecutar<{ message?: string }>(ruta, 'POST', {});
     setRevisando(false);
-    if (!emision.ok) return mostrar('error', emision.error.message);
-    emitido(emision.datos?.message);
+    setConfirmando(true);
   }
 
   return (
@@ -79,6 +88,15 @@ export function BotonEmitirCertificadoMatricula({
       <Boton variante="secundario" tamano={tamano} icono={<Award className="size-4" aria-hidden="true" />} onClick={() => void revisar()} cargando={revisando}>
         Emitir certificado
       </Boton>
+      <DialogoConfirmacion
+        abierto={confirmando}
+        titulo="¿Emitir el certificado?"
+        texto={<p>{`Se emitirá el certificado de la matrícula #${matriculaId} con un código único que no se reutiliza. No se envía ningún correo.`}</p>}
+        confirmar="Emitir certificado"
+        cargando={emitiendo}
+        onConfirmar={() => void emitir()}
+        onCerrar={() => setConfirmando(false)}
+      />
       {bloqueos ? (
         <DialogoBloqueos ruta={ruta} bloqueos={bloqueos.bloqueos} puedeExcepcion={bloqueos.puede_excepcion} onEmitido={emitido} onCerrar={() => setBloqueos(null)} />
       ) : null}

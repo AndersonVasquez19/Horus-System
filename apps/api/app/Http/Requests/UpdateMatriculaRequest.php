@@ -73,18 +73,11 @@ class UpdateMatriculaRequest extends FormRequest
                     return;
                 }
                 if ($matricula->estado === 'pagada' && $estadoSolicitado === 'pendiente') {
-                    $validator->errors()->add('estado', 'Una matrícula pagada solo vuelve a pendiente al reversar su pago en Finanzas.');
+                    $validator->errors()->add('estado', 'Una matrícula pagada solo vuelve a pendiente al anular su pago.');
 
                     return;
                 }
                 if ($estadoSolicitado === 'anulada') {
-                    if ($matricula->estado !== 'anulada') {
-                        $motivo = $this->input('motivo');
-                        if (! is_string($motivo) || mb_strlen(trim($motivo)) < 3 || mb_strlen(trim($motivo)) > 200) {
-                            $validator->errors()->add('motivo', 'Debes indicar un motivo de entre 3 y 200 caracteres para anular la matrícula.');
-                        }
-                    }
-
                     return;
                 }
 

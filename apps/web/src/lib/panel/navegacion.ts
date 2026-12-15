@@ -80,7 +80,7 @@ export const NAVEGACION: ModeloNavegacion = [
     elementos: [
       { id: 'reportes', etiqueta: 'Reportes', href: rutas.reportes(), icono: 'reportes', permisosRequeridos: ['reportes.ver'], palabras: 'reportes excel pdf recaudacion caja pagos' },
       { id: 'reclamaciones', etiqueta: etiquetaReclamaciones, href: rutas.reclamaciones.listado(), icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'], palabras: palabrasReclamaciones },
-      { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: rutas.aprobaciones(), icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'], palabras: 'aprobaciones solicitudes reversos pagos', soloConPendientes: true },
+      { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: rutas.aprobaciones(), icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'], palabras: 'aprobaciones solicitudes anulaciones pagos', soloConPendientes: true },
       { id: 'asistente', etiqueta: 'Asistente virtual', href: rutas.asistente(), icono: 'asistente', permisosRequeridos: ['asistente.ver'], palabras: 'asistente virtual chatbot ia horus' },
     ],
   },

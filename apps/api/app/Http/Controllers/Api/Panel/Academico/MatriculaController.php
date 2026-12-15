@@ -193,15 +193,14 @@ final class MatriculaController extends Controller implements HasMiddleware
     public function anular(Request $request, Matricula $matricula): JsonResponse
     {
         $datos = $request->validate(
-            ['motivo' => ['required', 'string', 'min:3', 'max:200', new \App\Rules\TextoSeguro]],
+            ['motivo' => ['nullable', 'string', 'min:3', 'max:200', new \App\Rules\TextoSeguro]],
             [
-                'motivo.required' => 'Indica el motivo de anulación.',
                 'motivo.min' => 'El motivo debe tener al menos 3 caracteres.',
                 'motivo.max' => 'El motivo no puede superar los 200 caracteres.',
             ],
         );
 
-        $this->gestion->anular($matricula, AuditoriaAcademica::actorDe($request), (string) $datos['motivo']);
+        $this->gestion->anular($matricula, AuditoriaAcademica::actorDe($request), (string) ($datos['motivo'] ?? ''));
 
         return response()->json(['message' => 'La matrícula se anuló correctamente.']);
     }

@@ -126,3 +126,21 @@ it('ya no genera el aviso de riesgo de deserción ni su contador', function (): 
 
     expect(NotificacionInterna::query()->where('tipo', 'recordatorio_riesgo')->count())->toBe(0);
 });
+
+it('no cuenta matrículas eliminadas en el aviso de vencidos ni recuerda sus cuotas por vencer', function (): void {
+    $vencida = pvObligacion('73000009');
+    pvCuota($vencida, 1, '100.00', pvDia(-4));
+    $porVencer = pvObligacion('73000010');
+    pvCuota($porVencer, 1, '100.00', pvDia(1));
+    $anulada = pvObligacion('73000011', 'vigente', 'anulada');
+    pvCuota($anulada, 1, '100.00', pvDia(1));
+    foreach ([$vencida, $porVencer] as $id) {
+        Matricula::query()->findOrFail(DB::table('obligaciones_pago')->where('id', $id)->value('matricula_id'))->delete();
+    }
+    $this->usuarioConRol('admin');
+    config(['recordatorios.internos_enabled' => true]);
+
+    $this->artisan('horus:recordatorios-diarios')->assertSuccessful();
+
+    expect(NotificacionInterna::query()->whereIn('tipo', ['recordatorio_mora', 'recordatorio_cuota'])->count())->toBe(0);
+});

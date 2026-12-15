@@ -90,6 +90,6 @@ export const MOTIVOS_FRECUENTES: Record<TipoMotivo, readonly string[]> = {
 
 /** Texto que acompaña al diálogo de cada motivo. */
 export const DESCRIPCION_MOTIVO: Partial<Record<TipoMotivo, string>> = {
-  reversar: 'El pago original no se modifica: se registra una transacción compensatoria.',
-  solicitar_reverso: 'Se enviará una solicitud a Gerencia en Aprobaciones; el pago no se reversa todavía.',
+  reversar: 'El pago original no se borra: queda en el historial junto con su anulación.',
+  solicitar_reverso: 'Se enviará una solicitud a Gerencia en Aprobaciones; el pago no se anula todavía.',
 };

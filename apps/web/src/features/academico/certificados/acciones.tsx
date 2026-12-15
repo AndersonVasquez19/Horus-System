@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, FileDown, Mail } from 'lucide-react';
+import { Ban, FileDown, Mail, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -21,7 +21,8 @@ type Certificado = Pick<CertificadoResumen, 'identificador' | 'codigo' | 'estado
 const recurso = (identificador: string) => `academico/certificados/${encodeURIComponent(identificador)}`;
 
 /**
- * Menú ⋯ de una fila de certificado: descargar el PDF, enviarlo por correo, copiar el código y anular (al final).
+ * Menú ⋯ de una fila de certificado: descargar el PDF, enviarlo por correo, copiar el código y, al final, anular (vigente)
+ * o eliminar (anulado).
  */
 export function MenuFilaCertificado({ certificado }: { certificado: Certificado }) {
   const { identificador, codigo } = certificado;
@@ -36,6 +37,8 @@ export function MenuFilaCertificado({ certificado }: { certificado: Certificado 
   const [confirmarCorreo, setConfirmarCorreo] = useState(false);
   const [enviandoCorreo, setEnviandoCorreo] = useState(false);
   const [anulando, setAnulando] = useState(false);
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
+  const [borrando, setBorrando] = useState(false);
 
   async function bajarPdf() {
     setDescargando(true);
@@ -53,11 +56,21 @@ export function MenuFilaCertificado({ certificado }: { certificado: Certificado 
     if (r.ok) router.refresh();
   }
 
+  async function eliminar() {
+    setBorrando(true);
+    const r = await ejecutar<{ message: string }>(recurso(identificador), 'DELETE');
+    setBorrando(false);
+    setConfirmarBorrado(false);
+    mostrar(r.ok ? 'exito' : 'error', r.ok ? r.datos.message : r.error.message);
+    if (r.ok) router.refresh();
+  }
+
   const elementos: ElementoMenuFila[] = [
     { tipo: 'accion', etiqueta: 'Descargar PDF', icono: FileDown, onClick: () => void bajarPdf() },
     ...(vigente && permisoEmitir ? [{ tipo: 'accion' as const, etiqueta: 'Enviar por correo', icono: Mail, onClick: () => setConfirmarCorreo(true) }] : []),
     { tipo: 'copiar', etiqueta: 'Copiar código', valor: codigo, aviso: `Código ${codigo} copiado.` },
     ...(vigente && permisoAnular ? [{ tipo: 'accion' as const, etiqueta: 'Anular', icono: Ban, peligro: true, onClick: () => setAnulando(true) }] : []),
+    ...(!vigente && permisoAnular ? [{ tipo: 'accion' as const, etiqueta: 'Eliminar', icono: Trash2, peligro: true, onClick: () => setConfirmarBorrado(true) }] : []),
   ];
 
   return (
@@ -71,6 +84,16 @@ export function MenuFilaCertificado({ certificado }: { certificado: Certificado 
         cargando={enviandoCorreo}
         onConfirmar={() => void enviarCorreo()}
         onCerrar={() => setConfirmarCorreo(false)}
+      />
+      <DialogoConfirmacion
+        abierto={confirmarBorrado}
+        titulo={`¿Eliminar el certificado ${codigo}?`}
+        texto="Se borrará para siempre y su código dejará de aparecer en la verificación pública."
+        confirmar="Eliminar"
+        peligro
+        cargando={borrando}
+        onConfirmar={() => void eliminar()}
+        onCerrar={() => setConfirmarBorrado(false)}
       />
       {anulando ? <DialogoAnularCertificado certificado={certificado} onCerrar={() => setAnulando(false)} /> : null}
     </>
@@ -105,9 +128,8 @@ function DialogoAnularCertificado({ certificado, onCerrar }: { certificado: Cert
       <form onSubmit={f.enviar} noValidate className="space-y-4">
         {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
         <CampoArea
-          etiqueta="Motivo de anulación"
+          etiqueta="Motivo de anulación (opcional)"
           rows={3}
-          required
           maxLength={LONGITUD.motivoCertificado.max}
           placeholder="Ejemplo: error en el nombre del estudiante o en el curso."
           {...f.registro('motivo')}

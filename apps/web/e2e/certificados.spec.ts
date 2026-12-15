@@ -19,7 +19,7 @@ test.describe('Certificados', () => {
     await expect(page.getByRole('button', menu('HORUS-2026-0001'))).toHaveCount(0);
   });
 
-  test('el menú ⋯ reúne las acciones, con Anular al final; un anulado solo se descarga o copia', async ({ page }, info) => {
+  test('el menú ⋯ reúne las acciones, con Anular al final; un anulado cambia Anular por Eliminar', async ({ page }, info) => {
     await abrir(page, LISTADO);
     await pulsarBotonDeMenu(page.getByRole('button', menu('HORUS-2026-0001')));
     await expect(page.getByRole('menuitem')).toHaveText(['Descargar PDF', 'Enviar por correo', 'Copiar código', 'Anular']);
@@ -28,16 +28,17 @@ test.describe('Certificados', () => {
     await expect(page.getByRole('menuitem')).toHaveCount(0);
 
     await pulsarBotonDeMenu(page.getByRole('button', menu('HORUS-2026-0002')));
-    await expect(page.getByRole('menuitem')).toHaveText(['Descargar PDF', 'Copiar código']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Descargar PDF', 'Copiar código', 'Eliminar']);
   });
 
-  test('«Anular» pide un motivo válido antes de enviarlo', async ({ page }) => {
+  test('«Anular» rechaza un motivo demasiado corto antes de enviarlo', async ({ page }) => {
     await abrir(page, LISTADO);
     await pulsarBotonDeMenu(page.getByRole('button', menu('HORUS-2026-0001')));
     await page.getByRole('menuitem', { name: 'Anular' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Anular certificado HORUS-2026-0001' });
     await limpiarPeticiones(page);
 
+    await dialogo.getByLabel(/^Motivo de anulación/).fill('no');
     await dialogo.getByRole('button', { name: 'Anular certificado' }).click();
     await expect(dialogo.getByText('Indica un motivo de entre 5 y 300 caracteres.')).toBeVisible();
     expect(await peticiones(page)).toEqual([]);

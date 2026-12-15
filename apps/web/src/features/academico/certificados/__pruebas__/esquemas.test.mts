@@ -18,3 +18,11 @@ describe('motivo de anulación o excepción de un certificado', () => {
     expect(esquemaExcepcion.safeParse({ motivo_excepcion: '' }).success).toBe(false);
   });
 });
+
+describe('motivo de anulación opcional', () => {
+  it('admite vacío y, si se escribe algo corto, explica qué pasa', () => {
+    expect(valida('   ').success).toBe(true);
+    const r = valida('no');
+    expect(r.success ? '' : r.error.issues[0]?.message).toBe('Indica un motivo de entre 5 y 300 caracteres.');
+  });
+});

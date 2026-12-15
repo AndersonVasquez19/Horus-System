@@ -388,7 +388,7 @@ paths:
   /academico/consultas/dni:
     post:
       tags: [academico]
-      summary: "Consulta un DNI peruano en RENIEC (vía JSON.pe, desde el servidor) para completar el alta de una persona"
+      summary: "Consulta un DNI peruano en RENIEC (vía Decolecta, desde el servidor) para completar el alta de una persona"
       description: "Permiso: `estudiantes.crear|estudiantes.editar`. Sirve al alta y a la corrección de estudiantes. Rechaza `00000000`. Si el DNI ya es de un estudiante y quien consulta tiene `estudiantes.ver`, responde con su ficha local (`estudiante_id`, `estudiante_activo`, `estudiante_eliminado`) sin consultar al proveedor. Solo consulta, no registra a nadie; el frontend muestra los datos y la persona los confirma. Limitada a 10 consultas por minuto y usuario. El token del proveedor nunca sale del servidor; el resultado correcto se guarda 10 minutos en caché. Los errores del proveedor se traducen a códigos propios y no se reenvía ningún texto suyo."
       x-estado: vigente
       parameters:
@@ -509,13 +509,13 @@ paths:
         '429': { description: "Demasiadas solicitudes (`demasiadas_solicitudes`); respeta `Retry-After`", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
       tags: [academico]
-      summary: "Archiva (eliminación lógica) un estudiante"
-      description: "Permiso: `estudiantes.eliminar`."
+      summary: "Elimina definitivamente un estudiante y todo su historial (matrículas, pagos, comprobantes y certificados)"
+      description: "Permiso: `estudiantes.eliminar`. También alcanza a los ya ocultos. Responde 409 con matrículas vigentes."
       parameters:
         - { name: estudiante, in: path, required: true, schema: { type: integer, minimum: 1 } }
         - { $ref: '#/components/parameters/Csrf' }
       responses:
-        '200': { description: Estudiante archivado }
+        '200': { description: Estudiante eliminado }
         '401': { description: "No autenticado (`no_autenticado`) o sesión caducada (`sesion_expirada`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '403': { description: "Sin el permiso exigido por la acción (`prohibido`)", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '404': { description: "El recurso no existe o fue eliminado", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -524,7 +524,7 @@ paths:
   /academico/estudiantes/{estudiante}/restaurar:
     post:
       tags: [academico]
-      summary: "Restaura un estudiante archivado"
+      summary: "Restaura un estudiante que se ocultó antes de que la eliminación fuera definitiva"
       description: "Permiso: `estudiantes.restaurar`."
       parameters:
         - { name: estudiante, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -676,7 +676,7 @@ paths:
     post:
       tags: [academico]
       summary: "Anula la matrícula y libera el cupo (repetir no devuelve el cupo dos veces)"
-      description: "Permiso: `matriculas.anular`."
+      description: "Permiso: `matriculas.anular`. El campo `motivo` es opcional (3 a 200 caracteres si se envía)."
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer, minimum: 1 } }
         - { $ref: '#/components/parameters/Csrf' }
@@ -950,6 +950,22 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /academico/certificados/{certificado}:
+    delete:
+      tags: [academico]
+      summary: "Elimina definitivamente un certificado anulado"
+      description: "Permiso: `certificados.anular`. 409 si el certificado sigue vigente. Su código deja de aparecer en la verificación pública."
+      x-estado: vigente
+      parameters:
+        - { name: certificado, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: Certificado eliminado }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
   /academico/certificados/{certificado}/enviar-correo:
     post:
@@ -1313,8 +1329,8 @@ paths:
   /academico/certificados/{certificado}/anular:
     post:
       tags: [academico]
-      summary: "Anula un certificado emitido con motivo auditado"
-      description: "Permiso: `certificados.anular`."
+      summary: "Anula un certificado emitido"
+      description: "Permiso: `certificados.anular`. El campo `motivo` es opcional (5 a 300 caracteres si se envía)."
       x-estado: vigente
       parameters:
         - { name: certificado, in: path, required: true, schema: { type: string, format: uuid } }

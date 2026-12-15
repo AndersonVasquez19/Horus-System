@@ -55,7 +55,7 @@ final class CertificadoController extends Controller implements HasMiddleware
             new Middleware('permission:certificados.ver', only: ['index', 'show', 'pdf', 'exportar', 'exportarPdf']),
             new Middleware('permission:certificados.ver|certificados.emitir', only: ['elegibilidad']),
             new Middleware('permission:certificados.emitir', only: ['emitir', 'emitirLote', 'enviarCorreo']),
-            new Middleware('permission:certificados.anular', only: ['anular']),
+            new Middleware('permission:certificados.anular', only: ['anular', 'destroy']),
         ];
     }
 
@@ -268,12 +268,22 @@ final class CertificadoController extends Controller implements HasMiddleware
         ])->header('Cache-Control', 'no-store, private');
     }
 
+    public function destroy(Request $request, string $certificado): JsonResponse
+    {
+        /** @var User $actor */
+        $actor = $request->user();
+        $modelo = $this->buscar($certificado);
+        $this->gestion->eliminar($modelo, $actor);
+
+        return response()->json(['message' => "El certificado {$modelo->codigo} se eliminó."])
+            ->header('Cache-Control', 'no-store, private');
+    }
+
     public function anular(Request $request, string $certificado): JsonResponse
     {
         $datos = $request->validate([
-            'motivo' => ['required', 'string', 'min:5', 'max:300', 'not_regex:/[<>]/u'],
+            'motivo' => ['nullable', 'string', 'min:5', 'max:300', 'not_regex:/[<>]/u'],
         ], [
-            'motivo.required' => 'Indica el motivo de la anulación.',
             'motivo.min' => 'El motivo debe tener al menos 5 caracteres.',
             'motivo.max' => 'El motivo admite hasta 300 caracteres.',
             'motivo.not_regex' => 'El motivo no puede contener etiquetas HTML.',
@@ -282,7 +292,7 @@ final class CertificadoController extends Controller implements HasMiddleware
         /** @var User $actor */
         $actor = $request->user();
         $modelo = $this->buscar($certificado);
-        $anulado = $this->gestion->anular($modelo, $actor, (string) $datos['motivo']);
+        $anulado = $this->gestion->anular($modelo, $actor, (string) ($datos['motivo'] ?? ''));
 
         return response()->json([
             'message' => "El certificado {$anulado->codigo} se anuló.",

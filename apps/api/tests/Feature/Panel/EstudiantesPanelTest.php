@@ -219,32 +219,34 @@ final class EstudiantesPanelTest extends PanelApiTestCase
         $this->como($admin, 'DELETE', "estudiantes/{$estudiante->id}")
             ->assertStatus(409)
             ->assertJsonPath('code', 'conflicto')
-            ->assertJsonPath('message', 'No se puede desactivar al estudiante: tiene 1 matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.');
+            ->assertJsonPath('message', 'No se puede eliminar al estudiante: tiene 1 matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.');
 
         $this->assertNotSoftDeleted($estudiante);
         $this->assertSame(0, AuditLog::query()->where('action', 'estudiante_eliminado')->count());
     }
 
-    public function test_desactivar_y_restaurar_auditan_una_sola_vez(): void
+    public function test_eliminar_borra_de_verdad_y_restaurar_solo_alcanza_a_los_ocultos(): void
     {
         $admin = $this->usuarioConRol('admin', 'admin@horus.test');
         $estudiante = $this->estudiante('11111111');
         $curso = $this->curso('CUR-1');
-        // Una matrícula anulada no impide desactivar.
+        // Una matrícula anulada no impide eliminar.
         Matricula::create(['estudiante_id' => $estudiante->id, 'curso_id' => $curso->id, 'fecha_matricula' => '2026-11-01', 'estado' => 'anulada']);
 
-        $this->como($admin, 'DELETE', "estudiantes/{$estudiante->id}")->assertOk()->assertJsonPath('message', 'El estudiante se desactivó correctamente.');
-        $this->assertSoftDeleted($estudiante);
-        // Ya eliminado: la ruta de escritura no lo encuentra (como en el Blade).
+        $this->como($admin, 'DELETE', "estudiantes/{$estudiante->id}")->assertOk()->assertJsonPath('message', 'El estudiante se eliminó correctamente.');
+        $this->assertDatabaseMissing('estudiantes', ['id' => $estudiante->id]);
         $this->como($admin, 'DELETE', "estudiantes/{$estudiante->id}")->assertNotFound();
+        $this->como($admin, 'POST', "estudiantes/{$estudiante->id}/restaurar")->assertNotFound();
 
-        $this->como($admin, 'POST', "estudiantes/{$estudiante->id}/restaurar")->assertOk()->assertJsonPath('data.eliminado', false);
-        $this->como($admin, 'POST', "estudiantes/{$estudiante->id}/restaurar")->assertOk();
-        $this->assertNotSoftDeleted($estudiante);
+        // Un estudiante oculto antes de ese cambio todavía se puede restaurar, una sola vez en la auditoría.
+        $oculto = $this->estudiante('22222222');
+        $oculto->delete();
+        $this->como($admin, 'POST', "estudiantes/{$oculto->id}/restaurar")->assertOk()->assertJsonPath('data.eliminado', false);
+        $this->como($admin, 'POST', "estudiantes/{$oculto->id}/restaurar")->assertOk();
+        $this->assertNotSoftDeleted($oculto);
 
         $this->assertSame(1, AuditLog::query()->where('action', 'estudiante_eliminado')->count());
         $this->assertSame(1, AuditLog::query()->where('action', 'estudiante_restaurado')->count());
-        $this->como($admin, 'POST', 'estudiantes/999999/restaurar')->assertNotFound();
     }
 
     public function test_flujo_completo_por_el_bff_exige_csrf_de_la_sesion(): void

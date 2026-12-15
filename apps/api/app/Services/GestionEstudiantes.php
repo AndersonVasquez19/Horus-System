@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Curso;
 use App\Models\Estudiante;
+use App\Models\Matricula;
 use App\Support\AuditoriaAcademica;
 use Illuminate\Support\Facades\DB;
 
@@ -14,12 +16,15 @@ use Illuminate\Support\Facades\DB;
  *
  * - La auditoría es siempre la última escritura de la transacción: si falla, la operación se revierte.
  * - Actualizar, eliminar y restaurar releen la fila con `lockForUpdate()`.
- * - Eliminar (desactivar) está prohibido mientras el estudiante tenga matrículas vigentes (`pendiente` o
+ * - Eliminar borra de verdad y está prohibido mientras el estudiante tenga matrículas vigentes (`pendiente` o
  *   `pagada`), evaluado bajo el bloqueo del estudiante: seguiría ocupando cupos de sus cursos.
+ * - «Restaurar» solo sirve para los que se ocultaron antes de ese cambio.
  */
 final class GestionEstudiantes
 {
-    /** Estados de matrícula que ocupan cupo e impiden desactivar al estudiante. */
+    public function __construct(private readonly PurgaEstudiante $purga, private readonly ComprobantesPago $comprobantes) {}
+
+    /** Estados de matrícula que ocupan cupo e impiden eliminar al estudiante. */
     private const ESTADOS_VIGENTES = ['pendiente', 'pagada'];
 
     /**
@@ -55,27 +60,38 @@ final class GestionEstudiantes
     }
 
     /**
-     * Eliminación lógica. Devuelve el número de matrículas vigentes que la impidieron (0 si se eliminó o si otra
-     * petición ya lo había eliminado: en ese caso no hay operación efectiva ni auditoría).
+     * Borrado definitivo, con todo su historial (matrículas, pagos, comprobantes y certificados); alcanza también a
+     * los que ya estaban ocultos. Devuelve el número de matrículas vigentes que lo impidieron (0 si se borró o si otra
+     * petición ya lo había hecho: en ese caso no hay operación efectiva ni auditoría).
      */
     public function eliminar(Estudiante $estudiante, int $actor): int
     {
         return DB::transaction(function () use ($estudiante, $actor): int {
-            // Sin withTrashed(): si otra petición ya lo eliminó, no hay operación efectiva ni auditoría.
-            $bloqueado = Estudiante::query()->lockForUpdate()->find($estudiante->id);
+            // Mismo orden de bloqueo que las matrículas: cursos, estudiante, matrículas.
+            $cursos = Matricula::withTrashed()->where('estudiante_id', $estudiante->id)->pluck('curso_id');
+            Curso::withTrashed()->whereIn('id', $cursos)->orderBy('id')->lockForUpdate()->get(['id']);
+
+            $bloqueado = Estudiante::withTrashed()->lockForUpdate()->find($estudiante->id);
 
             if ($bloqueado === null) {
                 return 0;
             }
+
+            Matricula::withTrashed()->where('estudiante_id', $bloqueado->id)->orderBy('id')->lockForUpdate()->get(['id']);
 
             $vigentes = $bloqueado->matriculas()->whereIn('estado', self::ESTADOS_VIGENTES)->count();
             if ($vigentes > 0) {
                 return $vigentes;
             }
 
-            $bloqueado->delete();
+            $comprobantes = $this->purga->ejecutar($bloqueado->id);
+            DB::afterCommit(function () use ($comprobantes): void {
+                foreach ($comprobantes as $ruta) {
+                    $this->comprobantes->borrar($ruta);
+                }
+            });
 
-            AuditoriaAcademica::registrarOperacion('estudiante_eliminado', $bloqueado, 'eliminacion_logica', $actor);
+            AuditoriaAcademica::registrarOperacion('estudiante_eliminado', $bloqueado, 'eliminacion_definitiva', $actor);
 
             return 0;
         });
@@ -101,6 +117,6 @@ final class GestionEstudiantes
 
     public static function mensajeMatriculasVigentes(int $vigentes): string
     {
-        return 'No se puede desactivar al estudiante: tiene '.$vigentes.' matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.';
+        return 'No se puede eliminar al estudiante: tiene '.$vigentes.' matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.';
     }
 }

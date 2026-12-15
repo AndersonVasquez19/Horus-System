@@ -55,7 +55,7 @@ export default function AprobacionesPage({ searchParams }: { searchParams: Promi
     <>
       <CabeceraPagina
         titulo="Aprobaciones internas"
-        descripcion="Solicitudes que genera el sistema, como el reverso de un pago. Cada tipo lo resuelve su autoridad; nadie decide sobre su propia solicitud."
+        descripcion="Solicitudes que genera el sistema, como la anulación de un pago. Cada tipo lo resuelve su autoridad; nadie decide sobre su propia solicitud."
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando las aprobaciones" />}>
         <Lista searchParams={searchParams} />

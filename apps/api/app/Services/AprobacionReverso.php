@@ -41,24 +41,24 @@ class AprobacionReverso
     {
         $motivo = trim($motivo);
         if (mb_strlen($motivo) < 5) {
-            throw ValidationException::withMessages(['motivo' => 'Explica el motivo del reverso (mínimo 5 caracteres).']);
+            throw ValidationException::withMessages(['motivo' => 'Explica el motivo de la anulación (mínimo 5 caracteres).']);
         }
 
         return DB::transaction(function () use ($actor, $original, $motivo): AprobacionInterna {
             $bloqueada = TransaccionPago::query()->lockForUpdate()->findOrFail($original->id);
-            abort_unless($bloqueada->tipo === 'pago' && $bloqueada->estado === 'confirmada', 409, 'Solo se reversa un pago confirmado.');
+            abort_unless($bloqueada->tipo === 'pago' && $bloqueada->estado === 'confirmada', 409, 'Solo se anula un pago confirmado.');
             $monto = GestionPagos::leer($bloqueada->monto);
-            abort_unless($this->requerida($monto), 409, 'Este reverso no requiere aprobación.');
-            abort_if(TransaccionPago::query()->where('reversa_de_id', $bloqueada->id)->exists(), 409, 'Este pago ya fue reversado.');
+            abort_unless($this->requerida($monto), 409, 'Esta anulación no requiere aprobación.');
+            abort_if(TransaccionPago::query()->where('reversa_de_id', $bloqueada->id)->exists(), 409, 'Este pago ya fue anulado.');
             $referencia = self::referencia($bloqueada);
             abort_if(
                 AprobacionInterna::query()->where('referencia', $referencia)->where('estado', AprobacionInterna::ESTADO_PENDIENTE)->exists(),
                 409,
-                'Ya hay una solicitud de reverso pendiente para este pago.',
+                'Ya hay una solicitud de anulación pendiente para este pago.',
             );
 
             $solicitud = app(GestionAprobaciones::class)->registrar($actor, [
-                'titulo' => 'Reverso de pago de S/ '.GestionPagos::formato($monto),
+                'titulo' => 'Anulación de pago de S/ '.GestionPagos::formato($monto),
                 'tipo' => AprobacionInterna::TIPO_REVERSO_PAGO,
                 'descripcion' => $motivo,
                 'referencia' => $referencia,
@@ -82,7 +82,7 @@ class AprobacionReverso
         abort_if(
             $aprobacion === null,
             409,
-            'Un reverso de S/ '.GestionPagos::formato($this->umbral()).' o más requiere la aprobación de Gerencia. Solicítala primero.',
+            'Anular un pago de S/ '.GestionPagos::formato($this->umbral()).' o más requiere la aprobación de Gerencia. Solicítala primero.',
         );
 
         $aprobacion->referencia = self::referencia($original).':usada';

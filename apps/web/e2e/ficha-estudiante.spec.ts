@@ -67,10 +67,10 @@ test.describe('Ficha del estudiante en un modal', () => {
   });
 
   test('cerrar conserva los filtros y Atrás también cierra', async ({ page }) => {
-    await abrirPrimero(page, '?estado=activo&per_page=50');
+    await abrirPrimero(page, '?busqueda=a&per_page=50');
     await ficha(page).getByRole('button', { name: 'Cerrar' }).click();
     await expect(ficha(page)).toBeHidden();
-    await expect(page).toHaveURL(`${LISTADO}?estado=activo&per_page=50`);
+    await expect(page).toHaveURL(`${LISTADO}?busqueda=a&per_page=50`);
     await page.getByRole('link', NOMBRE_PRIMERO).click();
     await expect(ficha(page)).toBeVisible();
     await page.goBack();

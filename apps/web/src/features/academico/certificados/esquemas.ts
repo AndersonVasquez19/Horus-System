@@ -12,8 +12,17 @@ const motivo = z
   .max(max, `Indica un motivo de entre ${min} y ${max} caracteres.`)
   .refine((v) => esTextoSeguro(v, true), 'El motivo contiene caracteres no permitidos.');
 
-/** Anular un certificado (`POST …/anular`, campo `motivo`). */
-export const esquemaAnulacion = z.object({ motivo });
+/** Anular un certificado (`POST …/anular`, campo `motivo`, opcional). */
+export const esquemaAnulacion = z.object({
+  // Vacío vale; si se escribe algo, rigen las mismas reglas (y sus mismos mensajes) que en la excepción.
+  motivo: z
+    .string()
+    .trim()
+    .superRefine((valor, ctx) => {
+      const r = valor === '' ? null : motivo.safeParse(valor);
+      if (r && !r.success) ctx.addIssue({ code: z.ZodIssueCode.custom, message: r.error.issues[0]?.message ?? 'Motivo no válido.' });
+    }),
+});
 
 /** Emitir con excepción una matrícula que no cumple los requisitos (`POST …/certificado`, campo `motivo_excepcion`). */
 export const esquemaExcepcion = z.object({ motivo_excepcion: motivo });

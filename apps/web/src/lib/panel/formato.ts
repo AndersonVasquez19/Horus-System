@@ -123,7 +123,8 @@ export const ETIQUETAS = {
   accionEstudiante: {
     estudiante_creado: 'Estudiante registrado',
     estudiante_actualizado: 'Datos modificados',
-    estudiante_eliminado: 'Estudiante desactivado',
+    estudiante_eliminado: 'Estudiante eliminado',
+    certificado_eliminado: 'Certificado eliminado',
     estudiante_restaurado: 'Estudiante restaurado',
   },
   campoEstudiante: {

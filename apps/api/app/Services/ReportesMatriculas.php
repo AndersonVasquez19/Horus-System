@@ -272,7 +272,12 @@ final class ReportesMatriculas
         }
 
         $estado = isset($filtros['estado']) ? Entrada::texto($filtros['estado']) : '';
-        $query->where('estado', $estado === 'anulada' ? 'anulada' : 'vigente');
+        // El filtro «anulada» es histórico; el resto solo muestra deuda cobrable (sin matrículas eliminadas ni anuladas).
+        if ($estado === 'anulada') {
+            $query->where('estado', 'anulada');
+        } else {
+            $query->cobrable();
+        }
 
         // Se comparan céntimos redondeados para que SQLite (coma flotante) y PostgreSQL (numeric) coincidan.
         $confirmado = 'ROUND('.self::SQL_CONFIRMADO.' * 100)';
