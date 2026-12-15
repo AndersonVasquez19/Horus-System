@@ -277,6 +277,7 @@ final class FiltroPrivacidadChat
     private const MENSAJES_COMPLETOS_SEGUROS = [
         'wenas', 'wenas bro', 'gracias bro', 'grax', 'grax bro', 'grasias', 'chevere', 'ok chevere', 'bacan', 'mmm',
         'chaito', 'menu', 'repite', 'eres inteligente', 'que hacen con mis datos', 'ubi xfa', 'ubi porfa',
+        'apuntame', 'repiteme porfa', 'aya gracias', 'asdasd', 'asesoran monografias', 'numero de cuenta',
     ];
 
     /** Saludos y despedidas con letras repetidas, también como mensaje completo («holaaaa», «holiii», «chauu»). */

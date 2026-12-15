@@ -36,3 +36,12 @@ it('sigue bloqueando el dato real', function (string $mensaje) {
     'Mi hermano es economista Carlos Mendoza',
     'Mi hermano es Bautista',
 ]);
+
+// Batería de 800 preguntas (13/12/2026): frases sueltas que se tomaban por nombres. Solo pasan como mensaje completo.
+it('deja pasar la frase suelta', function (string $mensaje) {
+    expect((new FiltroPrivacidadChat)->motivoBloqueo($mensaje))->toBeNull();
+})->with(['apuntame', 'Apúntame', 'repiteme porfa', 'aya gracias', 'asdasd', 'asesoran monografias', 'numero de cuenta']);
+
+it('sigue bloqueando la frase suelta acompañada de un dato', function (string $mensaje) {
+    expect((new FiltroPrivacidadChat)->motivoBloqueo($mensaje))->not->toBeNull();
+})->with(['apuntame soy Juan Pérez Quispe', 'aya gracias María Mendoza', 'numero de cuenta 19112345678012']);
