@@ -198,7 +198,7 @@ it('anula la obligación solo sin pagos y bloquea anular una matrícula con pago
     pagoRegistrar($this, $admin, $id, '100', 'clave-0001-abcd', ['confirmar' => true])->assertCreated();
 
     $this->panelComo($admin, 'POST', "academico/pagos/obligaciones/{$id}/anular", ['motivo' => 'Error de captura inicial'])->assertStatus(409);
-    $datos = ['estudiante_id' => $m->estudiante_id, 'curso_id' => $m->curso_id, 'convocatoria_id' => $m->convocatoria_id, 'fecha_matricula' => now()->toDateString(), 'estado' => 'anulada', 'motivo' => 'Anulación bloqueada por pagos'];
+    $datos = ['estudiante_id' => $m->estudiante_id, 'curso_id' => $m->curso_id, 'convocatoria_id' => $m->convocatoria_id, 'fecha_matricula' => \App\Support\HoraLocal::hoy(), 'estado' => 'anulada', 'motivo' => 'Anulación bloqueada por pagos'];
     $this->panelComo($admin, 'PUT', "academico/matriculas/{$m->id}", $datos)->assertStatus(409);
     expect($m->fresh()->estado)->toBe('pendiente');
 
