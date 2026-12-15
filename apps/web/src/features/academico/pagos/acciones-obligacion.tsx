@@ -52,10 +52,10 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
               title={tienePagosActivos ? 'No se puede anular una obligación con pagos confirmados o por confirmar.' : undefined}
               icono={<Ban aria-hidden="true" />}
               onClick={() =>
-                setMotivo({ tipo: 'anular', destino: `academico/pagos/obligaciones/${o.identificador}/anular`, titulo: 'Anular obligación', boton: 'Anular obligación' })
+                setMotivo({ tipo: 'anular', destino: `academico/pagos/obligaciones/${o.identificador}/anular`, titulo: 'Anular cobro', boton: 'Anular cobro' })
               }
             >
-              Anular obligación
+              Anular cobro
             </Boton>
           ) : null}
         </div>
