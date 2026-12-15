@@ -3547,15 +3547,15 @@
   {
     "query": "Quiero mejorar mi currículum",
     "reply": {
-      "answer": "No tengo convocatorias laborales, para dictar cursos, prácticas ni bolsa de trabajo publicadas en este chat. Si deseas postular o consultar oportunidades, puedes escribir con tu CV a horusgroupcajamarca@gmail.com o comunicarte con un asesor al +51 972 021 374.",
-      "intent": "unavailable_info",
-      "match_level": "media",
-      "needs_clarification": false,
-      "clarification_question": null,
-      "abstained": true,
+      "answer": "Puedo orientarte sobre lo que ofrece Horus Group.",
+      "intent": "service_recommendation",
+      "match_level": "ninguna",
+      "needs_clarification": true,
+      "clarification_question": "¿Qué necesitas? Por ejemplo: capacitación para tu personal, asesoramiento empresarial o educativo, certificaciones profesionales, pagos y comprobantes, o canales de contacto.",
+      "abstained": false,
       "recommendations": [],
       "missing_data": [
-        "postulaciones laborales, enseñanza, prácticas y bolsa de trabajo"
+        "tema o necesidad concreta"
       ],
       "general_guidance": null,
       "sources": [],

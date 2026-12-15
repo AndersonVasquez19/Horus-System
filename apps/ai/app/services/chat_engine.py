@@ -328,6 +328,12 @@ class AdvisorEngine:
             ):
                 unique[hit.record.id] = hit
         hits = list(unique.values())
+        asked = normalize(text)
+        if not glue.asks_job(text):
+            hits = [h for h in hits if h.record.id != "empleo_postulaciones_practicas"]
+        if re.search(r"\bcursos?\b", asked) and not re.search(
+                r"\b(?:sociales|facebook|face|instagram|tiktok|youtube|pagina|sigo|seguir|publican)\b", asked):
+            hits = [h for h in hits if h.record.id != "redes_sociales"]  # «curso redes» es el curso
         # A igual puntaje decide la frase exacta, no el orden alfabético del identificador.
         hits.sort(key=lambda h: (-h.score, not h.phrase_hit, h.record.id))
         return hits[:limit]
@@ -418,6 +424,56 @@ class AdvisorEngine:
         return self._reply(answer=record.answer, intent=CATEGORY_INTENTS[record.category], match_level="alta",
                            sources=[self._source(record)])
 
+    def _short_followup(
+        self, plain: str, users: list[str], prior: _Prior | None
+    ) -> tuple[AdvisorReply | None, str | None] | None:
+        """Frases sueltas que solo se entienden con el tema anterior; None si no es una de ellas."""
+        if not (users or prior is not None):
+            return None
+        cue = re.fullmatch(
+            r"(?P<other>hay otro|(?:y )?cuando habra otro)|(?P<day>(?:entonces )?voy el (?:lunes|martes|miercoles|jueves|viernes))"
+            r"|(?P<next>y despues)|(?P<saturday>entonces sabados)|(?P<company>(?:es )?para mi empresa)"
+            r"|(?P<content>que se aprende)", plain)
+        if cue is None:
+            return None
+        if cue["other"]:
+            return None, "¿Qué cursos tienen?"
+        seen = list(prior.focus) if prior is not None else self._focus(users)
+        ids = {r.id for r in seen}
+        record_id = None
+        if cue["day"] and "horario_atencion" in ids:
+            record_id = "horario_atencion"
+        elif cue["next"] and "proceso_matricula_pasos" in ids:
+            record_id = "proceso_matricula_pasos"
+        elif cue["company"] and ids & {"asesoramiento_general", "asesoramiento_educativo", "asesoramiento_empresarial"}:
+            record_id = "asesoramiento_empresarial"
+        elif cue["saturday"]:
+            return None, "¿Hay cursos los sábados?"
+        elif cue["content"] and len(seen) == 1 and seen[0].stable_id is not None:
+            return None, "dame más detalles"
+        reply = None if record_id is None else self._verified_answer(record_id)
+        return None if reply is None else (reply, None)
+
+    def _listed_agreement(self, pick: str) -> AdvisorReply | None:
+        """El convenio que ocupa esa posición en el listado publicado; None si la posición no existe."""
+        summary = self.kb.get("convenios_resumen")
+        if summary is None:
+            return None
+        names = [line[2:].split(" (vigencia")[0] for line in summary.answer.split("\n") if line.startswith("- ")]
+        position = {"first": 0, "second": 1, "third": 2, "fourth": 3, "last": len(names) - 1}.get(pick)
+        if position is None or not 0 <= position < len(names):
+            return None
+        record = next((r for r in self.kb.records if r.kind == "agreement" and r.title == names[position]), None)
+        return None if record is None else self._verified_answer(record.id)
+
+    def _restate(self, record_id: str, *, longer: bool) -> AdvisorReply | None:
+        """La misma ficha otra vez («no entendí», «repíteme»): su versión detallada si la tiene y se pidió explicar."""
+        reply = self._verified_answer(record_id)
+        record = self.kb.get(record_id)
+        if reply is not None and longer and record is not None and record.detail_answer:
+            reply.answer = record.detail_answer
+        return reply
+
     def _disambiguate_agreements(self, text: str, hits: list[Hit]) -> list[Hit]:
         """Desempata convenios con léxico compartido (CEP Cajamarca CR XIII vs CEP La Libertad CR II, y CORLAD)."""
         normalized = normalize(text)
@@ -493,11 +549,16 @@ class AdvisorEngine:
                 intent="capabilities",
                 match_level="alta",
             )
+        if re.fullmatch(r"(?:quien es el presidente(?: del? \w+)?|donde compro un \w+|me prestas (?:dinero|plata)"
+                        r"|(?:quiero )?pedir un taxi|alquilan (?:aulas|salones)|cuanto gana (?:el|la) \w+"
+                        r"|(?:estan|son) licenciados por (?:la )?sunedu)",
+                        normalize(text).strip(" ¿?¡!.,")):
+            return self._off_topic(text)
         if glue.is_identity_question(text) and not glue.asks_whom_to_contact(text) and not glue.is_rude(text):  # «¿con quién hablo para coordinar?»
             drafts = self.gemini is not None and self.gemini.grounded
             presentation = glue.IDENTITY_REPLY_GENERATIVE if drafts else glue.IDENTITY_REPLY
             return self._reply(answer=presentation, intent="capabilities", match_level="alta")
-        if glue.is_math(text) or glue.is_creative_request(text) or glue.is_explicit_off_topic(text):
+        if (glue.is_math(text) and not re.fullmatch(r"\W*2\s*x\s*1\W*", text.lower())) or glue.is_creative_request(text) or glue.is_explicit_off_topic(text):
             return self._off_topic(text)
         if glue.asks_send_dni_in_chat(text):
             priv = self.kb.get("politica_privacidad")
@@ -518,7 +579,13 @@ class AdvisorEngine:
                 match_level="alta",
                 abstained=True,
             )
+        if re.search(r"\b(?:sera|seran|es|son)\s+(?:una?\s+)?(?:estafa|estafadores|fraude)\b", normalize(text)) and (
+                reply := self._verified_answer("empresa_ruc_formalidad")) is not None:
+            return reply  # duda sobre la formalidad, no un reclamo
         if glue.asks_satisfaction_survey(text) and (reply := self._verified_answer("encuestas_satisfaccion")) is not None:
+            return reply
+        if re.search(r"\bdenuncia\b.{0,30}\b(?:servicio|atencion|ustedes|horus)\b", normalize(text)) and (
+                reply := self._verified_answer("libro_reclamaciones")) is not None:
             return reply
         if glue.asks_queja_vs_reclamo(text) and (rec := self.kb.get("libro_reclamaciones")) is not None and rec.status == "verified":
             return self._reply(
@@ -1288,6 +1355,73 @@ class AdvisorEngine:
                             sources=[self._source(cur), self._source(other_course)],
                         )
 
+        plain = normalized.strip(" ¿?¡!.,")
+
+        # «Horarios» sin nada antes puede ser de los cursos o de atención: se dan los dos, cada uno en su bloque.
+        hours = self.kb.get("horario_atencion")
+        if plain == "horarios" and not focus and hours is not None and hours.status == "verified":
+            listed = self._followup(courses[:5], replace(u, attributes=("fechas",), asked_modalities=()))
+            return listed.model_copy(update={"answer": f"{listed.answer}\n\n{hours.answer}",
+                                             "sources": [*listed.sources, self._source(hours)]})
+
+        # «Curso para administradores», «algo para enfermeras»: los cursos vigentes y, aparte, el convenio de ese gremio.
+        guild = re.fullmatch(r"(?:tienen )?(?:algo|un curso|cursos?) para (?:los |las )?(enfermer|administrador|economista)\w*"
+                             r"(?: tienen)?", plain)
+        if guild is not None:
+            listing = self.kb.get("cat_listado_formacion")
+            agreement = self.kb.get({"enfermer": "convenio_enfermeria", "administrador": "convenio_administracion",
+                                     "economista": "convenio_economia"}[guild[1]])
+            if listing is not None and agreement is not None and agreement.status == "verified":
+                return self._reply(answer=f"{listing.answer}\n\n{agreement.answer}", intent="training_info",
+                                   match_level="alta", sources=[self._source(listing), self._source(agreement)])
+
+        # «El de excel da certificado», «curso excel info»: el curso se nombra por su contenido, no por el título.
+        if re.search(r"\bel de \w+|^curso (?:de )?\w+ info$|^info (?:del )?curso (?:de )?\w+$", plain):
+            by_content = self._course_by_content(corrected)
+            if len(by_content) == 1 and not self._courses_in_message(corrected):
+                attrs_c = u.attributes or (("fechas",) if re.search(r"\b(?:empez\w*|empiez\w*|inicia)\b", plain) else ())
+                if attrs_c:
+                    return self._followup(by_content, replace(u, attributes=attrs_c, asked_modalities=()))
+                if re.search(r"\binfo\b", plain):
+                    return self._focus_reference(by_content)
+
+        # «Clases de guitarra dan?»: no está publicado; se dice, sin pedir aclaración.
+        subject = glue.classes_subject(plain)
+        if (not u.attributes and subject is not None and not self._course_by_content(corrected)
+                and not set(content_tokens(subject)) & {w for r in courses for w in content_tokens(
+                    " ".join([r.title, r.description, *r.keywords, *r.topics]))}):
+            return self._unpublished_topic("learn", message)
+
+        # «¿Cuál es virtual?», «muéstrame los cursos presenciales», «¿y presenciales?»: los cursos de esa modalidad.
+        by_modality_ask = re.fullmatch(
+            r"(?:(?P<verb>(?:cual|cuales|que)(?: cursos?)? (?:es|son|hay)(?: de)?(?: modalidad)?|muestrame|ensename|dame|"
+            r"quiero ver)|(?P<and>y))(?: (?:los|las|el))?(?: cursos?)? "
+            r"(?P<mod>virtual|virtuales|presencial|presenciales|semipresencial|semipresenciales|online)",
+            normalized.strip(" ¿?¡!.,"),
+        )
+        if by_modality_ask is not None and (by_modality_ask["verb"] or by_modality_ask["mod"].endswith("s")):
+            wanted_mod = by_modality_ask["mod"]
+            return self._browse_courses_reply(MODALITY_PLURALS.get(wanted_mod, wanted_mod), False)
+
+        # «¿Horario?», «¿qué días?», «¿cuándo puedo empezar?» con un curso o la lista en foco: los del curso, no los de
+        # la oficina.
+        if (focus_courses or listing_in_focus) and re.fullmatch(
+            r"(?:y )?(?:(?:el|que|cual es el|sus|los) )?(?:horarios?|dias?|que dias|a que hora(?: es)?|"
+            r"cuando (?:es|seria|empieza|inicia|comienza|puedo (?:empezar|empieza))|(?:empieza|inicia|comienza) cuando)(?: son)?",
+            normalized.strip(" ¿?¡!.,"),
+        ):
+            asked_courses = courses[:5] if listing_in_focus else focus_courses[:5]
+            return self._followup(asked_courses, replace(u, attributes=("fechas",), asked_modalities=()))
+
+        # «Un curso que termine en menos de un mes», «algo de dos meses»: se filtra por la duración publicada.
+        limit = re.search(r"\b(?:menos de|maximo|hasta|de) (un|una|uno|dos|tres|\d+) (dia|semana|mes)(?:s|es)?\b",
+                          normalized)
+        if limit is not None and re.search(r"\b(?:curso|cursos|algo|capacitacion\w*|dure|dura|termine|acabe)\b", normalized):
+            amount = {"un": 1, "una": 1, "uno": 1, "dos": 2, "tres": 3}.get(limit[1]) or int(limit[1])
+            top_days = amount * {"dia": 1, "semana": 7, "mes": 30}[limit[2]]
+            fitting = [r for r in courses if (d := glue.duration_days(r.duration)) is not None and d <= top_days]
+            return self._followup((fitting or courses)[:5], replace(u, attributes=("duracion",), asked_modalities=()))
+
         # Cambio de foco por modalidad nominalizada («¿y el virtual cuándo empieza?» #312 / «¿y los presenciales?»).
         if not self._courses_in_message(corrected) and len(tokenize(corrected)) <= 12:
             nom_mod = re.search(
@@ -1440,8 +1574,9 @@ class AdvisorEngine:
         )
         if (has_sched_query
                 and not has_multi_criteria_rec
-                and (has_recommendation_cue(corrected, self.kb) or glue.is_open_recommendation_in_sentence(message)
-                     or re.search(r"\b(?:encaja|me sirve|puedo asistir|puedo estudiar|puedo llevar|tengo libre|cual curso|que curso|cursos?)\b", raw_norm)
+                and (listing_in_focus or has_recommendation_cue(corrected, self.kb)
+                     or glue.is_open_recommendation_in_sentence(message)
+                     or re.search(r"\b(?:turno|encaja|me sirve|puedo asistir|puedo estudiar|puedo llevar|tengo libre|cual curso|que curso|cursos?)\b", raw_norm)
                      or (re.search(r"\b(?:otra|alguna|que) opcion\b|\botras opciones\b", raw_norm)
                          and not re.search(r"\bpag\w*\b", raw_norm)))
                 and not self._courses_in_message(corrected)):
@@ -1669,8 +1804,42 @@ class AdvisorEngine:
             or (clause is not None and glue.asks_how_to_enroll(clause))
         ):
             return None, glue.ENROLLMENT_QUERY  # «inscripción» sola o «¿cómo puedo matricularme?»: los pasos
-        if re.search(r"\b(gratis|gratuit[oa]s?|sin costo)\b", normalize(message)):
+        plain = normalize(message).strip(" ¿?¡!.,")
+        if re.search(r"\b(gratis|gratuit[oa]s?|sin costo|rebaja\w*|2 ?x ?1|dos por uno)\b", plain):
             return None, "¿Tienen becas o descuentos?"  # «¿hay cursos gratuitos?»: promociones (sin dato confirmado)
+        if re.fullmatch(r"(?:(?:el )?valor (?:del|de los|de un) cursos?|cuanto (?:es |esta |cuesta )?la matricula|"
+                        r"cuanto (?:tengo que|debo|hay que) pagar|cuanto se paga|(?:cuanto es )?(?:la )?pension)", plain):
+            return None, "¿Cuánto cuesta?"  # el monto: no los medios de pago ni la validez del certificado
+        if re.search(r"\b(?:tengo|hay|debo) (?:que )?ir\b.{0,20}\b(?:internet|virtual|online)\b", plain):
+            return None, "¿Las clases son virtuales o presenciales?"
+        if plain in {"quiero entrar", "como entro", "quiero ingresar"}:
+            return None, glue.ENROLLMENT_QUERY
+        if re.fullmatch(r"(?:y )?el mas (?:corto|rapido)", plain):
+            return None, "¿Cuál es el más corto?"
+        if re.search(r"\bsomos \d+ (?:trabajadores|empleados|colaboradores|personas)\b", plain):
+            seen = list(prior.focus) if prior is not None else (self._focus(users) if users else [])
+            # Hablando ya de capacitaciones o de una propuesta para el grupo, el dato se queda en las capacitaciones.
+            in_topic = any(r.id in {"capacitaciones_empresariales", "convenios_propuesta_inhouse"} for r in seen)
+            topic = "capacitaciones_empresariales" if in_topic else "convenios_propuesta_inhouse"
+            if (reply := self._verified_answer(topic)) is not None:
+                return reply, message
+        followed = self._short_followup(plain, users, prior)
+        if followed is not None:
+            return followed[0], followed[1] or message
+        if (ask := glue.plain_ask(plain)) is not None:
+            kind_asked, value = ask
+            if kind_asked == "pregunta":
+                return None, value
+            if (reply := self._verified_answer(value)) is not None:
+                return reply, message
+        if re.fullmatch(r"como (?:lo )?coordino", plain):
+            seen = list(prior.focus) if prior is not None else (self._focus(users) if users else [])
+            if any(r.id in {"convenios_propuesta_inhouse", "capacitaciones_empresariales"} for r in seen) and (
+                    reply := self._verified_answer("contacto_canales")) is not None:
+                return reply, message
+        follow = self._institutional_followup(plain, users, prior)
+        if follow is not None:
+            return follow, message
         contact = self.kb.get(self.kb.intents.human_handoff.record_id)
         if contact is not None and " ".join(glue.content_words(message)) == "informacion":
             # «Información» sola lleva a los canales de contacto; con cursos cargados respondía la ficha de uno.
@@ -1733,6 +1902,9 @@ class AdvisorEngine:
         if kind == "ack":
             options = glue.ACK_WITH_FOCUS if course_focus else glue.ACK_NO_FOCUS
             return self._courtesy(options, message), message
+        if kind in {"confused", "repeat"} and not course_focus and focus and (
+                reply := self._restate(focus[0].id, longer=kind == "confused")) is not None:
+            return reply, message  # el tema ya se sabe: se vuelve a explicar, sin preguntar cuál era
         if kind == "confused":
             # «No entendí»: repetir lo mismo no ayuda; se pregunta qué parte aclarar (sin inventar contenido).
             options = glue.CONFUSED_WITH_FOCUS if course_focus else glue.REPEAT_NO_FOCUS
@@ -1743,6 +1915,9 @@ class AdvisorEngine:
             options = glue.REPEAT_NO_FOCUS if kind == "repeat" else glue.ACK_NO_FOCUS
             return self._courtesy(options, message), message
 
+        if pick is not None and focus and focus[0].id == "convenios_resumen" and (
+                reply := self._listed_agreement(pick)) is not None:
+            return reply, message  # «el primero» tras el listado de convenios: ese convenio, no la lista otra vez
         if focus:
             options = focus
             catalog_courses = self._published_courses()[:15]
@@ -1782,6 +1957,21 @@ class AdvisorEngine:
             rewritten = {"price": "cuánto cuesta", "duration": "cuánto dura", "schedule": "cuál es el horario"}[comparative]
             return None, rewritten
         return None, message
+
+    def _institutional_followup(self, plain: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
+        """«¿Dónde?», «¿cuánto demoran?», «¿cómo lo uso?» tras un reclamo, una pregunta frecuente o un convenio: sigue
+        hablando de eso, no de la sede ni de las cookies (13/12/2026)."""
+        if not re.fullmatch(r"(?:y )?(?:donde(?: es| lo hago| lo presento| se hace)?|cuanto (?:se )?(?:demoran|tardan)|"
+                            r"como (?:lo|la) (?:uso|hago|presento|solicito|pido|aprovecho))", plain):
+            return None
+        focus = list(prior.focus) if prior is not None else (self._focus(users) if users else [])
+        if not focus or focus[0].category not in {"politica", "faq", "convenio"} or focus[0].status != "verified":
+            return None
+        record = focus[0]
+        wants_time = "demoran" in plain or "tardan" in plain
+        answer = (record.detail_answer if wants_time else "") or record.answer
+        return self._reply(answer=answer, intent=CATEGORY_INTENTS[record.category], match_level="media",
+                           sources=[self._source(record)])
 
     def _choose_course(self, message: str, users: list[str], prior: _Prior | None) -> AdvisorReply | None:
         """«quiero ese», «mejor redes», «opción 1», «y el otro»: elegir un curso sin escribir su nombre completo.
@@ -4079,7 +4269,8 @@ class AdvisorEngine:
         # capacitación para empresas: ninguna de las dos es una recomendación.
         if re.search(r"\b(?:inscrib\w*|matricul\w*)\b", normalize(corrected)):
             return None
-        if extract_profile(corrected, self.kb).audience == "empresa" or re.search(
+        office_worker = re.search(r"\btrabajo en (?:una |la )?oficina\b", normalize(corrected))
+        if (extract_profile(corrected, self.kb).audience == "empresa" and not office_worker) or re.search(
                 r"\b(?:nuestro personal|nuestros trabajadores|nuestros colaboradores|mi personal|empresa)\b",
                 normalize(corrected)):
             return None
@@ -4095,7 +4286,9 @@ class AdvisorEngine:
         rec = matched[0]
         # «Quiero información del curso de Ofimática» nombra el curso: lo responde el flujo del curso nombrado.
         # «me interesa python y excel»: otro curso publicado también coincide, así que se pregunta en el flujo general.
-        if glue.named_course_subjects(corrected) or any(r.id != rec.id for r in self._course_by_content(corrected)):
+        # «Básico» no distingue un curso de otro («algo básico de conectividad»).
+        specific = re.sub(r"\bbasic[oa]s?\b", "", normalize(corrected))
+        if glue.named_course_subjects(corrected) or any(r.id != rec.id for r in self._course_by_content(specific)):
             return None
         asks_info = re.search(r"\b(?:informacion|info|detalles?|datos|de que trata|cuentame|hablame)\b",
                               normalize(corrected))

@@ -35,7 +35,7 @@ _MAX_TOKENS = 6
 _ACK = frozenset({
     "ok", "okay", "okey", "vale", "listo", "perfecto", "entiendo", "entendido", "genial", "excelente", "buenisimo",
     "ya veo", "ya entendi", "esta bien", "muy bien", "de acuerdo", "super", "bacan", "chevere", "ok chevere", "ah ok",
-    "ok ok",
+    "ok ok", "suena bien", "suena interesante",
 })
 _ACK_WORDS = frozenset({
     "ok", "okay", "okey", "vale", "listo", "perfecto", "entiendo", "entendido", "genial", "excelente", "buenisimo", "super",
@@ -53,7 +53,7 @@ _NO = frozenset({
     "eso es todo", "por ahora no", "no por ahora", "no por el momento", "eso seria todo", "ninguna", "ninguno",
     "no nada mas",
 })
-_REPEAT = frozenset({"repite", "repitelo", "repiteme", "otra vez", "de nuevo", "puedes repetir", "repetir"})
+_REPEAT = frozenset({"repite", "repitelo", "repiteme", "repite porfa", "repiteme porfa", "repitelo porfa", "otra vez", "de nuevo", "puedes repetir", "repetir"})
 _CONFUSED = frozenset({
     "explicame mejor", "explicalo mejor", "no entendi", "no comprendi", "no entiendo", "como asi",
     "no entendi explicame mejor", "no entiendo explicame mejor", "no entendi explica mejor",
@@ -66,6 +66,7 @@ _HOWAREYOU = frozenset({
 })
 # Piden ayuda sin decir todavía sobre qué: se invita a contar la consulta (sin adivinar un tema).
 _HELP = frozenset({
+    "que servicios tienen",
     "me puedes ayudar", "me pueden ayudar", "puedes ayudarme", "pueden ayudarme", "me ayudas", "me ayudan", "ayudame",
     "ayudenme", "ayuda", "ayuda por favor", "necesito ayuda", "necesito tu ayuda", "tengo una duda", "tengo una pregunta",
     "tengo una consulta", "una pregunta", "una consulta", "una duda", "quisiera hacer una consulta", "quiero hacer una consulta",
@@ -77,6 +78,7 @@ _HELP = frozenset({
     "por favor info", "por favor informacion", "por favor ayudame", "ayudame por favor",
     "queria hacer una consulta", "queria hacer unas consultas", "quisiera hacer unas consultas", "quiero hacer unas consultas",
     "tengo unas consultas", "tengo unas preguntas", "tengo unas dudas", "unas consultas", "unas preguntas",
+    "help", "que haces", "interesado", "interesada", "estoy interesado", "estoy interesada",
 })
 # «Hola, ¿qué tal? Quería hacer unas consultas»: el saludo delante no cambia que todavía no dijo sobre qué.
 _GREETING_PREFIX = re.compile(r"^(?:hola|buenas|buenos dias|buenas tardes|buenas noches|buen dia)(?: (?:que tal|como estas))? ")
@@ -187,7 +189,7 @@ _BYE_MARKS = frozenset({"adios", "adiosito", "chau", "chao", "chaito", "chaufa",
 _BYE_PHRASE = re.compile(r"\b(?:me (?:voy|retiro|despido)|nos vemos|hasta (?:luego|pronto|manana|la proxima|otro dia|la vista)"
                          r"|luego (?:hablamos|te escribo|les escribo)|cuidate|cuidese)\b")
 _COURTESY_REST = frozenset((
-    "de verdad por todo toda la el lo los mucho muchas muchisimas muchisimo mil muy te le les me se nos ya ok okey bueno "
+    "aya de verdad por todo toda la el lo los mucho muchas muchisimas muchisimo mil muy te le les me se nos ya ok okey bueno "
     "listo perfecto excelente genial y joven senorita senor senora amigo amiga crack causa bro pata hermano estimado estimada "
     "estimados estimadas horus dios bendiciones bendiga info informacion ayuda respuesta responder rapido tan tu su parte "
     "espero encuentre encuentres bien que tenga tengas buen dia dias tarde tardes noche noches entendi entendido con todos "
@@ -205,6 +207,8 @@ def courtesy_kind(message: str) -> Literal["greeting", "thanks", "farewell"] | N
         return None
     if tokens in (["habla"], ["habla", "causa"], ["habla", "pe"]):
         return "greeting"  # saludo peruano; solo como mensaje completo («habla inglés» es una pregunta)
+    if normalized.strip(" .,!¡¿?") in {"que onda", "que onda bro"}:
+        return "greeting"  # «q onda bro»
     marks = set(tokens) & (_GREET_MARKS | _THANKS_MARKS | _BYE_MARKS)
     bye_phrase = _BYE_PHRASE.search(normalized) is not None
     if not (marks or bye_phrase) or not set(tokens) <= _GREET_MARKS | _THANKS_MARKS | _BYE_MARKS | _COURTESY_REST:
@@ -400,6 +404,12 @@ _NOT_A_SUBJECT = frozenset(
 )
 
 
+def classes_subject(message: str) -> str | None:
+    """«Clases de guitarra» → «guitarra»; None si la palabra no nombra una materia («clases de noche»)."""
+    found = re.search(r"\b(?:clases|curso) de (\w+)", normalize(message))
+    return found[1] if found and found[1] not in _NOT_A_SUBJECT else None
+
+
 def named_course_subjects(message: str) -> list[str]:
     "Primera palabra de cada tema que la consulta nombra como curso («curso de X», «aprender X»)."
     words = [g for pair in _NAMED_COURSE.findall(normalize(message)) for g in pair if g]
@@ -502,6 +512,13 @@ _OPEN_RECOMMEND = re.compile(
     r"|^(?:cual|que) (?:elijo|escojo|tomo)$|^por cual(?: curso)? (?:deberia )?(?:empiezo|empezar|comenzar)$"
     r"|^cual es mejor para mi$|^que me recomiendas$"
     r"|^(?:no se|no estoy segur[oa] de) (?:cual|que curso) (?:elegir|escoger|tomar|llevar)$"
+    r"|^cual es el (?:curso )?mas (?:facil|sencillo)$|^ayudame a (?:elegir|escoger|decidir)(?: un curso)?$"
+    r"|^dime uno(?: nomas| no mas)?(?:,? el que (?:tu )?quieras)?$"
+    r"|^soy principiante(?: en todo)?,? que (?:llevo|curso llevo)$|^(?:dame|quiero) opciones$"
+    r"|^que opciones tengo(?: para (?:capacitarme|estudiar))?$|^algo de tecnologia para empezar$"
+    r"|^necesito algo practico(?: y rapido)?$|^recomienda(?:me)? algo para docentes$"
+    r"|^tengo \d+ anos y quiero actualizarme,? que me recomiendan$"
+    r"|^(?:quiero |necesito |algo para )?mejorar mi (?:curriculum|cv)$|^que me sugieres para conseguir (?:empleo|trabajo)$"
 )
 
 
@@ -511,21 +528,25 @@ _OPEN_RECOMMEND = re.compile(
 _GOAL_SUBJECTS: dict[str, tuple[re.Pattern[str], frozenset[str]]] = {
     "comunicacion": (re.compile(
         r"\b(?:hablar (?:mejor )?en publico|hablar mejor|oratoria|expresarme|expresarse|comunicarme|comunicarse"
-        r"|exposiciones|exponer|presentaciones|miedo escenico|timidez|timid[oa]|comunicacion)\b"),
+        r"|exposiciones|exponer|presentaciones|miedo escenico|timidez|timid[oa]|comunicacion|forma de hablar"
+        r"|hablar (?:bien )?en (?:reuniones|exposiciones)|explicar mis ideas|hablando con (?:los )?clientes)\b"),
         frozenset({"comunicacion"})),
     "redes": (re.compile(
-        r"\b(?:tecnic[oa] (?:de|en) redes|routers?|switch(?:es)?|cableado|cablear|redes(?! sociales))\b"),
+        r"\b(?:tecnic[oa] (?:de|en) redes|routers?|switch(?:es)?|cableado|cablear|redes(?! sociales)|conectividad"
+        r"|compartir (?:el )?internet|cable de red|equipos de conexion|entender las ip)\b"),
         frozenset({"redes"})),
     "ofimatica": (re.compile(
         r"\b(?:excel|word|powerpoint|ofimatica|office|computacion basica|usar (?:la |una )?computadora"
-        r"|no se nada de computadoras|trabajar en (?:una )?oficina)\b"),
+        r"|no se nada de computadoras|trabajar en (?:una )?oficina|cuadros en la (?:computadora|pc)|planillas?"
+        r"|formulas|graficos? de ventas|ordenar datos|cuentas a mano|asistente administrativ[oa]|computacion para oficina"
+        r"|tablas? con totales|muchos numeros|oficios en la (?:pc|computadora))\b"),
         frozenset({"ofimatica", "excel", "word"})),
 }
 # Quien escribe busca formación para sí: sin esto «¿el curso de redes es virtual?» o «mi router falla» contarían.
 _LEARNING_WISH = re.compile(
     r"\b(?:quiero|quisiera|me gustaria|me interesa|me interesan|me cuesta|necesito|busco|deseo|soy|trabajo"
     r"|recomiend\w*|me sirve|algun curso|que curso|un curso|aprender|mejorar|dominar|empiezo|empezar|ser"
-    r"|tengo miedo|me da miedo|me da verguenza)\b"
+    r"|tengo miedo|me da miedo|me da verguenza|tengo que|hay algo|que estudio|que llevo|me pongo|curso para|algo)\b"
 )
 
 
@@ -1335,6 +1356,12 @@ def extract_schedule_preferences(message: str) -> tuple[set[str], set[str]]:
     if re.search(r"\bfin(?:es)? de semana\b", normalized):
         days |= {"sabado", "domingo"}
     slots: set[str] = set()
+    # «¿Tienen cursos de noche?», «horario nocturno», «¿hay turno tarde?»: la franja pedida, no un tema de curso.
+    for slot, word in (("tarde", r"tarde"), ("noche", r"noche")):
+        if re.search(rf"\b(?:cursos?|clases?|horarios?|turno)\s+(?:de\s+|en\s+)?{word}\b", normalized):
+            slots.add(slot)
+    if re.search(r"\bnocturn[oa]s?\b", normalized):
+        slots.add("noche")
     if re.search(r"\b(?:en la ma[nñ]ana|en las ma[nñ]anas|por la ma[nñ]ana|por las ma[nñ]anas|ma[nñ]anas|turno\s+(?:de\s+(?:la\s+)?)?ma[nñ]ana)\b", normalized):
         slots.add("manana")
     if re.search(r"\b(?:en la tarde|en las tardes|por la tarde|por las tardes|tardes|turno\s+(?:de\s+(?:la\s+)?)?tarde|2 a 5|14:00|15:00|16:00)\b", normalized):
@@ -1806,7 +1833,8 @@ _SEND_DNI_IN_CHAT_RE = re.compile(
     r"\b(?:mi\s+)?(?:dni|documento\s+de\s+identidad|datos\s+personales|numero\s+de\s+celular)\b.{0,20}\b(?:por\s+aqui|aqui|en\s+este\s+chat|por\s+el\s+chat|por\s+aca)\b"
 )
 _EMPLEO_CV_RE = re.compile(
-    r"\b(?:enviar|mandar|dejar)\s+(?:mi\s+)?(?:cv|curriculum|hoja\s+de\s+vida)\b"
+    r"\b(?:enviar|mandar|dejar|entregar|envio|mando|dejo|entrego)\s+(?:mi\s+)?(?:cv|curriculum|hoja\s+de\s+vida)\b"
+    r"|\b(?:buscan|necesitan|requieren|contratan)\s+(?:un\s+|una\s+)?(?:docentes?|profesor\w*|capacitador\w*|ponentes?|personal)\b"
     r"|\b(?:trabajar|postular(?:\s+como\s+docente)?|ser\s+docente|dictar\s+cursos?)\b.{0,25}\b(?:en\s+horus|con\s+ustedes|en\s+la\s+empresa)\b"
     r"|\b(?:aceptan|reciben)\s+practicantes?\b|\bbolsa\s+de\s+trabajo\b|\bconvocatoria\s+laboral\b"
 )
@@ -1882,6 +1910,86 @@ def asks_send_dni_in_chat(message: str) -> bool:
 
 def asks_empleo_cv(message: str) -> bool:
     return _EMPLEO_CV_RE.search(normalize(message)) is not None
+
+
+# Pide trabajo en Horus (no estudiar para conseguirlo). La ficha de postulaciones solo responde a esto: «que estan
+# dictando», «quién lo dicta» o «mejorar mi currículum» hablan de los cursos (13/12/2026).
+_JOB_SEEKING_RE = re.compile(
+    r"\b(?:trabajar|practicantes?|practicas|hoja de vida|bolsa de (?:trabajo|empleo)|convocatorias? laboral\w*|"
+    r"vacantes? (?:laboral\w*|de trabajo)|dictar|postular|postulacion\w*|contratan|contrataciones|ensenar (?:en|con))\b"
+    r"|\b(?:cv|curriculum)\b(?=.*\b(?:envi\w*|mand\w*|dej\w*|entreg\w*|recib\w*)\b)"
+    r"|\b(?:envi\w*|mand\w*|dej\w*|entreg\w*|recib\w*)\b.{0,20}\b(?:cv|curriculum)\b"
+    r"|\b(?:ser|como|soy)\s+(?:docente|profesor\w*|capacitador\w*|ponente)\b"
+    r"|\b(?:empleo|trabajo) (?:en|con) (?:ustedes|horus|la empresa)\b"
+)
+
+
+def asks_job(message: str) -> bool:
+    return asks_empleo_cv(message) or _JOB_SEEKING_RE.search(normalize(message)) is not None
+
+
+# Formas cortas y coloquiales de preguntas que el motor ya sabe contestar (13/12/2026). Cada patrón es el mensaje
+# completo; «ficha» responde con esa ficha verificada y «pregunta» sigue el flujo con la forma conocida.
+_PLAIN_ASKS: tuple[tuple[re.Pattern[str], str, str], ...] = tuple(
+    (re.compile(pattern), kind, value) for pattern, kind, value in (
+        (r"a donde (?:llamo|escribo)|(?:un |quiero un )?humano(?: por favor| porfa)?", "ficha", "contacto_canales"),
+        (r"mapa|(?:ustedes )?estan en cajamarca", "ficha", "ubicacion_sede"),
+        (r"tienen pagina de face(?:book)?", "ficha", "redes_sociales"),
+        (r"(?:son|es) un instituto|info (?:de|sobre) horus", "ficha", "empresa_descripcion"),
+        (r"hacia donde quiere llegar la empresa", "ficha", "empresa_mision_vision"),
+        (r"con que instituciones trabajan", "ficha", "convenios_resumen"),
+        (r"como (?:hago|solicito) un convenio con ustedes", "ficha", "convenios_propuesta_inhouse"),
+        (r"como recupero mi (?:diploma|certificado)", "ficha", "faq_certificado_perdido"),
+        (r"en cuanto tiempo responden un reclamo|quiero poner una denuncia(?: por mal servicio)?", "ficha",
+         "libro_reclamaciones"),
+        (r"quiero dejar una sugerencia", "ficha", "encuestas_satisfaccion"),
+        (r"me dan constancia(?: al terminar)?", "ficha", "cursos_certificados"),
+        (r"dan cursos para empresas|(?:y )?para grupos", "ficha", "capacitaciones_empresariales"),
+        (r"(?:quiero )?un curso solo para mi", "ficha", "formacion_personalizada"),
+        (r"como hago para entrar al curso", "pregunta", ENROLLMENT_QUERY),
+        (r"reservan vacante sin pagar", "pregunta", "¿Puedo reservar mi cupo y pagar después?"),
+        (r"(?:el )?certificado cuesta aparte", "pregunta", "¿Cuánto cuesta?"),
+        (r"si repruebo que pasa", "pregunta", "¿Cuál es la nota mínima?"),
+        (r"necesito tener secundaria|piden experiencia(?: previa)?", "pregunta", "¿Cuáles son los requisitos?"),
+        (r"proximos inicios|fechas? de inicio", "pregunta", "¿Cuándo empiezan los cursos?"),
+        (r"(?:algo )?de (?:computacion|computadoras)|algo de computadoras", "pregunta", "¿Qué cursos tienen?"),
+        (r"trabajo de dia,? que curso puedo llevar de noche", "pregunta", "¿Hay cursos en la noche?"),
+        (r"(?:y )?(?:en )?que parte de cajamarca(?: estan)?", "ficha", "ubicacion_sede"),
+        (r"(?:tienen|hay|cual es) (?:un |el |su )?(?:fono|telefono|celular)", "ficha", "contacto_canales"),
+        (r"(?:hay cursitos|cursitos(?: hay)?|muestra(?:me)? todo lo que (?:dictan|ensenan)|que temas (?:ensenan|dictan))",
+         "pregunta", "¿Qué cursos tienen?"),
+        (r"(?:al final )?(?:me )?dan algo que (?:me )?acredite", "ficha", "cursos_certificados"),
+        (r"(?:los )?(?:profesores|docentes) son titulados|quien (?:lo |los )?dictan?", "ficha", "empresa_equipo"),
+        (r"(?:hay |tienen )?horario (?:de (?:la )?|en la )?(?:noche|nocturno)", "pregunta",
+         "¿Hay cursos en la noche?"),
+        # Segunda revisión de las respuestas que quedaban mal (13/12/2026). Siguen siendo mensajes completos.
+        (r"(?:soy secretaria y )?quiero ser mas rapid[ao] con (?:los )?documentos|busco algo de computacion para (?:la )?oficina"
+         r"|ofimatica para principiantes(?: tienen| hay)?|curso para usar (?:bien )?la computadora en la oficina"
+         r"", "pregunta", "Quiero aprender ofimática"),
+        (r"(?:(?:tengo \d+ anos y )?quiero actualizarme(?:,? que me recomiendan)?|quiero emprender,? que curso me ayuda"
+         r"|quiero aprovechar mis vacaciones estudiando|que me conviene si trabajo todo el dia"
+         r"|que curso tiene mas salida laboral|no se cual(?: elegir| llevar)?)", "pregunta", "¿Qué curso me recomiendan?"),
+        (r"que estan dictando|(?:tienen )?mas cursos aparte de es[eo]s|solo tienen \d+ cursos|q(?:ue)? tienen"
+         r"|entonces que hay|tienen otra cosa", "pregunta", "¿Qué cursos tienen?"),
+        (r"son confiables", "ficha", "empresa_ruc_formalidad"),
+        (r"monto", "pregunta", "¿Cuánto cuesta?"),
+        (r"apuntame|formulario de (?:registro|inscripcion)|(?:dnd|donde) me anoto|todavia puedo entrar",
+         "pregunta", ENROLLMENT_QUERY),
+        (r"wh?ats?a?pp?|escribanme(?: por favor| porfa)?|atencion al cliente|necesito ayuda de una persona"
+         r"|donde pregunto(?: entonces)?", "ficha", "contacto_canales"),
+        (r"el (?:diploma|certificado) viene con (?:las )?horas", "ficha", "cursos_certificados"),
+        (r"(?:a )?donde deposito", "ficha", "faq_medios_pago"),
+        (r"a nombre de mi empresa", "ficha", "faq_comprobantes"),
+        (r"si escribo de noche (?:me )?responden", "ficha", "horario_atencion"),
+        (r"quiero trabajar (?:ahi|alli|con ustedes)", "pregunta", "quiero trabajar en horus"),
+        (r"(?:quiero )?algo corto", "pregunta", "¿Cuál es el más corto?"),
+    )
+)
+
+
+def plain_ask(plain: str) -> tuple[str, str] | None:
+    """``plain``: mensaje normalizado sin signos en los extremos."""
+    return next(((kind, value) for pattern, kind, value in _PLAIN_ASKS if pattern.fullmatch(plain)), None)
 
 
 def asks_advisory_details(message: str) -> bool:

@@ -2228,7 +2228,9 @@
    "mode": "lexical",
    "context": {
     "turns_considered": 0,
-    "topics": [],
+    "topics": [
+     "cursos"
+    ],
     "level": null,
     "modality": null,
     "focus_ids": [
@@ -2238,14 +2240,16 @@
     "referential": false
    },
    "state": {
-    "topics": [],
+    "topics": [
+     "cursos"
+    ],
     "objectives": [],
     "level": "desconocido",
     "modality": "cualquiera",
     "audience": "desconocido",
-    "goal": "unknown",
-    "profile_age": null,
-    "cue_age": null,
+    "goal": "learn",
+    "profile_age": 0,
+    "cue_age": 0,
     "focus_ids": [
      "cat_listado_formacion"
     ],
@@ -4022,8 +4026,8 @@
     "modality": "cualquiera",
     "audience": "desconocido",
     "goal": "learn",
-    "profile_age": 1,
-    "cue_age": 1,
+    "profile_age": 0,
+    "cue_age": 0,
     "focus_ids": [
      "cat_listado_formacion"
     ],
@@ -4045,8 +4049,8 @@
    "modality": "cualquiera",
    "audience": "desconocido",
    "goal": "learn",
-   "profile_age": 1,
-   "cue_age": 1,
+   "profile_age": 0,
+   "cue_age": 0,
    "focus_ids": [
     "cat_listado_formacion"
    ],
@@ -4111,7 +4115,7 @@
     "audience": "desconocido",
     "goal": "learn",
     "profile_age": 0,
-    "cue_age": 2,
+    "cue_age": 1,
     "focus_ids": [
      "cat_curso_publicacion_8"
     ],
