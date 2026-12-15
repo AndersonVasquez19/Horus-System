@@ -22,7 +22,8 @@ test.describe('Notificaciones', () => {
 
 test.describe('Aprobaciones', () => {
   test('cada solicitud muestra estado, referencia enlazada e historial', async ({ page }, info) => {
-    await abrir(page, '/admin/academico/aprobaciones');
+    // Sin alcance la bandeja abre en «Para mí»; la rechazada está en «Todas».
+    await abrir(page, '/admin/academico/aprobaciones?alcance=todas');
     await expect(page.getByRole('heading', { level: 1, name: 'Aprobaciones internas' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'MAT-1' })).toHaveAttribute('href', '/admin/academico/matriculas/1');
     await expect(page.getByText('Motivo de rechazo: No hay aulas libres ese día.')).toBeVisible();

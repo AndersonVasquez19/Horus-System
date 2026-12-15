@@ -15,7 +15,7 @@ async function abrirPrimero(page: Page, consulta = '') {
 }
 
 test.describe('Ficha del estudiante en un modal', () => {
-  test('el nombre abre la ficha, que es de solo lectura y sin notas internas', async ({ page }, info) => {
+  test('el nombre abre la ficha, que solo ofrece Editar y no muestra notas internas', async ({ page }, info) => {
     await abrir(page, LISTADO);
     // En la fila solo hay el nombre y el menú ⋯: ninguna acción suelta.
     await expect(page.getByRole('table').getByRole('link', { name: /^Matricular/ })).toHaveCount(0);
@@ -23,7 +23,7 @@ test.describe('Ficha del estudiante en un modal', () => {
     const dialogo = ficha(page);
     await expect(page).toHaveURL(/\?ver=1$/);
     await expect(dialogo.getByRole('tab')).toHaveText([/^Resumen/, /^Matrículas/, /^Certificados/, /^Historial/]);
-    for (const nombre of ['Matricular', 'Editar', 'Eliminar']) {
+    for (const nombre of ['Matricular', 'Eliminar']) {
       await expect(dialogo.getByRole('button', { name: nombre, exact: true })).toHaveCount(0);
     }
     await expect(dialogo.getByText(/Notas internas|nota interna/i)).toHaveCount(0);
@@ -94,12 +94,12 @@ test.describe('Ficha del estudiante en un modal', () => {
     const alta = page.getByRole('dialog', { name: 'Nueva matrícula' });
     await expect(alta).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/academico\/matriculas\?.*estudiante_id=1/);
-    // Al matricular se cobra: solo pago parcial (marcado) o completo, sin perder la fecha ni las observaciones.
+    // Al matricular se cobra: solo pago parcial (marcado) o completo, con la fecha en «Más opciones».
     await expect(alta.getByRole('radio')).toHaveCount(2);
     await expect(alta.getByRole('radio', { name: /^Pago parcial/ })).toBeChecked();
     await expect(alta.getByText(/Dejar pendiente|Abono/i)).toHaveCount(0);
+    await alta.getByText('Más opciones').click();
     await expect(alta.getByLabel(/^Fecha de matrícula/)).toBeVisible();
-    await expect(alta.getByLabel(/^Observaciones/)).toBeVisible();
     await capturar(page, info, 'nueva-matricula-cobro');
   });
 

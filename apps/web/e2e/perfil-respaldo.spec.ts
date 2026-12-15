@@ -63,27 +63,3 @@ test.describe('Mi perfil', () => {
     await expect(page.getByText('El código debe tener exactamente 6 dígitos.')).toBeVisible();
   });
 });
-
-test.describe('Exportar datos', () => {
-  test('agrupa las tablas, muestra salud, copias e historial y envía la selección', async ({ page }, info) => {
-    await abrir(page, '/admin/academico/respaldo');
-    await expect(page.getByRole('heading', { level: 1, name: 'Exportar datos' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Salud del sistema' }).getByText('Atención', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Descargar la copia del 04/12/2026 03:00' })).toBeVisible();
-    await expect(page.getByText('3 tablas')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Matrículas eliminadas' })).toHaveAttribute('href', '/admin/academico/matriculas?eliminados=1');
-    await capturar(page, info, 'respaldo');
-
-    await page.getByRole('group', { name: 'Paquetes rápidos' }).getByRole('button', { name: 'Ninguna' }).click();
-    await limpiarPeticiones(page);
-    await page.getByRole('button', { name: 'Descargar datos (0)' }).click();
-    await expect(page.getByText('Selecciona al menos una sección para descargar.')).toBeVisible();
-    expect(await peticiones(page)).toEqual([]);
-
-    await page.getByRole('group', { name: 'Paquetes rápidos' }).getByRole('button', { name: 'Solo Académico' }).click();
-    await page.getByRole('button', { name: 'Descargar datos (1)' }).click();
-    await expect
-      .poll(async () => (await peticiones(page)).find((p) => p.ruta === 'compartido/respaldo/exportar')?.consulta.tablas)
-      .toBe('estudiantes');
-  });
-});

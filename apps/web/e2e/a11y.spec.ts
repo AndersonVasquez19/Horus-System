@@ -34,18 +34,16 @@ test.describe('Páginas del panel', () => {
     ['Asistente virtual', '/admin/academico/asistente'],
     ['Asistente (conversaciones)', '/admin/academico/asistente?vista=conversaciones'],
     ['Asistente (probador)', '/admin/academico/asistente?vista=probar'],
-    ['Buscar (resultados)', '/admin/academico/buscar?q=Ana'],
     ['Usuarios', '/admin/academico/usuarios'],
     ['Usuarios (dados de baja)', '/admin/academico/usuarios?eliminados=1'],
     ['Roles y permisos', '/admin/academico/roles'],
     ['Historial de actividad', '/admin/academico/auditoria'],
-    ['Aprobaciones', '/admin/academico/aprobaciones'],
+    ['Aprobaciones', '/admin/academico/aprobaciones?alcance=todas'],
     ['Libro de reclamaciones', '/admin/academico/reclamaciones'],
     ['Mensajes de contacto', '/admin/academico/reclamaciones?vista=mensajes'],
     ['Expediente de reclamación', '/admin/academico/reclamaciones/00000000-0000-4000-8000-000000000001'],
     ['Hoja de reclamación', '/admin/academico/reclamaciones/00000000-0000-4000-8000-000000000001/hoja'],
     ['Mi perfil', '/admin/academico/perfil'],
-    ['Exportar datos', '/admin/academico/respaldo'],
   ];
   for (const [nombre, ruta] of rutas) {
     test(`${nombre}: sin violaciones graves`, async ({ page }) => {

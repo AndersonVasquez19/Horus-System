@@ -53,7 +53,7 @@ test.describe('Certificados', () => {
   });
 
   test('sin coincidencias lo explica y ofrece limpiar los filtros', async ({ page }) => {
-    await abrir(page, `${LISTADO}?buscar=nadie`);
+    await abrir(page, `${LISTADO}?busqueda=nadie`);
     await expect(page.getByText('Ningún certificado coincide con los filtros')).toBeVisible();
     await expect(page.getByText('Búsqueda: nadie')).toBeVisible();
     await page.getByRole('status').getByRole('link', { name: 'Limpiar filtros' }).click();

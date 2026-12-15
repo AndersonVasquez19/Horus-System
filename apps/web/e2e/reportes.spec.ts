@@ -26,11 +26,11 @@ test.describe('Gráficos por tipo de reporte', () => {
 });
 
 test.describe('Paginación por lotes', () => {
-  test('el reporte dice «Lote» y no «Página»', async ({ page }) => {
+  test('el reporte avisa que la tabla es un lote', async ({ page }) => {
     await abrir(page, '/admin/academico/reportes?tipo=cobranza');
     const paginacion = page.getByRole('navigation', { name: 'Paginación' });
-    await expect(paginacion.getByText('Lote 1 de 2')).toBeVisible();
-    await expect(paginacion.getByText(/^Página/)).toHaveCount(0);
+    await expect(paginacion.getByText('Página 1 de 2')).toBeVisible();
+    await expect(page.getByRole('table', { name: /lote 1 de 2/ })).toBeVisible();
   });
 
   test('los listados normales siguen diciendo «Página»', async ({ page }) => {
@@ -42,7 +42,7 @@ test.describe('Paginación por lotes', () => {
 test.describe('Botones de exportación', () => {
   test('cada formato tiene su botón, con nombre visible', async ({ page }, info) => {
     await abrir(page, '/admin/academico/reportes');
-    for (const nombre of ['Excel', 'PDF completo']) {
+    for (const nombre of ['Excel', 'PDF']) {
       const boton = page.getByRole('button', { name: nombre, exact: true });
       await expect(boton).toBeVisible();
       // Sin `aria-label` propio: el nombre accesible es el texto visible (WCAG 2.5.3).
