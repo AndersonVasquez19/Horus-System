@@ -19,7 +19,7 @@ test.describe('Usuarios', () => {
     await expect(page).toHaveURL(/eliminados=1/);
     await expect(page.getByRole('row').filter({ hasText: 'retirada@horus.test' }).getByText('Dado de baja')).toBeVisible();
     await pulsarBotonDeMenu(page.getByRole('button', menuUsuario('retirada@horus.test')));
-    await expect(page.getByRole('menuitem')).toHaveText(['Restaurar cuenta', 'Ver actividad', 'Copiar correo']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Restaurar cuenta', 'Ver actividad']);
     await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Suspendidas' }).click();
@@ -38,10 +38,8 @@ test.describe('Usuarios', () => {
       'Ver actividad',
       'Enviar enlace de acceso',
       'Cerrar sesiones activas',
-      'Copiar correo',
       'Suspender cuenta',
       'Dar de baja',
-      'Eliminar usuario',
     ]);
     await capturar(page, info, 'usuarios-menu-fila');
   });

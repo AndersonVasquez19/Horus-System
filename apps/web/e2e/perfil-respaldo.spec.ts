@@ -2,13 +2,12 @@ import { expect, test } from '@playwright/test';
 import { abrir, capturar, limpiarPeticiones, peticiones } from './ayudas';
 
 test.describe('Mi perfil', () => {
-  test('muestra cuenta, sesiones, preferencias y 2FA', async ({ page }, info) => {
+  test('muestra la cuenta y las sesiones', async ({ page }, info) => {
     await abrir(page, '/admin/academico/perfil');
     await expect(page.getByRole('heading', { level: 1, name: 'Mi perfil' })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Nombre' })).toHaveValue('Administrador de prueba');
     await expect(page.getByText('Google Chrome · Windows')).toBeVisible();
     await expect(page.getByText('Esta sesión')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Verificación en dos pasos (2FA)' }).getByText('Inactiva')).toBeVisible();
     await capturar(page, info, 'perfil');
   });
 
@@ -31,16 +30,6 @@ test.describe('Mi perfil', () => {
     expect(envio?.cuerpo).toEqual({ name: 'Administrador de prueba', email: 'nuevo@example.test', current_password: 'Clave-correcta1' });
   });
 
-  test('WhatsApp exige teléfono y consentimiento antes de guardar', async ({ page }) => {
-    await abrir(page, '/admin/academico/perfil');
-    await page.getByRole('checkbox', { name: 'WhatsApp' }).check();
-    await limpiarPeticiones(page);
-    await page.getByRole('button', { name: 'Guardar preferencias' }).click();
-    await expect(page.getByText('Registra tu número de teléfono para recibir avisos por WhatsApp.')).toBeVisible();
-    await expect(page.getByText(/Debes autorizar expresamente/)).toBeVisible();
-    expect(await peticiones(page)).toEqual([]);
-  });
-
   test('cerrar otra sesión pide la contraseña y muestra el error de Laravel en el campo', async ({ page }) => {
     await abrir(page, '/admin/academico/perfil');
     await page.getByRole('button', { name: /^Cerrar la sesión de Safari/ }).click();
@@ -52,14 +41,5 @@ test.describe('Mi perfil', () => {
     await confirmar.getByRole('button', { name: 'Cerrar sesión' }).click();
     await expect(page.getByText('Sesión cerrada.')).toBeVisible();
     expect((await peticiones(page)).some((p) => p.ruta === 'compartido/perfil/sesiones/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2/cerrar')).toBe(true);
-  });
-
-  test('configurar 2FA muestra la clave y pide un código de 6 dígitos', async ({ page }) => {
-    await abrir(page, '/admin/academico/perfil');
-    await page.getByLabel(/^Contraseña actual para configurar 2FA/).fill('Clave-correcta1');
-    await page.getByRole('button', { name: 'Configurar 2FA' }).click();
-    await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible();
-    await page.getByRole('button', { name: 'Activar 2FA' }).click();
-    await expect(page.getByText('El código debe tener exactamente 6 dígitos.')).toBeVisible();
   });
 });

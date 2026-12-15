@@ -25,7 +25,8 @@ test.describe('Libro de reclamaciones', () => {
   test('asigna responsable en lote a los casos abiertos seleccionados', async ({ page }) => {
     await abrir(page, '/admin/academico/reclamaciones');
     await page.getByRole('checkbox', { name: 'Seleccionar 2026-000001' }).check();
-    await page.getByLabel('Responsable para la asignación en lote').selectOption({ label: 'Coordinadora Ficticia' });
+    await page.getByLabel('Responsable para la asignación en lote').click();
+    await page.getByRole('option', { name: 'Coordinadora Ficticia' }).click();
     await limpiarPeticiones(page);
     await page.getByRole('button', { name: 'Asignar responsable' }).click();
     await expect(page.getByText('1 caso(s) asignado(s).')).toBeVisible();
@@ -52,14 +53,15 @@ test.describe('Expediente de reclamación', () => {
     await expect(page.getByText(/El plazo legal de respuesta está por vencer/)).toBeVisible();
     await expect(page.getByText('El envío de correos del libro está apagado', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Operaciones internas' })).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Operaciones de resolución' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Operaciones de gestión' })).toBeVisible();
+    // Con una sola operación de resolución se muestra el formulario, sin pestañas.
+    await expect(page.getByRole('heading', { name: 'Resolución formal' })).toBeVisible();
     await capturar(page, info, 'reclamacion-expediente');
   });
 
   test('la nota interna exige texto y envía la operación al expediente', async ({ page }) => {
     await abrir(page, `/admin/academico/reclamaciones/${UUID}`);
-    await page.getByRole('tablist', { name: 'Operaciones internas' }).getByRole('tab', { name: 'Nota interna' }).click();
+    await page.getByRole('tablist', { name: 'Operaciones de gestión' }).getByRole('tab', { name: 'Nota interna' }).click();
     await limpiarPeticiones(page);
     await page.getByRole('button', { name: 'Agregar nota interna' }).click();
     await expect(page.getByText('Escribe una nota antes de guardar.')).toBeVisible();

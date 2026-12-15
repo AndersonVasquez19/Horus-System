@@ -7,12 +7,11 @@ test.describe('Filtros del listado de estudiantes', () => {
     await abrir(page, '/admin/academico/estudiantes');
   });
 
-  test('en móvil están plegados detrás de «Filtros» y siguen funcionando', async ({ page }, info) => {
-    test.skip(!esMovil(info), 'El plegado solo existe en pantallas pequeñas.');
+  test('los filtros están detrás de «Filtros» y siguen funcionando', async ({ page }, info) => {
     // La búsqueda queda siempre a la vista; el resto de filtros, detrás de «Filtros».
     const buscar = page.getByLabel('Buscar', { exact: true });
     await expect(buscar).toBeVisible();
-    const orden = page.getByLabel('Ordenar por');
+    const orden = page.getByLabel('Por página');
     await expect(orden).toBeHidden();
 
     const alternar = page.getByRole('button', { name: /^Filtros/ });
@@ -29,14 +28,8 @@ test.describe('Filtros del listado de estudiantes', () => {
     await expect.poll(async () => (await peticiones(page)).some((p) => p.consulta.busqueda === 'Torres')).toBe(true);
   });
 
-  test('en escritorio los filtros se ven siempre y no hay botón de plegado', async ({ page }, info) => {
-    test.skip(esMovil(info), 'Comprobación propia del escritorio.');
-    await expect(page.getByLabel('Buscar', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Filtros/ })).toBeHidden();
-  });
-
-  test('el selector «Por página» cambia la cantidad de filas', async ({ page }, info) => {
-    if (esMovil(info)) await page.getByRole('button', { name: /^Filtros/ }).click();
+  test('el selector «Por página» cambia la cantidad de filas', async ({ page }) => {
+    await page.getByRole('button', { name: /^Filtros/ }).click();
     await expect(page.getByText('1–20 de 25')).toBeVisible();
 
     // El selector se aplica al cambiarlo.

@@ -119,7 +119,7 @@ function NumeroEntidad({ registro }: { registro: RegistroAuditoria }) {
   const enlace = enlaceEntidad(registro.modelo, registro.modelo_id);
   const texto = `n.º ${registro.modelo_id}`;
   return enlace ? (
-    <Link href={enlace} className="ml-1 font-medium text-primary underline-offset-2 hover:underline">
+    <Link href={enlace} className="ml-1 font-medium text-primary underline underline-offset-2">
       {texto}
     </Link>
   ) : (

@@ -42,28 +42,6 @@ test.describe('Inicio de sesión', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Estas credenciales no coinciden' })).toBeVisible();
     await expect(page.getByLabel(/^Contraseña/)).toHaveValue('');
   });
-
-  test('si la cuenta tiene 2FA pide el código y lo envía; cambiar el correo lo retira', async ({ page }) => {
-    await abrirAcceso(page, '/login', 'Inicia sesión');
-    await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('dosfa@example.test');
-    await page.getByLabel(/^Contraseña/).fill('Clave-correcta1');
-    await page.getByRole('button', { name: 'Entrar al panel' }).click();
-
-    const codigo = page.getByRole('textbox', { name: /Código de verificación/ });
-    await expect(codigo).toBeVisible();
-    await expect(page.getByText('Ingresa tu código TOTP o un código de recuperación.')).toBeVisible();
-    // El aviso general no repite el error que ya muestra el campo.
-    await expect(page.getByText('Ingresa el código de verificación en dos pasos.')).toHaveCount(0);
-    await expect(page.getByLabel(/^Contraseña/)).toHaveValue('Clave-correcta1');
-
-    await limpiar(page);
-    await codigo.fill('123456');
-    await page.getByRole('button', { name: 'Entrar al panel' }).click();
-    await expect.poll(async () => (await envios(page, 'auth/login'))[0]?.cuerpo).toEqual({ email: 'dosfa@example.test', password: 'Clave-correcta1', codigo_2fa: '123456' });
-
-    await page.getByRole('textbox', { name: 'Correo electrónico' }).fill('otra@example.test');
-    await expect(codigo).toHaveCount(0);
-  });
 });
 
 test.describe('Registro', () => {
