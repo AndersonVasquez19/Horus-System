@@ -242,7 +242,7 @@ export const TRANSICIONES_CONVOCATORIA: Record<EstadoConvocatoria, readonly Esta
 
 export type EstadoActivo = 'activo' | 'inactivo';
 
-/** Respuesta de la consulta de DNI (JSON.pe vía Laravel). Solo consulta: no registra a nadie. */
+/** Respuesta de la consulta de DNI (RENIEC vía Laravel). Solo consulta: no registra a nadie. */
 export interface PersonaDni {
   dni: string;
   nombres: string;

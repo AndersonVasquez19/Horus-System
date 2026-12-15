@@ -22,10 +22,10 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
-    // Consulta de DNI (RENIEC) mediante JSON.pe. El token solo vive en el servidor: nunca llega al navegador ni a los logs.
-    'jsonpe' => [
-        'token' => env('JSONPE_TOKEN'),
-        'url' => env('JSONPE_URL', 'https://api.json.pe/api/dni'),
+    // Consulta de DNI (RENIEC) mediante Decolecta. El token solo vive en el servidor: nunca llega al navegador ni a los logs.
+    'reniec' => [
+        'token' => env('RENIEC_API_TOKEN'),
+        'url' => env('RENIEC_API_URL', 'https://api.decolecta.com/v1/reniec/dni'),
     ],
 
     'ses' => [

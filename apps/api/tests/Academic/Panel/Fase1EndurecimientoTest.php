@@ -53,12 +53,12 @@ it('las rutas sensibles usan limitadores con nombre y no contadores numéricos c
 });
 
 it('agotar el cupo de consulta de DNI no bloquea la lectura de comprobantes', function (): void {
-    config(['services.jsonpe.token' => 'token-falso-0123456789', 'services.jsonpe.url' => 'https://api.json.pe/api/dni']);
+    config(['services.reniec.token' => 'token-falso-0123456789', 'services.reniec.url' => 'https://api.decolecta.com/v1/reniec/dni']);
     Cache::flush();
     Http::preventStrayRequests();
-    Http::fake(['api.json.pe/*' => Http::response(['success' => true, 'data' => [
-        'numero' => '27427864', 'nombres' => 'ANA', 'apellido_paterno' => 'QUISPE', 'apellido_materno' => 'SOTO',
-    ]])]);
+    Http::fake(['api.decolecta.com/*' => Http::response([
+        'document_number' => '27427864', 'first_name' => 'ANA', 'first_last_name' => 'QUISPE', 'second_last_name' => 'SOTO',
+    ])]);
     $admin = $this->usuarioConRol('admin');
 
     for ($i = 0; $i < 10; $i++) {
@@ -72,15 +72,15 @@ it('agotar el cupo de consulta de DNI no bloquea la lectura de comprobantes', fu
 
 describe('consulta de DNI', function (): void {
     beforeEach(function (): void {
-        config(['services.jsonpe.token' => 'token-falso-0123456789', 'services.jsonpe.url' => 'https://api.json.pe/api/dni']);
+        config(['services.reniec.token' => 'token-falso-0123456789', 'services.reniec.url' => 'https://api.decolecta.com/v1/reniec/dni']);
         Cache::flush();
         Http::preventStrayRequests();
     });
 
     it('audita quién consultó y el resultado, nunca el DNI ni los datos de la persona', function (): void {
-        Http::fake(['api.json.pe/*' => Http::response(['success' => true, 'data' => [
-            'numero' => '27427864', 'nombres' => 'ANA MARIA', 'apellido_paterno' => 'QUISPE', 'apellido_materno' => 'SOTO',
-        ]])]);
+        Http::fake(['api.decolecta.com/*' => Http::response([
+            'document_number' => '27427864', 'first_name' => 'ANA MARIA', 'first_last_name' => 'QUISPE', 'second_last_name' => 'SOTO',
+        ])]);
         $secretaria = $this->usuarioConRol('secretaria');
 
         $this->panelComo($secretaria, 'POST', 'academico/consultas/dni', ['dni' => '27427864'])->assertOk();
@@ -92,7 +92,7 @@ describe('consulta de DNI', function (): void {
     });
 
     it('también audita la consulta fallida con su código', function (): void {
-        config(['services.jsonpe.token' => '']);
+        config(['services.reniec.token' => '']);
         Http::fake();
 
         $this->panelComo($this->usuarioConRol('secretaria'), 'POST', 'academico/consultas/dni', ['dni' => '27427864']);

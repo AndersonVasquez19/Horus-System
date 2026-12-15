@@ -81,7 +81,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('admin-write', fn (Request $request) => Limit::perMinute(120)->by(
             'admin-write:'.Entrada::texto($request->user()?->getAuthIdentifier() ?? $request->ip()),
         ));
-        // Consulta de DNI (JSON.pe, servicio externo con cuota): 10 por minuto y usuario, cubo propio.
+        // Consulta de DNI (Decolecta, servicio externo con cuota): 10 por minuto y usuario, cubo propio.
         RateLimiter::for('consulta-dni', fn (Request $request) => Limit::perMinute(10)->by(
             'consulta-dni:'.Entrada::texto($request->user()?->getAuthIdentifier() ?? $request->ip()),
         ));

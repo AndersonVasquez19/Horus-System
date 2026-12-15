@@ -1,5 +1,7 @@
 > **RETIRADO el 19/11/2026.** Los módulos Docentes e Infraestructura se eliminaron del panel y de la base de datos (migraciones `000084` y `000085`). Este documento queda como historial; ver [`../retiro-docentes-infraestructura.md`](../retiro-docentes-infraestructura.md).
 
+> **Actualización 14/12/2026:** el proveedor de la consulta de DNI pasó de JSON.pe a Decolecta (`App\Services\ReniecService`, variables `RENIEC_API_TOKEN` y `RENIEC_API_URL`). Lo que sigue describe la integración original.
+
 # 10 · Fase 3 — Infraestructura y consulta de DNI
 
 > 16/11/2026. SQLite en memoria; **ninguna migración ejecutada** contra base real ni PostgreSQL aislado. Sin commits.

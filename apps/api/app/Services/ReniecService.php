@@ -14,19 +14,20 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Consulta de DNI peruano mediante JSON.pe. Servicio ÚNICO y compartido: estudiantes, docentes y cualquier módulo futuro lo
- * usan; nada más habla con el proveedor.
+ * Consulta de DNI peruano (RENIEC) mediante Decolecta. Servicio ÚNICO y compartido: cualquier módulo que necesite un DNI lo usa;
+ * nada más habla con el proveedor.
  *
- * Contrato del proveedor (documentación entregada por el propietario, 16/11/2026): `POST {url}` con cuerpo `{ "dni": "8 dígitos" }`,
- * autenticación `Bearer <token>` y respuesta `{ "success": true, "data": { "numero", "nombres", "apellido_paterno",
- * "apellido_materno", "codigo_verificacion" } }`. Solo se usan esos campos documentados: no se inventan ni se completan datos.
+ * Contrato del proveedor (decisión del propietario, 14/12/2026): `GET {url}?numero={8 dígitos}`, autenticación `Bearer <token>`
+ * y respuesta `{ "document_number", "first_name", "first_last_name", "second_last_name", "full_name" }`. Solo se usan esos
+ * campos documentados: no se inventan ni se completan datos. Su documentación solo describe el error 400; el resto de estados
+ * se traducen por su significado HTTP.
  *
- * Seguridad: el token sale únicamente de `config('services.jsonpe.token')` (servidor), no se registra ni se devuelve; el
+ * Seguridad: el token sale únicamente de `config('services.reniec.token')` (servidor), no se registra ni se devuelve; el
  * proveedor solo se llama por HTTPS; los mensajes del proveedor no se reenvían a la persona usuaria; los logs llevan solo el
  * resultado y el estado HTTP, nunca el DNI ni los nombres. Las consultas correctas se guardan 10 minutos (clave hasheada)
  * para no gastar cupo del proveedor por reintentos.
  */
-class JsonPeService
+class ReniecService
 {
     public const TTL_CACHE_SEGUNDOS = 600;
 
@@ -42,7 +43,7 @@ class JsonPeService
             throw ConsultaDniException::de(ConsultaDniException::NO_ENCONTRADO);
         }
 
-        $clave = 'jsonpe:dni:'.hash_hmac('sha256', $dni, Entrada::texto(config('app.key')));
+        $clave = 'reniec:dni:'.hash_hmac('sha256', $dni, Entrada::texto(config('app.key')));
         $enCache = Cache::get($clave);
         if (is_array($enCache)) {
             return [
@@ -61,10 +62,10 @@ class JsonPeService
 
     private function solicitar(string $dni): Response
     {
-        $token = config('services.jsonpe.token');
-        $url = Entrada::texto(config('services.jsonpe.url'));
+        $token = config('services.reniec.token');
+        $url = Entrada::texto(config('services.reniec.url'));
         if (! is_string($token) || trim($token) === '' || ! str_starts_with($url, 'https://')) {
-            Log::error('jsonpe.configuracion_invalida');
+            Log::error('reniec.configuracion_invalida');
             throw ConsultaDniException::de(ConsultaDniException::NO_CONFIGURADO);
         }
 
@@ -73,12 +74,12 @@ class JsonPeService
                 ->withToken($token)
                 ->connectTimeout(5)
                 ->timeout(15)
-                ->post($url, ['dni' => $dni]);
+                ->get($url, ['numero' => $dni]);
         } catch (ConnectionException) {
-            Log::warning('jsonpe.sin_conexion');
+            Log::warning('reniec.sin_conexion');
             throw ConsultaDniException::de(ConsultaDniException::NO_DISPONIBLE);
         } catch (Throwable) {
-            Log::warning('jsonpe.error_inesperado');
+            Log::warning('reniec.error_inesperado');
             throw ConsultaDniException::de(ConsultaDniException::NO_DISPONIBLE);
         }
 
@@ -87,11 +88,11 @@ class JsonPeService
         }
 
         $estado = $respuesta->status();
-        Log::warning('jsonpe.error_http', ['estado' => $estado]);
+        Log::warning('reniec.error_http', ['estado' => $estado]);
 
         throw ConsultaDniException::de(match (true) {
             $estado === 401 || $estado === 403 => ConsultaDniException::NO_AUTORIZADO,
-            $estado === 404 => ConsultaDniException::NO_ENCONTRADO,
+            $estado === 404 || $estado === 422 => ConsultaDniException::NO_ENCONTRADO,
             $estado === 429 => ConsultaDniException::LIMITE,
             default => ConsultaDniException::NO_DISPONIBLE,
         });
@@ -108,26 +109,19 @@ class JsonPeService
             $cuerpo = null;
         }
 
-        if (! is_array($cuerpo) || ! array_key_exists('success', $cuerpo)) {
-            Log::warning('jsonpe.respuesta_ilegible');
+        if (! is_array($cuerpo)) {
+            Log::warning('reniec.respuesta_ilegible');
             throw ConsultaDniException::de(ConsultaDniException::RESPUESTA_INCOMPLETA);
         }
 
-        // `success: false` con HTTP 2xx: el proveedor no encontró o no validó el DNI. Su mensaje no se reenvía.
-        $datos = $cuerpo['data'] ?? null;
-        if ($cuerpo['success'] !== true || ! is_array($datos)) {
-            Log::info('jsonpe.dni_no_encontrado');
-            throw ConsultaDniException::de(ConsultaDniException::NO_ENCONTRADO);
-        }
-
-        $numero = $datos['numero'] ?? null;
-        $nombres = $this->texto($datos['nombres'] ?? null);
-        $paterno = $this->texto($datos['apellido_paterno'] ?? null);
-        $materno = $this->texto($datos['apellido_materno'] ?? null);
+        $numero = $cuerpo['document_number'] ?? null;
+        $nombres = $this->texto($cuerpo['first_name'] ?? null);
+        $paterno = $this->texto($cuerpo['first_last_name'] ?? null);
+        $materno = $this->texto($cuerpo['second_last_name'] ?? null);
 
         // Debe coincidir el DNI consultado y venir nombres y primer apellido. El segundo apellido puede ser vacío.
         if ($numero === null || Entrada::texto($numero) !== $dni || $nombres === '' || $paterno === '') {
-            Log::warning('jsonpe.respuesta_incompleta');
+            Log::warning('reniec.respuesta_incompleta');
             throw ConsultaDniException::de(ConsultaDniException::RESPUESTA_INCOMPLETA);
         }
 

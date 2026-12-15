@@ -9,7 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Estudiante;
 use App\Models\User;
-use App\Services\JsonPeService;
+use App\Services\ReniecService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -22,7 +22,7 @@ use Illuminate\Routing\Controllers\Middleware;
  */
 final class ConsultaDniController extends Controller implements HasMiddleware
 {
-    public function __construct(private readonly JsonPeService $jsonPe) {}
+    public function __construct(private readonly ReniecService $reniec) {}
 
     /** @return list<Middleware> */
     public static function middleware(): array
@@ -52,7 +52,7 @@ final class ConsultaDniController extends Controller implements HasMiddleware
         /** @var User $usuario */
         $usuario = $request->user();
 
-        // Si el DNI ya es de un estudiante y quien consulta puede verlo (salvo `forzar=true` al editar para refrescar desde JSON.pe),
+        // Si el DNI ya es de un estudiante y quien consulta puede verlo (salvo `forzar=true` al editar para refrescar desde RENIEC),
         // se responde con su ficha local: no hace falta consultar al proveedor externo y la interfaz puede ofrecer abrirla o matricularlo.
         if (! $request->boolean('forzar') && $usuario->can('estudiantes.ver')) {
             $existente = Estudiante::withTrashed()->where('dni', $datos['dni'])->first();
@@ -73,7 +73,7 @@ final class ConsultaDniController extends Controller implements HasMiddleware
 
         // Consulta de datos personales a un servicio externo: se audita quién y con qué resultado, nunca el DNI ni los datos.
         try {
-            $persona = $this->jsonPe->consultarDni($datos['dni']);
+            $persona = $this->reniec->consultarDni($datos['dni']);
         } catch (ConsultaDniException $e) {
             AuditLog::record('consulta_dni', null, null, ['resultado' => 'error', 'codigo' => $e->codigoError], $usuario->id);
 

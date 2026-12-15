@@ -121,7 +121,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: /^compartido\/perfil\/sesiones\/cerrar-otras$/, campos: ['current_password'] },
   { metodo: 'POST', patron: new RegExp(`^compartido/perfil/sesiones/${SESION}/cerrar$`), campos: ['current_password'] },
 
-  // Consulta de DNI (JSON.pe desde Laravel): solo consulta; el token nunca llega al navegador
+  // Consulta de DNI (Decolecta desde Laravel): solo consulta; el token nunca llega al navegador
   { metodo: 'POST', patron: /^academico\/consultas\/dni$/, campos: ['dni', 'forzar'] },
 
   // Búsqueda global del panel académico (paleta Ctrl+K)
