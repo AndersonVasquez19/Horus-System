@@ -245,7 +245,7 @@ class GestionCertificados
     /**
      * Consulta pública por código sin exponer datos personales (solo iniciales abreviadas).
      *
-     * @return array{valido: bool, estado: string, codigo: string, curso: string, fecha_emision: string, titular_abreviado: string}|null
+     * @return array{valido: bool, estado: string, codigo: string, curso: string, duracion_horas: int|null, edicion: string|null, fecha_emision: string, titular_abreviado: string}|null
      */
     public function verificarPublico(string $codigo): ?array
     {
@@ -255,7 +255,7 @@ class GestionCertificados
         }
 
         $certificado = Certificado::query()
-            ->with(['curso', 'estudiante'])
+            ->with(['curso', 'estudiante', 'convocatoria'])
             ->where('codigo', $normalizado)
             ->first();
 
@@ -268,6 +268,8 @@ class GestionCertificados
             'estado' => $certificado->estado->value,
             'codigo' => $certificado->codigo,
             'curso' => $certificado->curso->nombre ?? 'Curso institucional',
+            'duracion_horas' => $certificado->curso?->duracion_horas !== null ? (int) $certificado->curso->duracion_horas : null,
+            'edicion' => $certificado->convocatoria?->codigo,
             'fecha_emision' => HoraLocal::formato($certificado->emitido_en, 'Y-m-d'),
             'titular_abreviado' => $certificado->titularAbreviado(),
         ];

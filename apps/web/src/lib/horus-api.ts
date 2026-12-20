@@ -1,5 +1,6 @@
 import 'server-only';
 import { connection } from 'next/server';
+import { PATRON_CODIGO_CERTIFICADO, clasificarVerificacion, type ResultadoVerificacion } from '@/lib/verificacion-certificado';
 
 /**
  * Cliente servidor a servidor de la API pública de Laravel (`/api/public/v1/*`, Fase 2).
@@ -58,6 +59,28 @@ export async function horusGet<T>(ruta: string): Promise<ResultadoApi<T>> {
     return { ok: true, data: (await respuesta.json()) as T };
   } catch {
     return { ok: false, motivo: 'no_disponible' };
+  }
+}
+
+/**
+ * Verificación pública de un certificado. A diferencia de `horusGet`, distingue «no existe» (404) de «el servicio no
+ * respondió»: una página de verificación no puede decirle a alguien que su certificado no existe por una caída.
+ */
+export async function verificarCertificado(codigo: string): Promise<ResultadoVerificacion> {
+  await connection();
+  if (!PATRON_CODIGO_CERTIFICADO.test(codigo)) return { estado: 'no_encontrado' };
+  const cfg = configuracionApi();
+  if (cfg === null) return { estado: 'no_disponible' };
+  try {
+    const respuesta = await fetch(`${cfg.base}/api/public/v1/certificados/${encodeURIComponent(codigo)}`, {
+      headers: { Accept: 'application/json', 'X-Horus-Web-Token': cfg.token },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    const cuerpo: unknown = respuesta.ok ? await respuesta.json() : null;
+    return clasificarVerificacion(respuesta.status, cuerpo);
+  } catch {
+    return { estado: 'no_disponible' };
   }
 }
 

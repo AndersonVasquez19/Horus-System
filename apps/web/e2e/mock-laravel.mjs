@@ -627,6 +627,17 @@ const servidor = http.createServer((req, res) => {
     return enviar(res, 200, peticiones);
   }
 
+  // Verificación pública de certificados (`/api/public/v1/certificados/{codigo}`): la consume la página /verificar.
+  const verificacion = /^\/api\/public\/v1\/certificados\/([A-Za-z0-9-]+)$/.exec(url.pathname);
+  if (verificacion) {
+    const codigo = verificacion[1];
+    const base = { codigo, curso: 'Excel Empresarial', duracion_horas: 40, edicion: 'ED-2026-01', fecha_emision: '2026-12-20', titular_abreviado: 'A. P. C.' };
+    if (codigo === 'HORUS-2026-0001') return enviar(res, 200, { data: { ...base, valido: true, estado: 'emitido' } });
+    if (codigo === 'HORUS-2026-0002') return enviar(res, 200, { data: { ...base, valido: false, estado: 'anulado' } });
+    if (codigo === 'HORUS-2026-0500') return enviar(res, 500, { message: 'Error simulado.' });
+    return enviar(res, 404, { message: 'No se encontró un certificado con ese código.' });
+  }
+
   const prefijo = '/api/panel/v1/';
   if (!url.pathname.startsWith(prefijo)) return enviar(res, 404, { message: 'No es la API del panel.', code: 'no_encontrado' });
 
