@@ -10,7 +10,7 @@
 | Certificado por correo | `CERTIFICADO_MAIL_ENABLED` (y opcional `CERTIFICADO_MAIL_AUTO`) | Botón «Enviar por correo» en el certificado (permiso `certificados.emitir`), o al emitir si `AUTO=true`. Cola + mailer de Laravel (`MAIL_MAILER=resend`) | Apagado |
 | Recuperación de contraseña | (ya existe) | Mailer por defecto | Con `MAIL_MAILER=resend` también sale por Resend |
 
-El certificado lleva el **enlace de verificación** `HORUS_WEB_URL/verificar/CÓDIGO` (sin adjuntos). El QR del PDF ahora apunta a esa misma página. La página muestra solo estado, código, curso, fecha y nombre abreviado del titular.
+El certificado lleva el **PDF adjunto** y el **enlace de verificación** `HORUS_WEB_URL/verificar/CÓDIGO`. Al **anular** puede enviarse además, automáticamente, el certificado anulado (PDF con sello «ANULADO», **sin el motivo**, que es interno) si `CERTIFICADO_MAIL_AUTO_ANULACION=true`; cubre la anulación manual y la que ocurre al anular o eliminar la matrícula (anular una matrícula anula también su certificado vigente). La constancia del aviso de anulación vive en `correo_anulacion_enviado_at` / `correo_anulacion_error` (migración `2026_12_20_000111`, aplicarla antes de activarlo). El reenvío manual de un anulado usa el mismo botón del panel. El QR del PDF ahora apunta a esa misma página. La página muestra solo estado, código, curso, fecha y nombre abreviado del titular.
 
 ## 1. Resend: dominio y clave
 1. Crea cuenta en Resend y agrega el dominio `horsz.win` (Domains → Add Domain). Región cercana a tus usuarios.

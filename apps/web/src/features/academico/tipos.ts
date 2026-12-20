@@ -350,4 +350,6 @@ export interface CertificadoResumen {
   motivo_anulacion: string | null;
   correo_enviado_en?: string | null;
   correo_error?: string | null;
+  correo_anulacion_enviado_en?: string | null;
+  correo_anulacion_error?: string | null;
 }

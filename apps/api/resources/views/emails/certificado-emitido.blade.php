@@ -25,6 +25,6 @@
             <a href="{{ $urlVerificacion }}" style="color:#1b4469;word-break:break-all;">{{ $urlVerificacion }}</a></p>
     @endif
 
-    <p style="margin:0 0 14px;">Para recibir el documento impreso o en PDF, comunícate con nuestro equipo.</p>
+    <p style="margin:0 0 14px;">Adjuntamos tu certificado en PDF. Si necesitas el documento impreso, comunícate con nuestro equipo.</p>
     <p style="margin:0;font-size:13px;color:#64748b;">Si no reconoces este certificado, comunícate con nuestro equipo por los canales indicados.</p>
 @endsection

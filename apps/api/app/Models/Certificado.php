@@ -29,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $motivo_anulacion
  * @property Carbon|null $correo_enviado_at
  * @property string|null $correo_error
+ * @property Carbon|null $correo_anulacion_enviado_at
+ * @property string|null $correo_anulacion_error
  */
 class Certificado extends Model
 {
@@ -65,6 +67,7 @@ class Certificado extends Model
             'emitido_en' => 'datetime',
             'anulado_en' => 'datetime',
             'correo_enviado_at' => 'datetime',
+            'correo_anulacion_enviado_at' => 'datetime',
         ];
     }
 

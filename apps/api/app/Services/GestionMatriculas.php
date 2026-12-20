@@ -243,6 +243,10 @@ final class GestionMatriculas
                 AuditoriaAcademica::efectoCupo($estadoAnterior, $cursoAnteriorId, Entrada::texto($datos['estado']), $cursoNuevoId),
             );
 
+            if ($anteriorActiva && ! $nuevaActiva) {
+                $this->anularCertificados($matricula, $actor, 'La matrícula fue anulada.');
+            }
+
             return $matricula;
         });
     }
@@ -276,8 +280,8 @@ final class GestionMatriculas
         });
     }
 
-    /** Un certificado no puede seguir vigente si su matrícula ya no existe. */
-    private function anularCertificados(Matricula $matricula, int $actor): void
+    /** Un certificado no puede seguir vigente si su matrícula ya no existe o fue anulada. */
+    private function anularCertificados(Matricula $matricula, int $actor, string $motivo = 'La matrícula fue eliminada.'): void
     {
         $emitidos = Certificado::query()->where('matricula_id', $matricula->id)
             ->where('estado', EstadoCertificado::Emitido)->lockForUpdate()->get();
@@ -286,11 +290,14 @@ final class GestionMatriculas
             $certificado->estado = EstadoCertificado::Anulado;
             $certificado->anulado_en = now();
             $certificado->anulado_por = $actor;
-            $certificado->motivo_anulacion = 'La matrícula fue eliminada.';
+            $certificado->motivo_anulacion = $motivo;
             $certificado->save();
 
             AuditLog::record('certificado_anulado', Certificado::class, $certificado->id,
                 ['codigo' => $certificado->codigo, 'matricula_id' => $matricula->id], $actor);
+
+            // El job se despacha `afterCommit`: si la transacción de la matrícula se revierte, no se envía nada.
+            app(CorreoCertificados::class)->encolarAnulacionSiAutomatico($certificado);
         }
     }
 
@@ -318,6 +325,8 @@ final class GestionMatriculas
                     $actor,
                     AuditoriaAcademica::efectoCupo($estadoAnterior, (int) $curso->id, 'anulada', (int) $curso->id),
                 );
+
+                $this->anularCertificados($matricula, $actor, 'La matrícula fue anulada.');
             }
         });
     }

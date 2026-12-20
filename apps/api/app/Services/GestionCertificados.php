@@ -34,7 +34,7 @@ class GestionCertificados
 
     public function __construct(private readonly ElegibilidadCertificado $elegibilidad) {}
 
-    public function emitirParaMatricula(Matricula $matricula, User $actor, ?string $motivoExcepcion = null): Certificado
+    public function emitirParaMatricula(Matricula $matricula, User $actor, ?string $motivoExcepcion = null, int $demoraCorreo = 0): Certificado
     {
         $motivoLimpio = $motivoExcepcion !== null ? trim($motivoExcepcion) : '';
         $motivo = $motivoLimpio !== '' ? $motivoLimpio : null;
@@ -95,7 +95,7 @@ class GestionCertificados
         });
 
         // Fuera de la transacción: un fallo de la cola nunca deshace la emisión.
-        app(CorreoCertificados::class)->encolarSiAutomatico($emitido);
+        app(CorreoCertificados::class)->encolarSiAutomatico($emitido, $demoraCorreo);
 
         return $emitido;
     }
@@ -140,7 +140,8 @@ class GestionCertificados
             }
 
             try {
-                $this->emitirParaMatricula($matricula, $actor);
+                // Con el correo automático, cada envío se escalona 2 s para respetar el límite de la API del proveedor.
+                $this->emitirParaMatricula($matricula, $actor, null, $emitidos * 2);
                 $emitidos++;
             } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
                 if ($e->getStatusCode() === 409) {
@@ -191,7 +192,7 @@ class GestionCertificados
             throw ValidationException::withMessages(['motivo' => 'Indica un motivo de anulación de al menos 5 caracteres.']);
         }
 
-        return DB::transaction(function () use ($certificado, $actor, $motivoLimpio): Certificado {
+        $anulado = DB::transaction(function () use ($certificado, $actor, $motivoLimpio): Certificado {
             /** @var Certificado $bloqueado */
             $bloqueado = Certificado::query()->lockForUpdate()->findOrFail($certificado->id);
 
@@ -213,6 +214,11 @@ class GestionCertificados
 
             return $bloqueado->load(['estudiante', 'curso', 'convocatoria', 'emisor', 'anulador']);
         });
+
+        // Fuera de la transacción: un fallo de la cola nunca deshace la anulación.
+        app(CorreoCertificados::class)->encolarAnulacionSiAutomatico($anulado);
+
+        return $anulado;
     }
 
     /** Borrado definitivo de un certificado ya anulado: su código deja de existir también en la verificación pública. */

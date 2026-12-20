@@ -67,7 +67,7 @@ export function MenuFilaCertificado({ certificado }: { certificado: Certificado 
 
   const elementos: ElementoMenuFila[] = [
     { tipo: 'accion', etiqueta: 'Descargar PDF', icono: FileDown, onClick: () => void bajarPdf() },
-    ...(vigente && permisoEmitir ? [{ tipo: 'accion' as const, etiqueta: 'Enviar por correo', icono: Mail, onClick: () => setConfirmarCorreo(true) }] : []),
+    ...(permisoEmitir ? [{ tipo: 'accion' as const, etiqueta: vigente ? 'Enviar por correo' : 'Reenviar aviso de anulación', icono: Mail, onClick: () => setConfirmarCorreo(true) }] : []),
     { tipo: 'copiar', etiqueta: 'Copiar código', valor: codigo, aviso: `Código ${codigo} copiado.` },
     ...(vigente && permisoAnular ? [{ tipo: 'accion' as const, etiqueta: 'Anular', icono: Ban, peligro: true, onClick: () => setAnulando(true) }] : []),
     ...(!vigente && permisoAnular ? [{ tipo: 'accion' as const, etiqueta: 'Eliminar', icono: Trash2, peligro: true, onClick: () => setConfirmarBorrado(true) }] : []),
@@ -78,8 +78,8 @@ export function MenuFilaCertificado({ certificado }: { certificado: Certificado 
       <MenuFila etiqueta={`Más acciones para certificado ${codigo}`} elementos={elementos} cargando={descargando} />
       <DialogoConfirmacion
         abierto={confirmarCorreo}
-        titulo="Enviar certificado por correo"
-        texto={`¿Enviar el certificado ${codigo} al correo registrado del estudiante?`}
+        titulo={vigente ? 'Enviar certificado por correo' : 'Reenviar aviso de anulación'}
+        texto={vigente ? `¿Enviar el certificado ${codigo} al correo registrado del estudiante?` : `¿Enviar el certificado anulado ${codigo} al correo registrado del estudiante?`}
         confirmar="Enviar correo"
         cargando={enviandoCorreo}
         onConfirmar={() => void enviarCorreo()}

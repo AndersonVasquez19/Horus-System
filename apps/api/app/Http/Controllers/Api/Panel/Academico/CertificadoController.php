@@ -14,17 +14,15 @@ use App\Models\Matricula;
 use App\Models\User;
 use App\Services\CorreoCertificados;
 use App\Services\GestionCertificados;
+use App\Services\PdfCertificado;
 use App\Support\AuditoriaAcademica;
 use App\Support\BusquedaLike;
-use App\Support\ConfiguracionSistema;
 use App\Support\Entrada;
 use App\Support\HoraLocal;
 use App\Support\ListFilter;
 use App\Support\Panel\ExportacionListado;
 use App\Support\Panel\ExportacionPdfListado;
 use App\Support\Panel\Listado;
-use App\Support\UrlWeb;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -313,10 +311,7 @@ final class CertificadoController extends Controller implements HasMiddleware
     {
         $modelo = $this->buscar($certificado);
 
-        // El QR apunta a la página pública de verificación; sin `HORUS_WEB_URL` válida conserva el texto anterior.
-        $urlVerificacion = UrlWeb::ruta('/verificar/'.$modelo->codigo);
-        $qrPayload = str_starts_with($urlVerificacion, 'http') ? $urlVerificacion : sprintf('HORUS-CERT|%s|%s', $modelo->codigo, $modelo->estado->value);
-        $qrDataUri = (new \chillerlan\QRCode\QRCode)->render($qrPayload);
+        $generador = app(PdfCertificado::class);
 
         AuditLog::record(
             'certificado_pdf_descargado',
@@ -326,16 +321,9 @@ final class CertificadoController extends Controller implements HasMiddleware
             AuditoriaAcademica::actorDe($request),
         );
 
-        $pdf = Pdf::loadView('pdf.certificado', [
-            'certificado' => $modelo,
-            'empresa' => ConfiguracionSistema::nombreEmpresa(),
-            'qrDataUri' => $qrDataUri,
-            'fechaGeneracion' => HoraLocal::ahora()->format('d/m/Y H:i'),
-        ])->setPaper('a4', 'landscape');
-
-        return response($pdf->output(), 200, [
+        return response($generador->contenido($modelo), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"certificado-{$modelo->codigo}.pdf\"",
+            'Content-Disposition' => "attachment; filename=\"{$generador->nombreArchivo($modelo)}\"",
             'Cache-Control' => 'no-store, private',
         ]);
     }
@@ -385,6 +373,8 @@ final class CertificadoController extends Controller implements HasMiddleware
             'motivo_anulacion' => $c->motivo_anulacion,
             'correo_enviado_en' => $c->correo_enviado_at?->copy()->timezone(HoraLocal::ZONA)->toIso8601String(),
             'correo_error' => $c->correo_error,
+            'correo_anulacion_enviado_en' => $c->correo_anulacion_enviado_at?->copy()->timezone(HoraLocal::ZONA)->toIso8601String(),
+            'correo_anulacion_error' => $c->correo_anulacion_error,
         ];
     }
 }

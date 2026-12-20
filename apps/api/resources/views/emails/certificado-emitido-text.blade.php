@@ -13,7 +13,7 @@ Cualquier persona puede comprobar que es auténtico en este enlace:
 {{ $urlVerificacion }}
 @endif
 
-Para recibir el documento impreso o en PDF, comunícate con nuestro equipo.
+Adjuntamos tu certificado en PDF. Si necesitas el documento impreso, comunícate con nuestro equipo.
 
 Teléfono o WhatsApp: +51 972 021 374
 Correo: horusgroupcajamarca@gmail.com
