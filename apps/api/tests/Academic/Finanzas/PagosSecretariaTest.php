@@ -47,7 +47,7 @@ it('una instalación nueva deja a secretaría y coordinación con pagos.ver y pa
     foreach (ROLES_QUE_SUBEN as $rol) {
         $pagos = array_values(array_filter(permisosDe($rol), fn (string $p) => str_starts_with($p, 'pagos.')));
         expect($pagos)->toBe(['pagos.registrar', 'pagos.ver']);
-        foreach (['pagos.planificar', 'pagos.confirmar', 'pagos.reversar', 'pagos.exportar'] as $soloAdmin) {
+        foreach (['pagos.planificar', 'pagos.confirmar', 'pagos.reversar'] as $soloAdmin) {
             expect(Role::findByName($rol, 'web')->hasPermissionTo($soloAdmin))->toBeFalse()
                 ->and(Role::findByName('admin', 'web')->hasPermissionTo($soloAdmin))->toBeTrue();
         }

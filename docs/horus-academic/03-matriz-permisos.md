@@ -40,7 +40,7 @@
 | Períodos | `periodos.ver`, `periodos.gestionar` (crear, editar, cerrar) |
 | Sesiones | `sesiones.ver`, `sesiones.crear`, `sesiones.editar`, `sesiones.cancelar`, `sesiones.ver-enlace` |
 | Asistencias | `asistencias.ver`, `asistencias.registrar`, `asistencias.corregir`, `asistencias.exportar` |
-| Pagos | `pagos.ver`, `pagos.planificar`, `pagos.registrar`, `pagos.confirmar`, `pagos.reversar`, `pagos.exportar` |
+| Pagos | `pagos.ver`, `pagos.planificar`, `pagos.registrar`, `pagos.confirmar`, `pagos.reversar` (`pagos.exportar` y `pagos.cerrar_caja` se retiraron el 21/12/2026) |
 | Certificados | `certificados.ver`, `certificados.emitir`, `certificados.anular`, `certificados.descargar` |
 
 `sesiones.ver-enlace` es aparte de `sesiones.ver` a propósito: el enlace privado de una clase virtual no se entrega a
@@ -84,7 +84,6 @@ quien solo consulta el calendario.
 | `pagos.registrar` | ● | ○ | ● | ● |
 | `pagos.confirmar` | ● | ○ | ○ | ● |
 | `pagos.reversar` | ● | ○ | ○ | ○ (solo admin) |
-| `pagos.exportar` | ● | ○ | ○ | ● |
 | `certificados.ver/descargar` | ● | ● | ● | ○ |
 | `certificados.emitir` | ● | ● | ○ | ○ |
 | `certificados.anular` | ● | ○ | ○ | ○ |

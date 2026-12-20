@@ -23,7 +23,7 @@ const PERMISOS = [
   'cursos.publicar', 'cursos.restaurar', 'cursos.ver', 'estudiantes.crear', 'estudiantes.editar', 'estudiantes.eliminar',
   'estudiantes.restaurar', 'estudiantes.ver', 'matriculas.anular', 'matriculas.crear', 'matriculas.editar',
   'matriculas.eliminar', 'matriculas.exportar', 'matriculas.exportar-listas', 'matriculas.restaurar', 'matriculas.ver', 'pagos.confirmar',
-  'pagos.exportar', 'pagos.planificar', 'pagos.registrar', 'pagos.reversar', 'pagos.ver', 'reclamaciones.gestionar',
+  'pagos.planificar', 'pagos.registrar', 'pagos.reversar', 'pagos.ver', 'reclamaciones.gestionar',
   'reclamaciones.responder', 'reclamaciones.ver', 'reportes.ver', 'reportes.exportar.excel', 'reportes.exportar.pdf', 'respaldo.exportar', 'respaldo.ver', 'roles.crear',
   'roles.editar', 'roles.eliminar', 'roles.ver',
   'usuarios.asignar-roles', 'usuarios.crear', 'usuarios.editar', 'usuarios.eliminar', 'usuarios.ver',

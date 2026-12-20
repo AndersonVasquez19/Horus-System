@@ -33,10 +33,11 @@ class RolesAndPermissionsSeeder extends Seeder
 
     /**
      * Horus Academic, Fase 7: finanzas. Solo admin (el administrador registra y confirma todo el dinero; no hay rol de tesorería).
+     * `pagos.exportar` y `pagos.cerrar_caja` se retiraron el 21/12/2026: ninguna pantalla ni ruta los exigía.
      *
      * @var list<string>
      */
-    public const PAGOS_PERMISSIONS = ['pagos.ver', 'pagos.planificar', 'pagos.registrar', 'pagos.confirmar', 'pagos.reversar', 'pagos.exportar', 'pagos.cerrar_caja'];
+    public const PAGOS_PERMISSIONS = ['pagos.ver', 'pagos.planificar', 'pagos.registrar', 'pagos.confirmar', 'pagos.reversar'];
 
     /**
      * Certificados institucionales: admin todos; coordinador ver y emitir; secretaria solo ver.
