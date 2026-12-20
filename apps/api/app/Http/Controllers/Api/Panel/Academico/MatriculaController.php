@@ -138,9 +138,6 @@ final class MatriculaController extends Controller implements HasMiddleware
             }
         }
 
-        $qrPayload = sprintf('HORUS-MAT-%d|%s|%s', $modelo->id, (string) $modelo->estado, $modelo->curso->codigo ?? '');
-        $qrDataUri = (new \chillerlan\QRCode\QRCode)->render($qrPayload);
-
         AuditLog::record(
             'matricula_constancia_pdf',
             Matricula::class,
@@ -153,7 +150,6 @@ final class MatriculaController extends Controller implements HasMiddleware
             'matricula' => $modelo,
             'saldos' => $saldos,
             'horarios' => $horarios,
-            'qrDataUri' => $qrDataUri,
             'mostrarMontos' => $this->puedeVerMontos($request),
             'fecha' => HoraLocal::ahora()->format('d/m/Y H:i'),
         ]);
