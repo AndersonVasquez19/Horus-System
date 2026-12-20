@@ -36,8 +36,6 @@ use Illuminate\Validation\ValidationException;
  */
 class GestionPagos
 {
-    public const MAX_CENTIMOS = 9_999_999_999;
-
     public const MAX_CUOTAS = 24;
 
     /** Métodos de pago que exigen comprobante adjunto antes de confirmar (Yape y Plin). */

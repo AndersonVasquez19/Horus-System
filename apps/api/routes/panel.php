@@ -174,11 +174,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('convocatorias/pdf', [Academico\ConvocatoriaController::class, 'exportarPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.pdf');
         Route::get('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'show'])->name('convocatorias.show');
-        Route::get('matriculas/masiva/plantilla', [Academico\MatriculaMasivaController::class, 'plantilla'])->middleware('throttle:admin-export')->name('matriculas.masiva.plantilla');
-        Route::post('convocatorias/{identificador}/matricula-masiva/vista-previa', [Academico\MatriculaMasivaController::class, 'vistaPrevia'])
-            ->middleware('throttle:admin-heavy-read')->name('convocatorias.matricula-masiva.vista-previa');
-        Route::post('convocatorias/{identificador}/matricula-masiva', [Academico\MatriculaMasivaController::class, 'confirmar'])
-            ->middleware('throttle:admin-write')->name('convocatorias.matricula-masiva.confirmar');
         Route::get('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'index'])->name('convocatorias.lista-espera.index');
         Route::post('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'store'])
             ->middleware('throttle:admin-write')->name('convocatorias.lista-espera.store');
@@ -208,7 +203,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::get('matriculas/{matricula}/certificado/elegibilidad', [Academico\CertificadoController::class, 'elegibilidad'])->whereNumber('matricula')->name('certificados.elegibilidad');
         Route::middleware('throttle:admin-write')->group(function (): void {
             Route::post('matriculas/{matricula}/certificado', [Academico\CertificadoController::class, 'emitir'])->whereNumber('matricula')->name('certificados.emitir');
-            Route::post('convocatorias/{identificador}/certificados/emitir-lote', [Academico\CertificadoController::class, 'emitirLote'])->whereUuid('identificador')->name('certificados.emitir-lote');
             Route::post('certificados/{certificado}/enviar-correo', [Academico\CertificadoController::class, 'enviarCorreo'])->whereUuid('certificado')->name('certificados.enviar-correo');
             Route::post('certificados/{certificado}/anular',[Academico\CertificadoController::class, 'anular'])->whereUuid('certificado')->name('certificados.anular');
             Route::delete('certificados/{certificado}', [Academico\CertificadoController::class, 'destroy'])->whereUuid('certificado')->name('certificados.destroy');

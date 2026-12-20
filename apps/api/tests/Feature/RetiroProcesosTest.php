@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\NotificacionInterna;
-use App\Models\ProcesoInterno;
 use App\Models\User;
 use Database\Seeders\ProcesosInternosSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -47,7 +46,7 @@ class RetiroProcesosTest extends TestCase
     {
         $this->adminUser();
         $proceso = $this->historico();
-        $antes = $proceso->fresh()->getAttributes();
+        $antes = (array) DB::table('procesos_internos')->find($proceso);
         foreach (['procesos.ver', 'procesos.gestionar'] as $permiso) {
             Permission::findOrCreate($permiso, 'web');
         }
@@ -60,7 +59,7 @@ class RetiroProcesosTest extends TestCase
         }
 
         $this->assertDatabaseCount('procesos_internos', 1);
-        $this->assertSame($antes, $proceso->fresh()->getAttributes());
+        $this->assertSame($antes, (array) DB::table('procesos_internos')->find($proceso));
     }
 
     /** @return iterable<string, array{string}> */
@@ -94,7 +93,7 @@ class RetiroProcesosTest extends TestCase
         foreach ($consultas as $consulta) {
             $this->assertStringNotContainsString('procesos_internos', $consulta['query']);
         }
-        $this->assertModelExists($proceso);
+        $this->assertDatabaseHas('procesos_internos', ['id' => $proceso]);
     }
 
     public function test_los_permisos_historicos_no_se_ofrecen_en_roles_ni_se_borran_al_consultarlos(): void
@@ -161,15 +160,16 @@ class RetiroProcesosTest extends TestCase
         $this->seed(ProcesosInternosSeeder::class);
 
         $this->assertDatabaseCount('procesos_internos', 1);
-        $this->assertModelExists($proceso);
+        $this->assertDatabaseHas('procesos_internos', ['id' => $proceso]);
         $this->assertDatabaseCount('notificaciones_internas', 3);
         $this->assertSame(0, NotificacionInterna::where('vinculo', '/admin/procesos')->count());
     }
 
-    private function historico(): ProcesoInterno
+    private function historico(): int
     {
-        return ProcesoInterno::create([
+        return DB::table('procesos_internos')->insertGetId([
             'titulo' => 'Tarea histórica ficticia', 'estado' => 'pendiente', 'prioridad' => 'media',
+            'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 }

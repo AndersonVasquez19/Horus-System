@@ -296,7 +296,7 @@ Cada sección queda en su feature folder, con los formularios en RHF + zod. El o
 - **Certificados** (04/12/2026).
   - **Listado.** Usa `definirListado`, vistas «Todos / Emitidos / Anulados» en lugar del selector de estado, `BarraFiltros` (curso, fechas de emisión, orden y por página; convocatoria y estudiante viajan ocultos y aparecen como fichas quitables) y `TablaDatos` (orden por código en la cabecera; por fecha en «Ordenar por»). La fecha de emisión va bajo el código para que la tabla quepa sin desplazamiento a 1280 px. El estudiante abre su ficha en modal.
   - **Menú de fila.** `features/academico/certificados/acciones.tsx` (`MenuFilaCertificado`) reemplaza a los cuatro iconos sueltos: descargar PDF, enviar por correo, copiar código y anular (al final). En la ficha del estudiante (`soloLectura`) quedan solo la descarga y la copia. Lo usan también la convocatoria y la ficha del estudiante.
-  - **Emisión.** `emision.tsx` contiene la emisión en lote (convocatoria) y la individual (matrícula).
+  - **Emisión.** `emision.tsx` contiene la emisión individual (matrícula); la emisión en lote se retiró de la API el 21/12/2026.
   - **Zod.** El motivo de anulación y el de la excepción pasan a `useFormularioPanel` con `esquemas.ts` (de 5 a 300 caracteres, según `LONGITUD.motivoCertificado`), con 2 pruebas.
   - **Archivo borrado:** `components/academico/acciones-certificado.tsx`.
   - **e2e.**

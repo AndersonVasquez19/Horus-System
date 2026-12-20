@@ -7,7 +7,6 @@ namespace App\Services;
 use App\Enums\EstadoCertificado;
 use App\Models\AuditLog;
 use App\Models\Certificado;
-use App\Models\Convocatoria;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Support\CodigoSecuencial;
@@ -29,9 +28,6 @@ use Illuminate\Validation\ValidationException;
  */
 class GestionCertificados
 {
-    /** Tope de matrículas omitidas que el lote detalla en la respuesta (los contadores siempre son completos). */
-    private const MAX_DETALLE_OMITIDOS = 50;
-
     public function __construct(private readonly ElegibilidadCertificado $elegibilidad) {}
 
     public function emitirParaMatricula(Matricula $matricula, User $actor, ?string $motivoExcepcion = null, int $demoraCorreo = 0): Certificado
@@ -98,91 +94,6 @@ class GestionCertificados
         app(CorreoCertificados::class)->encolarSiAutomatico($emitido, $demoraCorreo);
 
         return $emitido;
-    }
-
-    /**
-     * Emite en lote los certificados de todas las matrículas elegibles de una edición.
-     *
-     * Las obligaciones y sus transacciones se cargan de una vez para descartar a quien no cumple; la emisión de cada
-     * elegible vuelve a comprobarlo bajo bloqueo (el estado pudo cambiar).
-     *
-     * @return array{emitidos: int, ya_emitidos: int, omitidos: int, omitidos_por_deuda: int, omitidos_sin_cobro: int, detalle_omitidos: list<array{matricula_id: int, estudiante: string, motivo: string}>}
-     */
-    public function emitirLoteEdicion(Convocatoria $convocatoria, User $actor): array
-    {
-        $matriculas = Matricula::query()
-            ->with(['estudiante', 'curso', 'convocatoria', 'obligacionPago.transacciones'])
-            ->where('convocatoria_id', $convocatoria->id)
-            ->where('estado', '!=', 'anulada')
-            ->orderBy('id')
-            ->get();
-
-        $emitidosIds = Certificado::query()
-            ->where('convocatoria_id', $convocatoria->id)
-            ->where('estado', EstadoCertificado::Emitido->value)
-            ->pluck('matricula_id')
-            ->flip();
-
-        $emitidos = 0;
-        $yaEmitidos = 0;
-        $omitidas = [];
-
-        foreach ($matriculas as $matricula) {
-            if ($emitidosIds->has($matricula->id)) {
-                $yaEmitidos++;
-                continue;
-            }
-
-            $bloqueos = $this->elegibilidad->bloqueos($matricula);
-            if ($bloqueos !== []) {
-                $omitidas[] = $this->omitida($matricula, $bloqueos);
-                continue;
-            }
-
-            try {
-                // Con el correo automático, cada envío se escalona 2 s para respetar el límite de la API del proveedor.
-                $this->emitirParaMatricula($matricula, $actor, null, $emitidos * 2);
-                $emitidos++;
-            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
-                if ($e->getStatusCode() === 409) {
-                    $yaEmitidos++;
-                } else {
-                    $omitidas[] = $this->omitida($matricula, [], $e->getMessage());
-                }
-            } catch (ValidationException $e) {
-                // Cambió entre la precarga y el bloqueo: el motivo se relee de la elegibilidad con datos frescos.
-                $matricula->unsetRelation('obligacionPago')->unsetRelation('convocatoria');
-                $omitidas[] = $this->omitida($matricula, $this->elegibilidad->bloqueos($matricula), $e->getMessage());
-            }
-        }
-
-        $conCodigo = fn (string $codigo): int => count(array_filter($omitidas, fn (array $o): bool => in_array($codigo, $o['codigos'], true)));
-
-        return [
-            'emitidos' => $emitidos,
-            'ya_emitidos' => $yaEmitidos,
-            'omitidos' => count($omitidas),
-            'omitidos_por_deuda' => $conCodigo('deuda'),
-            'omitidos_sin_cobro' => $conCodigo('sin_cobro'),
-            'detalle_omitidos' => array_map(
-                fn (array $o): array => ['matricula_id' => $o['matricula_id'], 'estudiante' => $o['estudiante'], 'motivo' => $o['motivo']],
-                array_slice($omitidas, 0, self::MAX_DETALLE_OMITIDOS),
-            ),
-        ];
-    }
-
-    /**
-     * @param  list<array{codigo: string, mensaje: string}>  $bloqueos
-     * @return array{matricula_id: int, estudiante: string, motivo: string, codigos: list<string>}
-     */
-    private function omitida(Matricula $matricula, array $bloqueos, string $porDefecto = ''): array
-    {
-        return [
-            'matricula_id' => $matricula->id,
-            'estudiante' => trim(($matricula->estudiante->nombres ?? '').' '.($matricula->estudiante->apellidos ?? '')),
-            'motivo' => $bloqueos === [] ? $porDefecto : implode(' ', array_column($bloqueos, 'mensaje')),
-            'codigos' => array_column($bloqueos, 'codigo'),
-        ];
     }
 
     public function anular(Certificado $certificado, User $actor, string $motivo): Certificado

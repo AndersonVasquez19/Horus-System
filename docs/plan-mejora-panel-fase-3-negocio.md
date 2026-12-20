@@ -137,6 +137,8 @@ Límites: no hay matrícula automática del primero de la lista ni aviso al estu
 
 ## 3.8 Matrícula masiva por convenio (séptimo tramo)
 
+> **Retirado el 21/12/2026:** esta función ya no existe en la API ni tiene pantalla (ver `retiro-codigo-muerto-backend.md`). El texto siguiente es histórico.
+
 | Qué | Cómo |
 | --- | --- |
 | **Planilla** | Excel `.xlsx`, primera hoja, encabezados `dni` (obligatorio), `nombres`, `apellidos`, `telefono`, `email`. Hasta 200 filas y 1 MB. Hay planilla modelo descargable. Un DNI guardado como número recupera los ceros de la izquierda. |

@@ -8,7 +8,6 @@ use App\Enums\EstadoCertificado;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Certificado;
-use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Matricula;
 use App\Models\User;
@@ -52,7 +51,7 @@ final class CertificadoController extends Controller implements HasMiddleware
         return [
             new Middleware('permission:certificados.ver', only: ['index', 'show', 'pdf', 'exportar', 'exportarPdf']),
             new Middleware('permission:certificados.ver|certificados.emitir', only: ['elegibilidad']),
-            new Middleware('permission:certificados.emitir', only: ['emitir', 'emitirLote', 'enviarCorreo']),
+            new Middleware('permission:certificados.emitir', only: ['emitir', 'enviarCorreo']),
             new Middleware('permission:certificados.anular', only: ['anular', 'destroy']),
         ];
     }
@@ -245,25 +244,6 @@ final class CertificadoController extends Controller implements HasMiddleware
             'message' => "Certificado {$certificado->codigo} emitido correctamente.",
             'data' => $this->representar($certificado),
         ], 201)->header('Cache-Control', 'no-store, private');
-    }
-
-    public function emitirLote(Request $request, string $identificador): JsonResponse
-    {
-        abort_unless(preg_match('/\A[0-9a-f-]{36}\z/i', $identificador) === 1, 404);
-        $convocatoria = Convocatoria::query()->where('identificador', strtolower($identificador))->firstOrFail();
-
-        /** @var User $actor */
-        $actor = $request->user();
-        $resumen = $this->gestion->emitirLoteEdicion($convocatoria, $actor);
-
-        $mensaje = $resumen['emitidos'] > 0
-            ? "Se emitieron {$resumen['emitidos']} certificado(s) nuevos."
-            : 'No hubo certificados nuevos por emitir en esta convocatoria.';
-
-        return response()->json([
-            'message' => $mensaje,
-            'data' => $resumen,
-        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function destroy(Request $request, string $certificado): JsonResponse

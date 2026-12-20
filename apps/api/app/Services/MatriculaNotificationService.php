@@ -30,9 +30,6 @@ class MatriculaNotificationService
     /** Capturada cuando el envío no estaba habilitado y completamente configurado. */
     public const HELD_DISABLED = 'captured_while_disabled';
 
-    /** Existía sin intentos antes de introducir la política de retención (migración 000023). */
-    public const HELD_BEFORE_POLICY = 'captured_before_policy';
-
     /** Nunca se intentó dentro del plazo: reactivación tardía o cola/worker detenidos. */
     public const HELD_STALE = 'stale_before_first_attempt';
 

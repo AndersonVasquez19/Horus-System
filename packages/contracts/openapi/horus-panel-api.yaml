@@ -906,51 +906,6 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
-  /academico/matriculas/masiva/plantilla:
-    get:
-      tags: [academico]
-      summary: "Descarga la planilla modelo de matrícula masiva (.xlsx)"
-      description: "Permiso: `matriculas.crear`."
-      x-estado: vigente
-      responses:
-        '200': { description: "Planilla Excel" }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/convocatorias/{identificador}/matricula-masiva/vista-previa:
-    post:
-      tags: [academico]
-      summary: "Vista previa de la matrícula masiva: valida la planilla sin escribir nada"
-      description: "Permiso: `matriculas.crear`. Cuerpo multipart: `archivo` (.xlsx de hasta 1 MB, 200 filas). Cada fila resulta en matricular, crear y matricular, omitir (ya matriculado), sin cupo o error."
-      x-estado: vigente
-      parameters:
-        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
-  /academico/convocatorias/{identificador}/matricula-masiva:
-    post:
-      tags: [academico]
-      summary: "Confirma la matrícula masiva: vuelve a analizar la planilla y matricula fila por fila"
-      description: "Permiso: `matriculas.crear` (crear estudiantes nuevos exige además `estudiantes.crear`; `crear_obligacion` exige `pagos.planificar`). Cuerpo multipart: `archivo` y `crear_obligacion` opcional. Repetir el mismo archivo no duplica matrículas."
-      x-estado: vigente
-      parameters:
-        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '#/components/parameters/Csrf' }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-        '429': { $ref: '#/components/responses/Error' }
   /academico/certificados/{certificado}:
     delete:
       tags: [academico]
@@ -1307,20 +1262,6 @@ paths:
       x-estado: vigente
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer } }
-      responses:
-        '200': { $ref: '#/components/responses/Recurso' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-  /academico/convocatorias/{identificador}/certificados/emitir-lote:
-    post:
-      tags: [academico]
-      summary: "Emite en lote los certificados de todas las matrículas elegibles de una edición"
-      description: "Permiso: `certificados.emitir`."
-      x-estado: vigente
-      parameters:
-        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
-        - { $ref: '#/components/parameters/Csrf' }
       responses:
         '200': { $ref: '#/components/responses/Recurso' }
         '401': { $ref: '#/components/responses/Error' }

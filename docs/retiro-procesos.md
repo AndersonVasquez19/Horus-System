@@ -12,7 +12,7 @@
 
 ## Conservación
 
-Se mantienen el modelo `ProcesoInterno`, la migración histórica y la tabla `procesos_internos`. La exportación administrativa de Respaldo sigue incluyendo estos datos. No hay migración de eliminación, purga ni intervención en PostgreSQL.
+Se mantienen la migración histórica y la tabla `procesos_internos`; el modelo `ProcesoInterno` se retiró el 21/12/2026 (ver `retiro-codigo-muerto-backend.md`). La exportación administrativa de Respaldo sigue incluyendo estos datos. No hay migración de eliminación, purga ni intervención en PostgreSQL.
 
 Las aprobaciones y el resto de módulos conservan sus flujos. No se modifican `.env`, configuración pública, correo ni proveedores de IA. `PROJECT_CONTEXT.md` tenía cambios previos del propietario y se conserva sin editar; sus referencias al módulo deben leerse como antecedentes frente a esta retirada.
 

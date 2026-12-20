@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 /*
  * Plan de mejora del panel, Fase 3.5: una sola regla de elegibilidad de certificado (hoy: deuda y, opcional, edición cerrada),
- * compartida por la emisión individual, el lote y la vista previa. La deuda bloquea y advierte; el admin puede emitir con motivo.
+ * compartida por la emisión individual y la vista previa. La deuda bloquea y advierte; el admin puede emitir con motivo.
  * Auditoría del 30/11/2026 (Fase 5): además exige un cobro saldado y rechaza ediciones en borrador o canceladas.
  */
 
@@ -151,20 +151,6 @@ it('exigir el acta cerrada es opcional y apagado por defecto', function (): void
         ->and(elgPrevia(fn (...$a) => $this->panelComo($this->usuarioConRol('admin'), ...$a), $cerrada)['elegible'])->toBeTrue();
 });
 
-it('el lote omite a quien tiene deuda y lo cuenta aparte', function (): void {
-    $edicion = elgEdicion();
-    $conDeuda = elgMatricula($edicion, '74000008');
-    elgDeuda($conDeuda, '0.00', '50.00');
-    elgDeuda(elgMatricula($edicion, '74000009'), '300.00');
-    elgDeuda(elgMatricula($edicion, '74000010'), '300.00');
-
-    $r = $this->panelComo($this->usuarioConRol('coordinador'), 'POST', "academico/convocatorias/{$edicion->identificador}/certificados/emitir-lote")
-        ->assertOk()->json('data');
-
-    expect($r)->toMatchArray(['emitidos' => 2, 'omitidos' => 1, 'omitidos_por_deuda' => 1, 'ya_emitidos' => 0]);
-    expect(Certificado::query()->where('matricula_id', $conDeuda->id)->exists())->toBeFalse();
-});
-
 it('quien solo puede ver certificados consulta la vista previa', function (): void {
     $m = elgMatricula(elgEdicion(), '74000011');
     elgDeuda($m, '300.00');
@@ -188,26 +174,6 @@ it('una edición en borrador o cancelada bloquea aunque el cobro esté saldado',
     expect(array_column(elgPrevia(fn (...$a) => $this->panelComo($this->usuarioConRol('admin'), ...$a), $m)['bloqueos'], 'codigo'))->toBe(['edicion']);
     $this->panelComo($this->usuarioConRol('coordinador'), 'POST', "academico/matriculas/{$m->id}/certificado")->assertStatus(422);
 })->with([['borrador', '74000013'], ['cancelada', '74000014']]);
-
-it('el lote explica por matrícula por qué se omitió y consulta los cobros de una sola vez', function (): void {
-    $edicion = elgEdicion();
-    elgDeuda(elgMatricula($edicion, '74000015'), '100.00');
-    elgMatricula($edicion, '74000016');
-    elgMatricula($edicion, '74000017');
-    $coordinador = $this->usuarioConRol('coordinador');
-    $consultas = 0;
-    DB::listen(function ($q) use (&$consultas): void {
-        $consultas += str_contains($q->sql, 'from "transacciones_pago"') || str_contains($q->sql, 'from "obligaciones_pago"') ? 1 : 0;
-    });
-
-    $r = $this->panelComo($coordinador, 'POST', "academico/convocatorias/{$edicion->identificador}/certificados/emitir-lote")->assertOk()->json('data');
-
-    expect($r)->toMatchArray(['emitidos' => 0, 'omitidos' => 3, 'omitidos_por_deuda' => 1, 'omitidos_sin_cobro' => 2])
-        ->and($r['detalle_omitidos'])->toHaveCount(3)
-        ->and($r['detalle_omitidos'][0]['estudiante'])->toBe('Nombre74000015 Apellido74000015')
-        ->and($r['detalle_omitidos'][0]['motivo'])->toContain('S/ 200.00')
-        ->and($consultas)->toBeLessThanOrEqual(2);
-});
 
 it('la base impide dos certificados emitidos para la misma matrícula, y los anulados no cuentan', function (): void {
     $m = elgMatricula(elgEdicion(), '74000018');

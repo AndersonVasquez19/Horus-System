@@ -18,8 +18,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class ObligacionPago extends Model
 {
-    public const PLANES = ['completo', 'fraccionado'];
-
     protected $table = 'obligaciones_pago';
 
     /**

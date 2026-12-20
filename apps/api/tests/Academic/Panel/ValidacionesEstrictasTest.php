@@ -7,7 +7,6 @@ use App\Models\Estudiante;
 use App\Models\User;
 use App\Rules\NombreRol;
 use App\Rules\SoloLetras;
-use App\Rules\TelefonoPeru;
 use App\Rules\TextoSeguro;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Validator;
@@ -16,7 +15,7 @@ beforeEach(function (): void {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
-it('valida las reglas reutilizables SoloLetras, NombreRol, TelefonoPeru y TextoSeguro', function (): void {
+it('valida las reglas reutilizables SoloLetras, NombreRol y TextoSeguro', function (): void {
     expect(Validator::make(['v' => "María José O'Connor"], ['v' => [new SoloLetras]])->passes())->toBeTrue();
     expect(Validator::make(['v' => 'Juan 2'], ['v' => [new SoloLetras]])->fails())->toBeTrue();
     expect(Validator::make(['v' => '---'], ['v' => [new SoloLetras]])->fails())->toBeTrue();
@@ -24,10 +23,6 @@ it('valida las reglas reutilizables SoloLetras, NombreRol, TelefonoPeru y TextoS
     expect(Validator::make(['v' => 'coordinador_academico'], ['v' => [new NombreRol]])->passes())->toBeTrue();
     expect(Validator::make(['v' => 'rol_2'], ['v' => [new NombreRol]])->fails())->toBeTrue();
     expect(Validator::make(['v' => '<script>'], ['v' => [new NombreRol]])->fails())->toBeTrue();
-
-    expect(Validator::make(['v' => '+51 987-654-321'], ['v' => [new TelefonoPeru]])->passes())->toBeTrue();
-    expect(Validator::make(['v' => '------'], ['v' => [new TelefonoPeru]])->fails())->toBeTrue();
-    expect(Validator::make(['v' => '812345678'], ['v' => [new TelefonoPeru]])->fails())->toBeTrue();
 
     expect(Validator::make(['v' => 'Texto limpio'], ['v' => [new TextoSeguro]])->passes())->toBeTrue();
     expect(Validator::make(['v' => 'Texto <tag>'], ['v' => [new TextoSeguro]])->fails())->toBeTrue();
