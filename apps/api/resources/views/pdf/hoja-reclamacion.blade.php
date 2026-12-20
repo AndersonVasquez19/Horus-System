@@ -173,5 +173,4 @@
         </div>
     @endif
 
-    @include('pdf.footer', ['fecha' => $impresaLocal, 'nota' => 'Constancia oficial del Libro de Reclamaciones Virtual · '.$codigoLibro])
 @endsection

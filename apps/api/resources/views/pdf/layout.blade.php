@@ -150,7 +150,7 @@
         .meta-value {
             color: #172B3A;
             font-size: 8pt;
-            font-weight: 600;
+            font-weight: bold;
         }
 
         .meta-notice {
@@ -159,8 +159,19 @@
             border-top: 1px dashed #CBD5E1;
             color: #854D0E;
             font-size: 7.5pt;
-            font-weight: 600;
+            font-weight: bold;
             line-height: 1.3;
+        }
+
+        .section-title {
+            font-size: 9.5pt;
+            font-weight: bold;
+            color: #273C5A;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            margin: 14px 0 6px 0;
+            padding-bottom: 3px;
+            border-bottom: 1px solid #DCE4EE;
         }
 
         .order-note {
@@ -190,7 +201,7 @@
         .data-table th {
             background-color: #273C5A;
             color: #FFFFFF;
-            font-weight: 600;
+            font-weight: bold;
             font-size: 7.5pt;
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -536,7 +547,7 @@
         .text-center { text-align: center; }
         .text-left { text-align: left; }
         .text-right { text-align: right; }
-        .font-semibold { font-weight: 600; }
+        .font-semibold { font-weight: bold; }
         .font-bold { font-weight: bold; }
         .text-muted { color: #64748B; }
         .text-dark { color: #172B3A; }
