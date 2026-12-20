@@ -36,7 +36,7 @@ export default function EstudiantesPage({ searchParams }: { searchParams: Promis
     <>
       <CabeceraPagina
         titulo="Estudiantes"
-        descripcion="Registro de estudiantes, sus datos de contacto y su estado."
+        descripcion="Registro de estudiantes y su contacto. «Eliminar» borra al estudiante con todo su historial; para solo impedir que se matricule, ponlo «Inactivo»."
         acciones={<BotonNuevoEstudiante />}
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando estudiantes" />}>

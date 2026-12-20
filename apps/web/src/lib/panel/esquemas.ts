@@ -84,6 +84,11 @@ export const esquemaEstudiante = z.object({
 });
 export type DatosEstudiante = z.infer<typeof esquemaEstudiante>;
 
+/** Alta de estudiante: igual que la edición, pero el teléfono es obligatorio (al editar sigue siendo opcional, por los registros antiguos). */
+export const esquemaEstudianteAlta = esquemaEstudiante.superRefine((datos, ctx) => {
+  if (datos.telefono === '') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['telefono'], message: 'Indica el teléfono (9 dígitos, inicia con 9).' });
+});
+
 export const esquemaCurso = z.object({
   codigo: obligatorio('Indica el código.', 20)
     .min(2, 'El código debe tener al menos 2 caracteres.')

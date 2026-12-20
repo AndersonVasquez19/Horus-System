@@ -94,7 +94,7 @@ export function PanelPublicacion({ curso, publicacion, prepararAlCargar = false 
         <div className="space-y-3">
           {!datos.publicable ? (
             <Alerta tipo="aviso">
-              {curso.eliminado ? 'El curso está archivado.' : 'El curso no está activo.'} Solo se puede publicar un curso activo y no archivado.
+              {curso.eliminado ? 'El curso está eliminado.' : 'El curso no está activo.'} Solo se puede publicar un curso activo y no eliminado.
             </Alerta>
           ) : null}
           {vigencia === 'programada' && ficha && hoy ? (

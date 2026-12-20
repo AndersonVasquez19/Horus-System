@@ -107,7 +107,7 @@ export const OPCIONES_COBRO: Record<string, string> = {
 };
 
 export const ETIQUETAS = {
-  estadoCurso: { activo: 'Activo', inactivo: 'Inactivo', archivado: 'Archivado' },
+  estadoCurso: { activo: 'Activo', inactivo: 'Inactivo', archivado: 'Eliminado' },
   modalidad: { presencial: 'Presencial', semipresencial: 'Semipresencial', virtual: 'Virtual', hibrido: 'Híbrido' },
   categoria: { tecnologia: 'Tecnología', educacion: 'Educación', salud: 'Salud', gestion: 'Gestión', otros: 'Otros' },
   estadoMatricula: { pendiente: 'Pendiente', pagada: 'Pagada', anulada: 'Anulada' },
@@ -140,7 +140,7 @@ export const ETIQUETAS = {
   accionCurso: {
     curso_creado: 'Curso registrado',
     curso_actualizado: 'Datos modificados',
-    curso_archivado: 'Curso archivado',
+    curso_archivado: 'Curso eliminado',
     curso_restaurado: 'Curso restaurado',
     curso_publicado: 'Ficha pública autorizada',
     curso_despublicado: 'Ficha pública retirada',

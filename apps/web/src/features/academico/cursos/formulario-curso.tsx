@@ -66,7 +66,7 @@ export function FormularioCurso({ curso, onGuardado, onCancelar, onOcupado }: Fo
         <CampoSeleccion etiqueta="Modalidad" {...f.registro('modalidad')} error={f.error('modalidad')} opciones={ETIQUETAS.modalidad} />
         <Campo etiqueta="Duración (horas)" type="text" inputMode="numeric" filtro="digitos" maxLength={4} {...f.registro('duracion_horas')} error={f.error('duracion_horas')} required />
         <Campo etiqueta="Precio (S/)" type="text" inputMode="decimal" filtro="decimal" maxLength={12} {...f.registro('precio')} error={f.error('precio')} required />
-        <Campo etiqueta="Horario" {...f.registro('horario')} error={f.error('horario')} required minLength={3} maxLength={100} autoComplete="off" className="sm:col-span-2" />
+        <Campo etiqueta="Horario" ayuda="Referencial: el horario de cada edición se define en su convocatoria." {...f.registro('horario')} error={f.error('horario')} required minLength={3} maxLength={100} autoComplete="off" className="sm:col-span-2" />
       </div>
 
       <div className="pie-acciones">

@@ -61,7 +61,7 @@ type CursoDeLaFicha = Pick<CursoResumen, 'id' | 'codigo' | 'nombre' | 'modalidad
  */
 export function ConvocatoriasCurso({ curso, convocatorias, total }: { curso: CursoDeLaFicha; convocatorias: ConvocatoriaResumen[]; total: number }) {
   const recorte = total > convocatorias.length ? ` · se muestran las ${convocatorias.length} más recientes` : '';
-  // Laravel solo admite convocatorias nuevas para cursos activos y no archivados.
+  // Laravel solo admite convocatorias nuevas para cursos activos y no eliminados.
   const admiteNueva = curso.estado === 'activo' && !curso.eliminado;
   const nueva = admiteNueva ? <BotonNuevaConvocatoria cursoInicial={{ id: curso.id, codigo: curso.codigo, nombre: curso.nombre, modalidad: curso.modalidad }} /> : null;
   return (

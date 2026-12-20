@@ -37,7 +37,7 @@ async function ContenidoPublicacionCurso({ params, searchParams }: { params: Pro
   ]);
 
   if (resCurso.estado === 'prohibido' || resPublicacion.estado === 'prohibido') return <EstadoProhibido volver={rutas.cursos.listado()} />;
-  if (resCurso.estado === 'no_encontrado') return <EstadoSinResultados titulo="El curso no existe" texto="Puede que se haya archivado o que la dirección esté mal." />;
+  if (resCurso.estado === 'no_encontrado') return <EstadoSinResultados titulo="El curso no existe" texto="Puede que se haya eliminado o que la dirección esté mal." />;
   if (resCurso.estado !== 'ok') return <EstadoError texto="No se pudo cargar la información del curso." />;
 
   const curso = resCurso.datos.data;
@@ -57,7 +57,7 @@ async function ContenidoPublicacionCurso({ params, searchParams }: { params: Pro
           <>
             <EtiquetaEstado dominio="curso" valor={curso.estado} />
             <EtiquetaEstado dominio="visibilidad" valor={curso.publicado ? 'publicado' : 'privado'} />
-            {curso.eliminado ? <EtiquetaTono tono="peligro" texto="Archivado" /> : null}
+            {curso.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : null}
           </>
         }
       />

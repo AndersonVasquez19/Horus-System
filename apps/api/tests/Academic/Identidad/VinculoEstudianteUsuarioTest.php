@@ -113,7 +113,7 @@ it('no puede vincularse desde la API del panel: el alta y la edición ignoran us
     $cuenta = User::factory()->create();
 
     $creado = $this->panelComo($admin, 'POST', 'academico/estudiantes', [
-        'dni' => '70000010', 'nombres' => 'Luis', 'apellidos' => 'Ficticio', 'estado' => 'activo', 'user_id' => $cuenta->id,
+        'dni' => '70000010', 'nombres' => 'Luis', 'apellidos' => 'Ficticio', 'telefono' => '987654321', 'estado' => 'activo', 'user_id' => $cuenta->id,
     ])->assertSuccessful();
 
     $id = (int) $creado->json('data.id');

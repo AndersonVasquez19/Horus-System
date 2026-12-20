@@ -1,13 +1,15 @@
 'use client';
 
-import { Archive, BookPlus, CalendarDays, Eye, Globe, Link2, MessageSquareText, UserPlus } from 'lucide-react';
+import { BookPlus, CalendarDays, Eye, Globe, Link2, MessageSquareText, Trash2, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ElementoMenuFila } from '@/components/panel/menu-fila';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
-import { Dialogo } from '@/components/shared/ui/dialogo';
+import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
+import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
+import { Seccion } from '@/components/panel/seccion';
 import { MenuEntidad } from '@/features/academico/comun/menu-entidad';
 import type { CursoDetalle, CursoResumen } from '@/features/academico/tipos';
 import { rutas } from '@/lib/panel/rutas';
@@ -114,16 +116,70 @@ export function CompartirCurso({ curso }: { curso: CursoDetalle }) {
   );
 }
 
+const EXPLICACION_ELIMINAR = (
+  <p>
+    El curso se oculta de los listados y de las nuevas matrículas, pero su historial se conserva y se puede restaurar desde la pestaña
+    «Eliminados». Si tiene matrículas vigentes, primero hay que anularlas; si tiene convocatorias abiertas o en curso, primero hay que cerrarlas o
+    cancelarlas.
+  </p>
+);
+
+/** «Eliminar curso» en la ficha: misma confirmación y mismo permiso que el menú ⋯ de la fila; al terminar vuelve al listado. */
+export function SeccionEliminarCurso({ curso }: { curso: CursoDetalle }) {
+  const puede = usePuede('cursos.eliminar');
+  const router = useRouter();
+  const { mostrar } = useAvisos();
+  const { ejecutar } = useOperacionPanel();
+  const [abierto, setAbierto] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!puede || curso.eliminado) return null;
+
+  async function eliminar() {
+    setOcupado(true);
+    setError(null);
+    const r = await ejecutar<{ message: string }>(`academico/cursos/${curso.id}`, 'DELETE');
+    setOcupado(false);
+    if (!r.ok) return setError(r.error.message);
+    setAbierto(false);
+    mostrar('exito', r.datos.message);
+    router.push(rutas.cursos.listado());
+    router.refresh();
+  }
+
+  return (
+    <Seccion id="ficha-eliminar" titulo="Eliminar curso" descripcion="Lo oculta de listados y matrículas; se puede restaurar desde «Eliminados».">
+      <div className="flex flex-wrap gap-2">
+        <Boton variante="peligro" icono={<Trash2 aria-hidden="true" />} onClick={() => { setError(null); setAbierto(true); }}>
+          Eliminar curso
+        </Boton>
+      </div>
+      <DialogoConfirmacion
+        abierto={abierto}
+        titulo={`¿Eliminar el curso ${curso.codigo}?`}
+        texto={EXPLICACION_ELIMINAR}
+        confirmar="Eliminar"
+        peligro
+        cargando={ocupado}
+        error={error}
+        onConfirmar={() => void eliminar()}
+        onCerrar={() => setAbierto(false)}
+      />
+    </Seccion>
+  );
+}
+
 /**
  * Menú ⋯ de una fila de Cursos: ver la ficha, editar, publicación web, matricular, ver sus convocatorias, copiar el código
- * y archivar o restaurar. Cada ítem aparece solo con su permiso.
+ * y eliminar o restaurar. Cada ítem aparece solo con su permiso.
  */
 export function MenuFilaCurso({ curso, hrefFicha }: { curso: CursoResumen; hrefFicha: string }) {
   const puedeEditar = usePuede('cursos.editar');
   const puedePublicar = usePuede('cursos.publicar');
   const puedeMatricular = usePuede('matriculas.crear');
   const puedeVerConvocatorias = usePuede('convocatorias.ver');
-  const puedeArchivar = usePuede('cursos.eliminar');
+  const puedeEliminar = usePuede('cursos.eliminar');
   const puedeRestaurar = usePuede('cursos.restaurar');
   const vigente = !curso.eliminado;
 
@@ -147,18 +203,13 @@ export function MenuFilaCurso({ curso, hrefFicha }: { curso: CursoResumen; hrefF
       elementos={elementos}
       edicion={puedeEditar ? (detalle, cerrar) => <DialogoEditarCurso curso={detalle} onCerrar={cerrar} /> : undefined}
       retiro={{
-        verbo: 'Archivar',
-        icono: Archive,
-        pregunta: `¿Archivar el curso ${curso.codigo}?`,
-        explicacion: (
-          <p>
-            Dejará de aparecer en los listados y en las nuevas matrículas. Su historial se conserva y puede restaurarse. Si tiene matrículas
-            vigentes, primero hay que anularlas.
-          </p>
-        ),
+        verbo: 'Eliminar',
+        icono: Trash2,
+        pregunta: `¿Eliminar el curso ${curso.codigo}?`,
+        explicacion: EXPLICACION_ELIMINAR,
         preguntaRestaurar: '¿Restaurar el curso?',
         explicacionRestaurar: <p>Volverá a aparecer en los listados y en las nuevas matrículas si su estado es «Activo».</p>,
-        puedeRetirar: puedeArchivar,
+        puedeRetirar: puedeEliminar,
         puedeRestaurar,
       }}
     />

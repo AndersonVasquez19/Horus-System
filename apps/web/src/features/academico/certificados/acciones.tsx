@@ -10,10 +10,8 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
-import { CampoArea } from '@/components/shared/ui/campo';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import type { CertificadoResumen } from '@/features/academico/tipos';
-import { LONGITUD } from '@/lib/panel/reglas';
 import { esquemaAnulacion } from './esquemas';
 
 type Certificado = Pick<CertificadoResumen, 'identificador' | 'codigo' | 'estado'>;
@@ -109,7 +107,7 @@ function DialogoAnularCertificado({ certificado, onCerrar }: { certificado: Cert
     esquema: esquemaAnulacion,
     valores: { motivo: '' },
     onOcupado: setOcupado,
-    enviar: (d) => ejecutar<{ message?: string }>(`${recurso(certificado.identificador)}/anular`, 'POST', { motivo: d.motivo }),
+    enviar: () => ejecutar<{ message?: string }>(`${recurso(certificado.identificador)}/anular`, 'POST', {}),
     onExito: (r) => {
       onCerrar();
       mostrar('exito', r?.message || `Certificado ${certificado.codigo} anulado.`);
@@ -127,14 +125,6 @@ function DialogoAnularCertificado({ certificado, onCerrar }: { certificado: Cert
     >
       <form onSubmit={f.enviar} noValidate className="space-y-4">
         {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
-        <CampoArea
-          etiqueta="Motivo de anulación (opcional)"
-          rows={3}
-          maxLength={LONGITUD.motivoCertificado.max}
-          placeholder="Ejemplo: error en el nombre del estudiante o en el curso."
-          {...f.registro('motivo')}
-          error={f.error('motivo')}
-        />
         <div className="pie-acciones">
           <Boton variante="secundario" type="button" onClick={onCerrar} disabled={f.guardando}>
             Cancelar

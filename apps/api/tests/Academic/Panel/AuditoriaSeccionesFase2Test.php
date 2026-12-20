@@ -81,7 +81,7 @@ test('la verificación pública y el PDF muestran el día de emisión en Lima', 
 
     expect(app(GestionCertificados::class)->verificarPublico($cert->codigo)['fecha_emision'] ?? null)->toBe('2026-11-30')
         ->and(view('pdf.certificado', ['certificado' => $cert->fresh(), 'empresa' => 'Horus', 'qrDataUri' => '', 'fechaGeneracion' => ''])->render())
-        ->toContain('Fecha de emisión: 30/11/2026');
+        ->toContain('Emitido el 30/11/2026');
 });
 
 test('las matrículas de la ficha del estudiante indican su edición', function (): void {

@@ -48,7 +48,7 @@ export const ESTADOS = {
   curso: {
     activo: e('Activo', 'exito'),
     inactivo: e('Inactivo', 'aviso'),
-    archivado: e('Archivado', 'neutro'),
+    archivado: e('Eliminado', 'neutro'),
   },
   /** Visibilidad pública del curso en el catálogo. */
   visibilidad: {

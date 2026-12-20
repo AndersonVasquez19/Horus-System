@@ -55,7 +55,7 @@ final class GestionCursos
         return DB::transaction(function () use ($curso, $datos, $actor): Curso {
             $bloqueado = Curso::query()->lockForUpdate()->findOrFail($curso->id);
 
-            // Un curso con convocatorias que admiten matrículas no se inactiva ni se archiva: primero se cierran o cancelan.
+            // Un curso con convocatorias que admiten matrículas no se inactiva ni se elimina: primero se cierran o cancelan.
             if (($datos['estado'] ?? 'activo') !== 'activo' && $bloqueado->estado === 'activo') {
                 $abiertas = $bloqueado->convocatorias()->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)->count();
                 if ($abiertas > 0) {
@@ -95,7 +95,7 @@ final class GestionCursos
 
             // Tampoco con ediciones que todavía admiten matrículas (aunque estén vacías): quedarían abiertas sin curso.
             $abiertas = $bloqueado->convocatorias()->whereIn('estado', \App\Models\Convocatoria::MATRICULABLES)->count();
-            abort_if($abiertas > 0, 409, 'El curso tiene convocatorias abiertas o en curso: ciérralas o cancélalas antes de archivarlo.');
+            abort_if($abiertas > 0, 409, 'El curso tiene convocatorias abiertas o en curso: ciérralas o cancélalas antes de eliminarlo.');
 
             $bloqueado->delete();
 
@@ -123,6 +123,6 @@ final class GestionCursos
 
     public static function mensajeMatriculasVigentes(int $vigentes): string
     {
-        return 'No se puede archivar el curso: tiene '.$vigentes.' matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.';
+        return 'No se puede eliminar el curso: tiene '.$vigentes.' matrícula(s) vigente(s). Anúlalas primero para liberar sus cupos.';
     }
 }

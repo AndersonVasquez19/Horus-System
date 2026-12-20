@@ -24,6 +24,7 @@ test.describe('Formulario «Registrar estudiante»', () => {
     await panel.getByRole('textbox', { name: 'DNI', exact: true }).fill('11111111');
     await panel.getByLabel('Nombres').fill('Ana');
     await panel.getByLabel('Apellidos').fill('Quispe');
+    await panel.getByLabel(/^Teléfono/).fill('987654321');
     await panel.getByRole('button', { name: 'Registrar estudiante' }).click();
 
     const error = panel.getByText('Este DNI ya está registrado.');
@@ -34,8 +35,8 @@ test.describe('Formulario «Registrar estudiante»', () => {
 
     const envios = (await peticiones(page)).filter((p) => p.metodo === 'POST' && p.ruta === 'academico/estudiantes');
     expect(envios).toHaveLength(1);
-    // Paridad con el cuerpo de siempre: los opcionales vacíos viajan como null.
-    expect(envios[0].cuerpo).toMatchObject({ dni: '11111111', nombres: 'Ana', apellidos: 'Quispe', email: null, telefono: null, estado: 'activo' });
+    // Paridad con el cuerpo de siempre: los opcionales vacíos viajan como null (el teléfono es obligatorio en el alta).
+    expect(envios[0].cuerpo).toMatchObject({ dni: '11111111', nombres: 'Ana', apellidos: 'Quispe', email: null, telefono: '987654321', estado: 'activo' });
   });
 
   test('un registro correcto cierra el panel y muestra el aviso de éxito', async ({ page }) => {
@@ -43,6 +44,10 @@ test.describe('Formulario «Registrar estudiante»', () => {
     await panel.getByRole('textbox', { name: 'DNI', exact: true }).fill('12345678');
     await panel.getByLabel('Nombres').fill('Rosa');
     await panel.getByLabel('Apellidos').fill('Mendoza');
+    await panel.getByRole('button', { name: 'Registrar estudiante' }).click();
+    // Sin teléfono no se envía: el campo es obligatorio al registrar.
+    await expect(panel.getByText('Indica el teléfono (9 dígitos, inicia con 9).')).toBeVisible();
+    await panel.getByLabel(/^Teléfono/).fill('987654321');
     await panel.getByRole('button', { name: 'Registrar estudiante' }).click();
     await expect(page.getByText('Estudiante registrado correctamente.')).toBeVisible();
   });

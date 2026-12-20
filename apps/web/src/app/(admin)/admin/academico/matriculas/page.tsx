@@ -44,7 +44,7 @@ const OPCIONES_COBRO: Record<string, string> = {
 
 const PESTANAS = [
   { id: 'todas', etiqueta: 'Todas', valores: {} },
-  { id: 'pendiente', etiqueta: 'Con saldo', valores: { estado: 'pendiente' } },
+  { id: 'pendiente', etiqueta: 'Pendientes de pago', valores: { estado: 'pendiente' } },
   { id: 'pagada', etiqueta: 'Pagadas', valores: { estado: 'pagada' } },
   { id: 'anulada', etiqueta: 'Anuladas', valores: { estado: 'anulada' } },
   { id: 'eliminadas', etiqueta: 'Eliminadas', valores: { eliminados: '1' } },
@@ -112,7 +112,7 @@ const COLUMNAS: readonly ColumnaTabla<MatriculaResumen>[] = [
   { id: 'fecha', cabecera: 'Fecha', orden: 'fecha', celda: (m) => <span className="whitespace-nowrap text-muted-foreground tabular">{fecha(m.fecha)}</span> },
   {
     id: 'estado',
-    cabecera: 'Pago',
+    cabecera: 'Estado de pago',
     celda: (m) => (
       <div className="flex flex-col items-start gap-1">
         {m.estado === 'anulada' ? <EtiquetaEstado dominio="matricula" valor="anulada" /> : <CeldaCobro m={m} />}
@@ -130,7 +130,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
   const cabecera = (
     <CabeceraPagina
       titulo="Matrículas"
-      descripcion="Inscripciones por estudiante y convocatoria, con su pago."
+      descripcion="Inscripciones por estudiante y convocatoria, con su pago. «Anular» la deja en el historial y libera el cupo; «Eliminar» la oculta (se restaura desde «Eliminadas»)."
       acciones={
         <AccionesListadoMatriculas
           filtros={consulta(parametros, FILTROS_EXPORTACION)}
@@ -149,8 +149,8 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
   const convocatorias = Object.fromEntries((meta.convocatorias ?? []).map((c) => [c.identificador, c.nombre ? `${c.codigo} · ${c.nombre}` : c.codigo]));
   const nombreCurso = l.valor('curso_id') !== '' ? (matriculas[0]?.curso?.nombre ?? `Curso #${l.valor('curso_id')}`) : '';
 
-  // Las pestañas reemplazan estado, cobro y «eliminadas»; conservan el resto de filtros y vuelven a la primera página.
-  const sinEstado = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'estado' && n !== 'eliminados' && n !== 'estado_cobro'));
+  // Las pestañas reemplazan estado y «eliminadas»; conservan el resto (incluido el filtro de pago) de filtros y vuelven a la primera página.
+  const sinEstado = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'estado' && n !== 'eliminados'));
   const pestanaActiva = l.valor('eliminados') === '1' ? 'eliminadas' : l.valor('estado') || 'todas';
   const pestanas = PESTANAS.map((p) => {
     const qs = new URLSearchParams({ ...sinEstado, ...p.valores }).toString();
@@ -171,10 +171,11 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
       <BarraFiltros
         ruta={RUTA}
         aplicados={aplicados}
-        ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados'), curso_id: l.valor('curso_id'), estado_cobro: l.valor('estado_cobro') }}
+        ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados'), curso_id: l.valor('curso_id') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Estudiante, DNI, teléfono o curso" />}
         opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
       >
+        <SelectorFiltro nombre="estado_cobro" etiqueta="Estado de pago" valor={l.valor('estado_cobro')} opciones={OPCIONES_COBRO} />
         {Object.keys(convocatorias).length > 0 ? <SelectorFiltro nombre="convocatoria" etiqueta="Convocatoria" valor={l.valor('convocatoria')} opciones={convocatorias} todos="Todas" /> : null}
       </BarraFiltros>
 

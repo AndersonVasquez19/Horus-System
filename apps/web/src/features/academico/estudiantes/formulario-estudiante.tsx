@@ -12,7 +12,7 @@ import { Boton } from '@/components/shared/ui/boton';
 import { Campo, CampoSeleccion } from '@/components/shared/ui/campo';
 import type { EstudianteDetalle, PersonaDni } from '@/features/academico/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
-import { cuerpoEstudiante, esquemaEstudiante, type DatosEstudiante } from '@/lib/panel/esquemas';
+import { cuerpoEstudiante, esquemaEstudiante, esquemaEstudianteAlta, type DatosEstudiante } from '@/lib/panel/esquemas';
 import { ETIQUETAS } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
 
@@ -58,7 +58,7 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
   const ultimoDniConsultado = useRef<string | null>(estudiante?.dni ?? null);
 
   const f = useFormularioPanel({
-    esquema: esquemaEstudiante,
+    esquema: estudiante ? esquemaEstudiante : esquemaEstudianteAlta,
     valores: inicial(estudiante),
     onOcupado,
     // Los opcionales vacíos viajan como null (los Form Requests los declaran `nullable`).
@@ -172,7 +172,8 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
         <Campo etiqueta="Apellidos" filtro="letras" {...f.registro('apellidos')} error={f.error('apellidos')} required maxLength={100} autoComplete="off" />
         <Campo etiqueta="Correo (opcional)" type="email" inputMode="email" {...f.registro('email')} error={f.error('email')} maxLength={150} autoComplete="off" />
         <Campo
-          etiqueta="Teléfono (opcional)"
+          etiqueta={estudiante ? 'Teléfono (opcional)' : 'Teléfono'}
+          required={!estudiante}
           type="tel"
           inputMode="numeric"
           filtro="digitos"

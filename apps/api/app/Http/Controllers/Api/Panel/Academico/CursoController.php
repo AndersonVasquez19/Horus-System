@@ -354,7 +354,7 @@ final class CursoController extends Controller implements HasMiddleware
             abort(409, GestionCursos::mensajeMatriculasVigentes($vigentes));
         }
 
-        return response()->json(['message' => 'El curso se archivó correctamente.']);
+        return response()->json(['message' => 'El curso se eliminó correctamente.']);
     }
 
     public function restaurar(Request $request, int $curso): JsonResponse

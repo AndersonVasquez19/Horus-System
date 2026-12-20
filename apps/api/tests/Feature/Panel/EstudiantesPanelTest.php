@@ -110,6 +110,28 @@ final class EstudiantesPanelTest extends PanelApiTestCase
         $this->assertSame($id, (int) $auditoria->model_id);
     }
 
+    public function test_registrar_exige_telefono_pero_editar_no(): void
+    {
+        $admin = $this->usuarioConRol('admin', 'admin-tel@horus.test');
+
+        foreach ([null, '', '   '] as $vacio) {
+            $this->como($admin, 'POST', 'estudiantes', $this->datosValidos(['telefono' => $vacio]))
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('telefono');
+        }
+        $this->como($admin, 'POST', 'estudiantes', $this->datosValidos(['telefono' => '812345678']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('telefono');
+        $this->assertDatabaseCount('estudiantes', 0);
+
+        $id = (int) $this->como($admin, 'POST', 'estudiantes', $this->datosValidos())->assertCreated()->json('data.id');
+
+        // Un estudiante antiguo sin teléfono se sigue pudiendo editar sin completarlo.
+        Estudiante::query()->whereKey($id)->update(['telefono' => null]);
+        $this->como($admin, 'PUT', 'estudiantes/'.$id, $this->datosValidos(['telefono' => '', 'nombres' => 'Lucía María']))
+            ->assertOk();
+    }
+
     public function test_validaciones_del_form_request_con_codigo_estable(): void
     {
         $admin = $this->usuarioConRol('admin', 'admin@horus.test');

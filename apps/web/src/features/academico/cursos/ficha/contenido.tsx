@@ -73,11 +73,11 @@ export async function ContenidoFichaCurso({
           <span className="font-panel-mono text-xs">{curso.codigo}</span>
           <EtiquetaEstado dominio="curso" valor={curso.estado} />
           <EtiquetaEstado dominio="visibilidad" valor={curso.publicado ? 'publicado' : 'privado'} />
-          {curso.eliminado ? <EtiquetaTono tono="peligro" texto="Archivado" /> : null}
+          {curso.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : null}
         </div>
       </div>
 
-      {curso.eliminado ? <Alerta tipo="aviso">Este curso está archivado: no aparece en los listados ni admite nuevas matrículas.</Alerta> : null}
+      {curso.eliminado ? <Alerta tipo="aviso">Este curso está eliminado: no aparece en los listados ni admite nuevas matrículas.</Alerta> : null}
     </div>
   );
 

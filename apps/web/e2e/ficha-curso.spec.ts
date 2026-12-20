@@ -26,7 +26,7 @@ test.describe('Ficha del curso en un modal', () => {
     await expect(page).toHaveURL(/\?ver=1$/);
     await expect(dialogo.getByRole('tab')).toHaveText([/^Resumen/, /^Estudiantes/, /^Convocatorias/, /^Historial/]);
     await expect(dialogo.getByRole('button', { name: 'Copiar informes' })).toBeVisible();
-    await expect(dialogo.getByRole('button', { name: 'Archivar', exact: true })).toHaveCount(0);
+    await expect(dialogo.getByRole('button', { name: 'Eliminar curso', exact: true })).toBeVisible();
     await capturar(page, info, 'ficha-curso-resumen');
 
     await dialogo.getByRole('tab', { name: /^Convocatorias/ }).click();
@@ -36,10 +36,10 @@ test.describe('Ficha del curso en un modal', () => {
     await expect(dialogo.getByRole('link', { name: 'Ana Quispe Rojas' })).toBeVisible();
   });
 
-  test('el menú ⋯ de la fila reúne las acciones, con Archivar al final', async ({ page }) => {
+  test('el menú ⋯ de la fila reúne las acciones, con Eliminar al final', async ({ page }) => {
     await abrir(page, LISTADO);
     await pulsarBotonDeMenu(page.getByRole('button', MENU_PRIMERO));
-    await expect(page.getByRole('menuitem')).toHaveText(['Editar', 'Ver ficha', 'Publicación web', 'Matricular', 'Ver convocatorias', 'Copiar código', 'Archivar']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Editar', 'Ver ficha', 'Publicación web', 'Matricular', 'Ver convocatorias', 'Copiar código', 'Eliminar']);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menuitem')).toHaveCount(0);
   });

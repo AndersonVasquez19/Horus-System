@@ -31,6 +31,7 @@ class EstudianteFechaNacimientoLimaTest extends TestCase
             'dni' => $dni,
             'nombres' => 'Lucía',
             'apellidos' => 'Pérez Soto',
+            'telefono' => '987654321',
             'fecha_nacimiento' => $fecha,
             'estado' => 'activo',
         ];

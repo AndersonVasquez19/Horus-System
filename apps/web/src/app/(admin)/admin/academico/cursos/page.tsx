@@ -46,18 +46,18 @@ const OPCIONES_ORDEN: Record<string, string> = {
 
 const OPCIONES_PUBLICACION: Record<string, string> = { '1': 'Publicados', '0': 'No publicados' };
 
-/** Vistas rápidas: el estado y los archivados se eligen aquí, no en la barra de filtros. */
+/** Vistas rápidas: el estado y los eliminados se eligen aquí, no en la barra de filtros. */
 const PESTANAS = [
   { id: 'todos', etiqueta: 'Todos', valores: {} },
   { id: 'activo', etiqueta: 'Activos', valores: { estado: 'activo' } },
   { id: 'inactivo', etiqueta: 'Inactivos', valores: { estado: 'inactivo' } },
-  { id: 'archivados', etiqueta: 'Archivados', valores: { eliminados: '1' } },
+  { id: 'eliminados', etiqueta: 'Eliminados', valores: { eliminados: '1' } },
 ] as const;
 
 export default function CursosPage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   return (
     <>
-      <CabeceraPagina titulo="Cursos" descripcion="Oferta académica, precios y estado de publicación de cada curso." acciones={<BotonNuevoCurso />} />
+      <CabeceraPagina titulo="Cursos" descripcion="Oferta académica. «Estado» indica si se puede matricular; «Publicación web», si aparece en la web; los cupos son los de sus convocatorias abiertas." acciones={<BotonNuevoCurso />} />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando cursos" />}>
         <ListadoCursos searchParams={searchParams} />
       </Suspense>
@@ -124,7 +124,7 @@ function columnas(consulta: string): readonly ColumnaTabla<CursoResumen>[] {
     },
     {
       id: 'publicacion',
-      cabecera: 'Web',
+      cabecera: 'Publicación web',
       celda: (c) => <EtiquetaEstado dominio="visibilidad" valor={c.publicado ? 'publicado' : 'privado'} />,
     },
     {
@@ -133,7 +133,7 @@ function columnas(consulta: string): readonly ColumnaTabla<CursoResumen>[] {
       celda: (c) => (
         <div className="flex flex-wrap gap-1">
           <EtiquetaEstado dominio="curso" valor={c.estado} />
-          {c.eliminado ? <EtiquetaTono tono="peligro" texto="Archivado" /> : null}
+          {c.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : null}
         </div>
       ),
     },
@@ -150,7 +150,7 @@ async function ListadoCursos({ searchParams }: { searchParams: Promise<Parametro
   const { data: cursos, meta } = resultado.datos;
 
   const sinVista = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'estado' && n !== 'eliminados'));
-  const vistaActiva = l.valor('eliminados') === '1' ? 'archivados' : l.valor('estado') || 'todos';
+  const vistaActiva = l.valor('eliminados') === '1' ? 'eliminados' : l.valor('estado') || 'todos';
   const pestanas = PESTANAS.map((p) => {
     const qs = new URLSearchParams({ ...sinVista, ...p.valores }).toString();
     return { id: p.id, etiqueta: p.etiqueta, href: qs ? `${RUTA}?${qs}` : RUTA };

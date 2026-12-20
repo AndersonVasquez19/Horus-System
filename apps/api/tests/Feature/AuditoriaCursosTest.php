@@ -317,7 +317,7 @@ class AuditoriaCursosTest extends TestCase
         $this->actingAs($admin)
             ->panelCursos('DELETE', (string) $curso->id)
             ->assertOk()
-            ->assertJsonPath('message', 'El curso se archivó correctamente.');
+            ->assertJsonPath('message', 'El curso se eliminó correctamente.');
 
         $this->assertSoftDeleted('cursos', ['id' => $curso->id]);
         $log = $this->auditorias()->sole();

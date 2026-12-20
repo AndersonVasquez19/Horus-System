@@ -157,7 +157,11 @@ export function AccionesConvocatoria({ convocatoria: c, transiciones }: { convoc
       >
         <div className="space-y-4">
           {errorConfirmacion ? <Alerta tipo="error">{errorConfirmacion}</Alerta> : null}
-          <p className="text-sm text-foreground">Una convocatoria {confirmar === 'cerrada' ? 'cerrada' : 'cancelada'} ya no se puede editar ni reabrir.</p>
+          <p className="text-sm text-foreground">
+            {confirmar === 'cerrada'
+              ? 'Cerrar es el final normal: ya no admite matrículas, no se puede editar ni reabrir, y se conservan sus matrículas y certificados.'
+              : 'Cancelar es para una edición que no se dictará: ya no admite matrículas, no se puede editar ni reabrir.'}
+          </p>
           <div className="pie-acciones">
             <Boton variante="secundario" onClick={() => setConfirmar(null)} disabled={ocupado}>
               Volver

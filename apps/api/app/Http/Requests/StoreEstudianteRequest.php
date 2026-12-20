@@ -35,8 +35,7 @@ class StoreEstudianteRequest extends FormRequest
             }
         }
         if ($this->has('telefono') && is_string($this->input('telefono'))) {
-            $tel = preg_replace('/[\s\-]+/', '', trim($this->input('telefono'))) ?? '';
-            $datos['telefono'] = $tel === '' ? null : $tel;
+            $datos['telefono'] = preg_replace('/[\s\-]+/', '', trim($this->input('telefono'))) ?? '';
         }
         if ($this->has('fecha_nacimiento') && is_string($this->input('fecha_nacimiento'))) {
             $fecha = trim($this->input('fecha_nacimiento'));
@@ -55,7 +54,7 @@ class StoreEstudianteRequest extends FormRequest
             'nombres' => ['required', 'string', 'min:2', 'max:100', new SoloLetras('El nombre solo puede contener letras y espacios.')],
             'apellidos' => ['required', 'string', 'min:2', 'max:100', new SoloLetras('Los apellidos solo pueden contener letras y espacios.')],
             'email' => ['nullable', 'email:rfc', 'max:150', Rule::unique('estudiantes', 'email')],
-            'telefono' => ['nullable', 'string', 'regex:/\A9\d{8}\z/'],
+            'telefono' => ['required', 'string', 'regex:/\A9\d{8}\z/'],
             'fecha_nacimiento' => [
                 'nullable',
                 'date_format:Y-m-d',
@@ -85,6 +84,7 @@ class StoreEstudianteRequest extends FormRequest
             'email.email' => 'El email no tiene un formato válido.',
             'email.max' => 'El email no debe superar los 150 caracteres.',
             'email.unique' => 'Este email ya está registrado.',
+            'telefono.required' => 'El teléfono es obligatorio (9 dígitos, inicia con 9).',
             'telefono.regex' => 'El teléfono debe tener exactamente 9 dígitos e iniciar con 9.',
             'fecha_nacimiento.date_format' => 'La fecha de nacimiento debe tener el formato AAAA-MM-DD.',
             'fecha_nacimiento.after_or_equal' => 'La fecha de nacimiento no puede ser anterior a 1920.',

@@ -10,14 +10,14 @@ import { DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 
 /**
  * Menú ⋯ de una fila de Cursos o Estudiantes. Las dos entidades comparten el mismo ciclo: editar (lee el detalle y
- * abre el formulario), retirar (archivar o eliminar, con confirmación) y restaurar. Lo propio de cada una (enlaces,
+ * abre el formulario), retirar (eliminar, con confirmación) y restaurar. Lo propio de cada una (enlaces,
  * copiar, descargas) llega en `elementos`; los permisos los resuelve quien lo usa.
  */
 export interface RetiroEntidad {
-  /** «Archivar» o «Eliminar»: texto del ítem y del botón de confirmación. */
+  /** «Eliminar»: texto del ítem y del botón de confirmación. */
   verbo: string;
   icono?: LucideIcon;
-  /** «¿Archivar el curso?» */
+  /** «¿Eliminar el curso?» */
   pregunta: string;
   explicacion: ReactNode;
   preguntaRestaurar: string;

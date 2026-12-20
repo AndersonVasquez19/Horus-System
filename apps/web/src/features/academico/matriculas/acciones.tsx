@@ -162,13 +162,13 @@ export type Operacion = 'anular' | 'eliminar' | 'restaurar';
 const TEXTOS: Record<Operacion, { titulo: string; texto: string; confirmar: string; peligro: boolean }> = {
   anular: {
     titulo: 'Anular matrícula',
-    texto: 'La matrícula pasará a «Anulada» y su cupo quedará libre. El motivo es opcional.',
+    texto: 'La matrícula pasará a «Anulada»: sigue en el historial, su cupo queda libre y su certificado, si lo tiene, se anula.',
     confirmar: 'Anular matrícula',
     peligro: true,
   },
   eliminar: {
     titulo: 'Eliminar matrícula',
-    texto: 'Dejará de aparecer en los listados y, si estaba vigente, liberará su cupo. Si tiene certificado, quedará anulado. Indica el motivo (obligatorio).',
+    texto: 'Dejará de aparecer en los listados y, si estaba vigente, liberará su cupo. Si tiene certificado, quedará anulado. Podrás restaurarla desde «Eliminadas». Indica el motivo (obligatorio).',
     confirmar: 'Eliminar matrícula',
     peligro: true,
   },
@@ -201,21 +201,20 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
   async function confirmarConMotivo(evento?: FormEvent<HTMLFormElement>) {
     evento?.preventDefault();
     if (operacion === null) return;
-    if (operacion !== 'restaurar') {
+    if (operacion === 'eliminar') {
       const limpio = motivo.trim();
-      const opcional = operacion === 'anular' && limpio === '';
-      if (!opcional && (limpio.length < 3 || limpio.length > 200)) {
+      if (limpio.length < 3 || limpio.length > 200) {
         setError('Indica un motivo de entre 3 y 200 caracteres.');
         return;
       }
-      if (!opcional && !esTextoSeguro(limpio)) {
+      if (!esTextoSeguro(limpio)) {
         setError('El motivo contiene caracteres no permitidos.');
         return;
       }
     }
     setOcupado(true);
     setError(null);
-    const cuerpo = operacion === 'restaurar' ? undefined : { motivo: motivo.trim() };
+    const cuerpo = operacion === 'eliminar' ? { motivo: motivo.trim() } : undefined;
     const resultado = operacion === 'eliminar'
       ? await ejecutar<{ message: string }>(`academico/matriculas/${matriculaId}`, 'DELETE', cuerpo)
       : await ejecutar<{ message: string }>(`academico/matriculas/${matriculaId}/${operacion}`, 'POST', cuerpo);
@@ -244,16 +243,18 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
         onCerrar={cerrar}
       >
         <form onSubmit={confirmarConMotivo} noValidate className="space-y-4">
-          <CampoArea
-            etiqueta={operacion === 'anular' ? 'Motivo (opcional)' : 'Motivo'}
-            rows={3}
-            minLength={3}
-            maxLength={200}
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            placeholder="Describe el motivo (entre 3 y 200 caracteres)"
-            required={operacion !== 'anular'}
-          />
+          {operacion === 'eliminar' ? (
+            <CampoArea
+              etiqueta="Motivo"
+              rows={3}
+              minLength={3}
+              maxLength={200}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder="Describe el motivo (entre 3 y 200 caracteres)"
+              required
+            />
+          ) : null}
           {error ? <p role="alert" className="rounded-control border border-danger-border bg-danger-bg p-3 text-sm text-danger-fg">{error}</p> : null}
           <div className="pie-acciones">
             <Boton variante="secundario" onClick={cerrar} disabled={ocupado}>Cancelar</Boton>

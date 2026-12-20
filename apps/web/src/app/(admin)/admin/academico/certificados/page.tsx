@@ -49,7 +49,7 @@ export default function CertificadosPage({ searchParams }: { searchParams: Promi
     <>
       <CabeceraPagina
         titulo="Certificados"
-        descripcion="Diplomas emitidos con código verificable. Para emitir uno nuevo, entra a la ficha del estudiante correspondiente."
+        descripcion="Diplomas emitidos con código verificable. Para emitir uno nuevo, hazlo desde la ficha de la matrícula o del estudiante. «Anular» lo invalida; «Eliminar» borra un certificado ya anulado."
       />
       <Suspense fallback={<Skeleton className="h-96 rounded-card" aria-label="Cargando certificados" />}>
         <ListadoCertificados searchParams={searchParams} />
@@ -113,7 +113,7 @@ const COLUMNAS: readonly ColumnaTabla<CertificadoResumen>[] = [
   },
   {
     id: 'envio',
-    cabecera: 'Envío',
+    cabecera: 'Correo',
     ocultarEnMovil: true,
     celda: (c) => (
       <div className="text-xs">
@@ -218,7 +218,7 @@ async function ListadoCertificados({ searchParams }: { searchParams: Promise<Par
             }
           />
         ) : (
-          <EstadoVacio titulo="Todavía no hay certificados emitidos" texto="Se emiten desde la ficha de cada estudiante cuando su matrícula cumple las condiciones." />
+          <EstadoVacio titulo="Todavía no hay certificados emitidos" texto="Se emiten desde la ficha de la matrícula o del estudiante cuando la matrícula cumple las condiciones." />
         )
       ) : (
         <TablaDatos

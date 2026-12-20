@@ -28,28 +28,23 @@ test.describe('Certificados', () => {
     await expect(page.getByRole('menuitem')).toHaveCount(0);
 
     await pulsarBotonDeMenu(page.getByRole('button', menu('HORUS-2026-0002')));
-    await expect(page.getByRole('menuitem')).toHaveText(['Descargar PDF', 'Copiar código', 'Eliminar']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Descargar PDF', 'Reenviar aviso de anulación', 'Copiar código', 'Eliminar']);
   });
 
-  test('«Anular» rechaza un motivo demasiado corto antes de enviarlo', async ({ page }) => {
+  test('«Anular» no pide motivo y anula con un solo paso', async ({ page }) => {
     await abrir(page, LISTADO);
     await pulsarBotonDeMenu(page.getByRole('button', menu('HORUS-2026-0001')));
     await page.getByRole('menuitem', { name: 'Anular' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Anular certificado HORUS-2026-0001' });
+    await expect(dialogo.getByRole('textbox')).toHaveCount(0);
     await limpiarPeticiones(page);
 
-    await dialogo.getByLabel(/^Motivo de anulación/).fill('no');
-    await dialogo.getByRole('button', { name: 'Anular certificado' }).click();
-    await expect(dialogo.getByText('Indica un motivo de entre 5 y 300 caracteres.')).toBeVisible();
-    expect(await peticiones(page)).toEqual([]);
-
-    await dialogo.getByLabel(/^Motivo de anulación/).fill('  Error en el nombre del estudiante.  ');
     await dialogo.getByRole('button', { name: 'Anular certificado' }).click();
     await expect(dialogo).toBeHidden();
     await expect(page.getByText('Certificado anulado.')).toBeVisible();
     const envio = (await peticiones(page)).find((p) => p.metodo === 'POST');
     expect(envio?.ruta).toBe('academico/certificados/cccccccc-cccc-4ccc-8ccc-000000000001/anular');
-    expect(envio?.cuerpo).toEqual({ motivo: 'Error en el nombre del estudiante.' });
+    expect(envio?.cuerpo).toEqual({});
   });
 
   test('sin coincidencias lo explica y ofrece limpiar los filtros', async ({ page }) => {

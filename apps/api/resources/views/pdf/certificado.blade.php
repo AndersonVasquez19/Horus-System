@@ -72,6 +72,8 @@
 </head>
 <body>
 @php
+    $logoDataUri = $logoDataUri ?? null;
+    $urlVerificacion = $urlVerificacion ?? null;
     $est = $certificado->estudiante;
     $curso = $certificado->curso;
     $conv = $certificado->convocatoria;

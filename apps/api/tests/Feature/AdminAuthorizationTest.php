@@ -310,6 +310,7 @@ class AdminAuthorizationTest extends TestCase
             'dni' => $dni,
             'nombres' => $nombres,
             'apellidos' => 'Prueba',
+            'telefono' => '987654321',
             'estado' => 'activo',
         ];
     }
