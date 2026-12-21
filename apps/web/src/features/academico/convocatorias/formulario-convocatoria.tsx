@@ -31,8 +31,12 @@ export interface CursoOpcion {
   modalidad?: string;
 }
 
-/** Las convocatorias nuevas solo son presenciales o virtuales (`Convocatoria::MODALIDADES_NUEVAS` en Laravel). */
-export const MODALIDADES_NUEVAS: Record<string, string> = { presencial: ETIQUETAS.modalidad.presencial, virtual: ETIQUETAS.modalidad.virtual };
+/** Modalidades de las convocatorias nuevas (`Convocatoria::MODALIDADES_NUEVAS` en Laravel); «híbrido» solo es histórico. */
+export const MODALIDADES_NUEVAS: Record<string, string> = {
+  presencial: ETIQUETAS.modalidad.presencial,
+  virtual: ETIQUETAS.modalidad.virtual,
+  semipresencial: ETIQUETAS.modalidad.semipresencial,
+};
 
 export const opcional = (texto: string) => (texto.trim() === '' ? null : texto.trim());
 
@@ -155,7 +159,7 @@ export function FormularioConvocatoria({
             ayuda="Si lo dejas vacío se usa el del curso."
           />
           {!convocatoria && datos.nombre === '' && cursoElegido && fechaCompleta(datos.fecha_inicio) ? (
-            <Button variant="link" size="sm" className="mt-1 h-auto text-xs" onClick={() => setDatos((d) => ({ ...d, nombre: sugerido }))}>
+            <Button type="button" variant="link" size="sm" className="mt-1 h-auto text-xs" onClick={() => setDatos((d) => ({ ...d, nombre: sugerido }))}>
               Usar «{sugerido}»
             </Button>
           ) : null}

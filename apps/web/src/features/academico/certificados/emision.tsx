@@ -19,6 +19,15 @@ interface Elegibilidad {
   certificado_vigente?: string | null;
   bloqueos: { codigo: string; mensaje: string }[];
   puede_excepcion: boolean;
+  /** Qué pasa con el correo al emitir: envío automático activo y dirección enmascarada del estudiante. */
+  correo?: { automatico: boolean; destino: string | null };
+}
+
+/** Texto del diálogo según la configuración: nunca promete algo distinto de lo que hará Laravel. */
+function textoCorreo(correo: Elegibilidad['correo']): string {
+  if (!correo?.automatico) return 'No se envía ningún correo; puedes enviarlo después desde Certificados.';
+  if (correo.destino) return `Al emitirlo se enviará automáticamente al correo del estudiante (${correo.destino}).`;
+  return 'El estudiante no tiene un correo válido: no se enviará ningún correo.';
 }
 
 /**
@@ -43,6 +52,7 @@ export function BotonEmitirCertificadoMatricula({
   const [confirmando, setConfirmando] = useState(false);
   const [emitiendo, setEmitiendo] = useState(false);
   const [bloqueos, setBloqueos] = useState<Pick<Elegibilidad, 'bloqueos' | 'puede_excepcion'> | null>(null);
+  const [correo, setCorreo] = useState<Elegibilidad['correo']>(undefined);
 
   if (!puedeEmitir) return fallback;
 
@@ -70,7 +80,8 @@ export function BotonEmitirCertificadoMatricula({
       setRevisando(false);
       return mostrar('error', r.error.message);
     }
-    const { certificado_vigente, bloqueos: lista, puede_excepcion } = r.datos.data;
+    const { certificado_vigente, bloqueos: lista, puede_excepcion, correo: avisoCorreo } = r.datos.data;
+    setCorreo(avisoCorreo);
     if (certificado_vigente) {
       setRevisando(false);
       return mostrar('aviso', `Esta matrícula ya tiene el certificado vigente ${certificado_vigente}.`);
@@ -91,14 +102,14 @@ export function BotonEmitirCertificadoMatricula({
       <DialogoConfirmacion
         abierto={confirmando}
         titulo="¿Emitir el certificado?"
-        texto={<p>{`Se emitirá el certificado de la matrícula #${matriculaId} con un código único que no se reutiliza. No se envía ningún correo.`}</p>}
+        texto={<p>{`Se emitirá el certificado de la matrícula #${matriculaId} con un código único que no se reutiliza. ${textoCorreo(correo)}`}</p>}
         confirmar="Emitir certificado"
         cargando={emitiendo}
         onConfirmar={() => void emitir()}
         onCerrar={() => setConfirmando(false)}
       />
       {bloqueos ? (
-        <DialogoBloqueos ruta={ruta} bloqueos={bloqueos.bloqueos} puedeExcepcion={bloqueos.puede_excepcion} onEmitido={emitido} onCerrar={() => setBloqueos(null)} />
+        <DialogoBloqueos ruta={ruta} bloqueos={bloqueos.bloqueos} puedeExcepcion={bloqueos.puede_excepcion} correo={correo} onEmitido={emitido} onCerrar={() => setBloqueos(null)} />
       ) : null}
     </>
   );
@@ -108,12 +119,14 @@ function DialogoBloqueos({
   ruta,
   bloqueos,
   puedeExcepcion,
+  correo,
   onEmitido,
   onCerrar,
 }: {
   ruta: string;
   bloqueos: Elegibilidad['bloqueos'];
   puedeExcepcion: boolean;
+  correo: Elegibilidad['correo'];
   onEmitido: (mensaje?: string) => void;
   onCerrar: () => void;
 }) {
@@ -144,6 +157,7 @@ function DialogoBloqueos({
         {puedeExcepcion ? (
           <>
             {f.errorGeneral ? <Alerta tipo="error">{f.errorGeneral}</Alerta> : null}
+            <p className="text-sm text-muted-foreground">{textoCorreo(correo)}</p>
             <CampoArea etiqueta="Motivo de la excepción" rows={3} required maxLength={LONGITUD.motivoCertificado.max} {...f.registro('motivo_excepcion')} error={f.error('motivo_excepcion')} />
             <div className="pie-acciones">
               <Boton variante="secundario" type="button" onClick={onCerrar} disabled={f.guardando}>

@@ -119,6 +119,7 @@ class RecordatoriosService
                 $titulo,
                 $mensaje,
                 $vinculo,
+                mismoTitulo: true,
             );
         }
     }
@@ -147,14 +148,13 @@ class RecordatoriosService
         }
 
         $mensaje = "{$r['obligaciones']} obligación(es) con cuotas vencidas por S/ {$r['monto_vencido']}.";
-        foreach ($this->usuariosConPermiso('pagos.ver') as $usuario) {
-            NotificacionInterna::crearPersonal($usuario->id, [
-                'titulo' => "Pagos vencidos: {$r['obligaciones']} obligación(es)",
-                'mensaje' => $mensaje,
-                'tipo' => 'recordatorio_mora',
-                'vinculo' => $vinculo,
-            ]);
-        }
+        $this->notificarUsuarios(
+            $this->usuariosConPermiso('pagos.ver'),
+            'recordatorio_mora',
+            "Pagos vencidos: {$r['obligaciones']} obligación(es)",
+            $mensaje,
+            $vinculo,
+        );
     }
 
     /**
@@ -182,14 +182,13 @@ class RecordatoriosService
 
         $codigos = implode(', ', array_map(fn (array $e): string => $e['codigo'], array_slice($ediciones, 0, 5)));
         $n = count($ediciones);
-        foreach ($this->usuariosConPermiso('matriculas.crear') as $usuario) {
-            NotificacionInterna::crearPersonal($usuario->id, [
-                'titulo' => "Lista de espera: {$n} convocatoria(s) con cupo libre",
-                'mensaje' => "Hay cupo y personas esperando en: {$codigos}. Matricula a quien sigue en la lista.",
-                'tipo' => 'recordatorio_espera',
-                'vinculo' => $vinculo,
-            ]);
-        }
+        $this->notificarUsuarios(
+            $this->usuariosConPermiso('matriculas.crear'),
+            'recordatorio_espera',
+            "Lista de espera: {$n} convocatoria(s) con cupo libre",
+            "Hay cupo y personas esperando en: {$codigos}. Matricula a quien sigue en la lista.",
+            $vinculo,
+        );
     }
 
     /**
@@ -231,6 +230,10 @@ class RecordatoriosService
     }
 
     /**
+     * Avisa a cada usuario sin apilar recordatorios: si ya tiene uno sin leer del mismo tipo y vínculo (y del mismo título, para
+     * las cuotas), lo actualiza con las cifras de hoy y lo sube al principio en lugar de crear otro. Uno ya leído no se toca:
+     * entonces sí se crea uno nuevo, porque el asunto sigue pendiente.
+     *
      * @param  Collection<int, User>  $usuarios
      */
     private function notificarUsuarios(
@@ -239,8 +242,25 @@ class RecordatoriosService
         string $titulo,
         string $mensaje,
         string $vinculo,
+        bool $mismoTitulo = false,
     ): void {
         foreach ($usuarios as $usuario) {
+            $existente = NotificacionInterna::query()
+                ->where('audiencia', NotificacionInterna::AUDIENCIA_PERSONAL)
+                ->where('user_id', $usuario->id)
+                ->where('tipo', $tipoNotificacion)
+                ->where('vinculo', $vinculo)
+                ->where('leida', false)
+                ->when($mismoTitulo, fn ($q) => $q->where('titulo', $titulo))
+                ->latest('id')
+                ->first();
+
+            if ($existente !== null) {
+                $existente->forceFill(['titulo' => $titulo, 'mensaje' => $mensaje, 'created_at' => now()])->save();
+
+                continue;
+            }
+
             NotificacionInterna::crearPersonal($usuario->id, [
                 'titulo' => $titulo,
                 'mensaje' => $mensaje,

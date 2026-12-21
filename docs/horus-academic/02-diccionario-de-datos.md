@@ -14,7 +14,7 @@ Leyenda: **PK** clave primaria · **FK** clave foránea · **UQ** único · **NN
 | `estudiantes` | `+ user_id` | `unsignedBigInteger` NULL, FK `users.id` **`ON DELETE SET NULL`**, **UQ** (un usuario ↔ un expediente). Sin endpoint de portal. **Implementado en la Fase 2** (migración `000061`, sin ejecutar en bases reales). `SET NULL` y no `RESTRICT` para no cambiar el flujo vigente de eliminación de usuarios: el expediente académico se conserva y queda sin cuenta. |
 | `convocatorias` | `+ periodo_academico_id` | FK NULL → `periodos_academicos.id`. |
 | `convocatorias` | `+ sede_id`, `+ aula_id`, `+ plataforma_virtual_id` | FK NULL. Ver reglas de modalidad abajo. |
-| `convocatorias` | `modalidad` | Se conserva `presencial|semipresencial|virtual|hibrido` (compatibilidad); el servicio solo admite **crear** `presencial` y `virtual`. |
+| `convocatorias` | `modalidad` | Se conserva `presencial|semipresencial|virtual|hibrido` (compatibilidad); el servicio admite **crear** `presencial`, `virtual` y, desde el 20/12/2026, `semipresencial` (`Convocatoria::MODALIDADES_NUEVAS`); `hibrido` sigue solo como dato heredado. |
 | `convocatoria_horarios` | `docente`, `lugar` | Se **conservan** (texto libre heredado, solo lectura tras la normalización) y se marcan obsoletos. |
 | `matriculas` | `monto_pagado` | Pasa a ser caché derivada del libro de pagos (ver [05](05-diseno-financiero.md)). |
 | `evaluaciones` | restricción de pesos | Regla nueva: suma de `peso` por `convocatoria_id` **≤ 100,00** (ver [Reglas](#e-reglas-transversales)). |

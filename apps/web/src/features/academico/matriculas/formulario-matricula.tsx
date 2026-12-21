@@ -206,7 +206,7 @@ export function FormularioMatricula({
 
   const capturaObligatoria = requiereCaptura(metodoPago);
   const montoCentimos = aCentimos(normalizarImporte(montoPago));
-  const saldoRestante = estado === 'parcial' && precioCentimos !== null && Number.isFinite(montoCentimos) && montoCentimos > 0 ? Math.max(0, precioCentimos - montoCentimos) : null;
+  const saldoRestante = estado === 'parcial' && precioCentimos !== null && Number.isFinite(montoCentimos) && montoCentimos > 0 ? precioCentimos - montoCentimos : null;
 
   function finalizarExito(id: number, mensaje: string) {
     if (onGuardado) return onGuardado({ id, mensaje });
@@ -420,7 +420,13 @@ export function FormularioMatricula({
                   onChange={(e) => setMontoPago(e.target.value)}
                   error={err('monto')}
                   placeholder={precioCentimos !== null ? `Menor a ${deCentimos(precioCentimos)}` : 'Ej. 100.00'}
-                  ayuda={saldoRestante !== null ? `Saldo pendiente: ${moneda(deCentimos(saldoRestante))}` : 'Indica cuánto está pagando ahora.'}
+                  ayuda={
+                    saldoRestante === null
+                      ? 'Indica cuánto está pagando ahora.'
+                      : saldoRestante > 0
+                        ? `Saldo pendiente: ${moneda(deCentimos(saldoRestante))}`
+                        : `El pago parcial debe ser menor a ${moneda(deCentimos(precioCentimos ?? 0))}; si paga todo, elige «Pago completo».`
+                  }
                   required
                 />
               ) : (

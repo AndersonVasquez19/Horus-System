@@ -149,7 +149,9 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/comprobante$`), archivo: [...IMAGENES, 'application/pdf'], enLinea: true },
   { metodo: 'POST', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/comprobante$`), multipart: [], pdf: true },
   { metodo: 'POST', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/confirmar$`) },
-  { metodo: 'POST', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/(rechazar|reversar|reversar/solicitar)$`), campos: ['motivo'] },
+  { metodo: 'POST', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/(rechazar|reversar/solicitar)$`), campos: ['motivo'] },
+  // Al anular un pago se puede anular también el certificado emitido (Laravel exige además `certificados.anular`).
+  { metodo: 'POST', patron: new RegExp(`^academico/pagos/transacciones/${UUID}/reversar$`), campos: ['motivo', 'anular_certificado'] },
 
 
   // Estudiantes

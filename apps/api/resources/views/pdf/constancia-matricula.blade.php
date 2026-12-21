@@ -17,6 +17,8 @@
         'subtitulo' => 'Documento informativo emitido desde el panel académico · Registro #'.$matricula->id,
     ])
 
+    @include('pdf.aviso-sin-validez', ['matricula' => $matricula])
+
     <div class="meta-card">
         <table class="meta-table">
             <tr>

@@ -518,11 +518,18 @@ class GestionPagos
     }
 
     /** Compensa un pago confirmado con otra transacción (`reverso`); el original no se toca. */
-    public function reversar(Request $request, string $identificador, string $motivo): TransaccionPago
+    /**
+     * Anula un pago confirmado con una transacción de reverso. Con `$anularCertificado`, en la misma transacción anula
+     * también el certificado emitido de la matrícula (exige además `certificados.anular`).
+     */
+    public function reversar(Request $request, string $identificador, string $motivo, bool $anularCertificado = false): TransaccionPago
     {
-        return DB::transaction(function () use ($request, $identificador, $motivo): TransaccionPago {
+        return DB::transaction(function () use ($request, $identificador, $motivo, $anularCertificado): TransaccionPago {
             [$obligacion, $original] = $this->bloquearTransaccion($identificador);
             $autor = $this->autorizar($request, 'pagos.reversar');
+            if ($anularCertificado) {
+                abort_unless($autor->can('certificados.anular'), 403, 'No tienes permiso para anular certificados.');
+            }
             abort_unless($original->tipo === 'pago' && $original->estado === 'confirmada', 409, 'Solo se anula un pago confirmado.');
             $existente = TransaccionPago::query()->where('reversa_de_id', $original->id)->first();
             if ($existente !== null) {
@@ -555,6 +562,9 @@ class GestionPagos
             }
             $this->sincronizarMonto($obligacion);
             AuditLog::record('pago_reversado', TransaccionPago::class, $r->id, ['obligacion' => $obligacion->id, 'original' => $original->id, 'monto' => $r->monto], $autor->id);
+            if ($anularCertificado) {
+                app(GestionCertificados::class)->anularVigentesDeMatricula($obligacion->matricula_id, $autor->id, 'Se anuló un pago de la matrícula.');
+            }
 
             return $r;
         });

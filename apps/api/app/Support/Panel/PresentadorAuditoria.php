@@ -97,6 +97,8 @@ final class PresentadorAuditoria
         'evaluacion_modificada' => 'Evaluación modificada',
         'evaluacion_eliminada' => 'Evaluación eliminada',
         'acta_cerrada' => 'Acta cerrada',
+        'matricula_correo_enviado' => 'Bienvenida enviada por correo',
+        'matricula_correo_fallido' => 'Bienvenida por correo fallida',
         'certificado_emitido' => 'Certificado emitido',
         'certificado_anulado' => 'Certificado anulado',
         'certificado_eliminado' => 'Certificado eliminado',

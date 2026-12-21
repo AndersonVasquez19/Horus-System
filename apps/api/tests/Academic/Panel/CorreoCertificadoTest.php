@@ -25,7 +25,7 @@ function corCertificado(?string $email = 'alumno@correo.test', string $estado = 
     $curso = Curso::query()->firstOrCreate(['codigo' => 'COR-1'], ['nombre' => 'Curso correo', 'descripcion' => 'x', 'categoria' => 'tecnologia', 'duracion_horas' => 20,
         'precio' => 300, 'modalidad' => 'virtual', 'horario' => 'Lun', 'cupos_maximos' => 10, 'cupos_disponibles' => 10, 'estado' => 'activo']);
     $e = Estudiante::create(['dni' => (string) random_int(70000000, 79999999), 'nombres' => 'Lucía', 'apellidos' => 'Torres', 'email' => $email, 'estado' => 'activo']);
-    $m = Matricula::create(['estudiante_id' => $e->id, 'curso_id' => $curso->id, 'fecha_matricula' => now()->toDateString(), 'estado' => 'pendiente', 'monto_pagado' => 0]);
+    $m = Matricula::create(['estudiante_id' => $e->id, 'curso_id' => $curso->id, 'fecha_matricula' => now('America/Lima')->toDateString(), 'estado' => 'pendiente', 'monto_pagado' => 0]);
 
     return Certificado::query()->create(['identificador' => (string) Str::uuid(), 'codigo' => 'HORUS-2026-'.random_int(1000, 9999), 'matricula_id' => $m->id,
         'estudiante_id' => $e->id, 'curso_id' => $curso->id, 'estado' => EstadoCertificado::from($estado), 'emitido_en' => now()]);

@@ -67,7 +67,19 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
           <AccionesMatricula
             matricula={m}
             abrirEditarInicial={parametro(consulta, 'editar') === '1'}
-            accionCertificado={vigente ? <BotonEmitirCertificadoMatricula matriculaId={m.id} /> : null}
+            accionCertificado={
+              m.certificado_vigente ? (
+                <Link
+                  href={rutas.certificados.listado({ busqueda: m.certificado_vigente })}
+                  className="inline-flex h-9 items-center rounded-control border border-border px-3 text-sm font-medium text-foreground hover:bg-accent"
+                  title="Esta matrícula ya tiene un certificado vigente"
+                >
+                  Certificado {m.certificado_vigente}
+                </Link>
+              ) : vigente ? (
+                <BotonEmitirCertificadoMatricula matriculaId={m.id} />
+              ) : null
+            }
           />
         }
       />

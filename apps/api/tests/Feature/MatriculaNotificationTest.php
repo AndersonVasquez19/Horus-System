@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\SendMatriculaWelcome;
 use App\Mail\MatriculaWelcome;
+use App\Models\AuditLog;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
@@ -555,6 +556,37 @@ class MatriculaNotificationTest extends TestCase
         $this->assertSame('accepted', MatriculaNotification::sole()->status);
         $this->assertDatabaseCount('jobs', 0);
         Http::assertSentCount(1);
+    }
+
+    public function test_final_outcome_is_audited_for_the_enrollment_history_without_personal_data(): void
+    {
+        // Informe del 20/12/2026, falla 9: el correo de bienvenida no dejaba rastro en el Historial de la matrícula.
+        $matricula = $this->enrollment();
+        $this->service()->send(MatriculaNotification::sole()->id);
+        $this->assertSame('accepted', MatriculaNotification::sole()->status);
+        $enviado = AuditLog::query()->where('action', 'matricula_correo_enviado')->sole();
+        $this->assertSame(Matricula::class, $enviado->model_type);
+        $this->assertSame($matricula->id, (int) $enviado->model_id);
+        $this->assertStringNotContainsString('student@example.invalid', (string) json_encode($enviado->changes));
+    }
+
+    public function test_terminal_failure_is_audited_without_provider_detail(): void
+    {
+        $otra = $this->enrollment();
+        $this->fakeResend(['api.resend.com/*' => Http::response(['message' => 'PRIVATE-DETAIL'], 403)]);
+        $this->service()->send(MatriculaNotification::sole()->id);
+        $fallido = AuditLog::query()->where('action', 'matricula_correo_fallido')->sole();
+        $this->assertSame($otra->id, (int) $fallido->model_id);
+        $this->assertStringNotContainsString('PRIVATE-DETAIL', (string) json_encode($fallido->changes));
+    }
+
+    public function test_intermediate_retries_are_not_audited(): void
+    {
+        $this->enrollment();
+        $this->fakeResend(['api.resend.com/*' => Http::response(['message' => 'unavailable'], 503)]);
+        $this->service()->send(MatriculaNotification::sole()->id);
+        $this->assertSame('retry', MatriculaNotification::sole()->status);
+        $this->assertSame(0, AuditLog::query()->whereIn('action', ['matricula_correo_enviado', 'matricula_correo_fallido'])->count());
     }
 
     private function service(): MatriculaNotificationService

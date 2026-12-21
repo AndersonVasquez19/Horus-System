@@ -96,6 +96,33 @@ class GestionCertificados
         return $emitido;
     }
 
+    /**
+     * Anula los certificados emitidos de una matrícula (matrícula anulada o eliminada, o pago anulado a pedido del personal).
+     * Se llama dentro de la transacción del llamador; el correo de anulación se despacha `afterCommit`.
+     *
+     * @return int certificados anulados
+     */
+    public function anularVigentesDeMatricula(int $matriculaId, int $actor, string $motivo): int
+    {
+        $emitidos = Certificado::query()->where('matricula_id', $matriculaId)
+            ->where('estado', EstadoCertificado::Emitido)->lockForUpdate()->get();
+
+        foreach ($emitidos as $certificado) {
+            $certificado->estado = EstadoCertificado::Anulado;
+            $certificado->anulado_en = now();
+            $certificado->anulado_por = $actor;
+            $certificado->motivo_anulacion = $motivo;
+            $certificado->save();
+
+            AuditLog::record('certificado_anulado', Certificado::class, $certificado->id,
+                ['codigo' => $certificado->codigo, 'matricula_id' => $matriculaId], $actor);
+
+            app(CorreoCertificados::class)->encolarAnulacionSiAutomatico($certificado);
+        }
+
+        return $emitidos->count();
+    }
+
     public function anular(Certificado $certificado, User $actor, string $motivo): Certificado
     {
         $motivoLimpio = trim($motivo);
@@ -189,15 +216,16 @@ class GestionCertificados
     /**
      * Vista previa de la elegibilidad de una matrícula (sin emitir): bloqueos y si el actor puede emitir con excepción.
      *
-     * @return array{elegible: bool, bloqueos: list<array{codigo: string, mensaje: string}>, puede_excepcion: bool, certificado_vigente: string|null}
+     * @return array{elegible: bool, bloqueos: list<array{codigo: string, mensaje: string}>, puede_excepcion: bool, certificado_vigente: string|null, correo: array{automatico: bool, destino: string|null}}
      */
     public function vistaPrevia(Matricula $matricula, User $actor): array
     {
-        $matricula->loadMissing(['convocatoria', 'obligacionPago.transacciones']);
+        $matricula->loadMissing(['convocatoria', 'obligacionPago.transacciones', 'estudiante']);
         $bloqueos = $this->elegibilidad->bloqueos($matricula);
         $vigente = Certificado::query()->where('matricula_id', $matricula->id)->where('estado', EstadoCertificado::Emitido->value)->value('codigo');
 
-        return ['elegible' => $bloqueos === [] && $vigente === null, 'bloqueos' => $bloqueos, 'puede_excepcion' => $actor->hasRole('admin'), 'certificado_vigente' => is_string($vigente) ? $vigente : null];
+        return ['elegible' => $bloqueos === [] && $vigente === null, 'bloqueos' => $bloqueos, 'puede_excepcion' => $actor->hasRole('admin'), 'certificado_vigente' => is_string($vigente) ? $vigente : null,
+            'correo' => app(CorreoCertificados::class)->avisoAlEmitir($matricula->estudiante?->email)];
     }
 
 }

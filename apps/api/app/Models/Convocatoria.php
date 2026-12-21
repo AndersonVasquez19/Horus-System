@@ -33,8 +33,8 @@ class Convocatoria extends Model
     /** Mismas modalidades que el catálogo de cursos (incluye las heredadas). */
     public const MODALIDADES = ['presencial', 'semipresencial', 'virtual', 'hibrido'];
 
-    /** Modalidades de las ediciones NUEVAS. `semipresencial` e `hibrido` se conservan solo por compatibilidad histórica. */
-    public const MODALIDADES_NUEVAS = ['presencial', 'virtual'];
+    /** Modalidades de las ediciones NUEVAS (las del catálogo web). `hibrido` se conserva solo por compatibilidad histórica. */
+    public const MODALIDADES_NUEVAS = ['presencial', 'virtual', 'semipresencial'];
 
     /** Máximo de bloques de horario por convocatoria. */
     public const MAX_HORARIOS = 20;

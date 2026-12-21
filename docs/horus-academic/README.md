@@ -53,7 +53,7 @@
 | --- | --- | --- |
 | D1 | ¿Se crea el rol `tesoreria`? | Recomiendo **no** al inicio: `admin` confirma y reversa; se crea si hay un cajero distinto. |
 | D2 | Doble control en pagos: ¿`registrar` y `confirmar` por personas distintas? | Recomiendo **sí**, con excepción de `admin`. |
-| D3 | Modalidades heredadas `semipresencial` e `hibrido` | Recomiendo **conservarlas** como datos heredados sin exigencias de infraestructura y no permitir crear nuevas; reclasificar solo con tu decisión. |
+| D3 | Modalidades heredadas `semipresencial` e `hibrido` | Recomiendo **conservarlas** como datos heredados sin exigencias de infraestructura y no permitir crear nuevas; reclasificar solo con tu decisión. **Decidido el 20/12/2026:** se vuelven a crear convocatorias `semipresencial` (la web ya ofrece esa modalidad); `hibrido` sigue solo como dato heredado. |
 | D4 | ¿Se acepta `documento` provisional (NULL) al normalizar docentes? | Recomiendo **no**: se completa antes de aplicar. |
 | D5 | ¿Pueden solaparse los períodos académicos? | Recomiendo **no** (exclusión por rango). |
 | D6 | Anular una matrícula con pagos netos > 0 | Recomiendo **exigir reverso previo**; la alternativa «saldo a favor» añade complejidad contable. |

@@ -37,6 +37,9 @@ function inicial(curso?: CursoDetalle): DatosCurso {
  * `lib/panel/esquemas.ts` solo ayuda en el navegador y los errores del servidor se muestran campo a campo. Los cupos
  * disponibles nunca se envían: los calcula el servidor.
  */
+/** Un curso nuevo nace activo o inactivo: «Archivado» solo aparece al editar uno que ya lo está (la API lo rechaza al crear). */
+const ESTADOS_ALTA = Object.fromEntries(Object.entries(ETIQUETAS.estadoCurso).filter(([valor]) => valor !== 'archivado'));
+
 export function FormularioCurso({ curso, onGuardado, onCancelar, onOcupado }: FormularioCursoProps) {
   const { ejecutar } = useOperacionPanel();
 
@@ -59,7 +62,7 @@ export function FormularioCurso({ curso, onGuardado, onCancelar, onOcupado }: Fo
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Código" filtro="codigo" {...f.registro('codigo')} error={f.error('codigo')} required maxLength={20} autoComplete="off" />
-        <CampoSeleccion etiqueta="Estado" {...f.registro('estado')} error={f.error('estado')} opciones={ETIQUETAS.estadoCurso} />
+        <CampoSeleccion etiqueta="Estado" {...f.registro('estado')} error={f.error('estado')} opciones={curso ? ETIQUETAS.estadoCurso : ESTADOS_ALTA} />
         <Campo etiqueta="Nombre" {...f.registro('nombre')} error={f.error('nombre')} required maxLength={150} autoComplete="off" className="sm:col-span-2" />
         <CampoArea etiqueta="Descripción" {...f.registro('descripcion')} error={f.error('descripcion')} required rows={4} minLength={10} maxLength={5000} className="sm:col-span-2" />
         <CampoSeleccion etiqueta="Categoría" {...f.registro('categoria')} error={f.error('categoria')} opciones={ETIQUETAS.categoria} />

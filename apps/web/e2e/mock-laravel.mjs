@@ -493,15 +493,19 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
         monto_total: '250.00', pagado: '100.00', pendiente_confirmar: '0.00', saldo: '150.00',
         proxima_cuota: { numero: 2, vence: '2026-12-20', saldo: '150.00', vencida: false },
         motivo_anulacion: null,
+        certificado_vigente: 'HORUS-2026-0001',
         cuotas: [
           { numero: 1, monto: '100.00', vence: '2026-11-20', pagado: '100.00', saldo: '0.00' },
           { numero: 2, monto: '150.00', vence: '2026-12-20', pagado: '0.00', saldo: '150.00' },
         ],
         transacciones: [
-          { identificador: '33333333-3333-4333-8333-333333333333', tipo: 'pago', estado: 'confirmada', monto: '100.00', metodo: 'Yape', metodo_codigo: 'yape', registrado_por_yo: true, fecha_pago: '2026-11-19', referencia: '004512', motivo: null, reversa_de: null, revertida: false, reverso_aprobacion: 'ninguna', tiene_comprobante: false, imagen_repetida: null, tipo_comprobante: null },
+          { identificador: '33333333-3333-4333-8333-333333333333', tipo: 'pago', estado: 'confirmada', monto: '100.00', metodo: 'Yape', metodo_codigo: 'yape', registrado_por_yo: true, fecha_pago: '2026-11-19', referencia: '004512', motivo: null, reversa_de: null, revertida: false, reverso_aprobacion: 'aprobado', tiene_comprobante: false, imagen_repetida: null, tipo_comprobante: null },
         ],
       },
     });
+  }
+  if (/^academico\/pagos\/transacciones\/[\w-]+\/reversar$/.test(ruta) && req.method === 'POST') {
+    return enviar(res, 200, { message: 'El pago se anuló.', data: null });
   }
   // Ficha de un estudiante (modal del listado). El 1 trae datos antiguos que hoy no se aceptarían; los demás, válidos.
   const fichaEstudiante = /^academico\/estudiantes\/(\d+)$/.exec(ruta);

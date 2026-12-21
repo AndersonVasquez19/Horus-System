@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Panel\Academico;
 
+use App\Enums\EstadoCertificado;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ReversarPagoRequest;
 use App\Models\AuditLog;
+use App\Models\Certificado;
 use App\Models\Matricula;
 use App\Models\MetodoPago;
 use App\Models\ObligacionPago;
@@ -264,9 +267,9 @@ final class PagoController extends Controller implements HasMiddleware
         return $this->json(['message' => 'El pago se rechazó.', 'data' => $this->detalle($t->obligacion()->firstOrFail())]);
     }
 
-    public function reversar(Request $request, string $transaccion): JsonResponse
+    public function reversar(ReversarPagoRequest $request, string $transaccion): JsonResponse
     {
-        $t = $this->gestion->reversar($request, $transaccion, $this->motivo($request));
+        $t = $this->gestion->reversar($request, $transaccion, $this->motivo($request), $request->anularCertificado());
 
         return $this->json(['message' => 'El pago se anuló.', 'data' => $this->detalle($t->obligacion()->firstOrFail())]);
     }
@@ -389,6 +392,8 @@ final class PagoController extends Controller implements HasMiddleware
         return [
             ...$this->resumen($o),
             'motivo_anulacion' => $o->motivo_anulacion,
+            // Para avisar al anular un pago: código del certificado emitido de la matrícula, si lo hay.
+            'certificado_vigente' => $this->certificadoVigente($o),
             'cuotas' => $o->cuotas->map(function ($c) use ($pagado): array {
                 $monto = GestionPagos::leer($c->monto);
                 $p = $pagado[$c->id] ?? 0;
@@ -415,6 +420,13 @@ final class PagoController extends Controller implements HasMiddleware
                 'revertida' => $t->tipo === 'pago' && $o->transacciones->contains(fn (TransaccionPago $x): bool => $x->reversa_de_id === $t->id),
             ])->values()->all(),
         ];
+    }
+
+    private function certificadoVigente(ObligacionPago $o): ?string
+    {
+        $codigo = Certificado::query()->where('matricula_id', $o->matricula_id)->where('estado', EstadoCertificado::Emitido->value)->value('codigo');
+
+        return is_string($codigo) ? $codigo : null;
     }
 
     /** @param array<string, mixed> $cuerpo */

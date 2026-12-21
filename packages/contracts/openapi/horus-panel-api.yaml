@@ -619,7 +619,7 @@ paths:
     get:
       tags: [academico]
       summary: "Detalle de la matrícula con historial"
-      description: "Permiso: `matriculas.ver`."
+      description: "Permiso: `matriculas.ver`. Incluye `certificado_vigente`: código del certificado emitido, o `null`."
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer, minimum: 1 } }
       responses:
@@ -1182,7 +1182,7 @@ paths:
     get:
       tags: [academico]
       summary: "Obligación de pago vigente de la matrícula (`data: null` si no tiene)"
-      description: "Permiso: `pagos.ver`."
+      description: "Permiso: `pagos.ver`. El detalle incluye `certificado_vigente` (código del certificado emitido de la matrícula, o `null`) para avisar al anular un pago."
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer } }
       responses:
@@ -1258,7 +1258,7 @@ paths:
     get:
       tags: [academico]
       summary: "Vista previa de los requisitos para emitir el certificado (asistencia, nota, deuda y acta opcional), sin emitir"
-      description: "Permiso: `certificados.ver|certificados.emitir`. Devuelve `elegible`, `bloqueos` (código y mensaje), `puede_excepcion` (solo admin) y el certificado vigente si ya existe."
+      description: "Permiso: `certificados.ver|certificados.emitir`. Devuelve `elegible`, `bloqueos` (código y mensaje), `puede_excepcion` (solo admin) y el certificado vigente si ya existe. `correo` indica si al emitir se enviará solo (`automatico`) y a qué dirección, enmascarada (`destino`, o `null` si el estudiante no tiene correo válido)."
       x-estado: vigente
       parameters:
         - { name: matricula, in: path, required: true, schema: { type: integer } }
@@ -1418,7 +1418,7 @@ paths:
     post:
       tags: [academico]
       summary: "Reversa un pago confirmado con otra transacción compensatoria (nunca edita ni borra)"
-      description: "Permiso: `pagos.reversar`."
+      description: "Permiso: `pagos.reversar`. Con `anular_certificado: true` anula también, en la misma transacción, el certificado emitido de la matrícula; eso exige además `certificados.anular` (403 si falta)."
       parameters:
         - { name: transaccion, in: path, required: true, schema: { type: string, format: uuid } }
         - { $ref: '#/components/parameters/Csrf' }
@@ -1427,7 +1427,11 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MotivoEntrada' }
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/MotivoEntrada' }
+                - type: object
+                  properties: { anular_certificado: { type: boolean, description: "Anula también el certificado emitido de la matrícula" } }
       responses:
         '201': { $ref: '#/components/responses/Recurso' }
         '401': { $ref: '#/components/responses/Error' }
@@ -2345,7 +2349,7 @@ components:
         modalidad: { type: string, enum: [presencial, semipresencial, virtual, hibrido] }
         horario: { type: [string, 'null'] }
         cupos_maximos: { type: integer, minimum: 0, maximum: 2147483647, description: No puede ser menor que las matrículas vigentes }
-        estado: { type: string, enum: [activo, inactivo, archivado] }
+        estado: { type: string, enum: [activo, inactivo, archivado], description: "Al crear solo `activo` o `inactivo`; `archivado` se admite al editar" }
     FichaCursoEntrada:
       type: object
       required: [titulo, resumen, modalidad, vigente_desde, vigente_hasta, confirmacion_publica, _revision]
@@ -2402,7 +2406,7 @@ components:
       properties:
         curso_id: { type: integer, minimum: 1 }
         nombre: { type: [string, 'null'], maxLength: 160 }
-        modalidad: { type: string, enum: [presencial, virtual], description: "Solo `presencial` y `virtual` para ediciones nuevas; `semipresencial` e `hibrido` se conservan en datos heredados" }
+        modalidad: { type: string, enum: [presencial, virtual, semipresencial], description: "Ediciones nuevas: `presencial`, `virtual` o `semipresencial`; `hibrido` se conserva en datos heredados" }
         periodo_academico_id: { type: [string, 'null'], format: uuid }
         fecha_inicio: { type: string, format: date }
         fecha_fin: { type: string, format: date }

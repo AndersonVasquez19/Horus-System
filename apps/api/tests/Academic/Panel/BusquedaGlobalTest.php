@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
+use Illuminate\Support\Str;
 
 function datosBusqueda(): array
 {
@@ -56,4 +58,23 @@ test('cada grupo de la búsqueda se limita a 5 resultados', function (): void {
 
     $r = $this->panelComo($admin, 'GET', 'academico/busqueda?q=Repetido')->assertOk();
     expect($r->json('data.grupos.estudiantes'))->toHaveCount(5);
+});
+
+test('la búsqueda rápida no ofrece convocatorias canceladas (informe del 20/12)', function (): void {
+    $admin = $this->usuarioConRol('admin', 'busca-cnv@example.test');
+    [$curso] = datosBusqueda();
+    foreach (['CNV-2026-7101' => 'cancelada', 'CNV-2026-7102' => 'abierta'] as $codigo => $estado) {
+        $c = new Convocatoria(['nombre' => null, 'modalidad' => 'virtual', 'fecha_inicio' => now()->toDateString(),
+            'fecha_fin' => now()->addDays(20)->toDateString(), 'cupos_maximos' => 10]);
+        $c->identificador = (string) Str::uuid();
+        $c->codigo = $codigo;
+        $c->curso_id = $curso->id;
+        $c->estado = $estado;
+        $c->cupos_disponibles = 10;
+        $c->revision = 1;
+        $c->save();
+    }
+
+    $r = $this->panelComo($admin, 'GET', 'academico/busqueda?q=CNV-2026-71')->assertOk();
+    expect(collect($r->json('data.grupos.ediciones'))->pluck('texto')->all())->toBe(['CNV-2026-7102']);
 });

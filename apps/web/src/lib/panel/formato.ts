@@ -119,6 +119,8 @@ export const ETIQUETAS = {
     matricula_anulada: 'Matrícula anulada',
     matricula_eliminada: 'Matrícula eliminada',
     matricula_restaurada: 'Matrícula restaurada',
+    matricula_correo_enviado: 'Bienvenida enviada por correo',
+    matricula_correo_fallido: 'No se pudo enviar la bienvenida por correo',
   },
   accionEstudiante: {
     estudiante_creado: 'Estudiante registrado',

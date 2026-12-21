@@ -77,7 +77,8 @@ const COLUMNAS: readonly ColumnaTabla<ConvocatoriaResumen>[] = [
         </Link>
         <p className="mt-0.5 text-xs text-muted-foreground">
           <span className="font-panel-mono">{c.codigo}</span>
-          {c.curso ? ` · ${c.curso.codigo}` : null}
+          {/* El nombre de la convocatoria es propio; el del curso se muestra al día por si cambió después. */}
+          {c.curso ? ` · ${c.curso.codigo} · ${c.curso.nombre}` : null}
         </p>
         {(c.avisos ?? []).length > 0 ? (
           <div className="mt-1 flex flex-wrap gap-1">
@@ -104,8 +105,19 @@ const COLUMNAS: readonly ColumnaTabla<ConvocatoriaResumen>[] = [
   { id: 'cupos', cabecera: 'Cupos', alinear: 'derecha', celda: (c) => <CeldaCupos convocatoria={c} /> },
 ];
 
-/** Ocupación con barra y cifra; una convocatoria sin cupos se marca «Llena». */
+/**
+ * Ocupación con barra y cifra; una convocatoria sin cupos se marca «Llena». Una cancelada o cerrada ya no matricula:
+ * mostrar cupos «libres» confundiría, así que solo se indica la cifra ocupada.
+ */
 function CeldaCupos({ convocatoria: c }: { convocatoria: ConvocatoriaResumen }) {
+  if (c.estado === 'cancelada' || c.estado === 'cerrada') {
+    const ocupadosFinal = Math.max(0, c.cupos.maximos - c.cupos.disponibles);
+    return (
+      <span className="text-xs whitespace-nowrap text-muted-foreground tabular">
+        {c.estado === 'cancelada' ? 'Sin cupos (cancelada)' : `Cerrada · ${ocupadosFinal} de ${c.cupos.maximos}`}
+      </span>
+    );
+  }
   const ocupados = Math.max(0, c.cupos.maximos - c.cupos.disponibles);
   const llena = c.cupos.disponibles <= 0;
   return (

@@ -175,6 +175,24 @@ final class CorreoCertificados
         }
     }
 
+    /**
+     * Qué pasará con el correo al emitir, para el diálogo de confirmación: si el envío automático está activo y a qué
+     * dirección (enmascarada: solo las dos primeras letras del usuario y el dominio).
+     *
+     * @return array{automatico: bool, destino: string|null}
+     */
+    public function avisoAlEmitir(?string $email): array
+    {
+        $correo = trim((string) $email);
+        $valido = filter_var($correo, FILTER_VALIDATE_EMAIL) !== false;
+        if (! $valido) {
+            return ['automatico' => $this->automatico(), 'destino' => null];
+        }
+        [$usuario, $dominio] = explode('@', $correo, 2);
+
+        return ['automatico' => $this->automatico(), 'destino' => mb_substr($usuario, 0, 2).'***@'.$dominio];
+    }
+
     private function destinatario(Certificado $certificado): ?string
     {
         $correo = trim((string) $certificado->estudiante?->email);

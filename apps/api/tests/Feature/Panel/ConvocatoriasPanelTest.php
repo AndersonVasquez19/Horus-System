@@ -205,6 +205,14 @@ final class ConvocatoriasPanelTest extends PanelApiTestCase
         $this->assertSame(0, Convocatoria::query()->count());
     }
 
+    public function test_las_convocatorias_nuevas_admiten_semipresencial_pero_no_hibrido(): void
+    {
+        // Pendiente del 13/12 (P4): la web ofrece semipresencial; «híbrido» sigue siendo solo un dato histórico.
+        $coordinador = $this->coordinador();
+        $this->assertSame('semipresencial', $this->crear($coordinador, null, ['modalidad' => 'semipresencial'])->modalidad);
+        $this->como($coordinador, 'POST', '', $this->datos($this->curso('CUR-HIB'), ['modalidad' => 'hibrido']))->assertJsonValidationErrors('modalidad');
+    }
+
     // ---------------------------------------------------------------- edición y cupos
 
     public function test_actualizar_exige_la_revision_y_no_edita_una_terminal(): void

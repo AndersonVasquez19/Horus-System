@@ -49,7 +49,7 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
             <Boton
               variante="secundario"
               disabled={tienePagosActivos}
-              title={tienePagosActivos ? 'No se puede anular una obligación con pagos confirmados o por confirmar.' : undefined}
+              title={tienePagosActivos ? 'No se puede anular un cobro con pagos confirmados o por confirmar.' : undefined}
               icono={<Ban aria-hidden="true" />}
               onClick={() =>
                 setMotivo({ tipo: 'anular', destino: `academico/pagos/obligaciones/${o.identificador}/anular`, titulo: 'Anular cobro', boton: 'Anular cobro' })
@@ -90,7 +90,7 @@ export function AccionesObligacion({ obligacion: o }: { obligacion: ObligacionDe
         onCerrar={() => setMotivo(null)}
         bloqueado={ocupado}
       >
-        {motivo ? <FormularioMotivo motivo={motivo} onOcupado={setOcupado} onCerrar={() => setMotivo(null)} /> : null}
+        {motivo ? <FormularioMotivo motivo={motivo} certificado={o.certificado_vigente ?? null} onOcupado={setOcupado} onCerrar={() => setMotivo(null)} /> : null}
       </Dialogo>
     </div>
   );

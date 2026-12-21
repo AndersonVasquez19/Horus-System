@@ -71,13 +71,21 @@ export async function ContenidoFichaCurso({
         <p className="text-xl font-semibold tracking-tight wrap-break-word text-foreground">{curso.nombre}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
           <span className="font-panel-mono text-xs">{curso.codigo}</span>
-          <EtiquetaEstado dominio="curso" valor={curso.estado} />
-          <EtiquetaEstado dominio="visibilidad" valor={curso.publicado ? 'publicado' : 'privado'} />
-          {curso.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : null}
+          {curso.eliminado ? (
+            <>
+              <EtiquetaTono tono="peligro" texto="Eliminado" />
+              <EtiquetaTono tono="neutro" texto="Oculto en la web" />
+            </>
+          ) : (
+            <>
+              <EtiquetaEstado dominio="curso" valor={curso.estado} />
+              <EtiquetaEstado dominio="visibilidad" valor={curso.publicado ? 'publicado' : 'privado'} />
+            </>
+          )}
         </div>
       </div>
 
-      {curso.eliminado ? <Alerta tipo="aviso">Este curso está eliminado: no aparece en los listados ni admite nuevas matrículas.</Alerta> : null}
+      {curso.eliminado ? <Alerta tipo="aviso">Este curso está eliminado: no aparece en los listados, no admite nuevas matrículas y no se ve en la web ni en el chatbot. Si lo restauras, su ficha pública vuelve tal como estaba.</Alerta> : null}
     </div>
   );
 

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Panel\Academico;
 
+use App\Enums\EstadoCertificado;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMatriculaRequest;
 use App\Http\Requests\UpdateMatriculaRequest;
 use App\Models\AuditLog;
+use App\Models\Certificado;
 use App\Models\Convocatoria;
 use App\Models\Matricula;
 use App\Services\GestionMatriculas;
@@ -65,6 +67,9 @@ final class MatriculaController extends Controller implements HasMiddleware
         'matricula_anulada',
         'matricula_eliminada',
         'matricula_restaurada',
+        // Resultado final del correo de bienvenida (sin dirección ni contenido).
+        'matricula_correo_enviado',
+        'matricula_correo_fallido',
     ];
 
     public function __construct(private readonly GestionMatriculas $gestion) {}
@@ -545,6 +550,8 @@ final class MatriculaController extends Controller implements HasMiddleware
             'motivo_anulacion' => $matricula->motivo_anulacion,
             // Solo las matrículas antiguas sin convocatoria ocupan cupo del curso; las demás, el de su convocatoria.
             'curso_cupos_disponibles' => $matricula->convocatoria_id === null ? $matricula->curso?->cupos_disponibles : null,
+            // Código del certificado emitido (vigente), para no ofrecer «Emitir» cuando ya existe uno.
+            'certificado_vigente' => $this->certificadoVigente($matricula->id),
             'creado_en' => $matricula->created_at?->toIso8601String(),
             'actualizado_en' => $matricula->updated_at?->toIso8601String(),
         ];
@@ -554,6 +561,13 @@ final class MatriculaController extends Controller implements HasMiddleware
         }
 
         return $datos;
+    }
+
+    private function certificadoVigente(int $matriculaId): ?string
+    {
+        $codigo = Certificado::query()->where('matricula_id', $matriculaId)->where('estado', EstadoCertificado::Emitido->value)->value('codigo');
+
+        return is_string($codigo) ? $codigo : null;
     }
 
     /**

@@ -203,7 +203,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
           filas={matriculas}
           clave={(m) => m.id}
           orden={{ actual: meta.orden || l.orden, ruta: RUTA, parametros: l.actuales }}
-          acciones={(m) => <MenuFilaMatricula matricula={{ id: m.id, estado: m.estado, eliminado: Boolean(m.eliminado) }} />}
+          acciones={(m) => <MenuFilaMatricula matricula={{ id: m.id, estado: m.estado, eliminado: Boolean(m.eliminado), estudiante: m.estudiante }} />}
           pie={<Paginacion meta={meta} ruta={RUTA} parametros={l.actuales} unidad="Página" />}
           anchoMinimo="60rem"
         />

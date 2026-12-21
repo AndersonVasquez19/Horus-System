@@ -51,7 +51,8 @@ class StoreCursoRequest extends FormRequest
             'modalidad' => ['required', Rule::in(['presencial', 'semipresencial', 'virtual', 'hibrido'])],
             'horario' => ['required', 'string', 'min:3', 'max:100', new TextoSeguro],
             'enlace_grupo_whatsapp' => ['nullable', 'string', 'max:255', 'regex:/\Ahttps:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,120}\z/'],
-            'estado' => ['required', Rule::in(['activo', 'inactivo', 'archivado'])],
+            // Un curso nuevo nace activo o inactivo; «archivado» solo se conserva al editar los que ya lo están.
+            'estado' => ['required', Rule::in(['activo', 'inactivo'])],
         ];
     }
 

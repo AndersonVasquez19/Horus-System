@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\EstadoCertificado;
-use App\Models\AuditLog;
-use App\Models\Certificado;
 use App\Models\Convocatoria;
 use App\Models\Curso;
 use App\Models\Estudiante;
@@ -283,22 +280,7 @@ final class GestionMatriculas
     /** Un certificado no puede seguir vigente si su matrícula ya no existe o fue anulada. */
     private function anularCertificados(Matricula $matricula, int $actor, string $motivo = 'La matrícula fue eliminada.'): void
     {
-        $emitidos = Certificado::query()->where('matricula_id', $matricula->id)
-            ->where('estado', EstadoCertificado::Emitido)->lockForUpdate()->get();
-
-        foreach ($emitidos as $certificado) {
-            $certificado->estado = EstadoCertificado::Anulado;
-            $certificado->anulado_en = now();
-            $certificado->anulado_por = $actor;
-            $certificado->motivo_anulacion = $motivo;
-            $certificado->save();
-
-            AuditLog::record('certificado_anulado', Certificado::class, $certificado->id,
-                ['codigo' => $certificado->codigo, 'matricula_id' => $matricula->id], $actor);
-
-            // El job se despacha `afterCommit`: si la transacción de la matrícula se revierte, no se envía nada.
-            app(CorreoCertificados::class)->encolarAnulacionSiAutomatico($certificado);
-        }
+        app(GestionCertificados::class)->anularVigentesDeMatricula($matricula->id, $actor, $motivo);
     }
 
     public function anular(Matricula $matricula, int $actor, string $motivo): void

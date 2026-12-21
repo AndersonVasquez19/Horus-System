@@ -120,3 +120,15 @@ it('rechaza duración excesiva en curso, fecha_inicio como array en edición, fe
         ->assertStatus(422)
         ->assertJsonValidationErrors(['fecha_matricula']);
 });
+
+it('un curso nuevo solo nace activo o inactivo; «archivado» se conserva al editar (informe del 20/12)', function (): void {
+    $admin = User::factory()->create(['name' => 'Administrador Principal'])->assignRole('admin');
+    $datos = ['codigo' => 'CUR-ARC', 'nombre' => 'Curso archivable', 'descripcion' => 'Descripción válida de prueba.', 'categoria' => 'tecnologia',
+        'duracion_horas' => 20, 'precio' => 150, 'modalidad' => 'virtual', 'horario' => 'Lunes 19:00'];
+
+    $this->panelComo($admin, 'POST', 'academico/cursos', [...$datos, 'estado' => 'archivado'])
+        ->assertStatus(422)->assertJsonValidationErrors(['estado']);
+    $id = $this->panelComo($admin, 'POST', 'academico/cursos', [...$datos, 'estado' => 'inactivo'])->assertCreated()->json('data.id');
+
+    $this->panelComo($admin, 'PUT', "academico/cursos/{$id}", [...$datos, 'estado' => 'archivado'])->assertOk();
+});

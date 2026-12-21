@@ -179,6 +179,8 @@ export interface MatriculaDetalle extends MatriculaResumen {
   motivo_anulacion?: string | null;
   /** Cupos del curso: solo para matrículas antiguas sin convocatoria; `null` en las demás. */
   curso_cupos_disponibles: number | null;
+  /** Código del certificado emitido de la matrícula, o `null`. Puede faltar en respuestas anteriores. */
+  certificado_vigente?: string | null;
   creado_en: string | null;
   actualizado_en: string | null;
   historial?: EventoHistorial[];
@@ -329,6 +331,8 @@ export interface TransaccionPagoVista {
 
 export interface ObligacionDetalle extends ObligacionResumen {
   motivo_anulacion: string | null;
+  /** Código del certificado emitido de la matrícula (para avisar al anular un pago). Puede faltar en respuestas anteriores. */
+  certificado_vigente?: string | null;
   cuotas: { numero: number; monto: string; vence: string; pagado: string; saldo: string }[];
   transacciones: TransaccionPagoVista[];
 }

@@ -149,7 +149,7 @@ export function FormularioEstudiante({ estudiante, onGuardado, onCancelar, onOcu
           pattern="\d{8}"
           maxLength={8}
           autoComplete="off"
-          ayuda={puedeConsultarDni ? '8 dígitos. Los nombres se cargan solos; la lupa vuelve a consultar.' : '8 dígitos'}
+          ayuda={puedeConsultarDni ? '8 dígitos. Trae los nombres reales de RENIEC: úsalo solo con el DNI de quien se registra.' : '8 dígitos'}
           {...f.registro('dni', { onChange: () => { setAvisoDni(null); setErrorDni(null); setRegistrado(null); } })}
           error={f.error('dni')}
           accesorio={

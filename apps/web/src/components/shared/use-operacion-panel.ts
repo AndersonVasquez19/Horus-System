@@ -12,6 +12,10 @@ type Metodo = 'GET' | 'POST' | 'PUT' | 'DELETE';
 /** Resultado de último recurso: los llamadores nunca deben recibir una excepción (dejaría formularios bloqueados). */
 const ERROR_INESPERADO: ErrorPanel = { message: 'No se pudo completar la operación. Inténtalo de nuevo.', code: 'error_inesperado' };
 
+/** 404 de Laravel sobre un registro abierto: casi siempre otra persona lo eliminó mientras se trabajaba. */
+const MENSAJE_404_GENERICO = 'El recurso solicitado no existe.';
+const REGISTRO_INEXISTENTE = 'Este registro ya no existe o fue eliminado por otra persona. Actualizamos la página.';
+
 /**
  * Operaciones del panel desde componentes cliente, siempre a través del BFF (`/api/bff/panel/*`).
  *
@@ -50,6 +54,11 @@ export function useOperacionPanel() {
       try {
         const resultado = await conRenovacion(intentar, (r) => !r.ok && r.estado === 419);
         if (!resultado.ok && resultado.estado === 401) router.replace(urlLogin(ruta));
+        if (!resultado.ok && resultado.estado === 404 && resultado.error.message === MENSAJE_404_GENERICO) {
+          // El registro abierto en pantalla ya no existe (lo eliminó otra persona): se avisa claro y se refresca la vista.
+          router.refresh();
+          return { ...resultado, error: { ...resultado.error, message: REGISTRO_INEXISTENTE } };
+        }
         return resultado;
       } catch {
         return { ok: false, estado: 0, error: ERROR_INESPERADO };

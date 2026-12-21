@@ -76,6 +76,10 @@ class CheckEstadosAcademicosMigracionTest extends TestCase
             // Al registrar una matrícula no se elige «pagada» manualmente: ese estado lo deriva GestionPagos desde el libro.
             $this->assertSame(['anulada', 'pendiente'], $reglas);
             $this->assertSame(['anulada', 'pagada', 'pendiente'], $esperados);
+        } elseif ($nombre === 'cursos_estado_valido') {
+            // Un curso nuevo nace activo o inactivo (informe del 20/12/2026); «archivado» sigue en el CHECK porque se edita.
+            $this->assertSame(['activo', 'inactivo'], $reglas);
+            $this->assertSame(['activo', 'archivado', 'inactivo'], $esperados);
         } else {
             $this->assertSame($reglas, $esperados);
         }

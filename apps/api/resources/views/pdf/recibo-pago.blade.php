@@ -18,6 +18,8 @@
         'subtitulo' => 'Comprobante interno emitido desde Horus Academic · Matrícula #'.$obligacion->matricula_id,
     ])
 
+    @include('pdf.aviso-sin-validez', ['matricula' => $obligacion->matricula])
+
     @php
         $estadoCobro = (string) ($detalle['estado'] ?? 'pendiente');
         $esCancelado = $estadoCobro === 'pagada' && ((float) ($detalle['saldo'] ?? 1)) <= 0.0;

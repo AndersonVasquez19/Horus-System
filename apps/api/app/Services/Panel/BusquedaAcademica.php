@@ -80,7 +80,8 @@ final class BusquedaAcademica
         }
 
         if ($user->can('convocatorias.ver')) {
-            $q = Convocatoria::query()->with('curso:id,codigo,nombre');
+            // Las canceladas no admiten operaciones: no se ofrecen en la búsqueda rápida (siguen en el listado con su filtro).
+            $q = Convocatoria::query()->with('curso:id,codigo,nombre')->where('estado', '!=', 'cancelada');
             $q->where(function ($w) use ($texto): void {
                 BusquedaLike::contiene($w, ['codigo', 'nombre'], $texto);
                 $w->orWhereHas('curso', fn ($c) => BusquedaLike::contiene($c, ['codigo', 'nombre'], $texto));

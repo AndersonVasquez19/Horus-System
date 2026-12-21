@@ -186,3 +186,22 @@ it('la base impide dos certificados emitidos para la misma matrícula, y los anu
 
     expect(fn () => $crear('HORUS-ELG-4', 'emitido'))->toThrow(UniqueConstraintViolationException::class);
 });
+
+it('la vista previa avisa si el certificado se enviará solo al emitir y a qué correo, enmascarado (informe del 20/12)', function (): void {
+    $m = elgMatricula(elgEdicion(), '74000091');
+    $m->estudiante->update(['email' => 'anderson.prueba@gmail.com']);
+    elgDeuda($m, '300.00');
+    $admin = $this->usuarioConRol('admin');
+
+    config(['certificado-mail.enabled' => true, 'certificado-mail.auto' => true, 'mail.from.address' => 'matriculas@horsz.win']);
+    $correo = elgPrevia(fn (...$a) => $this->panelComo($admin, ...$a), $m)['correo'];
+    expect($correo)->toBe(['automatico' => true, 'destino' => 'an***@gmail.com'])
+        ->and(json_encode($correo))->not->toContain('anderson.prueba');
+
+    config(['certificado-mail.auto' => false]);
+    expect(elgPrevia(fn (...$a) => $this->panelComo($admin, ...$a), $m)['correo']['automatico'])->toBeFalse();
+
+    $m->estudiante->update(['email' => null]);
+    config(['certificado-mail.auto' => true]);
+    expect(elgPrevia(fn (...$a) => $this->panelComo($admin, ...$a), $m)['correo'])->toBe(['automatico' => true, 'destino' => null]);
+});

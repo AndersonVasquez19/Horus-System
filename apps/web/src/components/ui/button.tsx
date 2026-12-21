@@ -48,6 +48,8 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  // Sin `type`, un <button> dentro de un <form> lo envía: por defecto es un botón normal (para enviar, `type="submit"`).
+  const tipo = asChild ? props.type : (props.type ?? "button")
 
   return (
     <Comp
@@ -56,6 +58,7 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      type={tipo}
     />
   )
 }

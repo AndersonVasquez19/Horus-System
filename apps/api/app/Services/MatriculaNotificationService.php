@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Jobs\SendMatriculaWelcome;
 use App\Mail\MatriculaWelcome;
+use App\Models\AuditLog;
 use App\Models\Matricula;
 use App\Models\MatriculaNotification;
 use App\Support\Entrada;
@@ -132,6 +133,7 @@ class MatriculaNotificationService
             }
             if ($row->first_attempt_at?->lte(now()->subHours(23)) || $row->attempts >= 4) {
                 $row->update(['status' => 'uncertain', 'last_error' => 'retry_window_closed', 'payload' => null]);
+                $this->auditar($row, 'uncertain');
 
                 return null;
             }
@@ -252,6 +254,29 @@ class MatriculaNotificationService
             ->update([...$values, 'lease' => null, 'dispatched_until' => null, 'updated_at' => now()]);
         if ($changed) {
             Log::info('matricula.mail', ['outcome' => $values['status']]);
+            $this->auditar($row, Entrada::texto($values['status']));
+        }
+    }
+
+    /**
+     * Deja el resultado final de la bienvenida en el Historial de la matrícula, sin correo ni datos personales. Los
+     * reintentos intermedios no se auditan. Un fallo al auditar no cambia el resultado ya guardado del envío.
+     */
+    private function auditar(MatriculaNotification $row, string $status): void
+    {
+        $accion = match ($status) {
+            'accepted' => 'matricula_correo_enviado',
+            'failed', 'uncertain' => 'matricula_correo_fallido',
+            default => null,
+        };
+        if ($accion === null) {
+            return;
+        }
+
+        try {
+            AuditLog::record($accion, Matricula::class, $row->matricula_id, $accion === 'matricula_correo_fallido' ? ['incierto' => $status === 'uncertain'] : [], null);
+        } catch (Throwable $e) {
+            Log::warning('matricula.mail', ['outcome' => 'audit_failed', 'error' => $e::class]);
         }
     }
 }

@@ -184,7 +184,18 @@ const TEXTOS: Record<Operacion, { titulo: string; texto: string; confirmar: stri
  * Diálogo de anulación (motivo opcional), eliminación (motivo obligatorio) o restauración de una matrícula.
  * Compartido entre el menú del listado y la ficha de detalle.
  */
-export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matriculaId: number; operacion: Operacion | null; onCerrar: () => void }) {
+export function OperacionMatricula({
+  matriculaId,
+  estudiante = null,
+  operacion,
+  onCerrar,
+}: {
+  matriculaId: number;
+  /** Nombre del estudiante, para que el título diga qué registro se va a tocar. */
+  estudiante?: string | null;
+  operacion: Operacion | null;
+  onCerrar: () => void;
+}) {
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
@@ -231,13 +242,15 @@ export function OperacionMatricula({ matriculaId, operacion, onCerrar }: { matri
   }
 
   const textos = operacion ? TEXTOS[operacion] : null;
+  const registro = `la matrícula #${matriculaId}${estudiante ? ` de ${estudiante}` : ''}`;
+  const titulo = operacion === 'anular' ? `¿Anular ${registro}?` : operacion === 'eliminar' ? `¿Eliminar ${registro}?` : (textos?.titulo ?? '');
 
   return (
     <>
       <Dialogo
         abierto={operacion === 'anular' || operacion === 'eliminar'}
-        titulo={textos?.titulo ?? ''}
-        descripcion={textos ? `Matrícula #${matriculaId}. ${textos.texto}` : undefined}
+        titulo={titulo}
+        descripcion={textos?.texto}
         ancho="sm"
         bloqueado={ocupado}
         onCerrar={cerrar}
@@ -300,7 +313,7 @@ function useConstancia(matriculaId: number) {
  * lleva acciones: editar y constancia; anular y eliminar al final, apartadas. Cada acción depende del permiso (ayuda
  * visual: Laravel vuelve a comprobarlo) y del estado de la fila.
  */
-export function MenuFilaMatricula({ matricula }: { matricula: { id: number; estado: string; eliminado: boolean } }) {
+export function MenuFilaMatricula({ matricula }: { matricula: { id: number; estado: string; eliminado: boolean; estudiante?: { nombre: string } | null } }) {
   const puedeVer = usePuede('matriculas.ver');
   const puedeEditar = usePuede('matriculas.editar');
   const puedeAnular = usePuede('matriculas.anular');
@@ -326,7 +339,7 @@ export function MenuFilaMatricula({ matricula }: { matricula: { id: number; esta
     <>
       <MenuFila etiqueta={`Más acciones para matrícula #${matricula.id}`} elementos={elementos} cargando={descargando} />
       {vigente && puedeEditar ? <ModalEditarMatricula abierto={editando} matriculaId={matricula.id} onCerrar={() => setEditando(false)} /> : null}
-      <OperacionMatricula matriculaId={matricula.id} operacion={operacion} onCerrar={() => setOperacion(null)} />
+      <OperacionMatricula matriculaId={matricula.id} estudiante={matricula.estudiante?.nombre ?? null} operacion={operacion} onCerrar={() => setOperacion(null)} />
     </>
   );
 }
@@ -503,7 +516,7 @@ export function AccionesMatricula({
         <ModalEditarMatricula abierto={modalEdicionAbierto} matriculaId={matricula.id} matriculaInicial={matricula} onCerrar={cerrarEdicion} />
       ) : null}
 
-      <OperacionMatricula matriculaId={matricula.id} operacion={operacion} onCerrar={() => setOperacion(null)} />
+      <OperacionMatricula matriculaId={matricula.id} estudiante={matricula.estudiante?.nombre ?? null} operacion={operacion} onCerrar={() => setOperacion(null)} />
     </>
   );
 }

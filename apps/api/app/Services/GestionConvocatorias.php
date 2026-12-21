@@ -38,9 +38,9 @@ class GestionConvocatorias
         return DB::transaction(function () use ($request, $datos): Convocatoria {
             $autor = $this->autorizar($request, 'convocatorias.crear');
 
-            // Las ediciones nuevas son presenciales o virtuales; semipresencial e híbrido solo existen como datos históricos.
+            // Las ediciones nuevas son presenciales, virtuales o semipresenciales; «híbrido» solo existe como dato histórico.
             if (! in_array($datos['modalidad'] ?? null, Convocatoria::MODALIDADES_NUEVAS, true)) {
-                throw ValidationException::withMessages(['modalidad' => 'Las ediciones nuevas son presenciales o virtuales.']);
+                throw ValidationException::withMessages(['modalidad' => 'Las ediciones nuevas son presenciales, virtuales o semipresenciales.']);
             }
 
             $curso = Curso::withTrashed()->lockForUpdate()->find(Entrada::entero(($datos['curso_id'] ?? 0)));
@@ -90,7 +90,7 @@ class GestionConvocatorias
 
             $modalidad = $origen->modalidad;
             if (! in_array($modalidad, Convocatoria::MODALIDADES_NUEVAS, true)) {
-                throw ValidationException::withMessages(['modalidad' => 'Las ediciones nuevas son presenciales o virtuales.']);
+                throw ValidationException::withMessages(['modalidad' => 'Las ediciones nuevas son presenciales, virtuales o semipresenciales.']);
             }
 
             $abrir = (bool) ($datos['abrir'] ?? false);

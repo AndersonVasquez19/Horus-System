@@ -125,17 +125,18 @@ function columnas(consulta: string): readonly ColumnaTabla<CursoResumen>[] {
     {
       id: 'publicacion',
       cabecera: 'Publicación web',
-      celda: (c) => <EtiquetaEstado dominio="visibilidad" valor={c.publicado ? 'publicado' : 'privado'} />,
+      // Un curso eliminado nunca se ve en la web ni en el chatbot, aunque conserve su ficha autorizada para cuando se restaure.
+      celda: (c) =>
+        c.eliminado ? (
+          <EtiquetaTono tono="neutro" texto="Oculto (curso eliminado)" />
+        ) : (
+          <EtiquetaEstado dominio="visibilidad" valor={c.publicado ? 'publicado' : 'privado'} />
+        ),
     },
     {
       id: 'estado',
       cabecera: 'Estado',
-      celda: (c) => (
-        <div className="flex flex-wrap gap-1">
-          <EtiquetaEstado dominio="curso" valor={c.estado} />
-          {c.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : null}
-        </div>
-      ),
+      celda: (c) => (c.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : <EtiquetaEstado dominio="curso" valor={c.estado} />),
     },
   ];
 }
