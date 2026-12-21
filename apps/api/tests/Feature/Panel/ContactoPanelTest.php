@@ -55,7 +55,7 @@ final class ContactoPanelTest extends PanelApiTestCase
         $this->assertStringNotContainsString('información', json_encode($auditoria->changes));
         $aviso = NotificacionInterna::query()->where('user_id', $admin->id)->where('tipo', 'contacto')->sole();
         $this->assertStringNotContainsString('María', (string) $aviso->mensaje);
-        $this->assertSame('/admin/academico/reclamaciones?vista=mensajes', $aviso->vinculoSeguro());
+        $this->assertSame('/admin/academico/mensajes', $aviso->vinculoSeguro());
     }
 
     public function test_exige_el_token_de_servicio_y_valida_los_campos(): void

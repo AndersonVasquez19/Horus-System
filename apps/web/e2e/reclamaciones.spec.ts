@@ -8,7 +8,7 @@ test.describe('Libro de reclamaciones', () => {
     await abrir(page, '/admin/academico/reclamaciones');
     await expect(page.getByRole('heading', { level: 1, name: 'Libro de reclamaciones' })).toBeVisible();
     await expect(page.getByText('LRV-PRUEBA-001')).toBeVisible();
-    await expect(page.getByRole('navigation', { name: 'Vistas del libro' }).getByRole('link', { name: 'Reclamaciones', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('navigation', { name: 'Vistas del libro' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: '2026-000001' })).toHaveAttribute('href', `/admin/academico/reclamaciones/${UUID}`);
     await capturar(page, info, 'reclamaciones');
 
@@ -35,9 +35,10 @@ test.describe('Libro de reclamaciones', () => {
     expect(envio?.cuerpo).toEqual({ identificadores: [UUID], responsable_id: 2 });
   });
 
-  test('la vista de mensajes conserva la pestaña y lista los mensajes de contacto', async ({ page }) => {
+  test('los mensajes de contacto tienen sección propia y el enlace antiguo redirige a ella', async ({ page }) => {
     await abrir(page, '/admin/academico/reclamaciones?vista=mensajes');
-    await expect(page.getByRole('navigation', { name: 'Vistas del libro' }).getByRole('link', { name: /Mensajes de contacto/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page).toHaveURL(/\/admin\/academico\/mensajes$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Mensajes de contacto' })).toBeVisible();
     await expect(page.getByText('Consulta sintética sobre un curso.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Contactar a Persona Ficticia' })).toBeVisible();
   });

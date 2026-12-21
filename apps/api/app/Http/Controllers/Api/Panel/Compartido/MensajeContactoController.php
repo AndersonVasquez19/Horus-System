@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Bandeja de los mensajes de «Contáctanos», dentro del módulo de reclamaciones: se ven con `reclamaciones.ver` y se marcan
+ * Bandeja de los mensajes de «Contáctanos», con sección propia en el panel (Gestión → Mensajes de contacto): se ven con `reclamaciones.ver` y se marcan
  * como atendidos con `reclamaciones.gestionar`. Contienen datos personales: respuestas siempre `no-store, private` y sin ids
  * internos. La auditoría de «atendido» no lleva el texto del mensaje.
  */

@@ -16,6 +16,7 @@ export type IconoNavegacion =
   | 'convocatorias'
   | 'reportes'
   | 'reclamaciones'
+  | 'mensajes'
   | 'asistente'
   | 'aprobaciones'
   | 'usuarios'
@@ -55,8 +56,6 @@ export type ModeloNavegacion = readonly GrupoNavegacion[];
 /** Contadores pendientes junto a cada entrada (clave = `elemento.id`). */
 export type InsigniasNavegacion = Partial<Record<string, number>>;
 
-const etiquetaReclamaciones = 'Reclamaciones';
-const palabrasReclamaciones = 'reclamaciones libro quejas mensajes contacto';
 
 export const NAVEGACION: ModeloNavegacion = [
   {
@@ -79,7 +78,8 @@ export const NAVEGACION: ModeloNavegacion = [
     etiqueta: 'Gestión',
     elementos: [
       { id: 'reportes', etiqueta: 'Reportes', href: rutas.reportes(), icono: 'reportes', permisosRequeridos: ['reportes.ver'], palabras: 'reportes excel pdf recaudacion caja pagos' },
-      { id: 'reclamaciones', etiqueta: etiquetaReclamaciones, href: rutas.reclamaciones.listado(), icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'], palabras: palabrasReclamaciones },
+      { id: 'reclamaciones', etiqueta: 'Reclamaciones', href: rutas.reclamaciones.listado(), icono: 'reclamaciones', permisosRequeridos: ['reclamaciones.ver'], palabras: 'reclamaciones libro quejas reclamos' },
+      { id: 'mensajes', etiqueta: 'Mensajes de contacto', href: rutas.mensajes(), icono: 'mensajes', permisosRequeridos: ['reclamaciones.ver'], palabras: 'mensajes contacto contactanos consultas formulario' },
       { id: 'aprobaciones', etiqueta: 'Aprobaciones', href: rutas.aprobaciones(), icono: 'aprobaciones', permisosRequeridos: ['aprobaciones.ver'], palabras: 'aprobaciones solicitudes anulaciones pagos', soloConPendientes: true },
       { id: 'asistente', etiqueta: 'Asistente virtual', href: rutas.asistente(), icono: 'asistente', permisosRequeridos: ['asistente.ver'], palabras: 'asistente virtual chatbot ia horus' },
     ],

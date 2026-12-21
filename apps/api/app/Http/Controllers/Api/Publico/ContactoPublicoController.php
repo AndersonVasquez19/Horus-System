@@ -77,7 +77,7 @@ final class ContactoPublicoController extends Controller
                     'titulo' => 'Nuevo mensaje de contacto',
                     'mensaje' => 'Alguien escribió desde «Contáctanos» (asunto: '.$mensaje->asunto.').',
                     'tipo' => 'contacto',
-                    'vinculo' => '/admin/academico/reclamaciones?vista=mensajes',
+                    'vinculo' => '/admin/academico/mensajes',
                 ]);
             }
         } catch (Throwable $e) {

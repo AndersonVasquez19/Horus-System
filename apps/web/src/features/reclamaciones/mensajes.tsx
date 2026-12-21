@@ -9,7 +9,7 @@ import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeRespuestaContacto } from '@/lib/panel/contacto';
 import { fecha } from '@/lib/panel/formato';
 import { definirListado, type ParametrosUrl } from '@/lib/panel/listado';
-import { conConsulta, rutas } from '@/lib/panel/rutas';
+import { rutas } from '@/lib/panel/rutas';
 import { BotonAtender, MenuContacto } from './acciones';
 
 interface MensajeContacto {
@@ -25,27 +25,20 @@ interface MensajeContacto {
   atendido_local: string | null;
 }
 
+const RUTA = rutas.mensajes();
+
 const LISTADO = definirListado({
   api: 'compartido/reclamaciones-mensajes',
-  ruta: rutas.reclamaciones.listado(),
+  ruta: RUTA,
   parametros: ['busqueda', 'estado', 'asunto', 'desde', 'hasta', 'per_page', 'page'] as const,
 });
 
 const ESTADOS: Record<string, string> = { nuevo: 'Sin atender', atendido: 'Atendidos' };
 
-/**
- * Mensajes de «Contáctanos». Contienen datos personales: se usan solo para responder a la persona. `conVista` agrega el
- * parámetro `vista=mensajes` cuando conviven con el libro en la misma ruta.
- */
-export async function MensajesContacto({ parametros, conVista }: { parametros: ParametrosUrl; conVista: boolean }) {
+/** Mensajes de «Contáctanos» (sección propia en Gestión). Contienen datos personales: se usan solo para responder a la persona. */
+export async function MensajesContacto({ parametros }: { parametros: ParametrosUrl }) {
   const l = LISTADO.leer(parametros);
-  const base: Record<string, string> = conVista ? { vista: 'mensajes' } : {};
-  const rutaVista = rutas.reclamaciones.listado(base);
-  const conBase = (href: string) => {
-    const [ruta = '', consulta = ''] = href.split('?');
-    return conConsulta(ruta, { ...base, ...Object.fromEntries(new URLSearchParams(consulta)) });
-  };
-  const resultado = await consultarPanel<{ data: MensajeContacto[]; meta: MetaListado & { asuntos?: string[] } }>(l.rutaApi, rutas.reclamaciones.listado({ ...base, ...l.actuales }));
+  const resultado = await consultarPanel<{ data: MensajeContacto[]; meta: MetaListado & { asuntos?: string[] } }>(l.rutaApi, l.rutaPagina);
 
   if (resultado.estado === 'prohibido') return <EstadoProhibido volver={rutas.inicio} />;
   if (resultado.estado !== 'ok') return <EstadoError texto="Inténtalo de nuevo en unos minutos." />;
@@ -53,24 +46,19 @@ export async function MensajesContacto({ parametros, conVista }: { parametros: P
   const { data: mensajes, meta } = resultado.datos;
   const asuntos = [...new Set([...(meta.asuntos ?? []), ...mensajes.map((m) => m.asunto)].filter(Boolean))];
   const nuevosVisibles = mensajes.filter((m) => m.estado === 'nuevo').map((m) => m.id);
-  const aplicados = l
-    .aplicados({
-      busqueda: (v) => `Búsqueda: ${v}`,
-      estado: (v) => ESTADOS[v] ?? v,
-      asunto: (v) => `Asunto: ${v}`,
-      desde: (v) => `Desde ${fecha(v)}`,
-      hasta: (v) => `Hasta ${fecha(v)}`,
-    })
-    // Las fichas conservan la vista al quitar un filtro.
-    .map((a) => ({ ...a, quitar: conBase(a.quitar) }));
+  const aplicados = l.aplicados({
+    busqueda: (v) => `Búsqueda: ${v}`,
+    estado: (v) => ESTADOS[v] ?? v,
+    asunto: (v) => `Asunto: ${v}`,
+    desde: (v) => `Desde ${fecha(v)}`,
+    hasta: (v) => `Hasta ${fecha(v)}`,
+  });
 
   return (
     <>
       <BarraFiltros
-        ruta={rutas.reclamaciones.listado()}
-        rutaLimpiar={rutaVista}
+        ruta={RUTA}
         aplicados={aplicados}
-        ocultos={base}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Nombre, correo, asunto o texto" etiqueta="Buscar mensaje" />}
         acciones={<BotonAtender identificadores={nuevosVisibles} />}
         opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
@@ -90,7 +78,7 @@ export async function MensajesContacto({ parametros, conVista }: { parametros: P
             texto="Prueba con otro criterio o limpia los filtros."
             accion={
               <Button variant="outline" asChild>
-                <Link href={rutaVista}>Limpiar filtros</Link>
+                <Link href={RUTA}>Limpiar filtros</Link>
               </Button>
             }
           />
@@ -139,7 +127,7 @@ export async function MensajesContacto({ parametros, conVista }: { parametros: P
               </li>
             ))}
           </ul>
-          <Paginacion suelta meta={meta} ruta={rutas.reclamaciones.listado()} parametros={{ ...base, ...l.actuales }} />
+          <Paginacion suelta meta={meta} ruta={RUTA} parametros={l.actuales} />
         </>
       )}
     </>

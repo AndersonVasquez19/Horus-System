@@ -40,7 +40,7 @@ test.describe('Páginas del panel', () => {
     ['Historial de actividad', '/admin/academico/auditoria'],
     ['Aprobaciones', '/admin/academico/aprobaciones?alcance=todas'],
     ['Libro de reclamaciones', '/admin/academico/reclamaciones'],
-    ['Mensajes de contacto', '/admin/academico/reclamaciones?vista=mensajes'],
+    ['Mensajes de contacto', '/admin/academico/mensajes'],
     ['Expediente de reclamación', '/admin/academico/reclamaciones/00000000-0000-4000-8000-000000000001'],
     ['Hoja de reclamación', '/admin/academico/reclamaciones/00000000-0000-4000-8000-000000000001/hoja'],
     ['Mi perfil', '/admin/academico/perfil'],

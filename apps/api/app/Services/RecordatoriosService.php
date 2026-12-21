@@ -206,7 +206,7 @@ class RecordatoriosService
             return;
         }
 
-        $vinculo = '/admin/academico/reclamaciones?vista=mensajes';
+        $vinculo = '/admin/academico/mensajes';
         $titulo = "Mensajes de contacto sin atender ({$pendientes})";
         if ($this->yaNotificadoHoy('recordatorio_contacto', $vinculo, null, $utcHoy)) {
             return;

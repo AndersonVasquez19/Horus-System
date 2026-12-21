@@ -63,6 +63,7 @@ export const rutas = {
     detalle: (id: Id) => `${seccion('reclamaciones')}/${id}`,
     hoja: (id: Id) => `${seccion('reclamaciones')}/${id}/hoja`,
   },
+  mensajes: (consulta?: Consulta) => conConsulta(seccion('mensajes'), consulta),
   aprobaciones: (consulta?: Consulta) => conConsulta(seccion('aprobaciones'), consulta),
   usuarios: (consulta?: Consulta) => conConsulta(seccion('usuarios'), consulta),
   roles: seccion('roles'),

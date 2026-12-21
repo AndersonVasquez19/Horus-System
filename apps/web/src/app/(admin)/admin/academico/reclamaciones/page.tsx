@@ -1,16 +1,15 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { Suspense, type ReactNode } from 'react';
 import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
-import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
 import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { ReclamacionFila } from '@/features/notificaciones/tipos';
-import { MensajesContacto } from '@/features/reclamaciones/mensajes';
 import { TablaReclamaciones } from '@/features/reclamaciones/tabla';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { opcionesEstado } from '@/lib/panel/estados';
@@ -59,7 +58,7 @@ function Cabecera({ codigoLibro, acciones }: { codigoLibro?: string; acciones?: 
   return (
     <CabeceraPagina
       titulo="Libro de reclamaciones"
-      descripcion="Atención de quejas y reclamos (D.S. N.º 011-2011-PCM) y mensajes de «Contáctanos»."
+      descripcion="Atención de quejas y reclamos (D.S. N.º 011-2011-PCM)."
       meta={
         codigoLibro ? (
           <span>
@@ -72,7 +71,7 @@ function Cabecera({ codigoLibro, acciones }: { codigoLibro?: string; acciones?: 
   );
 }
 
-function ResumenReclamaciones({ metricas, plazos, sinAtender }: { metricas: MetaBandeja['metricas']; plazos?: MetaBandeja['plazos']; sinAtender: number }) {
+function ResumenReclamaciones({ metricas, plazos }: { metricas: MetaBandeja['metricas']; plazos?: MetaBandeja['plazos'] }) {
   const vencidas = plazos?.vencidas ?? 0;
   const hoy = plazos?.vencen_hoy ?? 0;
   const porVencer = plazos?.por_vencer ?? 0;
@@ -93,7 +92,7 @@ function ResumenReclamaciones({ metricas, plazos, sinAtender }: { metricas: Meta
           .join(' · ');
 
   return (
-    <section aria-label="Resumen de reclamaciones" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+    <section aria-label="Resumen de reclamaciones" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
       <TarjetaKpi
         etiqueta="Casos abiertos"
         valor={numero(metricas.abiertos)}
@@ -106,50 +105,19 @@ function ResumenReclamaciones({ metricas, plazos, sinAtender }: { metricas: Meta
         valor={numero(metricas.reclamos + metricas.quejas)}
         detalle={`${plural(metricas.reclamos, 'reclamo')} · ${plural(metricas.quejas, 'queja')}`}
       />
-      <TarjetaKpi
-        etiqueta="Mensajes de contacto"
-        valor={numero(sinAtender)}
-        detalle={sinAtender > 0 ? 'Pendientes de atención.' : 'Todos atendidos.'}
-        href={rutas.reclamaciones.listado({ vista: 'mensajes' })}
-      />
     </section>
   );
 }
 
 async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   const parametros = await searchParams;
-  const vista = parametro(parametros, 'vista') === 'mensajes' ? 'mensajes' : 'libro';
+  // Los mensajes de contacto tienen sección propia; los avisos antiguos apuntan a `?vista=mensajes`.
+  if (parametro(parametros, 'vista') === 'mensajes') redirect(rutas.mensajes());
   const l = LISTADO.leer(parametros);
-  const [nuevos, resultado] = await Promise.all([
-    consultarPanel<{ meta: { nuevos?: number } }>('compartido/reclamaciones-mensajes?estado=nuevo&per_page=1', rutas.reclamaciones.listado({ vista: 'mensajes' })),
-    vista === 'libro' ? consultarPanel<{ data: ReclamacionFila[]; meta: MetaBandeja }>(l.rutaApi, l.rutaPagina) : Promise.resolve(null),
-  ]);
-  const sinAtender = nuevos.estado === 'ok' ? (nuevos.datos.meta.nuevos ?? 0) : 0;
+  const resultado = await consultarPanel<{ data: ReclamacionFila[]; meta: MetaBandeja }>(l.rutaApi, l.rutaPagina);
 
-  const pestanas = (
-    <PestanasEnlace
-      etiqueta="Vistas del libro"
-      activa={vista}
-      className="mb-6"
-      pestanas={[
-        { id: 'libro', etiqueta: 'Reclamaciones', href: RUTA },
-        { id: 'mensajes', etiqueta: 'Mensajes de contacto', cantidad: sinAtender > 0 ? sinAtender : undefined, href: rutas.reclamaciones.listado({ vista: 'mensajes' }) },
-      ]}
-    />
-  );
-
-  if (vista === 'mensajes' || resultado === null) {
-    return (
-      <>
-        <Cabecera />
-        {pestanas}
-        <MensajesContacto parametros={parametros} conVista />
-      </>
-    );
-  }
-
-  if (resultado.estado === 'prohibido') return <><Cabecera />{pestanas}<EstadoProhibido volver={rutas.inicio} /></>;
-  if (resultado.estado !== 'ok') return <><Cabecera />{pestanas}<EstadoError texto="Inténtalo de nuevo en unos minutos." /></>;
+  if (resultado.estado === 'prohibido') return <><Cabecera /><EstadoProhibido volver={rutas.inicio} /></>;
+  if (resultado.estado !== 'ok') return <><Cabecera /><EstadoError texto="Inténtalo de nuevo en unos minutos." /></>;
 
   const { data: filas, meta } = resultado.datos;
   const responsables = meta.responsables ?? [];
@@ -172,9 +140,8 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
   return (
     <>
       <Cabecera codigoLibro={meta.codigo_libro} />
-      {pestanas}
 
-      <ResumenReclamaciones metricas={meta.metricas} plazos={meta.plazos} sinAtender={sinAtender} />
+      <ResumenReclamaciones metricas={meta.metricas} plazos={meta.plazos} />
 
       {mostrarFiltros ? (
         <BarraFiltros
@@ -210,15 +177,6 @@ async function Bandeja({ searchParams }: { searchParams: Promise<ParametrosUrl> 
           <EstadoVacio
             titulo="Todavía no hay reclamaciones registradas"
             texto="Cuando ingresen quejas o reclamos desde la web, aquí podrás asignar responsables, vigilar el plazo legal, emitir la respuesta formal y descargar la hoja PDF."
-            accion={
-              sinAtender > 0 ? (
-                <Button variant="outline" asChild>
-                  <Link href={rutas.reclamaciones.listado({ vista: 'mensajes' })}>
-                    Ver mensajes de contacto ({numero(sinAtender)})
-                  </Link>
-                </Button>
-              ) : undefined
-            }
           />
         )
       ) : (

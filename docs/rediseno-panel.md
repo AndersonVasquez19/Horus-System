@@ -351,12 +351,12 @@ Cada sección queda en su feature folder, con los formularios en RHF + zod. El o
 
 - **Compartido: Reclamaciones** (04/12/2026).
   - **Libro.** Pasó a `features/reclamaciones/`. La página usa `definirListado`, `BarraFiltros` y `TablaReclamaciones` (sobre `TablaDatos`).
-    - Las vistas Reclamaciones y Mensajes de contacto son `PestanasEnlace` («Vistas del libro»).
+    - Desde el 20/12/2026 el libro ya no lleva pestañas: los mensajes de contacto son una sección aparte.
     - Cuatro `TarjetaKpi` (Abiertas, Vencidas, Vencen hoy, Por vencer) filtran el libro.
     - El código del libro sale de `meta.codigo_libro` en lugar de `LRV-HORUS-2026-001` fijo. El detalle no lo repite, porque Laravel solo lo entrega en el listado.
     - El semáforo del plazo está en `plazo.ts` (`semaforoPlazo`). La selección para asignar responsable en lote va en la celda principal.
     - Cada hoja tiene un menú ⋯: Ver expediente, Vista imprimible y Copiar n.º de hoja.
-  - **Mensajes de contacto.** `mensajes.tsx` conserva `vista=mensajes` en las fichas de filtro. «Contactar» es un `MenuFila` con WhatsApp, correo y copiar, y su nombre accesible nombra a la persona.
+  - **Mensajes de contacto.** Desde el 20/12/2026 tienen sección propia en Gestión (`/admin/academico/mensajes`); `?vista=mensajes` del libro redirige allí. «Contactar» es un `MenuFila` con WhatsApp, correo y copiar, y su nombre accesible nombra a la persona.
     - Si `RECLAMACIONES_EN_PANEL` está apagado, la ruta muestra solo esta vista, como antes.
   - **Expediente** (`expediente.tsx`).
     - Las etapas usan `aria-current="step"` y los avisos de plazo y correo se mantienen. El historial usa `LineaTiempo`.
