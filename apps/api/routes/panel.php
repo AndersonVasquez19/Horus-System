@@ -174,11 +174,6 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
         Route::post('convocatorias/pdf', [Academico\ConvocatoriaController::class, 'exportarPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.pdf');
         Route::get('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'show'])->name('convocatorias.show');
-        Route::get('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'index'])->name('convocatorias.lista-espera.index');
-        Route::post('convocatorias/{identificador}/lista-espera', [Academico\ListaEsperaController::class, 'store'])
-            ->middleware('throttle:admin-write')->name('convocatorias.lista-espera.store');
-        Route::delete('convocatorias/{identificador}/lista-espera/{entrada}', [Academico\ListaEsperaController::class, 'destroy'])
-            ->middleware('throttle:admin-write')->whereUuid('entrada')->name('convocatorias.lista-espera.destroy');
         Route::post('convocatorias/{identificador}/lista-aula/pdf', [Academico\ConvocatoriaController::class, 'listaAulaPdf'])
             ->middleware('throttle:admin-export')->name('convocatorias.lista-aula.pdf');
         Route::post('convocatorias/{identificador}/matriculados/excel', [Academico\ConvocatoriaController::class, 'matriculadosExcel'])

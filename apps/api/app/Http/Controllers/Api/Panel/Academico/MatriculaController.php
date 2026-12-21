@@ -381,7 +381,7 @@ final class MatriculaController extends Controller implements HasMiddleware
     /**
      * Mismos filtros que el listado y la exportación del Blade.
      *
-     * @return array{0: Builder<Matricula>, 1: array{busqueda: string, estado: string, curso_id: int|null, convocatoria: string, estado_cobro: string, eliminados: bool}}
+     * @return array{0: Builder<Matricula>, 1: array{busqueda: string, estado: string, curso_id: int|null, convocatoria: string, estado_cobro: string, eliminados: bool, desde: string, hasta: string}}
      */
     private function consultaFiltrada(Request $request): array
     {
@@ -411,6 +411,8 @@ final class MatriculaController extends Controller implements HasMiddleware
             'convocatoria' => $convocatoria,
             'estado_cobro' => ListFilter::in($request, 'estado_cobro', ['pendiente', 'parcial', 'con_saldo', 'pagada', 'anulada', 'sin_obligacion']),
             'eliminados' => $request->boolean('eliminados'),
+            'desde' => ListFilter::date($request, 'desde'),
+            'hasta' => ListFilter::date($request, 'hasta'),
         ];
 
         if ($filtros['eliminados']) {
@@ -421,6 +423,13 @@ final class MatriculaController extends Controller implements HasMiddleware
         }
         if ($filtros['curso_id'] !== null) {
             $query->where('curso_id', $filtros['curso_id']);
+        }
+        // Rango de la fecha de matrícula (inclusivo en ambos extremos).
+        if ($filtros['desde'] !== '') {
+            $query->whereDate('matriculas.fecha_matricula', '>=', $filtros['desde']);
+        }
+        if ($filtros['hasta'] !== '') {
+            $query->whereDate('matriculas.fecha_matricula', '<=', $filtros['hasta']);
         }
         if ($filtros['convocatoria'] === 'sin_convocatoria') {
             $query->whereNull('convocatoria_id');
@@ -530,6 +539,7 @@ final class MatriculaController extends Controller implements HasMiddleware
             'convocatoria' => $convocatoria === null ? null : [
                 'identificador' => $convocatoria->identificador,
                 'codigo' => $convocatoria->codigo,
+                'eliminada' => $convocatoria->trashed(),
             ],
             'estado' => $matricula->estado,
             'estado_cobro' => $estadoCobro,

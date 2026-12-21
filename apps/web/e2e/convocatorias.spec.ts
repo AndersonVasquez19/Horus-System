@@ -7,7 +7,7 @@ test.describe('Eliminar una convocatoria', () => {
   test('desde el menú de la fila pide confirmación y envía la revisión', async ({ page }) => {
     await abrir(page, '/admin/academico/convocatorias');
     await pulsarBotonDeMenu(page.getByRole('button', { name: 'Más acciones para convocatoria CNV-2026-0001' }));
-    await expect(page.getByRole('menuitem')).toHaveText(['Abrir convocatoria', 'Ver curso', 'Copiar código', 'Eliminar convocatoria']);
+    await expect(page.getByRole('menuitem')).toHaveText(['Abrir convocatoria', 'Ver curso', 'Matricular', 'Copiar código', 'Eliminar convocatoria']);
     await page.getByRole('menuitem', { name: 'Eliminar convocatoria' }).click();
 
     const dialogo = page.getByRole('dialog', { name: '¿Eliminar la convocatoria CNV-2026-0001?' });

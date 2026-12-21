@@ -83,7 +83,7 @@ const CAMPOS_CONVOCATORIA = ['curso_id', 'nombre', 'modalidad', 'fecha_inicio', 
 const CAMPOS_MATRICULA = ['estudiante_id', 'curso_id', 'fecha_matricula', 'estado', 'motivo'] as const;
 /** La convocatoria y la creación automática de obligación solo se eligen al registrar. */
 const CAMPOS_MATRICULA_ALTA = [...CAMPOS_MATRICULA, 'convocatoria', 'crear_obligacion'] as const;
-const FILTROS_MATRICULAS = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados'] as const;
+const FILTROS_MATRICULAS = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados', 'desde', 'hasta'] as const;
 /** Filtros del registro de certificados que se reenvían a sus exportaciones. */
 const FILTROS_CERTIFICADOS = ['busqueda', 'estado', 'convocatoria', 'curso_id', 'estudiante_id', 'desde', 'hasta', 'sort'] as const;
 
@@ -209,6 +209,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'GET', patron: new RegExp(`^academico/matriculas/${ID}/certificado/elegibilidad$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/matriculas/${ID}/certificado$`), campos: ['motivo_excepcion'] },
   { metodo: 'POST', patron: new RegExp(`^academico/certificados/${UUID}/anular$`), campos: ['motivo'] },
+  { metodo: 'DELETE', patron: new RegExp(`^academico/certificados/${UUID}$`) },
   { metodo: 'POST', patron: new RegExp(`^academico/certificados/${UUID}/enviar-correo$`) },
 
   // Matrículas

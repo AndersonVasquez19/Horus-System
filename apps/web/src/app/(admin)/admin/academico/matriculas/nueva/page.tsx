@@ -20,7 +20,7 @@ export default function NuevaMatriculaPage({ searchParams }: { searchParams: Pro
 }
 
 async function RedirigirAlModal({ searchParams }: { searchParams: Promise<Parametros> }): Promise<never> {
-  const { estudiante_id: idEstudiante, curso_id: idCurso } = await searchParams;
+  const { estudiante_id: idEstudiante, curso_id: idCurso, convocatoria } = await searchParams;
   const destino: Record<string, string> = { nueva: '1' };
 
   if (typeof idEstudiante === 'string' && /^\d{1,10}$/.test(idEstudiante)) {
@@ -29,6 +29,10 @@ async function RedirigirAlModal({ searchParams }: { searchParams: Promise<Parame
   if (typeof idCurso === 'string' && /^\d{1,10}$/.test(idCurso)) {
     // Se usa `pre_curso_id` para preseleccionar en el modal sin filtrar la tabla detrás.
     destino.pre_curso_id = idCurso;
+  }
+
+  if (typeof convocatoria === 'string' && /^[0-9a-f-]{36}$/i.test(convocatoria)) {
+    destino.pre_convocatoria = convocatoria.toLowerCase();
   }
 
   redirect(rutas.matriculas.listado(destino));

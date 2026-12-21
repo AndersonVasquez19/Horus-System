@@ -5,6 +5,8 @@ import {
   ArchiveRestore,
   Ban,
   Download,
+  Award,
+  Banknote,
   Eye,
   FileText,
   Mail,
@@ -29,6 +31,7 @@ import { CampoArea } from '@/components/shared/ui/campo';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import type { MatriculaDetalle } from '@/features/academico/tipos';
 import { urlMailto, urlWhatsApp } from '@/lib/panel/contacto';
+import { useEmisionCertificado } from '@/features/academico/certificados/emision';
 import { ModalEditarMatricula, ModalNuevaMatricula } from './modal';
 import { rutas } from '@/lib/panel/rutas';
 
@@ -43,11 +46,13 @@ export function AccionesListadoMatriculas({
   abrirNuevaInicial = false,
   estudianteInicialId = null,
   cursoInicialId = null,
+  convocatoriaInicial = null,
 }: {
   filtros: string;
   abrirNuevaInicial?: boolean;
   estudianteInicialId?: string | null;
   cursoInicialId?: string | null;
+  convocatoriaInicial?: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -63,11 +68,12 @@ export function AccionesListadoMatriculas({
 
   const cerrarModalNueva = useCallback(() => {
     setModalNueva(false);
-    if (searchParams.has('nueva') || searchParams.has('estudiante_id') || searchParams.has('pre_curso_id')) {
+    if (searchParams.has('nueva') || searchParams.has('estudiante_id') || searchParams.has('pre_curso_id') || searchParams.has('pre_convocatoria')) {
       const qs = new URLSearchParams(searchParams.toString());
       qs.delete('nueva');
       qs.delete('estudiante_id');
       qs.delete('pre_curso_id');
+      qs.delete('pre_convocatoria');
       const destino = qs.toString() ? `${pathname}?${qs.toString()}` : pathname;
       router.replace(destino, { scroll: false });
     }
@@ -99,6 +105,7 @@ export function AccionesListadoMatriculas({
           onCerrar={cerrarModalNueva}
           estudianteInicialId={searchParams.get('estudiante_id') ?? estudianteInicialId}
           cursoInicialId={searchParams.get('pre_curso_id') ?? cursoInicialId}
+          convocatoriaInicial={searchParams.get('pre_convocatoria') ?? convocatoriaInicial}
         />
       ) : null}
     </>
@@ -313,13 +320,19 @@ function useConstancia(matriculaId: number) {
  * lleva acciones: editar y constancia; anular y eliminar al final, apartadas. Cada acción depende del permiso (ayuda
  * visual: Laravel vuelve a comprobarlo) y del estado de la fila.
  */
-export function MenuFilaMatricula({ matricula }: { matricula: { id: number; estado: string; eliminado: boolean; estudiante?: { nombre: string } | null } }) {
+export function MenuFilaMatricula({
+  matricula,
+}: {
+  matricula: { id: number; estado: string; eliminado: boolean; estado_cobro?: string; estudiante?: { nombre: string } | null };
+}) {
   const puedeVer = usePuede('matriculas.ver');
   const puedeEditar = usePuede('matriculas.editar');
   const puedeAnular = usePuede('matriculas.anular');
   const puedeEliminar = usePuede('matriculas.eliminar');
   const puedeRestaurar = usePuede('matriculas.restaurar');
   const [operacion, setOperacion] = useState<Operacion | null>(null);
+  const puedeCobrar = usePuede('pagos.registrar');
+  const emision = useEmisionCertificado(matricula.id);
   const [editando, setEditando] = useState(false);
   const { descargando, descargarConstancia } = useConstancia(matricula.id);
   const vigente = !matricula.eliminado;
@@ -327,6 +340,13 @@ export function MenuFilaMatricula({ matricula }: { matricula: { id: number; esta
   const elementos: ElementoMenuFila[] = [];
   // Los pagos viven en la ficha: se llega a ella desde aquí y desde el nombre del estudiante.
   if (puedeVer) elementos.push({ tipo: 'enlace', etiqueta: 'Ver ficha y pagos', href: rutas.matriculas.detalle(matricula.id), icono: Eye });
+  // El pago se registra en la ficha (necesita la obligación y el comprobante): el enlace baja directo a esa sección.
+  if (vigente && puedeCobrar && matricula.estado !== 'anulada' && matricula.estado_cobro !== 'pagada') {
+    elementos.push({ tipo: 'enlace', etiqueta: 'Registrar pago', href: `${rutas.matriculas.detalle(matricula.id)}#titulo-pagos`, icono: Banknote });
+  }
+  if (vigente && emision.puede && matricula.estado !== 'anulada') {
+    elementos.push({ tipo: 'accion', etiqueta: 'Emitir certificado', icono: Award, onClick: () => void emision.revisar() });
+  }
   if (vigente && puedeEditar) elementos.push({ tipo: 'accion', etiqueta: 'Editar matrícula', icono: Pencil, onClick: () => setEditando(true) });
   if (puedeVer) elementos.push({ tipo: 'accion', etiqueta: 'Descargar constancia PDF', icono: FileText, onClick: () => void descargarConstancia() });
   if (matricula.eliminado && puedeRestaurar) elementos.push({ tipo: 'accion', etiqueta: 'Restaurar matrícula', icono: ArchiveRestore, onClick: () => setOperacion('restaurar') });
@@ -337,7 +357,8 @@ export function MenuFilaMatricula({ matricula }: { matricula: { id: number; esta
 
   return (
     <>
-      <MenuFila etiqueta={`Más acciones para matrícula #${matricula.id}`} elementos={elementos} cargando={descargando} />
+      <MenuFila etiqueta={`Más acciones para matrícula #${matricula.id}`} elementos={elementos} cargando={descargando || emision.revisando} />
+      {emision.dialogos}
       {vigente && puedeEditar ? <ModalEditarMatricula abierto={editando} matriculaId={matricula.id} onCerrar={() => setEditando(false)} /> : null}
       <OperacionMatricula matriculaId={matricula.id} estudiante={matricula.estudiante?.nombre ?? null} operacion={operacion} onCerrar={() => setOperacion(null)} />
     </>

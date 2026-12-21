@@ -19,6 +19,7 @@ import { mensajeBienvenida } from '@/lib/panel/contacto';
 import { estado } from '@/lib/panel/estados';
 import { etiqueta, fecha, fechaHora } from '@/lib/panel/formato';
 import { parametro, type ParametrosUrl } from '@/lib/panel/listado';
+import { EnlaceConvocatoria } from '@/features/academico/comun/enlace-convocatoria';
 import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Matrícula · Gestión académica' };
@@ -119,9 +120,7 @@ async function Ficha({ params, searchParams }: { params: Promise<{ id: string }>
                 [
                   'Convocatoria',
                   m.convocatoria ? (
-                    <Link href={rutas.convocatorias.detalle(m.convocatoria.identificador)} className="font-panel-mono hover:text-primary">
-                      {m.convocatoria.codigo}
-                    </Link>
+                    <EnlaceConvocatoria convocatoria={m.convocatoria} className="font-panel-mono hover:text-primary" />
                   ) : (
                     <span className="font-normal text-muted-foreground">Sin convocatoria asignada</span>
                   ),

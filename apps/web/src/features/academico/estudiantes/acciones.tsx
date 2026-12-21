@@ -1,6 +1,7 @@
 'use client';
 
 import { BookPlus, Eye, FileText, Pencil, UserMinus, UserPlus } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -9,6 +10,7 @@ import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Dialogo } from '@/components/shared/ui/dialogo';
+import { Button } from '@/components/ui/button';
 import { MenuEntidad } from '@/features/academico/comun/menu-entidad';
 import type { EstudianteDetalle, EstudianteResumen } from '@/features/academico/tipos';
 import { rutas } from '@/lib/panel/rutas';
@@ -63,6 +65,19 @@ export function DialogoEditarEstudiante({ estudiante, onCerrar }: { estudiante: 
         }}
       />
     </Dialogo>
+  );
+}
+
+/** «Nueva matrícula» en la pestaña Matrículas de la ficha: abre el modal de matrícula con el estudiante ya elegido. */
+export function BotonNuevaMatriculaEstudiante({ estudiante }: { estudiante: Pick<EstudianteDetalle, 'id' | 'estado' | 'eliminado'> }) {
+  const puede = usePuede('matriculas.crear');
+  if (!puede || estudiante.eliminado || estudiante.estado !== 'activo') return null;
+  return (
+    <Button asChild size="sm">
+      <Link href={rutas.matriculas.nueva({ estudiante_id: estudiante.id })}>
+        <BookPlus aria-hidden="true" /> Nueva matrícula
+      </Link>
+    </Button>
   );
 }
 

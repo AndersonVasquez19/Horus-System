@@ -303,7 +303,7 @@ final class EstudianteController extends Controller implements HasMiddleware
             $relaciones = [
                 'curso:id,codigo,nombre,enlace_grupo_whatsapp,deleted_at',
                 // También una edición eliminada: la matrícula sigue perteneciendo a ella.
-                'convocatoria' => fn ($q) => $q->withTrashed()->select(['id', 'identificador', 'codigo']),
+                'convocatoria' => fn ($q) => $q->withTrashed()->select(['id', 'identificador', 'codigo', 'deleted_at']),
             ];
             if ($conPagos) {
                 $relaciones[] = 'obligacionPago.transacciones';
@@ -327,6 +327,7 @@ final class EstudianteController extends Controller implements HasMiddleware
                         'convocatoria' => $matricula->convocatoria === null ? null : [
                             'identificador' => $matricula->convocatoria->identificador,
                             'codigo' => $matricula->convocatoria->codigo,
+                            'eliminada' => $matricula->convocatoria->trashed(),
                         ],
                         'estado' => $matricula->estado,
                         'fecha' => $matricula->fecha_matricula->toDateString(),

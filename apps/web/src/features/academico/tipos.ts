@@ -147,7 +147,7 @@ export interface EstudianteDetalle extends EstudianteResumen {
   matriculas?: {
     id: number;
     curso: { id: number; codigo: string; nombre: string; enlace_grupo_whatsapp?: string | null } | null;
-    convocatoria?: { identificador: string; codigo: string } | null;
+    convocatoria?: { identificador: string; codigo: string; eliminada?: boolean } | null;
     estado: string;
     fecha: string | null;
     /** Solo con permiso `pagos.ver`. */
@@ -163,7 +163,7 @@ export interface MatriculaResumen {
   estudiante: { id: number; dni: string; nombre: string; email?: string | null; telefono?: string | null; eliminado: boolean } | null;
   curso: { id: number; codigo: string; nombre: string; precio?: string; enlace_grupo_whatsapp?: string | null; eliminado: boolean } | null;
   /** Convocatoria de la que sale el cupo. Solo las matrículas antiguas (anteriores al 03/12/2026) pueden no tenerla. */
-  convocatoria: { identificador: string; codigo: string } | null;
+  convocatoria: { identificador: string; codigo: string; eliminada?: boolean } | null;
   estado: 'pendiente' | 'pagada' | 'anulada';
   estado_cobro?: 'pendiente' | 'parcial' | 'pagada' | 'anulada' | 'sin_obligacion';
   obligacion_identificador?: string | null;

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { AccionesListadoMatriculas, BotonNuevaMatriculaVacio, MenuFilaMatricula } from '@/features/academico/matriculas/acciones';
-import { BarraFiltros, CampoBusqueda, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado';
@@ -17,6 +17,7 @@ import { consultarPanel } from '@/lib/panel/api-servidor';
 import { mensajeBienvenida } from '@/lib/panel/contacto';
 import { fecha } from '@/lib/panel/formato';
 import { consulta, definirListado, parametro, type ParametrosUrl } from '@/lib/panel/listado';
+import { EnlaceConvocatoria } from '@/features/academico/comun/enlace-convocatoria';
 import { rutas } from '@/lib/panel/rutas';
 
 export const metadata = { title: 'Matrículas · Gestión académica' };
@@ -26,12 +27,19 @@ const RUTA = rutas.matriculas.listado();
 const LISTADO = definirListado({
   api: 'academico/matriculas',
   ruta: RUTA,
-  parametros: ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados', 'sort', 'per_page', 'page'] as const,
+  parametros: ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados', 'desde', 'hasta', 'sort', 'per_page', 'page'] as const,
   ordenPredeterminado: '-fecha',
 });
 
 /** Lo que acepta la exportación a Excel (allowlist del BFF): los filtros, sin orden ni página. */
-const FILTROS_EXPORTACION = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados'] as const;
+const FILTROS_EXPORTACION = ['busqueda', 'estado', 'curso_id', 'convocatoria', 'estado_cobro', 'eliminados', 'desde', 'hasta'] as const;
+
+const OPCIONES_ORDEN: Record<string, string> = {
+  '-fecha': 'Fecha de matrícula: más reciente',
+  fecha: 'Fecha de matrícula: más antigua',
+  '-creado': 'Registradas últimamente',
+  estado: 'Estado',
+};
 
 const OPCIONES_COBRO: Record<string, string> = {
   con_saldo: 'Con saldo pendiente',
@@ -88,9 +96,7 @@ const COLUMNAS: readonly ColumnaTabla<MatriculaResumen>[] = [
           {m.curso?.codigo ? <span className="font-panel-mono">{m.curso.codigo}</span> : null}
           {m.curso?.codigo ? ' · ' : null}
           {m.convocatoria ? (
-            <Link href={rutas.convocatorias.detalle(m.convocatoria.identificador)} className="font-panel-mono text-primary hover:underline">
-              {m.convocatoria.codigo}
-            </Link>
+            <EnlaceConvocatoria convocatoria={m.convocatoria} className="font-panel-mono text-primary hover:underline" />
           ) : (
             'Sin convocatoria'
           )}
@@ -137,6 +143,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
           abrirNuevaInicial={parametro(parametros, 'nueva') === '1'}
           estudianteInicialId={parametro(parametros, 'estudiante_id') || null}
           cursoInicialId={parametro(parametros, 'pre_curso_id') || null}
+          convocatoriaInicial={parametro(parametros, 'pre_convocatoria') || null}
         />
       }
     />
@@ -162,6 +169,8 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
     curso_id: () => `Curso: ${nombreCurso}`,
     convocatoria: (v) => `Convocatoria: ${convocatorias[v] ?? v}`,
     estado_cobro: (v) => `Pago: ${OPCIONES_COBRO[v] ?? v}`,
+    desde: (v) => `Desde ${fecha(v)}`,
+    hasta: (v) => `Hasta ${fecha(v)}`,
   });
 
   return (
@@ -173,10 +182,19 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
         aplicados={aplicados}
         ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados'), curso_id: l.valor('curso_id') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="Estudiante, DNI, teléfono o curso" />}
-        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
+        opcionesVista={
+          <>
+            <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
+            <SelectorPorPagina valor={l.valor('per_page')} />
+          </>
+        }
       >
-        <SelectorFiltro nombre="estado_cobro" etiqueta="Estado de pago" valor={l.valor('estado_cobro')} opciones={OPCIONES_COBRO} />
+        <SelectorFiltro nombre="estado_cobro" etiqueta="Estado del cobro" valor={l.valor('estado_cobro')} opciones={OPCIONES_COBRO} />
         {Object.keys(convocatorias).length > 0 ? <SelectorFiltro nombre="convocatoria" etiqueta="Convocatoria" valor={l.valor('convocatoria')} opciones={convocatorias} todos="Todas" /> : null}
+        <RangoFechas>
+          <CampoFecha nombre="desde" etiqueta="Matrícula desde" valor={l.valor('desde')} />
+          <CampoFecha nombre="hasta" etiqueta="Matrícula hasta" valor={l.valor('hasta')} />
+        </RangoFechas>
       </BarraFiltros>
 
       {matriculas.length === 0 ? (
@@ -203,7 +221,7 @@ async function ListadoMatriculas({ searchParams }: { searchParams: Promise<Param
           filas={matriculas}
           clave={(m) => m.id}
           orden={{ actual: meta.orden || l.orden, ruta: RUTA, parametros: l.actuales }}
-          acciones={(m) => <MenuFilaMatricula matricula={{ id: m.id, estado: m.estado, eliminado: Boolean(m.eliminado), estudiante: m.estudiante }} />}
+          acciones={(m) => <MenuFilaMatricula matricula={{ id: m.id, estado: m.estado, eliminado: Boolean(m.eliminado), estado_cobro: m.estado_cobro, estudiante: m.estudiante }} />}
           pie={<Paginacion meta={meta} ruta={RUTA} parametros={l.actuales} unidad="Página" />}
           anchoMinimo="60rem"
         />

@@ -8,7 +8,6 @@ use App\Models\AuditLog;
 use App\Models\Convocatoria;
 use App\Models\ConvocatoriaHorario;
 use App\Models\Curso;
-use App\Models\ListaEspera;
 use App\Models\Matricula;
 use App\Models\User;
 use App\Support\CodigoSecuencial;
@@ -228,7 +227,7 @@ class GestionConvocatorias
 
     /**
      * Elimina la convocatoria (borrado lógico: desaparece de listados, reportes y de la web, y sus matrículas históricas
-     * conservan el vínculo). No se elimina con matrículas vigentes ni con personas en lista de espera: habría estudiantes
+     * conservan el vínculo). No se elimina con matrículas vigentes ni con otras dependencias: habría estudiantes
      * u otras personas atados a una edición que ya no existe. Exige `convocatorias.cerrar`, como cancelar.
      */
     public function eliminar(Request $request, string $identificador): void
@@ -240,8 +239,6 @@ class GestionConvocatorias
 
             $vigentes = Matricula::query()->where('convocatoria_id', $convocatoria->id)->whereIn('estado', ['pendiente', 'pagada'])->count();
             abort_if($vigentes > 0, 409, 'La convocatoria tiene matrículas vigentes: anúlalas o cámbialas antes de eliminarla.');
-            $esperando = ListaEspera::query()->where('convocatoria_id', $convocatoria->id)->where('estado', ListaEspera::ESPERANDO)->count();
-            abort_if($esperando > 0, 409, 'La convocatoria tiene personas en lista de espera: quítalas antes de eliminarla.');
 
             $convocatoria->delete();
             AuditLog::record('convocatoria_eliminada', Convocatoria::class, $convocatoria->id,

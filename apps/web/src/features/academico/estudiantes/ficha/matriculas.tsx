@@ -9,6 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { EstudianteDetalle } from '@/features/academico/tipos';
 import { esPositivo, fecha, moneda, plural } from '@/lib/panel/formato';
+import { BotonNuevaMatriculaEstudiante } from '@/features/academico/estudiantes/acciones';
+import { EnlaceConvocatoria } from '@/features/academico/comun/enlace-convocatoria';
 import { rutas } from '@/lib/panel/rutas';
 
 type Matricula = NonNullable<EstudianteDetalle['matriculas']>[number];
@@ -43,9 +45,7 @@ const COLUMNAS_BASE: readonly ColumnaTabla<Matricula>[] = [
           {m.curso ? <span className="font-panel-mono"> · {m.curso.codigo}</span> : null}
           {' · '}
           {m.convocatoria ? (
-            <Link href={rutas.convocatorias.detalle(m.convocatoria.identificador)} className="font-panel-mono text-primary hover:underline">
-              {m.convocatoria.codigo}
-            </Link>
+            <EnlaceConvocatoria convocatoria={m.convocatoria} className="font-panel-mono text-primary hover:underline" />
           ) : (
             'Sin convocatoria'
           )}
@@ -95,13 +95,16 @@ export function MatriculasEstudiante({
       titulo="Matrículas"
       descripcion={`${plural(matriculas.length, 'matrícula')} en total, incluidas las anuladas. Emite certificados desde aquí.`}
       acciones={
-        matriculas.length > 0 ? (
-          <Button asChild variant="outline" size="sm">
-            <Link href={rutas.matriculas.listado({ busqueda: estudiante.dni })}>
-              <ListChecks aria-hidden="true" /> Ver en Matrículas
-            </Link>
-          </Button>
-        ) : null
+        <>
+          <BotonNuevaMatriculaEstudiante estudiante={estudiante} />
+          {matriculas.length > 0 ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={rutas.matriculas.listado({ busqueda: estudiante.dni })}>
+                <ListChecks aria-hidden="true" /> Ver en Matrículas
+              </Link>
+            </Button>
+          ) : null}
+        </>
       }
       sinRelleno
     >

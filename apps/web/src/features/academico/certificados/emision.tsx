@@ -31,30 +31,20 @@ function textoCorreo(correo: Elegibilidad['correo']): string {
 }
 
 /**
- * Emite el certificado de una matrícula (desde la ficha del estudiante o de la matrícula). Antes consulta los
- * requisitos: si hay bloqueos (convocatoria, cobro o deuda) los explica, y solo un administrador puede seguir
- * indicando un motivo.
+ * Lógica de emisión de un certificado desde una matrícula: consulta los requisitos y, si hay bloqueos (convocatoria, cobro
+ * o deuda), los explica; solo un administrador puede seguir indicando un motivo. Devuelve `revisar` (lo dispara el botón o
+ * un elemento de menú) y `dialogos`, que el llamador debe renderizar.
  */
-export function BotonEmitirCertificadoMatricula({
-  matriculaId,
-  tamano = 'default',
-  fallback = null,
-}: {
-  matriculaId: number;
-  tamano?: 'default' | 'sm' | 'xs';
-  fallback?: ReactNode;
-}) {
+export function useEmisionCertificado(matriculaId: number) {
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
-  const puedeEmitir = usePuede('certificados.emitir');
+  const puede = usePuede('certificados.emitir');
   const [revisando, setRevisando] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [emitiendo, setEmitiendo] = useState(false);
   const [bloqueos, setBloqueos] = useState<Pick<Elegibilidad, 'bloqueos' | 'puede_excepcion'> | null>(null);
   const [correo, setCorreo] = useState<Elegibilidad['correo']>(undefined);
-
-  if (!puedeEmitir) return fallback;
 
   const ruta = `academico/matriculas/${matriculaId}/certificado`;
 
@@ -94,11 +84,8 @@ export function BotonEmitirCertificadoMatricula({
     setConfirmando(true);
   }
 
-  return (
+  const dialogos = (
     <>
-      <Boton variante="secundario" tamano={tamano} icono={<Award className="size-4" aria-hidden="true" />} onClick={() => void revisar()} cargando={revisando}>
-        Emitir certificado
-      </Boton>
       <DialogoConfirmacion
         abierto={confirmando}
         titulo="¿Emitir el certificado?"
@@ -111,6 +98,30 @@ export function BotonEmitirCertificadoMatricula({
       {bloqueos ? (
         <DialogoBloqueos ruta={ruta} bloqueos={bloqueos.bloqueos} puedeExcepcion={bloqueos.puede_excepcion} correo={correo} onEmitido={emitido} onCerrar={() => setBloqueos(null)} />
       ) : null}
+    </>
+  );
+
+  return { puede, revisar, revisando, dialogos };
+}
+
+/** Botón «Emitir certificado» (ficha del estudiante y de la matrícula). */
+export function BotonEmitirCertificadoMatricula({
+  matriculaId,
+  tamano = 'default',
+  fallback = null,
+}: {
+  matriculaId: number;
+  tamano?: 'default' | 'sm' | 'xs';
+  fallback?: ReactNode;
+}) {
+  const { puede, revisar, revisando, dialogos } = useEmisionCertificado(matriculaId);
+  if (!puede) return fallback;
+  return (
+    <>
+      <Boton variante="secundario" tamano={tamano} icono={<Award className="size-4" aria-hidden="true" />} onClick={() => void revisar()} cargando={revisando}>
+        Emitir certificado
+      </Boton>
+      {dialogos}
     </>
   );
 }

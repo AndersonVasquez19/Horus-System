@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
 use Spatie\Permission\Models\Permission;
 
 /**
- * Recordatorios operativos del scheduler (Ola 3): cuotas por vencer, mora, lista de espera y mensajes de contacto sin atender.
+ * Recordatorios operativos del scheduler (Ola 3): cuotas por vencer, mora y mensajes de contacto sin atender.
  * Los plazos del Libro de Reclamaciones corren en {@see ProcesarVencimientosReclamaciones}.
  *
  * Registra {@see NotificacionInterna} en la campana del panel para el personal con el permiso correspondiente.
@@ -30,30 +30,29 @@ class RecordatoriosService
     ) {}
 
     /**
-     * @return array{cuotas: int, mensajes: int, externos: int, mora: int, espera: int, omitido_desactivado?: bool}
+     * @return array{cuotas: int, mensajes: int, externos: int, mora: int, omitido_desactivado?: bool}
      */
     public function ejecutar(bool $dryRun = false, int $limit = 200): array
     {
         if (config('recordatorios.internos_enabled') !== true) {
-            return ['cuotas' => 0, 'mensajes' => 0, 'externos' => 0, 'mora' => 0, 'espera' => 0, 'omitido_desactivado' => true];
+            return ['cuotas' => 0, 'mensajes' => 0, 'externos' => 0, 'mora' => 0, 'omitido_desactivado' => true];
         }
 
         $hoyLima = HoraLocal::ahora()->startOfDay();
         $hoyIso = $hoyLima->toDateString();
         $utcHoy = now('UTC')->toDateString();
 
-        $conteos = ['cuotas' => 0, 'mensajes' => 0, 'externos' => 0, 'mora' => 0, 'espera' => 0];
+        $conteos = ['cuotas' => 0, 'mensajes' => 0, 'externos' => 0, 'mora' => 0];
 
         $this->procesarCuotas($hoyLima, $hoyIso, $utcHoy, $dryRun, $limit, $conteos);
         $this->procesarMora($hoyIso, $utcHoy, $dryRun, $conteos);
-        $this->procesarEspera($hoyIso, $utcHoy, $dryRun, $conteos);
         $this->procesarMensajes($hoyIso, $utcHoy, $dryRun, $conteos);
 
         return $conteos;
     }
 
     /**
-     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int, espera: int}  $conteos
+     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int}  $conteos
      */
     private function procesarCuotas(CarbonImmutable $hoyLima, string $hoyIso, string $utcHoy, bool $dryRun, int $limit, array &$conteos): void
     {
@@ -128,7 +127,7 @@ class RecordatoriosService
      * Resumen diario de los pagos vencidos: una sola notificación por día, no una por obligación. Solo al personal con `pagos.ver`,
      * sin nombres ni importes hacia terceros (no hay espejo externo: el texto interno lleva las cifras).
      *
-     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int, espera: int}  $conteos
+     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int}  $conteos
      */
     private function procesarMora(string $hoyIso, string $utcHoy, bool $dryRun, array &$conteos): void
     {
@@ -158,41 +157,7 @@ class RecordatoriosService
     }
 
     /**
-     * Aviso diario de ediciones con cupo libre y personas en lista de espera (Fase 3.7): una notificación por usuario y día para quien
-     * puede matricular. Solo cantidades y códigos de edición, sin datos de los estudiantes.
-     *
-     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int, espera: int}  $conteos
-     */
-    private function procesarEspera(string $hoyIso, string $utcHoy, bool $dryRun, array &$conteos): void
-    {
-        $vinculo = '/admin/academico/convocatorias';
-        if ($this->yaNotificadoHoy('recordatorio_espera', $vinculo, null, $utcHoy)) {
-            return;
-        }
-
-        $ediciones = app(GestionListaEspera::class)->edicionesConCupoYEspera();
-        if ($ediciones === []) {
-            return;
-        }
-
-        $conteos['espera'] = count($ediciones);
-        if ($dryRun) {
-            return;
-        }
-
-        $codigos = implode(', ', array_map(fn (array $e): string => $e['codigo'], array_slice($ediciones, 0, 5)));
-        $n = count($ediciones);
-        $this->notificarUsuarios(
-            $this->usuariosConPermiso('matriculas.crear'),
-            'recordatorio_espera',
-            "Lista de espera: {$n} convocatoria(s) con cupo libre",
-            "Hay cupo y personas esperando en: {$codigos}. Matricula a quien sigue en la lista.",
-            $vinculo,
-        );
-    }
-
-    /**
-     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int, espera: int}  $conteos
+     * @param  array{cuotas: int, mensajes: int, externos: int, mora: int}  $conteos
      */
     private function procesarMensajes(string $hoyIso, string $utcHoy, bool $dryRun, array &$conteos): void
     {

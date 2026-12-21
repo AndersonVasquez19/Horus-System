@@ -11,6 +11,7 @@ import { Alerta } from '@/components/shared/ui/alerta';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
 import { Pestanas, type ElementoPestana } from '@/components/panel/pestanas';
 import { Skeleton } from '@/components/ui/skeleton';
+import { BotonMatricularConvocatoria } from '@/features/academico/convocatorias/matricular';
 import { AccionesConvocatoria } from '@/features/academico/convocatorias/acciones-convocatoria';
 import { EditorHorarios } from '@/features/academico/convocatorias/editor-horarios';
 import { TRANSICIONES_CONVOCATORIA, type ConvocatoriaDetalle, type MatriculadoEdicion } from '@/features/academico/tipos';
@@ -97,7 +98,12 @@ async function Ficha({ params }: { params: Promise<{ id: string }> }) {
         descripcion={c.curso ? `${c.codigo} · ${c.curso.nombre}` : c.codigo}
         migas={[{ etiqueta: 'Convocatorias', href: LISTADO }, { etiqueta: c.codigo }]}
         meta={<EtiquetaEstado dominio="convocatoria" valor={c.estado} />}
-        acciones={<AccionesConvocatoria convocatoria={c} transiciones={transiciones} />}
+        acciones={
+          <>
+            <BotonMatricularConvocatoria convocatoria={c} />
+            <AccionesConvocatoria convocatoria={c} transiciones={transiciones} />
+          </>
+        }
       />
 
       <AvisoEstadoCupos convocatoria={c} />

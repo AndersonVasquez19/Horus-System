@@ -546,6 +546,7 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
   }
   const anulacion = /^academico\/certificados\/([^/]+)\/anular$/.exec(ruta);
   if (anulacion && req.method === 'POST') return enviar(res, 200, { message: 'Certificado anulado.' });
+  if (/^academico\/certificados\/[^/]+$/.test(ruta) && req.method === 'DELETE') return enviar(res, 200, { message: 'El certificado HORUS-2026-0002 se eliminó.' });
   // Ficha de un curso (modal del listado) y sus ediciones.
   const fichaCurso = /^academico\/cursos\/(\d+)$/.exec(ruta);
   if (fichaCurso && req.method === 'GET') {
@@ -563,9 +564,8 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
     });
   }
   // Curso 1: ficha publicada con datos viejos, distintos de los del curso. Los demás, sin ficha.
-  const publicacion = /^academico\/cursos\/(\d+)\/publicacion$/.exec(ruta);
   // Curso 3: ficha publicada con la vigencia vencida. Curso 4: borrador con una fecha de inicio que ya pasó.
-  if (publicacion && req.method === 'GET') {
+  const publicacion = /^academico\/cursos\/(\d+)\/publicacion$/.exec(ruta);
   if (publicacion && req.method === 'PUT') {
     const datos = cuerpo ?? {};
     const publicar = datos.publicar !== false;
@@ -578,12 +578,13 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
       },
     });
   }
-    return enviar(res, 200, {
+  if (publicacion && req.method === 'GET') {
     const id = publicacion[1];
     const ficha = id === '1' ? FICHA_BASE
       : id === '3' ? { ...FICHA_BASE, vigente_hasta: '2026-01-31' }
         : id === '4' ? { ...FICHA_BASE, publicada: false, fecha_inicio: '2026-01-10' } : null;
     const visibilidad = id === '1' ? { visible: true, motivo: null } : id === '3' ? { visible: false, motivo: 'vencida' } : { visible: false, motivo: 'no_publicada' };
+    return enviar(res, 200, {
       data: {
         revision: 'publicacion-1',
         publicable: true,
@@ -606,7 +607,7 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
       meta: { total: 1, pagina: 1, por_pagina: 20, paginas: 1, orden: '-inicio', filtros: {} },
     });
   }
-  // Ficha de la convocatoria de prueba, con su horario, dos matriculados y la lista de espera vacía.
+  // Ficha de la convocatoria de prueba, con su horario, dos matriculados y sus matriculados.
   if (ruta === 'academico/convocatorias/11111111-1111-4111-8111-111111111111' && req.method === 'GET') {
     return enviar(res, 200, {
       data: {
@@ -624,9 +625,6 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
   }
   if (ruta === 'academico/convocatorias/11111111-1111-4111-8111-111111111111' && req.method === 'DELETE') {
     return enviar(res, 200, { message: 'La convocatoria se eliminó correctamente.' });
-  }
-  if (ruta === 'academico/convocatorias/11111111-1111-4111-8111-111111111111/lista-espera' && req.method === 'GET') {
-    return enviar(res, 200, { data: { cupos_disponibles: 8, hay_cupo: true, admite_matriculas: true, total: 0, items: [] } });
   }
 
   if (ruta === 'academico/estudiantes' && req.method === 'POST') {

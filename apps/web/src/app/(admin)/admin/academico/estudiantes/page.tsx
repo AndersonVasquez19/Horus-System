@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { BarraFiltros, CampoBusqueda, SelectorPorPagina } from '@/components/panel/barra-filtros';
+import { BarraFiltros, CampoBusqueda, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaEstado } from '@/components/panel/etiqueta-estado';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
+import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
 import { TablaDatos, type ColumnaTabla } from '@/components/panel/tabla-datos';
 import { CeldaCorreo, CeldaTelefono } from '@/components/panel/celdas-contacto';
 import { BotonExportarListado } from '@/components/shared/ui/boton-exportar-listado';
@@ -27,9 +28,26 @@ const RUTA = rutas.estudiantes.listado();
 const LISTADO = definirListado({
   api: 'academico/estudiantes',
   ruta: RUTA,
-  parametros: ['busqueda', 'sort', 'per_page', 'page'] as const,
+  parametros: ['busqueda', 'estado', 'eliminados', 'sort', 'per_page', 'page'] as const,
   ordenPredeterminado: 'apellidos',
 });
+
+const OPCIONES_ORDEN: Record<string, string> = {
+  apellidos: 'Apellidos (A–Z)',
+  '-apellidos': 'Apellidos (Z–A)',
+  nombres: 'Nombres (A–Z)',
+  dni: 'DNI',
+  '-creado': 'Registrados últimamente',
+  creado: 'Registrados primero',
+};
+
+/** Vistas rápidas: el estado y los antiguos «ocultos» (restaurables) se eligen aquí. Eliminar hoy borra de verdad. */
+const PESTANAS = [
+  { id: 'todos', etiqueta: 'Todos', valores: {} },
+  { id: 'activo', etiqueta: 'Activos', valores: { estado: 'activo' } },
+  { id: 'inactivo', etiqueta: 'Inactivos', valores: { estado: 'inactivo' } },
+  { id: 'eliminados', etiqueta: 'Ocultos (antiguos)', valores: { eliminados: '1' } },
+] as const;
 
 export default function EstudiantesPage({ searchParams }: { searchParams: Promise<ParametrosUrl> }) {
   return (
@@ -119,15 +137,28 @@ async function ListadoEstudiantes({ searchParams }: { searchParams: Promise<Para
   const { data: estudiantes, meta } = resultado.datos;
 
   const aplicados = l.aplicados({ busqueda: (v) => `Búsqueda: ${v}` });
+  const sinVista = Object.fromEntries(Object.entries(l.actuales).filter(([n]) => n !== 'estado' && n !== 'eliminados'));
+  const vistaActiva = l.valor('eliminados') === '1' ? 'eliminados' : l.valor('estado') || 'todos';
+  const pestanas = PESTANAS.map((p) => {
+    const qs = new URLSearchParams({ ...sinVista, ...p.valores }).toString();
+    return { id: p.id, etiqueta: p.etiqueta, href: qs ? `${RUTA}?${qs}` : RUTA };
+  });
 
   return (
     <>
+      <PestanasEnlace etiqueta="Vistas de estudiantes" pestanas={pestanas} activa={vistaActiva} className="mb-4" />
       <BarraFiltros
         ruta={RUTA}
         aplicados={aplicados}
+        ocultos={{ estado: l.valor('estado'), eliminados: l.valor('eliminados') }}
         busqueda={<CampoBusqueda nombre="busqueda" valor={l.valor('busqueda')} marcador="DNI, teléfono, nombres o apellidos" />}
         acciones={<BotonExportarListado ruta="academico/estudiantes/exportar" rutaPdf="academico/estudiantes/pdf" filtros={l.consultaExportacion} permiso="estudiantes.ver" />}
-        opcionesVista={<SelectorPorPagina valor={l.valor('per_page')} />}
+        opcionesVista={
+          <>
+            <SelectorFiltro nombre="sort" etiqueta="Ordenar por" valor={l.orden} opciones={OPCIONES_ORDEN} todos={null} />
+            <SelectorPorPagina valor={l.valor('per_page')} />
+          </>
+        }
       />
 
       {estudiantes.length === 0 ? (

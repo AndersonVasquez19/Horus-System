@@ -266,7 +266,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         return $this->detalle($this->buscar($identificador), 200, 'El estado de la convocatoria se actualizó.', $request->user());
     }
 
-    /** Elimina la convocatoria (borrado lógico) si no tiene matrículas vigentes ni lista de espera. */
+    /** Elimina la convocatoria (borrado lógico) si no tiene matrículas vigentes. */
     public function destroy(Request $request, string $identificador): JsonResponse
     {
         PrecondicionesPanel::aplicar($request);

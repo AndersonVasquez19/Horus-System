@@ -51,7 +51,7 @@ export const rutas = {
     listado: (consulta?: Consulta) => conConsulta(seccion('matriculas'), consulta),
     detalle: (id: Id, consulta?: Consulta) => conConsulta(`${seccion('matriculas')}/${id}`, consulta),
     editar: (id: Id) => conConsulta(`${seccion('matriculas')}/${id}`, { editar: true }),
-    nueva: (consulta?: { estudiante_id?: Id; curso_id?: Id }) => conConsulta(`${seccion('matriculas')}/nueva`, consulta),
+    nueva: (consulta?: { estudiante_id?: Id; curso_id?: Id; convocatoria?: string }) => conConsulta(`${seccion('matriculas')}/nueva`, consulta),
   },
   certificados: {
     listado: (consulta?: Consulta) => conConsulta(seccion('certificados'), consulta),

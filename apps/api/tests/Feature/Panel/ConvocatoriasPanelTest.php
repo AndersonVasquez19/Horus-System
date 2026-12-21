@@ -313,17 +313,44 @@ final class ConvocatoriasPanelTest extends PanelApiTestCase
         $this->assertSame($c->id, $matricula->fresh()->convocatoria()->value('convocatorias.id'), 'La matrícula histórica conserva su convocatoria');
     }
 
-    public function test_no_se_elimina_con_personas_en_lista_de_espera(): void
+    public function test_matricula_e_historial_marcan_la_convocatoria_eliminada_para_no_enlazarla(): void
     {
         $admin = $this->usuarioConRol('admin', 'admin@horus.test');
         $c = $this->crear($admin);
-        $estudiante = $this->estudiante('70000002');
-        \App\Models\ListaEspera::query()->forceCreate([
-            'identificador' => (string) Str::uuid(), 'convocatoria_id' => $c->id, 'estudiante_id' => $estudiante->id, 'estado' => 'esperando', 'activa' => 1,
+        $estudiante = $this->estudiante('70000003');
+        $matricula = \App\Models\Matricula::create([
+            'estudiante_id' => $estudiante->id, 'curso_id' => $c->curso_id, 'convocatoria_id' => $c->id,
+            'fecha_matricula' => '2026-10-01', 'estado' => 'anulada', 'monto_pagado' => 0,
         ]);
 
-        $this->eliminar($admin, $c)->assertStatus(409)->assertJsonPath('message', 'La convocatoria tiene personas en lista de espera: quítalas antes de eliminarla.');
-        $this->assertNull($c->fresh()->deleted_at);
+        $listar = fn () => $this->actingAs($admin)->withHeaders(['X-Horus-Web-Token' => self::TOKEN])->getJson('/api/panel/v1/academico/matriculas');
+        $listar()->assertOk()->assertJsonPath('data.0.convocatoria.eliminada', false);
+
+        $this->eliminar($admin, $c)->assertOk();
+
+        $listar()->assertOk()->assertJsonPath('data.0.convocatoria.eliminada', true);
+        $this->actingAs($admin)->withHeaders(['X-Horus-Web-Token' => self::TOKEN])
+            ->getJson('/api/panel/v1/academico/matriculas/'.$matricula->id)
+            ->assertOk()->assertJsonPath('data.convocatoria.eliminada', true);
+    }
+
+    public function test_el_listado_de_matriculas_acota_por_rango_de_fecha_de_matricula(): void
+    {
+        $admin = $this->usuarioConRol('admin', 'admin@horus.test');
+        $c = $this->crear($admin);
+        foreach (['70000004' => '2026-09-01', '70000005' => '2026-10-15'] as $dni => $fecha) {
+            \App\Models\Matricula::create([
+                'estudiante_id' => $this->estudiante((string) $dni)->id, 'curso_id' => $c->curso_id, 'convocatoria_id' => $c->id,
+                'fecha_matricula' => $fecha, 'estado' => 'anulada', 'monto_pagado' => 0,
+            ]);
+        }
+        $consultar = fn (string $consulta) => $this->actingAs($admin)->withHeaders(['X-Horus-Web-Token' => self::TOKEN])
+            ->getJson('/api/panel/v1/academico/matriculas?'.$consulta);
+
+        $consultar('')->assertOk()->assertJsonCount(2, 'data');
+        $consultar('desde=2026-10-01')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.fecha', '2026-10-15');
+        $consultar('hasta=2026-09-30')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.fecha', '2026-09-01');
+        $consultar('desde=2026-09-01&hasta=2026-10-15')->assertOk()->assertJsonCount(2, 'data');
     }
 
     public function test_el_listado_y_el_detalle_traen_la_revision_para_eliminar_desde_la_fila(): void

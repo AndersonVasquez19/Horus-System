@@ -38,6 +38,8 @@ function inicial(curso?: CursoDetalle): DatosCurso {
  * disponibles nunca se envían: los calcula el servidor.
  */
 /** Un curso nuevo nace activo o inactivo: «Archivado» solo aparece al editar uno que ya lo está (la API lo rechaza al crear). */
+/** «Híbrido» ya no se ofrece (las convocatorias nuevas no lo admiten): solo se conserva si el curso ya lo tiene. */
+const MODALIDADES_NUEVAS = Object.fromEntries(Object.entries(ETIQUETAS.modalidad).filter(([valor]) => valor !== 'hibrido'));
 const ESTADOS_ALTA = Object.fromEntries(Object.entries(ETIQUETAS.estadoCurso).filter(([valor]) => valor !== 'archivado'));
 
 export function FormularioCurso({ curso, onGuardado, onCancelar, onOcupado }: FormularioCursoProps) {
@@ -66,10 +68,10 @@ export function FormularioCurso({ curso, onGuardado, onCancelar, onOcupado }: Fo
         <Campo etiqueta="Nombre" {...f.registro('nombre')} error={f.error('nombre')} required maxLength={150} autoComplete="off" className="sm:col-span-2" />
         <CampoArea etiqueta="Descripción" {...f.registro('descripcion')} error={f.error('descripcion')} required rows={4} minLength={10} maxLength={5000} className="sm:col-span-2" />
         <CampoSeleccion etiqueta="Categoría" {...f.registro('categoria')} error={f.error('categoria')} opciones={ETIQUETAS.categoria} />
-        <CampoSeleccion etiqueta="Modalidad" {...f.registro('modalidad')} error={f.error('modalidad')} opciones={ETIQUETAS.modalidad} />
+        <CampoSeleccion etiqueta="Modalidad" {...f.registro('modalidad')} error={f.error('modalidad')} opciones={curso?.modalidad === 'hibrido' ? ETIQUETAS.modalidad : MODALIDADES_NUEVAS} />
         <Campo etiqueta="Duración (horas)" type="text" inputMode="numeric" filtro="digitos" maxLength={4} {...f.registro('duracion_horas')} error={f.error('duracion_horas')} required />
         <Campo etiqueta="Precio (S/)" type="text" inputMode="decimal" filtro="decimal" maxLength={12} {...f.registro('precio')} error={f.error('precio')} required />
-        <Campo etiqueta="Horario" ayuda="Referencial: el horario de cada edición se define en su convocatoria." {...f.registro('horario')} error={f.error('horario')} required minLength={3} maxLength={100} autoComplete="off" className="sm:col-span-2" />
+        <Campo etiqueta="Horario" ayuda="Resumen para el listado y la web (p. ej. «Lun a vie, 6–8 pm»). El horario real de cada edición se define en su convocatoria." {...f.registro('horario')} error={f.error('horario')} required minLength={3} maxLength={100} autoComplete="off" className="sm:col-span-2" />
       </div>
 
       <div className="pie-acciones">

@@ -1,6 +1,6 @@
 'use client';
 
-import { Trash2 } from 'lucide-react';
+import { Trash2, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -10,6 +10,7 @@ import { useAvisos } from '@/components/shared/ui/avisos';
 import { DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import type { ConvocatoriaResumen } from '@/features/academico/tipos';
 import { rutas } from '@/lib/panel/rutas';
+import { admiteMatricular, hrefMatricular } from './matricular';
 
 type DatosConvocatoria = Pick<ConvocatoriaResumen, 'identificador' | 'codigo' | 'nombre' | 'revision'>;
 
@@ -77,10 +78,12 @@ export function DialogoEliminarConvocatoria({
 /** Menú ⋯ de una fila del listado: navegar, copiar el código y (con permiso) eliminar. */
 export function MenuFilaConvocatoria({ convocatoria: c, elementos }: { convocatoria: ConvocatoriaResumen; elementos: readonly ElementoMenuFila[] }) {
   const puede = usePuedeEliminarConvocatoria();
+  const puedeMatricular = usePuede('matriculas.crear');
   const [confirmando, setConfirmando] = useState(false);
 
   const todos: ElementoMenuFila[] = [
     ...elementos,
+    ...(puedeMatricular && admiteMatricular(c) ? [{ tipo: 'enlace' as const, etiqueta: 'Matricular', href: hrefMatricular(c), icono: UserPlus }] : []),
     ...(puede ? [{ tipo: 'accion' as const, etiqueta: 'Eliminar convocatoria', icono: Trash2, peligro: true, onClick: () => setConfirmando(true) }] : []),
   ];
 

@@ -11,6 +11,7 @@
 | `SystemSetting::setValue()`, constantes `ObligacionPago::PLANES`, `GestionPagos::MAX_CENTIMOS`, `MatriculaNotificationService::HELD_BEFORE_POLICY`, regla `App\Rules\TelefonoPeru` | Sin lectores fuera de su propia prueba. |
 | Modelos `ProcesoInterno` y `SeguimientoCobranza` | Módulos retirados; solo los tocaban sus pruebas de retiro, que ahora leen la tabla con `DB::table`. Las tablas siguen en la base. La etiqueta `SeguimientoCobranza` de `PresentadorAuditoria` se conserva para las filas históricas del registro de auditoría. |
 | `tests/benchmarks/` (`BackendQueriesBenchmarkTest`, `report-excel.php`) | Fallaba desde el retiro de Blade (usaba la ruta `admin.estudiantes.index`) y estaba fuera de las suites. |
+| **Lista de espera** (`ListaEsperaController`, `GestionListaEspera`, modelo `ListaEspera`, 3 rutas, 2 entradas OpenAPI, `ListaEsperaTest`, aviso diario `recordatorio_espera` y el 409 de «Eliminar convocatoria») — 21/12/2026, auditoría de Académico | Nunca tuvo pantalla en `apps/web`: nadie podía llenarla. La tabla `lista_espera` y la migración `000102` se conservan sin uso (borrarla exige migración con autorización); `PurgaEstudiante` sigue vaciándola. Las notificaciones `recordatorio_espera` ya emitidas conservan su etiqueta. |
 
 Se conservan `matriculas.crear` y `certificados.emitir`, que usan el resto de acciones.
 
@@ -18,7 +19,6 @@ Se conservan `matriculas.crear` y `certificados.emitir`, que usan el resto de ac
 
 - `GestionReclamaciones::registrarRespaldo()` (hoja del libro físico): sin ruta, pero lo cubre la prueba de concurrencia del perfil PostgreSQL protegido y existen datos con canal `respaldo`.
 - `HorusAdvisorClient::validarCatalogo()` y `FiltroPrivacidadChat::esSeguro()`: pertenecen al contrato del Advisor y a la barrera de privacidad del chat.
-- **Lista de espera** (`ListaEsperaController`, `GestionListaEspera`): tampoco tiene pantalla, pero alimenta los recordatorios de cupo liberado de `RecordatoriosService`.
 - `ProcesosInternosSeeder`: nombre histórico, hoy solo crea avisos de ejemplo.
 - Pruebas `Retiro*` y `PermisosRetirados*`: verifican las migraciones de retiro.
 - Pruebas PostgreSQL saltadas por «migración 000039/000040 no aprobada»: esas migraciones ya existen; no se tocan sin autorización del perfil protegido.

@@ -38,7 +38,7 @@ class RecordatoriosDiarios extends Command
         }
 
         $prefijo = $dryRun ? '[Simulación] ' : '';
-        $this->line("{$prefijo}Cuotas por vencer: {$res['cuotas']} · Mensajes pendientes: {$res['mensajes']} · Pagos vencidos: {$res['mora']} · Lista de espera con cupo: {$res['espera']} · Avisos externos encolados: {$res['externos']}");
+        $this->line("{$prefijo}Cuotas por vencer: {$res['cuotas']} · Mensajes pendientes: {$res['mensajes']} · Pagos vencidos: {$res['mora']} · Avisos externos encolados: {$res['externos']}");
 
         return self::SUCCESS;
     }

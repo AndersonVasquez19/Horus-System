@@ -47,6 +47,17 @@ test.describe('Certificados', () => {
     expect(envio?.cuerpo).toEqual({});
   });
 
+  test('«Eliminar» un certificado anulado llega a Laravel con DELETE', async ({ page }) => {
+    await abrir(page, `${LISTADO}?estado=anulado`);
+    await pulsarBotonDeMenu(page.getByRole('button', menu('HORUS-2026-0002')));
+    await page.getByRole('menuitem', { name: 'Eliminar' }).click();
+    await limpiarPeticiones(page);
+    await page.getByRole('dialog').getByRole('button', { name: /Eliminar/ }).click();
+    await expect(page.getByText('El certificado HORUS-2026-0002 se eliminó.')).toBeVisible();
+    const envio = (await peticiones(page)).find((p) => p.metodo === 'DELETE');
+    expect(envio?.ruta).toMatch(/^academico\/certificados\/[0-9a-f-]{36}$/);
+  });
+
   test('sin coincidencias lo explica y ofrece limpiar los filtros', async ({ page }) => {
     await abrir(page, `${LISTADO}?busqueda=nadie`);
     await expect(page.getByText('Ningún certificado coincide con los filtros')).toBeVisible();
