@@ -54,7 +54,7 @@ class EnvioReclamaciones
         }
         $reclamacion = Reclamacion::query()->findOrFail($envio->reclamacion_id);
         try {
-            $enviado = Mail::to($reclamacion->email)->send(new ReclamacionMail($envio->asunto, $envio->cuerpo, Reclamaciones::correoEmpresa()));
+            $enviado = Mail::to($reclamacion->email)->send(new ReclamacionMail($envio->asunto, $envio->cuerpo, Reclamaciones::correoEmpresa(), $envio->tipo));
             $proveedorId = $enviado?->getMessageId();
         } catch (Throwable $e) {
             return $this->fallo($envio->id, $e instanceof TransportExceptionInterface ? 'transporte' : 'error_envio');

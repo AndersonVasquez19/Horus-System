@@ -54,7 +54,7 @@ class AvisarEmpresaReclamacion implements ShouldQueue
             ."Respóndela desde el panel administrativo para que quede registrada.\n\n"
             .HojaReclamacion::cuerpo($reclamacion);
         try {
-            Mail::to($empresa)->send(new ReclamacionMail('Nueva: '.HojaReclamacion::asunto($reclamacion), $texto, $reclamacion->email));
+            Mail::to($empresa)->send(new ReclamacionMail('Nueva: '.HojaReclamacion::asunto($reclamacion), $texto, $reclamacion->email, 'aviso_empresa'));
         } catch (Throwable) {
             // El mensaje original puede traer direcciones: no debe llegar a `failed_jobs` ni a los registros.
             throw new RuntimeException('Aviso de reclamación a la empresa fallido; se reintentará.');

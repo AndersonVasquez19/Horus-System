@@ -12,6 +12,7 @@ use App\Models\ReclamacionEnvio;
 use App\Models\ReclamacionHistorial;
 use App\Services\EnvioReclamaciones;
 use App\Services\GestionReclamaciones;
+use App\Support\HojaReclamacion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -114,7 +115,14 @@ class EnvioReclamacionesTest extends TestCase
         Mail::assertSent(ReclamacionMail::class, function (ReclamacionMail $m) use ($envio, $cuerpo): bool {
             $m->assertHasSubject($envio->asunto);
             $this->assertTrue($m->hasTo('persona.ficticia@example.test'));
-            $this->assertStringContainsString(e($cuerpo), $m->render());
+            // El HTML presenta la hoja por secciones: cada dato remitido aparece en él (sin rótulos ni numeración).
+            $html = $m->render();
+            foreach (explode("\n", $cuerpo) as $linea) {
+                $dato = trim(preg_replace('/^(\d+\.\s*|[^:]{1,60}:\s?)/u', '', $linea) ?? '');
+                if ($dato !== '' && $linea !== HojaReclamacion::TITULO) {
+                    $this->assertStringContainsString(e($dato), $html);
+                }
+            }
 
             return true;
         });

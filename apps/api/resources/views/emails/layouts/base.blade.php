@@ -1,7 +1,9 @@
 {{--
-    Base de los correos transaccionales de Horus Group (bienvenida de matrícula, certificado, recuperar contraseña).
-    Tablas y estilos en línea a propósito: es lo único que renderizan igual Gmail, Outlook y los clientes móviles.
-    Secciones: `asunto` (título del documento), `preheader` (vista previa en la bandeja) y `contenido` (cuerpo).
+    Base de los correos transaccionales de Horus Group (bienvenida de matrícula, certificado, recuperar contraseña,
+    Libro de Reclamaciones). Tablas y estilos en línea a propósito: es lo único que renderizan igual Gmail, Outlook y
+    los clientes móviles. Secciones: `asunto` (título del documento), `preheader` (vista previa en la bandeja),
+    `contenido` (cuerpo), `pie` (nota bajo los contactos) y `nota_inferior` (sustituye «no respondas…» cuando el
+    correo sí admite respuesta).
     El logo solo se pinta si hay una URL pública https (App\Support\MarcaCorreo); si no, queda el nombre en texto.
 --}}
 @php($logo = \App\Support\MarcaCorreo::logoUrl())
@@ -65,7 +67,12 @@
                 </tr>
             </table>
             <div style="max-width:600px;padding:16px 8px 0;font-size:11px;line-height:1.5;color:#7b8b9b;text-align:center;">
-                &copy; {{ date('Y') }} Horus Group SRL. Este es un mensaje autom&aacute;tico: no respondas a esta direcci&oacute;n.
+                &copy; {{ date('Y') }} Horus Group SRL.
+                @hasSection('nota_inferior')
+                    @yield('nota_inferior')
+                @else
+                    Este es un mensaje autom&aacute;tico: no respondas a esta direcci&oacute;n.
+                @endif
             </div>
         </td>
     </tr>
