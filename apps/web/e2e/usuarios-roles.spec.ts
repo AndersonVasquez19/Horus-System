@@ -11,6 +11,8 @@ test.describe('Usuarios', () => {
     const fila = page.getByRole('row').filter({ hasText: 'coordinadora@horus.test' });
     await expect(fila.getByText('Coordinador', { exact: true })).toBeVisible();
     await expect(fila.getByText('Clave temporal')).toBeVisible();
+    await expect(fila.getByText('Activo', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Correo verificado|Sin verificar/)).toHaveCount(0);
     await expect(page.getByRole('row').filter({ hasText: 'secretaria@horus.test' }).getByText('Suspendido')).toBeVisible();
     await expect(page.getByText('retirada@horus.test')).toHaveCount(0);
     await capturar(page, info, 'usuarios-listado');
@@ -36,7 +38,6 @@ test.describe('Usuarios', () => {
     await expect(page.getByRole('menuitem')).toHaveText([
       'Editar',
       'Ver actividad',
-      'Enviar enlace de acceso',
       'Cerrar sesiones activas',
       'Suspender cuenta',
       'Dar de baja',

@@ -113,7 +113,7 @@ export const OPERACIONES: readonly Operacion[] = [
   { metodo: 'POST', patron: /^compartido\/usuarios\/exportar$/, consulta: ['formato', 'busqueda', 'rol', 'estado', 'eliminados', 'sort'], archivo: [XLSX] },
   { metodo: 'POST', patron: /^compartido\/usuarios$/, campos: CAMPOS_USUARIO, listas: ['roles'] },
   { metodo: 'PUT', patron: new RegExp(`^compartido/usuarios/${ID}$`), campos: CAMPOS_USUARIO, listas: ['roles'] },
-  { metodo: 'POST', patron: new RegExp(`^compartido/usuarios/${ID}/(desactivar|restaurar|desbloquear|cerrar-sesiones|invitar)$`) },
+  { metodo: 'POST', patron: new RegExp(`^compartido/usuarios/${ID}/(desactivar|restaurar|desbloquear|cerrar-sesiones)$`) },
   { metodo: 'POST', patron: new RegExp(`^compartido/usuarios/${ID}/suspender$`), campos: ['dias', 'motivo'] },
   { metodo: 'POST', patron: /^compartido\/roles$/, campos: ['name'], listas: ['permissions'] },
   { metodo: 'PUT', patron: new RegExp(`^compartido/roles/${ID}$`), campos: ['name'], listas: ['permissions'] },

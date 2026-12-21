@@ -96,7 +96,7 @@ const COLUMNAS: readonly ColumnaTabla<UsuarioPanel>[] = [
     cabecera: 'Estado',
     celda: (u) => (
       <span className="flex flex-wrap gap-1">
-        <EtiquetaEstado dominio="usuario" valor={u.eliminado ? 'baja' : u.suspendido ? 'suspendido' : u.verificado ? 'verificado' : 'no_verificado'} />
+        <EtiquetaEstado dominio="usuario" valor={u.eliminado ? 'baja' : u.suspendido ? 'suspendido' : 'activo'} />
         {u.debe_cambiar_clave ? <EtiquetaTono tono="aviso" texto="Clave temporal" /> : null}
       </span>
     ),

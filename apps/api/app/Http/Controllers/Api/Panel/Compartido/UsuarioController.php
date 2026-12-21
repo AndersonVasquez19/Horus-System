@@ -70,7 +70,6 @@ final class UsuarioController extends Controller implements HasMiddleware
             $u->name,
             $u->email,
             $u->roles->pluck('name')->implode(', '),
-            $u->email_verified_at !== null ? 'Sí' : 'No',
             $u->created_at?->format('Y-m-d'),
         ]);
 
@@ -78,7 +77,7 @@ final class UsuarioController extends Controller implements HasMiddleware
             'usuarios',
             'Usuarios',
             ExportacionListado::formato($request),
-            ['ID', 'Nombre', 'Correo', 'Roles', 'Verificado', 'Registrado'],
+            ['ID', 'Nombre', 'Correo', 'Roles', 'Registrado'],
             $filas,
             'usuarios_exportados',
             User::class,
@@ -94,7 +93,7 @@ final class UsuarioController extends Controller implements HasMiddleware
         $filtros = [
             'busqueda' => ListFilter::text($request, 'busqueda'),
             'rol' => ListFilter::text($request, 'rol', 100),
-            'estado' => ListFilter::in($request, 'estado', ['verificado', 'no_verificado', 'suspendido']),
+            'estado' => ListFilter::in($request, 'estado', ['suspendido']),
             ...($eliminados ? ['eliminados' => '1'] : []),
         ];
         $consulta = User::query()->with('roles:id,name');
@@ -112,11 +111,7 @@ final class UsuarioController extends Controller implements HasMiddleware
             $rol = $filtros['rol'];
             $consulta->whereHas('roles', fn (Builder $q) => $q->where('name', $rol));
         }
-        if ($filtros['estado'] === 'verificado') {
-            $consulta->whereNotNull('email_verified_at');
-        } elseif ($filtros['estado'] === 'no_verificado') {
-            $consulta->whereNull('email_verified_at');
-        } elseif ($filtros['estado'] === 'suspendido') {
+        if ($filtros['estado'] === 'suspendido') {
             $consulta->whereNotNull('bloqueado_hasta')->where('bloqueado_hasta', '>', now());
         }
         $orden = Listado::ordenar($consulta, $request, self::ORDENABLES, 'nombre');
@@ -249,7 +244,6 @@ final class UsuarioController extends Controller implements HasMiddleware
             'nombre' => $usuario->name,
             'email' => $usuario->email,
             'roles' => $usuario->roles->pluck('name')->sort()->values()->all(),
-            'verificado' => $usuario->email_verified_at !== null,
             'suspendido' => $usuario->estaSuspendido(),
             'bloqueado_hasta' => $usuario->bloqueado_hasta?->toIso8601String(),
             'motivo_bloqueo' => $usuario->motivo_bloqueo,

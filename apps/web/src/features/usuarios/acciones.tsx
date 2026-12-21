@@ -1,6 +1,6 @@
 'use client';
 
-import { Ban, History, LogOut, Mail, Pencil, RotateCcw, Unlock, UserPlus, UserX } from 'lucide-react';
+import { Ban, History, LogOut, Pencil, RotateCcw, Unlock, UserPlus, UserX } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -41,7 +41,7 @@ export function BotonNuevoUsuario({ roles }: { roles: readonly string[] }) {
         abierto={abierto}
         lado="centro"
         titulo="Registrar usuario"
-        descripcion="La cuenta queda con el correo verificado y puede entrar de inmediato."
+        descripcion="La cuenta queda activa y puede entrar de inmediato."
         onCerrar={() => setAbierto(false)}
         bloqueado={ocupado}
       >
@@ -60,19 +60,10 @@ export function BotonNuevoUsuario({ roles }: { roles: readonly string[] }) {
   );
 }
 
-type Confirmacion = 'invitar' | 'cerrar-sesiones' | 'desactivar';
+type Confirmacion = 'cerrar-sesiones' | 'desactivar';
 
 /** Textos de cada confirmación simple: la ruta de la operación sale de la clave. */
 const CONFIRMACIONES: Record<Confirmacion, { titulo: string; confirmar: string; peligro?: boolean; texto: (u: UsuarioPanel) => ReactNode }> = {
-  invitar: {
-    titulo: 'Enviar enlace de acceso',
-    confirmar: 'Enviar enlace',
-    texto: (u) => (
-      <>
-        Se enviará un correo a <strong>{u.email}</strong> con un enlace para que <strong>{u.nombre}</strong> establezca su contraseña.
-      </>
-    ),
-  },
   'cerrar-sesiones': {
     titulo: 'Cerrar sesiones de usuario',
     confirmar: 'Cerrar sesiones',
@@ -147,7 +138,6 @@ export function MenuFilaUsuario({ usuario, roles }: { usuario: UsuarioPanel; rol
     : [
         ...(puedeEditar ? [{ tipo: 'accion' as const, etiqueta: 'Editar', icono: Pencil, onClick: () => setEditando(true) }] : []),
         ...actividad,
-        ...(puedeEditar && !usuario.suspendido ? [{ tipo: 'accion' as const, etiqueta: 'Enviar enlace de acceso', icono: Mail, onClick: abrir('invitar') }] : []),
         ...(puedeEditar ? [{ tipo: 'accion' as const, etiqueta: 'Cerrar sesiones activas', icono: LogOut, onClick: abrir('cerrar-sesiones') }] : []),
         ...(puedeEditar && usuario.suspendido
           ? [{ tipo: 'accion' as const, etiqueta: 'Reactivar cuenta', icono: Unlock, onClick: () => void operar(`${recurso(usuario.id)}/desbloquear`, true) }]

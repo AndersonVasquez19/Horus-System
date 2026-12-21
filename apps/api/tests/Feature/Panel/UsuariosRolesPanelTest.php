@@ -107,7 +107,7 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         }
         $this->assertSame([
             'bloqueado_hasta', 'creado_en', 'debe_cambiar_clave', 'eliminado',
-            'email', 'id', 'motivo_bloqueo', 'nombre', 'roles', 'suspendido', 'verificado',
+            'email', 'id', 'motivo_bloqueo', 'nombre', 'roles', 'suspendido',
         ], collect($todos->json('data.0'))->keys()->sort()->values()->all());
     }
 
@@ -137,8 +137,7 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         $respuesta = $this->como($admin, 'POST', 'usuarios', $this->datosUsuario('nueva@example.test', ['roles' => ['secretaria']]))
             ->assertCreated()
             ->assertJsonPath('data.email', 'nueva@example.test')
-            ->assertJsonPath('data.roles', ['secretaria'])
-            ->assertJsonPath('data.verificado', true);
+            ->assertJsonPath('data.roles', ['secretaria']);
 
         $usuario = User::query()->findOrFail($respuesta->json('data.id'));
         $this->assertTrue(Hash::check(self::PASSWORD, $usuario->password));
@@ -371,7 +370,7 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
         $this->assertGreaterThanOrEqual(3, AuditLog::query()->where('action', 'acceso_denegado')->count());
     }
 
-    public function test_el_listado_de_usuarios_filtra_por_rol_y_estado_de_verificacion(): void
+    public function test_el_listado_de_usuarios_filtra_por_rol_y_ya_no_por_verificacion_de_correo(): void
     {
         $admin = $this->admin();
         $coordinador = $this->usuarioConRol('coordinador', 'coord@example.test');
@@ -388,13 +387,13 @@ final class UsuariosRolesPanelTest extends PanelApiTestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.email', 'sinrol@example.test');
 
+        // La verificación de correo no controla nada: esos valores ya no filtran y se listan todas las cuentas.
         $this->como($admin, 'GET', 'usuarios?estado=no_verificado')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.email', 'coord@example.test');
+            ->assertJsonCount(3, 'data');
 
         $this->como($admin, 'GET', 'usuarios?estado=verificado')
             ->assertOk()
-            ->assertJsonCount(2, 'data');
+            ->assertJsonCount(3, 'data');
     }
 }

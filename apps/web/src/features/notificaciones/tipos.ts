@@ -61,7 +61,6 @@ export interface UsuarioPanel {
   nombre: string;
   email: string;
   roles: string[];
-  verificado: boolean;
   suspendido?: boolean;
   bloqueado_hasta?: string | null;
   motivo_bloqueo?: string | null;

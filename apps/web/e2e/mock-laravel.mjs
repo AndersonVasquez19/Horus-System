@@ -119,10 +119,10 @@ function enviar(res, estado, cuerpo) {
 
 /** Pagina y filtra como lo hace `Listado::paginar`: `per_page` de 1 a 100 (20 por omisión) y `page`. */
 const USUARIOS = [
-  { id: 1, nombre: 'Administrador de prueba', email: 'admin@horus.test', roles: ['admin'], verificado: true, suspendido: false, two_factor_habilitado: true, eliminado: false, creado_en: '2026-01-10T15:00:00Z' },
-  { id: 2, nombre: 'Coordinadora Ficticia', email: 'coordinadora@horus.test', roles: ['coordinador'], verificado: true, suspendido: false, debe_cambiar_clave: true, eliminado: false, creado_en: '2026-03-02T15:00:00Z' },
-  { id: 3, nombre: 'Secretaria Suspendida', email: 'secretaria@horus.test', roles: ['secretaria'], verificado: true, suspendido: true, eliminado: false, creado_en: '2026-05-20T15:00:00Z' },
-  { id: 4, nombre: 'Cuenta Retirada', email: 'retirada@horus.test', roles: [], verificado: false, suspendido: false, eliminado: true, creado_en: '2026-02-14T15:00:00Z' },
+  { id: 1, nombre: 'Administrador de prueba', email: 'admin@horus.test', roles: ['admin'], suspendido: false, two_factor_habilitado: true, eliminado: false, creado_en: '2026-01-10T15:00:00Z' },
+  { id: 2, nombre: 'Coordinadora Ficticia', email: 'coordinadora@horus.test', roles: ['coordinador'], suspendido: false, debe_cambiar_clave: true, eliminado: false, creado_en: '2026-03-02T15:00:00Z' },
+  { id: 3, nombre: 'Secretaria Suspendida', email: 'secretaria@horus.test', roles: ['secretaria'], suspendido: true, eliminado: false, creado_en: '2026-05-20T15:00:00Z' },
+  { id: 4, nombre: 'Cuenta Retirada', email: 'retirada@horus.test', roles: [], suspendido: false, eliminado: true, creado_en: '2026-02-14T15:00:00Z' },
 ];
 
 const ROLES = [

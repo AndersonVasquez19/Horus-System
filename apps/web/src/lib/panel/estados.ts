@@ -71,8 +71,6 @@ export const ESTADOS = {
     activo: e('Activo', 'exito'),
     suspendido: e('Suspendido', 'aviso'),
     baja: e('Dado de baja', 'neutro'),
-    verificado: e('Correo verificado', 'exito'),
-    no_verificado: e('Sin verificar', 'aviso'),
   },
   rolTipo: {
     principal: e('Principal', 'info'),
