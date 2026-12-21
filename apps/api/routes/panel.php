@@ -187,6 +187,7 @@ Route::middleware(['auth', SesionPanelVigente::class, 'permission:'.RolesAndPerm
             Route::post('convocatorias', [Academico\ConvocatoriaController::class, 'store'])->name('convocatorias.store');
             Route::post('convocatorias/{identificador}/siguiente', [Academico\ConvocatoriaController::class, 'siguiente'])->name('convocatorias.siguiente');
             Route::put('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'update'])->name('convocatorias.update');
+            Route::delete('convocatorias/{identificador}', [Academico\ConvocatoriaController::class, 'destroy'])->name('convocatorias.destroy');
             Route::post('convocatorias/{identificador}/estado', [Academico\ConvocatoriaController::class, 'estado'])->name('convocatorias.estado');
             Route::put('convocatorias/{identificador}/horarios', [Academico\ConvocatoriaController::class, 'horarios'])->name('convocatorias.horarios');
         });

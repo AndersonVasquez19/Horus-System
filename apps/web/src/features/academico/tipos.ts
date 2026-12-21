@@ -207,6 +207,8 @@ export interface ConvocatoriaResumen {
   fecha_inicio: string;
   fecha_fin: string;
   cupos: { maximos: number; disponibles: number; ocupados: number };
+  /** ETag fuerte: se envía como `_revision` al cambiar estado o eliminar. */
+  revision: string;
   /** Situaciones que conviene revisar (periodo vencido sin cerrar o sin matriculados a días del inicio). */
   avisos?: string[];
 }
@@ -229,7 +231,6 @@ export interface MatriculadoEdicion {
 export interface ConvocatoriaDetalle extends ConvocatoriaResumen {
   horarios: HorarioConvocatoria[];
   creado_en: string | null;
-  revision: string;
   matriculados?: MatriculadoEdicion[];
 }
 

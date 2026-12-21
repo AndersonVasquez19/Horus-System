@@ -250,6 +250,91 @@ final class ConvocatoriasPanelTest extends PanelApiTestCase
             ->assertOk()->assertJsonPath('data.cupos', ['maximos' => 8, 'disponibles' => 0, 'ocupados' => 8]);
     }
 
+    // ---------------------------------------------------------------- eliminar
+
+    private function eliminar(User $usuario, Convocatoria $c, ?string $revision = null): TestResponse
+    {
+        return $this->como($usuario, 'DELETE', $c->identificador, ['_revision' => $revision ?? $c->fresh()->etag()]);
+    }
+
+    private function estudiante(string $dni): \App\Models\Estudiante
+    {
+        return \App\Models\Estudiante::create(['dni' => $dni, 'nombres' => 'Persona', 'apellidos' => 'Ficticia', 'email' => $dni.'@horus.test', 'telefono' => '900000000', 'estado' => 'activo']);
+    }
+
+    public function test_eliminar_oculta_la_convocatoria_la_audita_y_exige_el_permiso_de_cerrar(): void
+    {
+        $admin = $this->usuarioConRol('admin', 'admin@horus.test');
+        $coordinador = $this->coordinador();
+        $secretaria = $this->usuarioConRol('secretaria', 'secretaria@horus.test');
+        $c = $this->crear($admin);
+
+        $this->eliminar($secretaria, $c)->assertForbidden();
+        $this->como($coordinador, 'DELETE', $c->identificador)->assertStatus(428);
+        $this->eliminar($coordinador, $c, '"convocatoria-'.$c->identificador.'-v9"')->assertStatus(412);
+        $this->assertNull($c->fresh()->deleted_at);
+
+        $this->eliminar($coordinador, $c)->assertOk()->assertJsonPath('message', 'La convocatoria se eliminó correctamente.');
+
+        $this->assertNotNull(Convocatoria::withTrashed()->whereKey($c->id)->value('deleted_at'));
+        $this->como($admin, 'GET', $c->identificador)->assertNotFound();
+        $this->como($admin, 'GET')->assertJsonCount(0, 'data');
+        $this->assertTrue(AuditLog::query()->where('action', 'convocatoria_eliminada')->where('model_id', $c->id)->exists());
+        $this->eliminar($admin, $c, $c->etag())->assertNotFound();
+    }
+
+    public function test_un_coordinador_sin_cerrar_no_puede_eliminar(): void
+    {
+        $coordinador = $this->coordinador();
+        $c = $this->crear($coordinador);
+        Role::findByName('coordinador')->revokePermissionTo('convocatorias.cerrar');
+
+        $this->eliminar($coordinador->fresh(), $c)->assertForbidden();
+        $this->assertNull($c->fresh()->deleted_at);
+    }
+
+    public function test_no_se_elimina_con_matriculas_vigentes_pero_si_con_historicas_anuladas(): void
+    {
+        $admin = $this->usuarioConRol('admin', 'admin@horus.test');
+        $c = $this->crear($admin);
+        $this->estado($admin, $c, 'abierta')->assertOk();
+        $estudiante = $this->estudiante('70000001');
+        $matricula = \App\Models\Matricula::create([
+            'estudiante_id' => $estudiante->id, 'curso_id' => $c->curso_id, 'convocatoria_id' => $c->id,
+            'fecha_matricula' => CarbonImmutable::now('America/Lima')->toDateString(), 'estado' => 'pendiente', 'monto_pagado' => 0,
+        ]);
+
+        $this->eliminar($admin, $c)->assertStatus(409)->assertJsonPath('message', 'La convocatoria tiene matrículas vigentes: anúlalas o cámbialas antes de eliminarla.');
+        $this->assertNull($c->fresh()->deleted_at);
+
+        Convocatoria::query()->whereKey($c->id)->update(['cupos_disponibles' => $c->cupos_maximos]);
+        $matricula->forceFill(['estado' => 'anulada'])->save();
+        $this->eliminar($admin, $c)->assertOk();
+        $this->assertSame($c->id, $matricula->fresh()->convocatoria()->value('convocatorias.id'), 'La matrícula histórica conserva su convocatoria');
+    }
+
+    public function test_no_se_elimina_con_personas_en_lista_de_espera(): void
+    {
+        $admin = $this->usuarioConRol('admin', 'admin@horus.test');
+        $c = $this->crear($admin);
+        $estudiante = $this->estudiante('70000002');
+        \App\Models\ListaEspera::query()->forceCreate([
+            'identificador' => (string) Str::uuid(), 'convocatoria_id' => $c->id, 'estudiante_id' => $estudiante->id, 'estado' => 'esperando', 'activa' => 1,
+        ]);
+
+        $this->eliminar($admin, $c)->assertStatus(409)->assertJsonPath('message', 'La convocatoria tiene personas en lista de espera: quítalas antes de eliminarla.');
+        $this->assertNull($c->fresh()->deleted_at);
+    }
+
+    public function test_el_listado_y_el_detalle_traen_la_revision_para_eliminar_desde_la_fila(): void
+    {
+        $admin = $this->usuarioConRol('admin', 'admin@horus.test');
+        $c = $this->crear($admin);
+
+        $this->como($admin, 'GET')->assertJsonPath('data.0.revision', $c->etag());
+        $this->como($admin, 'GET', $c->identificador)->assertJsonPath('data.revision', $c->etag());
+    }
+
     // ---------------------------------------------------------------- estados
 
     public function test_el_ciclo_de_estados_y_sus_auditorias(): void

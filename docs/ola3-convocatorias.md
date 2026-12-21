@@ -11,6 +11,7 @@ y, al final, la **parte B** (matrículas que descuentan de la convocatoria).
 | `GET /convocatorias/{uuid}` | `convocatorias.ver` | Detalle con `horarios`, `cupos` y `ETag` |
 | `POST /convocatorias` | `convocatorias.crear` | 201. Nace `borrador` con código `CNV-AAAA-NNNN` y `cupos_disponibles = cupos_maximos`. `curso_id` obligatorio (curso activo) |
 | `PUT /convocatorias/{uuid}` | `convocatorias.editar` | `_revision` obligatoria (428/412). El curso no cambia. Una `cerrada` o `cancelada` no se edita (409) |
+| `DELETE /convocatorias/{uuid}` | `convocatorias.cerrar` | Borrado lógico (21/12/2026) con `_revision`. 409 con matrículas vigentes o lista de espera; las anuladas conservan el vínculo. Auditoría `convocatoria_eliminada` |
 | `POST /convocatorias/{uuid}/estado` | `convocatorias.editar`; `cerrada` y `cancelada` exigen `convocatorias.cerrar` | Transiciones cerradas (abajo) |
 | `PUT /convocatorias/{uuid}/horarios` | `convocatorias.editar` | Sustituye **todos** los bloques de una vez (atómico); `[]` los quita |
 

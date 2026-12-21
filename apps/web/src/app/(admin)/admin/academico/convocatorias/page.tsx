@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { MenuFilaConvocatoria } from '@/features/academico/convocatorias/eliminar-convocatoria';
 import { BotonNuevaConvocatoria } from '@/features/academico/convocatorias/formulario-convocatoria';
 import { BarraFiltros, CampoBusqueda, CampoFecha, RangoFechas, SelectorFiltro, SelectorPorPagina } from '@/components/panel/barra-filtros';
 import { BarraProgreso } from '@/components/panel/barra-progreso';
 import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados, EstadoVacio } from '@/components/panel/estados-vista';
 import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado';
-import { MenuFila } from '@/components/panel/menu-fila';
 import { Paginacion, type MetaListado } from '@/components/panel/paginacion';
 import { PestanasEnlace } from '@/components/panel/pestanas-enlace';
 import { TablaDatos, type ColumnaTabla } from '@/components/panel/tabla-datos';
@@ -211,8 +211,8 @@ async function ListadoConvocatorias({ searchParams }: { searchParams: Promise<Pa
           clave={(c) => c.identificador}
           orden={{ actual: meta.orden || l.orden, ruta: RUTA, parametros: l.actuales }}
           acciones={(c) => (
-            <MenuFila
-              etiqueta={`Más acciones para convocatoria ${c.codigo}`}
+            <MenuFilaConvocatoria
+              convocatoria={c}
               elementos={[
                 { tipo: 'enlace', etiqueta: 'Abrir convocatoria', href: rutas.convocatorias.detalle(c.identificador) },
                 ...(c.curso ? [{ tipo: 'enlace' as const, etiqueta: 'Ver curso', href: rutas.cursos.detalle(c.curso.id) }] : []),

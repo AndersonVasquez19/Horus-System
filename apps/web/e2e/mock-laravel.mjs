@@ -578,7 +578,7 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
       data: [{
         identificador: '11111111-1111-4111-8111-111111111111', codigo: 'CNV-2026-0001', nombre: 'Edición de prueba', nombre_propio: null,
         curso: { id: 1, codigo: 'CUR-001', nombre: 'Curso de prueba 1' }, modalidad: 'presencial', estado: 'abierta',
-        fecha_inicio: '2026-12-01', fecha_fin: '2026-12-30', cupos: { maximos: 10, disponibles: 8, ocupados: 2 }, avisos: [],
+        fecha_inicio: '2026-12-01', fecha_fin: '2026-12-30', cupos: { maximos: 10, disponibles: 8, ocupados: 2 }, revision: 'r1', avisos: [],
       }],
       meta: { total: 1, pagina: 1, por_pagina: 20, paginas: 1, orden: '-inicio', filtros: {} },
     });
@@ -598,6 +598,9 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
         ],
       },
     });
+  }
+  if (ruta === 'academico/convocatorias/11111111-1111-4111-8111-111111111111' && req.method === 'DELETE') {
+    return enviar(res, 200, { message: 'La convocatoria se eliminó correctamente.' });
   }
   if (ruta === 'academico/convocatorias/11111111-1111-4111-8111-111111111111/lista-espera' && req.method === 'GET') {
     return enviar(res, 200, { data: { cupos_disponibles: 8, hay_cupo: true, admite_matriculas: true, total: 0, items: [] } });

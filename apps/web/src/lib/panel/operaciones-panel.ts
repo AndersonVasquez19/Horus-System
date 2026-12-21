@@ -197,6 +197,7 @@ export const OPERACIONES: readonly Operacion[] = [
   // Solo el alta admite `abrir` (abrir inscripciones al guardar); Laravel lo rechaza al editar.
   { metodo: 'POST', patron: /^academico\/convocatorias$/, campos: [...CAMPOS_CONVOCATORIA, 'abrir'] },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}$`), campos: CAMPOS_CONVOCATORIA },
+  { metodo: 'DELETE', patron: new RegExp(`^academico/convocatorias/${UUID}$`), campos: ['_revision'] },
   { metodo: 'POST', patron: new RegExp(`^academico/convocatorias/${UUID}/estado$`), campos: ['estado', '_revision'] },
   { metodo: 'PUT', patron: new RegExp(`^academico/convocatorias/${UUID}/horarios$`), campos: ['_revision'], horarios: true },
 

@@ -57,6 +57,8 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             // Llevan documento y contacto de los estudiantes: además de ver, exigen `matriculas.exportar-listas` (solo admin por defecto).
             new Middleware('permission:matriculas.exportar-listas', only: ['listaAulaPdf', 'matriculadosExcel']),
             new Middleware('permission:convocatorias.crear', only: ['store', 'siguiente']),
+            // Eliminar es una decisión del mismo nivel que cancelar: exige `convocatorias.cerrar`.
+            new Middleware('permission:convocatorias.cerrar', only: ['destroy']),
             // `estado` exige además `convocatorias.cerrar` para cerrar o cancelar: lo comprueba el servicio.
             new Middleware('permission:convocatorias.editar|convocatorias.cerrar', only: ['estado']),
             new Middleware('permission:convocatorias.editar', only: ['update', 'horarios']),
@@ -264,6 +266,15 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
         return $this->detalle($this->buscar($identificador), 200, 'El estado de la convocatoria se actualizó.', $request->user());
     }
 
+    /** Elimina la convocatoria (borrado lógico) si no tiene matrículas vigentes ni lista de espera. */
+    public function destroy(Request $request, string $identificador): JsonResponse
+    {
+        PrecondicionesPanel::aplicar($request);
+        $this->gestion->eliminar($request, $this->buscar($identificador)->identificador);
+
+        return response()->json(['message' => 'La convocatoria se eliminó correctamente.']);
+    }
+
     /** Sustituye todos los bloques de horario. `horarios` puede ir vacío para quitarlos todos. */
     public function horarios(Request $request, string $identificador): JsonResponse
     {
@@ -376,6 +387,7 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
             'fecha_inicio' => $c->fecha_inicio->toDateString(),
             'fecha_fin' => $c->fecha_fin->toDateString(),
             'cupos' => ['maximos' => $c->cupos_maximos, 'disponibles' => $c->cupos_disponibles, 'ocupados' => $c->cuposOcupados()],
+            'revision' => $c->etag(),
             'avisos' => $this->avisos($c),
         ];
     }
@@ -422,7 +434,6 @@ final class ConvocatoriaController extends Controller implements HasMiddleware
                 'hora_fin' => substr((string) $h->hora_fin, 0, 5),
             ])->all(),
             'creado_en' => $c->created_at?->toIso8601String(),
-            'revision' => $c->etag(),
         ];
 
         if ($usuario?->can('matriculas.ver') === true) {

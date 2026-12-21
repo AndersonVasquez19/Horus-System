@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckCheck, CircleX, Copy, CopyPlus, DoorOpen, Pencil, type LucideIcon } from 'lucide-react';
+import { CheckCheck, CircleX, Copy, CopyPlus, DoorOpen, Pencil, Trash2, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { MenuFila, type ElementoMenuFila } from '@/components/panel/menu-fila';
@@ -13,6 +13,7 @@ import { Dialogo } from '@/components/shared/ui/dialogo';
 import type { ConvocatoriaDetalle, EstadoConvocatoria } from '@/features/academico/tipos';
 import { copiarAlPortapapeles } from '@/lib/panel/whatsapp-plantillas';
 import { DialogoAbrirSiguiente } from './abrir-siguiente';
+import { DialogoEliminarConvocatoria, usePuedeEliminarConvocatoria } from './eliminar-convocatoria';
 import { FormularioConvocatoria, MODALIDADES_NUEVAS, type RespuestaConvocatoria } from './formulario-convocatoria';
 
 type AccionVisible = 'abierta' | 'cerrada';
@@ -27,17 +28,19 @@ type Confirmable = 'cerrada' | 'cancelada';
 /**
  * Acciones de la ficha de convocatoria: «Abrir inscripciones» (desde borrador), «Cerrar convocatoria» (desde abierta o
  * en curso, encadenando el paso técnico `en_curso` en el cliente para no exigir un botón «Iniciar»), «Editar» y
- * «Más acciones» (siguiente convocatoria, cronograma público y cancelar).
+ * «Más acciones» (siguiente convocatoria, cronograma público, cancelar y eliminar).
  */
 export function AccionesConvocatoria({ convocatoria: c, transiciones }: { convocatoria: ConvocatoriaDetalle; transiciones: readonly EstadoConvocatoria[] }) {
   const puedeEditar = usePuede('convocatorias.editar');
   const puedeCrear = usePuede('convocatorias.crear');
   const puedeCerrar = usePuede('convocatorias.cerrar');
+  const puedeEliminar = usePuedeEliminarConvocatoria();
   const router = useRouter();
   const { mostrar } = useAvisos();
   const { ejecutar } = useOperacionPanel();
   const [editando, setEditando] = useState(false);
   const [siguiente, setSiguiente] = useState(false);
+  const [eliminando, setEliminando] = useState(false);
   const [confirmar, setConfirmar] = useState<Confirmable | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [estadoEnCurso, setEstadoEnCurso] = useState<AccionVisible | null>(null);
@@ -106,6 +109,7 @@ export function AccionesConvocatoria({ convocatoria: c, transiciones }: { convoc
     ...(transiciones.includes('cancelada') && puedeCerrar
       ? [{ tipo: 'accion' as const, etiqueta: 'Cancelar convocatoria', icono: CircleX, peligro: true, onClick: () => pedirConfirmacion('cancelada') }]
       : []),
+    ...(puedeEliminar ? [{ tipo: 'accion' as const, etiqueta: 'Eliminar convocatoria', icono: Trash2, peligro: true, onClick: () => setEliminando(true) }] : []),
   ];
 
   return (
@@ -174,6 +178,7 @@ export function AccionesConvocatoria({ convocatoria: c, transiciones }: { convoc
       </Dialogo>
 
       <DialogoAbrirSiguiente convocatoria={c} abierto={siguiente} onCerrar={() => setSiguiente(false)} />
+      {eliminando ? <DialogoEliminarConvocatoria convocatoria={c} abierto onCerrar={() => setEliminando(false)} volverAlListado /> : null}
     </>
   );
 }

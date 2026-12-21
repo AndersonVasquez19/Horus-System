@@ -855,6 +855,23 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
         '429': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [academico]
+      summary: "Elimina la convocatoria (borrado lógico; revisión en `_revision` o `If-Match`)"
+      description: "Permiso: `convocatorias.cerrar`. 409 si tiene matrículas vigentes (pendiente o pagada) o personas en lista de espera. Las matrículas anuladas conservan el vínculo. Auditoría `convocatoria_eliminada`."
+      x-estado: vigente
+      parameters:
+        - { name: identificador, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Csrf' }
+      responses:
+        '200': { description: 'Mensaje de confirmación en { message }' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '412': { $ref: '#/components/responses/Error' }
+        '428': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
   /academico/convocatorias/{identificador}/estado:
     post:
       tags: [academico]
