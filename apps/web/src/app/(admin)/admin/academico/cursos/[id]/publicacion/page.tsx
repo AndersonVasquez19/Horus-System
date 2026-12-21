@@ -3,6 +3,7 @@ import { CabeceraPagina } from '@/components/panel/cabecera-pagina';
 import { EstadoError, EstadoProhibido, EstadoSinResultados } from '@/components/panel/estados-vista';
 import { EtiquetaEstado, EtiquetaTono } from '@/components/panel/etiqueta-estado';
 import { Skeleton } from '@/components/ui/skeleton';
+import { estadoWeb } from '@/features/academico/cursos/publicacion/comun';
 import { PanelPublicacion } from '@/features/academico/cursos/publicacion/panel-publicacion';
 import type { CursoDetalle, PublicacionCurso } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
@@ -56,7 +57,7 @@ async function ContenidoPublicacionCurso({ params, searchParams }: { params: Pro
         meta={
           <>
             <EtiquetaEstado dominio="curso" valor={curso.estado} />
-            <EtiquetaEstado dominio="visibilidad" valor={curso.publicado ? 'publicado' : 'privado'} />
+            <EtiquetaEstado dominio="publicacionWeb" valor={estadoWeb(curso)} />
             {curso.eliminado ? <EtiquetaTono tono="peligro" texto="Eliminado" /> : null}
           </>
         }

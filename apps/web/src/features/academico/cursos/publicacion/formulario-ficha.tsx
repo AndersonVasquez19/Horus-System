@@ -9,7 +9,7 @@ import { Boton } from '@/components/shared/ui/boton';
 import { Campo, CampoArea, CampoSeleccion } from '@/components/shared/ui/campo';
 import type { CursoDetalle, PublicacionCurso, SugerenciasFicha } from '@/features/academico/tipos';
 import { errorDeCampo } from '@/lib/panel/cliente';
-import { ETIQUETAS, hoyLima, sumarDias } from '@/lib/panel/formato';
+import { ETIQUETAS, fecha, hoyLima, sumarDias } from '@/lib/panel/formato';
 import type { ErrorPanel } from '@/lib/panel/tipos';
 import { esFechaCalendarioValida, esTextoSeguro } from '@/lib/panel/validacion';
 import { rutaRelativaStorage, vigenciaDe, type RespuestaPublicacion as Respuesta } from './comun';
@@ -43,9 +43,11 @@ function Grupo({ id, titulo, ayuda, children }: { id: string; titulo: string; ay
   );
 }
 
-export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial, onCancelar, onOcupado, onExpirada }: {
+export function FormularioFicha({ curso, datos, renovar = false, onGuardado, onActualizarParcial, onCancelar, onOcupado, onExpirada }: {
   curso: CursoDetalle;
   datos: PublicacionCurso;
+  /** Abre la vigencia ya renovada (de hoy a 30 días), sin tocar el resto. */
+  renovar?: boolean;
   onGuardado: (datos: PublicacionCurso, mensaje: string) => void;
   onActualizarParcial: (datos: PublicacionCurso) => void;
   onCancelar: () => void;
@@ -59,6 +61,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
   const [hoy] = useState(() => hoyLima());
   const aviso = vigenciaDe(ficha, hoy);
   const sugerencias = datos.sugerencias;
+  const inicioVencido = Boolean(ficha?.fecha_inicio) && (ficha?.fecha_inicio ?? '') <= hoy;
   // Los valores se fijan al abrir: los cuatro del curso y el resto según lo guardado en la ficha. La descripción solo se
   // copia del curso en una ficha nueva; fecha de inicio, certificación, temario e inscripción nunca se completan solos.
   const [valores, setValores] = useState<DatosFicha>(() => ({
@@ -67,12 +70,13 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
     duracion: sugerencias?.duracion ?? '',
     horario: sugerencias?.horario ?? '',
     resumen: ficha ? ficha.resumen : (sugerencias?.resumen ?? ''),
-    fecha_inicio: ficha?.fecha_inicio ?? '',
+    // Una fecha de inicio que ya pasó no se puede volver a guardar (la web ya no la muestra): se quita y se avisa.
+    fecha_inicio: inicioVencido ? '' : (ficha?.fecha_inicio ?? ''),
     certificacion: ficha?.certificacion ?? '',
     temario: ficha?.temario ?? '',
     inscripcion: ficha?.inscripcion ?? '',
-    vigente_desde: ficha?.vigente_desde ?? sugerencias?.vigente_desde ?? hoy,
-    vigente_hasta: ficha?.vigente_hasta ?? sugerencias?.vigente_hasta ?? sumarDias(hoy, VIGENCIA_SUGERIDA_DIAS),
+    vigente_desde: renovar && ficha ? (ficha.vigente_desde <= hoy ? ficha.vigente_desde : hoy) : (ficha?.vigente_desde ?? sugerencias?.vigente_desde ?? hoy),
+    vigente_hasta: renovar ? sumarDias(hoy, VIGENCIA_SUGERIDA_DIAS) : (ficha?.vigente_hasta ?? sugerencias?.vigente_hasta ?? sumarDias(hoy, VIGENCIA_SUGERIDA_DIAS)),
   }));
   // Nada cambia sin que se vea: se nombra lo que difiere de lo publicado.
   const [actualizados] = useState<string[]>(() =>
@@ -84,7 +88,15 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
   const [errorImagen, setErrorImagen] = useState<string | null>(null);
   const inputImagen = useRef<HTMLInputElement | null>(null);
   const [error, setError] = useState<ErrorPanel | null>(null);
-  const [guardando, setGuardando] = useState(false);
+  const [guardando, setGuardando] = useState<false | 'borrador' | 'publicar'>(false);
+  // El texto ya se guardó y falló la imagen: se dice, para que nadie crea que se perdió el trabajo.
+  const [guardadaSinImagen, setGuardadaSinImagen] = useState(false);
+  // «Híbrido» ya no se ofrece para cursos nuevos; solo se conserva si la ficha o el curso ya lo tienen.
+  const [modalidades] = useState(() => {
+    const todas: Record<string, string> = ETIQUETAS.modalidad;
+    const actual = ficha?.modalidad ?? curso.modalidad;
+    return Object.fromEntries(Object.entries(todas).filter(([clave]) => clave !== 'hibrido' || actual === 'hibrido'));
+  });
 
   useEffect(() => {
     return () => {
@@ -128,8 +140,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
     if (inputImagen.current) inputImagen.current.value = '';
   }
 
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  async function enviar(publicar: boolean) {
     if (guardando) return;
     if (errorImagen && imagenArchivo === null) {
       setErrorImagen(null);
@@ -168,7 +179,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
     } else if (valores.vigente_hasta < hoy) {
       erroresLocales.vigente_hasta = ['La vigencia debe llegar al menos hasta hoy.'];
     }
-    if (!confirmada) {
+    if (publicar && !confirmada) {
       erroresLocales.confirmacion_publica = ['Confirma que el texto no incluye datos privados antes de publicar.'];
     }
     if (Object.keys(erroresLocales).length > 0) {
@@ -176,13 +187,15 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
       return;
     }
 
-    setGuardando(true);
+    setGuardando(publicar ? 'publicar' : 'borrador');
     onOcupado(true);
     setError(null);
+    setGuardadaSinImagen(false);
 
     const cuerpo = {
       ...Object.fromEntries(CAMPOS.map((campo) => [campo, valores[campo].trim() === '' ? null : valores[campo].trim()])),
       confirmacion_publica: confirmada,
+      publicar,
       _revision: datos.revision,
     };
     const resultado = await ejecutar<Respuesta>(`academico/cursos/${curso.id}/publicacion`, 'PUT', cuerpo);
@@ -197,7 +210,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
 
     let datosFinales = resultado.datos.data;
     onActualizarParcial(datosFinales);
-    const mensajeBase = resultado.datos.message ?? 'La ficha pública fue autorizada.';
+    const mensajeBase = resultado.datos.message ?? (publicar ? 'La ficha pública fue autorizada.' : 'La ficha se guardó como borrador.');
 
     if (imagenArchivo) {
       const formulario = new FormData();
@@ -205,6 +218,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
       formulario.append('_revision', datosFinales.revision);
       const subido = await subir<Respuesta>(`academico/cursos/${curso.id}/publicacion/imagen`, formulario);
       if (!subido.ok) {
+        setGuardadaSinImagen(true);
         router.refresh();
         setGuardando(false);
         onOcupado(false);
@@ -218,6 +232,7 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
         _revision: datosFinales.revision,
       });
       if (!eliminado.ok) {
+        setGuardadaSinImagen(true);
         router.refresh();
         setGuardando(false);
         onOcupado(false);
@@ -236,7 +251,17 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
   const err = (campo: string) => errorDeCampo(error, campo);
 
   return (
-    <form onSubmit={enviar} noValidate className="space-y-4">
+    <form onSubmit={(evento: FormEvent<HTMLFormElement>) => { evento.preventDefault(); void enviar(true); }} noValidate className="space-y-4">
+      {guardadaSinImagen ? (
+        <Alerta tipo="aviso">
+          <strong>El texto de la ficha ya se guardó</strong>, pero la imagen no se pudo actualizar. Corrige la imagen y vuelve a guardar, o cierra el formulario para dejarla como estaba.
+        </Alerta>
+      ) : null}
+      {inicioVencido && ficha?.fecha_inicio ? (
+        <Alerta tipo="info">
+          La fecha de inicio guardada ({fecha(ficha.fecha_inicio)}) ya pasó y la web ya no la muestra, así que se quitó del formulario. Indica la próxima o déjala vacía.
+        </Alerta>
+      ) : null}
       {error && error.code !== 'validacion' ? <Alerta tipo="error">{error.message}</Alerta> : null}
       {error?.code === 'validacion' ? <Alerta tipo="error">{err('revision') ?? 'Revisa los campos marcados.'}</Alerta> : null}
 
@@ -248,14 +273,14 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
         titulo="Datos del curso"
         ayuda={
           <>
-            Nombre, modalidad, duración y horario se toman del curso.
+            Nombre, modalidad, duración y horario se vuelven a tomar del curso cada vez que abres este formulario; puedes ajustarlos aquí antes de guardar.
             {actualizados.length > 0 ? <strong className="mt-1 block font-semibold text-foreground">Se actualizaron: {actualizados.join(', ')}. Se verán en la web al publicar.</strong> : null}
           </>
         }
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo etiqueta="Nombre" value={valores.titulo} onChange={cambiar('titulo')} error={err('titulo')} required maxLength={120} className="sm:col-span-2" />
-          <CampoSeleccion etiqueta="Modalidad" value={valores.modalidad} onChange={cambiar('modalidad')} error={err('modalidad')} opciones={ETIQUETAS.modalidad} />
+          <CampoSeleccion etiqueta="Modalidad" value={valores.modalidad} onChange={cambiar('modalidad')} error={err('modalidad')} opciones={modalidades} />
           <Campo etiqueta="Duración" value={valores.duracion} onChange={cambiar('duracion')} error={err('duracion')} maxLength={120} />
           <Campo etiqueta="Horario" value={valores.horario} onChange={cambiar('horario')} error={err('horario')} maxLength={200} className="sm:col-span-2" />
         </div>
@@ -288,11 +313,11 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
                   aria-label="Seleccionar imagen referencial del curso"
                   onChange={alElegirImagen}
                 />
-                <Boton variante="secundario" type="button" icono={<ImagePlus className="h-4 w-4" aria-hidden="true" />} onClick={() => inputImagen.current?.click()} disabled={guardando}>
+                <Boton variante="secundario" type="button" icono={<ImagePlus className="h-4 w-4" aria-hidden="true" />} onClick={() => inputImagen.current?.click()} disabled={guardando !== false}>
                   {vistaPrevia ? 'Cambiar imagen' : 'Subir imagen'}
                 </Boton>
                 {vistaPrevia ? (
-                  <Boton variante="fantasma" type="button" icono={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={alQuitarImagen} disabled={guardando}>
+                  <Boton variante="fantasma" type="button" icono={<Trash2 className="h-4 w-4" aria-hidden="true" />} onClick={alQuitarImagen} disabled={guardando !== false}>
                     Quitar
                   </Boton>
                 ) : null}
@@ -339,14 +364,21 @@ export function FormularioFicha({ curso, datos, onGuardado, onActualizarParcial,
               setConfirmada(evento.target.checked);
               setError((previo) => (previo?.errors?.confirmacion_publica ? { ...previo, errors: { ...previo.errors, confirmacion_publica: [] } } : previo));
             }} className="mt-0.5 h-4 w-4 rounded border-border accent-primary" />
-          Confirmo que este contenido puede mostrarse públicamente en el sitio web.
+          Confirmo que este contenido puede mostrarse públicamente en el sitio web (se exige para publicar).
         </label>
         {err('confirmacion_publica') ? <p className="mt-1.5 text-sm text-danger-fg">{err('confirmacion_publica')}</p> : null}
       </div>
 
       <div className="pie-acciones">
-        <Boton variante="secundario" onClick={onCancelar} disabled={guardando}>Cancelar</Boton>
-        <Boton type="submit" cargando={guardando}>Autorizar y publicar</Boton>
+        <Boton variante="secundario" onClick={onCancelar} disabled={guardando !== false}>Cancelar</Boton>
+        {ficha?.publicada ? null : (
+          <Boton variante="secundario" onClick={() => void enviar(false)} cargando={guardando === 'borrador'} disabled={guardando === 'publicar'}>
+            Guardar sin publicar
+          </Boton>
+        )}
+        <Boton type="submit" cargando={guardando === 'publicar'} disabled={guardando === 'borrador'}>
+          {ficha?.publicada ? 'Guardar cambios' : 'Guardar y publicar'}
+        </Boton>
       </div>
     </form>
   );

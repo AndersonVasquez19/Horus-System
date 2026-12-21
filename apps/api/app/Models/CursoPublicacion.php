@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $fecha_inicio
  * @property Carbon $vigente_desde
  * @property Carbon $vigente_hasta
+ * @property Carbon|null $autorizado_at
  */
 class CursoPublicacion extends Model
 {

@@ -4,6 +4,7 @@ import { Seccion } from '@/components/panel/seccion';
 import { Alerta } from '@/components/shared/ui/alerta';
 import { Pestanas, type ElementoPestana } from '@/components/panel/pestanas';
 import { HistorialEntidad } from '@/features/academico/comun/historial';
+import { estadoWeb } from '@/features/academico/cursos/publicacion/comun';
 import type { ConvocatoriaResumen, CursoDetalle } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { ConvocatoriasCurso } from './convocatorias';
@@ -79,7 +80,7 @@ export async function ContenidoFichaCurso({
           ) : (
             <>
               <EtiquetaEstado dominio="curso" valor={curso.estado} />
-              <EtiquetaEstado dominio="visibilidad" valor={curso.publicado ? 'publicado' : 'privado'} />
+              <EtiquetaEstado dominio="publicacionWeb" valor={estadoWeb(curso)} />
             </>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { abrir, capturar, esMovil, pulsarBotonDeMenu } from './ayudas';
+import { abrir, capturar, esMovil, limpiarPeticiones, peticiones, pulsarBotonDeMenu } from './ayudas';
 
 const LISTADO = '/admin/academico/cursos';
 const NOMBRE_PRIMERO = { name: 'Curso de prueba 1', exact: true };
@@ -26,6 +26,10 @@ test.describe('Ficha del curso en un modal', () => {
     await expect(page).toHaveURL(/\?ver=1$/);
     await expect(dialogo.getByRole('tab')).toHaveText([/^Resumen/, /^Estudiantes/, /^Convocatorias/, /^Historial/]);
     await expect(dialogo.getByRole('button', { name: 'Copiar informes' })).toBeVisible();
+    // El curso 1 se ve en la web: la ficha ofrece gestionar la publicación, verla y copiar el enlace del catálogo.
+    await expect(dialogo.getByRole('link', { name: 'Gestionar publicación web' })).toHaveAttribute('href', `${LISTADO}/1/publicacion`);
+    await expect(dialogo.getByRole('link', { name: 'Ver en la web' })).toBeVisible();
+    await expect(dialogo.getByRole('button', { name: 'Copiar enlace del catálogo' })).toBeVisible();
     await expect(dialogo.getByRole('button', { name: 'Eliminar curso', exact: true })).toBeVisible();
     await capturar(page, info, 'ficha-curso-resumen');
 
@@ -134,7 +138,7 @@ test.describe('Publicación web del curso', () => {
     await expect(page.getByText(/no coincide|Usar datos del curso/)).toHaveCount(0);
     await capturar(page, info, 'curso-publicacion');
 
-    await page.getByRole('button', { name: 'Editar y publicar' }).click();
+    await page.getByRole('button', { name: 'Editar ficha' }).click();
     const formulario = page.getByRole('dialog', { name: 'Editar ficha pública' });
     // Los cuatro salen del curso, aunque la ficha guardada tuviera otros.
     await expect(formulario.getByLabel(/^Nombre/)).toHaveValue('Curso de prueba 1');
@@ -158,6 +162,43 @@ test.describe('Publicación web del curso', () => {
       await expect(formulario.getByLabel(campo)).toHaveValue('');
     }
     await expect(formulario.getByText(/Se actualizaron/)).toHaveCount(0);
+  });
+
+  test('una ficha vigente se ve «Visible en la web» y ofrece verla; no ofrece renovar', async ({ page }) => {
+    await abrir(page, PUBLICACION);
+    await expect(page.getByText('Visible en la web', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ver en la web' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Renovar vigencia' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Retirar' })).toBeVisible();
+  });
+
+  test('una ficha vencida lo dice y «Renovar vigencia» abre el formulario con 30 días desde hoy', async ({ page }) => {
+    await abrir(page, `${LISTADO}/3/publicacion`);
+    await expect(page.getByText('Publicación vencida')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ver en la web' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Renovar vigencia' }).click();
+    const formulario = page.getByRole('dialog', { name: 'Editar ficha pública' });
+    await expect(formulario.getByLabel(/^Vigente desde/)).toHaveValue('2026-01-01');
+    const hasta = await formulario.getByLabel(/^Vigente hasta/).inputValue();
+    expect(hasta > '2026-12-01').toBe(true);
+  });
+
+  test('un borrador con fecha de inicio vencida la quita con un aviso y se guarda sin publicar ni confirmar', async ({ page }) => {
+    await abrir(page, `${LISTADO}/4/publicacion`);
+    await expect(page.getByText(/no se muestra/).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Revisar y publicar' }).click();
+    const formulario = page.getByRole('dialog', { name: 'Editar ficha pública' });
+    await expect(formulario.getByText(/ya pasó y la web ya no la muestra/)).toBeVisible();
+    await expect(formulario.getByLabel('Fecha de inicio')).toHaveValue('');
+    // Sin confirmar, publicar se rechaza en el formulario…
+    await formulario.getByRole('button', { name: 'Guardar y publicar' }).click();
+    await expect(formulario.getByText('Confirma que el texto no incluye datos privados antes de publicar.')).toBeVisible();
+    // …y el borrador no la exige.
+    await limpiarPeticiones(page);
+    await formulario.getByRole('button', { name: 'Guardar sin publicar' }).click();
+    await expect(page.getByText('La ficha se guardó como borrador')).toBeVisible({ timeout: 45_000 });
+    const envio = (await peticiones(page)).find((p) => p.metodo === 'PUT');
+    expect(envio?.cuerpo).toMatchObject({ publicar: false });
   });
 
   test('con «preparar» y sin ficha, el formulario se abre solo', async ({ page }) => {

@@ -10,6 +10,12 @@
 4. Al autorizar la ficha, el visitante puede verla en Educación → Cursos y en el filtro de la modalidad elegida (`?modalidad=presencial`, `virtual` o `semipresencial`).
 5. Despublicar, vencer la vigencia o desactivar/eliminar el curso retira su ficha de la lectura pública. Se conserva la revalidación de autor y permiso de publicación.
 
+### Qué significa «Publicado» (21/12/2026)
+
+El panel distingue la ficha **autorizada** (`publicado`) de lo que la web **muestra hoy** (`visible_en_web`, con `motivo_oculta`). Se calcula en `CatalogoPublicoCursos::diagnostico()` con las mismas condiciones del catálogo: ficha publicada, curso activo y no eliminado, vigencia en `America/Lima`, catálogo web habilitado y **autor que aún tiene `cursos.publicar`** (si esa persona pierde el permiso o su cuenta se elimina, la web deja de mostrar la ficha; hay que volver a publicarla con otro usuario autorizado). El listado, la ficha del curso y la página de Publicación web usan este estado; el filtro «Publicados» y el KPI del PDF cuentan solo lo visible.
+
+La ficha puede guardarse como **borrador** (`publicar=false`): no se muestra, no exige la confirmación y se audita como `curso_publicacion_borrador`. Un borrador sobre una ficha ya publicada se rechaza (para ocultarla se usa «Retirar»). Una fecha de inicio que ya pasó no se puede volver a guardar: el formulario la quita y avisa.
+
 El valor anterior `hibrido` continúa siendo válido en administración y publicación. No se reescriben registros ni se presume que una ficha híbrida sea semipresencial: conserva su etiqueta y el acceso general o por `?modalidad=hibrido`. Los nuevos cursos semipresenciales se registran explícitamente con esa modalidad.
 
 ## Alcance técnico

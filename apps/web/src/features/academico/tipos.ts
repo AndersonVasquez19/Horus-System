@@ -51,7 +51,12 @@ export interface CursoResumen {
   convocatorias_abiertas: number;
   /** Suma de los cupos libres de esas convocatorias. */
   cupos_libres: number;
+  /** La ficha pública está autorizada (no significa que la web la muestre hoy: ver `visible_en_web`). */
   publicado: boolean;
+  /** La web pública muestra hoy este curso (mismas condiciones que el catálogo). */
+  visible_en_web: boolean;
+  /** Por qué la web no lo muestra; `null` si es visible. */
+  motivo_oculta: MotivoOculta | null;
   enlace_grupo_whatsapp: string | null;
   eliminado: boolean;
   creado_en: string | null;
@@ -85,6 +90,9 @@ export interface FichaPublica {
   autorizado_en: string | null;
 }
 
+/** Por qué la web pública no muestra un curso (lo calcula Laravel con las mismas condiciones del catálogo). */
+export type MotivoOculta = 'curso_eliminado' | 'curso_inactivo' | 'no_publicada' | 'programada' | 'vencida' | 'catalogo_apagado' | 'autor_sin_permiso';
+
 /** Datos del curso con los que Laravel rellena el formulario de la ficha (no se guardan solos). */
 export interface SugerenciasFicha {
   titulo: string;
@@ -104,6 +112,8 @@ export interface PublicacionCurso {
   publicable: boolean;
   curso: { id: number; codigo: string; nombre: string; modalidad: string };
   ficha: FichaPublica | null;
+  /** Lo que ve hoy el público; `motivo` explica por qué no. */
+  visibilidad: { visible: boolean; motivo: MotivoOculta | null };
   sugerencias?: SugerenciasFicha;
 }
 

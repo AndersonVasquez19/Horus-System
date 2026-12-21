@@ -146,6 +146,7 @@ export const ETIQUETAS = {
     curso_restaurado: 'Curso restaurado',
     curso_publicado: 'Ficha pública autorizada',
     curso_despublicado: 'Ficha pública retirada',
+    curso_publicacion_borrador: 'Ficha pública guardada como borrador',
     curso_publicacion_imagen_actualizada: 'Imagen de ficha pública actualizada',
     curso_publicacion_imagen_eliminada: 'Imagen de ficha pública eliminada',
   },

@@ -70,10 +70,18 @@ const CURSOS = Array.from({ length: 12 }, (_, i) => ({
   cupos_maximos: 10,
   cupos_disponibles: 10 - (i % 4),
   publicado: i % 3 === 0,
+  visible_en_web: i % 3 === 0,
+  motivo_oculta: i % 3 === 0 ? null : 'no_publicada',
   enlace_grupo_whatsapp: null,
   eliminado: false,
   creado_en: AHORA,
 }));
+
+const FICHA_BASE = {
+  titulo: 'Curso de prueba 1', resumen: 'Descripción pública guardada en la ficha.', imagen_url: null, modalidad: 'semipresencial',
+  horario: '1:00 p. m. a 6:00 p. m.', duracion: '8 semanas', fecha_inicio: null, certificacion: 'Certificado físico', temario: 'Tema uno\nTema dos',
+  inscripcion: null, vigente_desde: '2026-01-01', vigente_hasta: '2035-12-31', publicada: true, autorizado_en: AHORA,
+};
 
 /** La fila 1 (pendiente) tiene 4 acciones en su menú ⋯; la 2 (anulada), 3. */
 const MATRICULAS = [
@@ -556,16 +564,31 @@ function manejarPanel(req, res, ruta, consulta, cuerpo) {
   }
   // Curso 1: ficha publicada con datos viejos, distintos de los del curso. Los demás, sin ficha.
   const publicacion = /^academico\/cursos\/(\d+)\/publicacion$/.exec(ruta);
+  // Curso 3: ficha publicada con la vigencia vencida. Curso 4: borrador con una fecha de inicio que ya pasó.
   if (publicacion && req.method === 'GET') {
+  if (publicacion && req.method === 'PUT') {
+    const datos = cuerpo ?? {};
+    const publicar = datos.publicar !== false;
     return enviar(res, 200, {
+      message: publicar ? 'La ficha pública fue autorizada.' : 'La ficha se guardó como borrador: todavía no se muestra en la web.',
+      data: {
+        revision: 'publicacion-2', publicable: true,
+        ficha: { ...FICHA_BASE, ...datos, imagen_url: null, publicada: publicar, autorizado_en: AHORA },
+        visibilidad: publicar ? { visible: true, motivo: null } : { visible: false, motivo: 'no_publicada' },
+      },
+    });
+  }
+    return enviar(res, 200, {
+    const id = publicacion[1];
+    const ficha = id === '1' ? FICHA_BASE
+      : id === '3' ? { ...FICHA_BASE, vigente_hasta: '2026-01-31' }
+        : id === '4' ? { ...FICHA_BASE, publicada: false, fecha_inicio: '2026-01-10' } : null;
+    const visibilidad = id === '1' ? { visible: true, motivo: null } : id === '3' ? { visible: false, motivo: 'vencida' } : { visible: false, motivo: 'no_publicada' };
       data: {
         revision: 'publicacion-1',
         publicable: true,
-        ficha: publicacion[1] !== '1' ? null : {
-          titulo: 'Curso de prueba 1', resumen: 'Descripción pública guardada en la ficha.', imagen_url: null, modalidad: 'semipresencial',
-          horario: '1:00 p. m. a 6:00 p. m.', duracion: '8 semanas', fecha_inicio: null, certificacion: 'Certificado físico', temario: 'Tema uno\nTema dos',
-          inscripcion: null, vigente_desde: '2026-01-01', vigente_hasta: '2035-12-31', publicada: true, autorizado_en: AHORA,
-        },
+        ficha,
+        visibilidad,
         sugerencias: {
           titulo: 'Curso de prueba 1', resumen: 'Descripción de prueba del curso.', resumen_aviso: null, modalidad: 'presencial',
           horario: 'Lun 18:00–20:00', duracion: '180 horas', vigente_desde: '2026-11-30', vigente_hasta: '2026-12-30',

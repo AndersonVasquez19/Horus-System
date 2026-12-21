@@ -1,6 +1,6 @@
 'use client';
 
-import { Globe, GlobeLock } from 'lucide-react';
+import { ExternalLink, Globe, GlobeLock, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import { EstadoVacio } from '@/components/panel/estados-vista';
@@ -12,12 +12,18 @@ import { useAvisos } from '@/components/shared/ui/avisos';
 import { Boton } from '@/components/shared/ui/boton';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import type { CursoDetalle, PublicacionCurso } from '@/features/academico/tipos';
-import { fecha, hoyLima } from '@/lib/panel/formato';
-import { vigenciaDe, type RespuestaPublicacion } from './comun';
+import { Button } from '@/components/ui/button';
+import { fecha, hoyLima, sumarDias } from '@/lib/panel/formato';
+import { estadoWeb, EXPLICACION_OCULTA, vigenciaDe, type RespuestaPublicacion } from './comun';
 import { FormularioFicha } from './formulario-ficha';
 import { VistaFichaPublica } from './vista-ficha';
 
 const suscribirVacio = () => () => {};
+
+/** Sección pública donde aparecen los cursos publicados (la web no tiene una dirección por curso). */
+const RUTA_CATALOGO_PUBLICO = '/educacion/cursos#catalogo-cursos';
+/** Con menos de estos días de vigencia, se ofrece renovarla. */
+const DIAS_PARA_RENOVAR = 7;
 
 /**
  * Ficha pública del curso. La lee el servidor junto con el curso (una sola vez) y llega aquí ya resuelta; cada escritura
@@ -35,6 +41,7 @@ export function PanelPublicacion({ curso, publicacion, prepararAlCargar = false 
   const actualizar = (nuevo: PublicacionCurso) => setLocal({ base: publicacion, datos: nuevo });
 
   const [editando, setEditando] = useState(prepararAlCargar && publicacion.ficha === null && publicacion.publicable);
+  const [renovar, setRenovar] = useState(false);
   const [retirando, setRetirando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [errorRetiro, setErrorRetiro] = useState<string | null>(null);
@@ -57,10 +64,18 @@ export function PanelPublicacion({ curso, publicacion, prepararAlCargar = false 
   }
 
   const ficha = datos.ficha;
-  const vigencia = ficha?.publicada && hoy ? vigenciaDe(ficha, hoy) : null;
+  const { visible, motivo } = datos.visibilidad;
+  const vigencia = ficha && hoy ? vigenciaDe(ficha, hoy) : null;
+  // Publicada y vigente, pero a punto de terminar: se ofrece renovarla antes de que desaparezca de la web.
+  const porVencer = ficha?.publicada === true && vigencia === 'vigente' && hoy !== null && ficha.vigente_hasta <= sumarDias(hoy, DIAS_PARA_RENOVAR);
+  const puedeRenovar = ficha !== null && datos.publicable && (vigencia === 'vencida' || porVencer);
+  const abrirFormulario = (conRenovacion: boolean) => {
+    setRenovar(conRenovacion);
+    setEditando(true);
+  };
   const botonAutorizar = (
-    <Boton icono={<Globe aria-hidden="true" />} onClick={() => setEditando(true)} disabled={!datos.publicable}>
-      {ficha ? 'Editar y publicar' : 'Autorizar ficha'}
+    <Boton icono={<Globe aria-hidden="true" />} onClick={() => abrirFormulario(false)} disabled={!datos.publicable}>
+      {ficha === null ? 'Autorizar ficha' : ficha.publicada ? 'Editar ficha' : 'Revisar y publicar'}
     </Boton>
   );
 
@@ -73,7 +88,20 @@ export function PanelPublicacion({ curso, publicacion, prepararAlCargar = false 
         acciones={
           ficha ? (
             <>
-              <EtiquetaEstado dominio="publicacion" valor={ficha.publicada ? 'publicada' : 'retirada'} />
+              <EtiquetaEstado dominio="publicacionWeb" valor={estadoWeb({ visible_en_web: visible, motivo_oculta: motivo })} />
+              {visible ? (
+                <Button asChild variant="outline">
+                  <a href={RUTA_CATALOGO_PUBLICO} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink aria-hidden="true" />
+                    Ver en la web
+                  </a>
+                </Button>
+              ) : null}
+              {puedeRenovar ? (
+                <Boton variante="secundario" icono={<RefreshCw aria-hidden="true" />} onClick={() => abrirFormulario(true)}>
+                  Renovar vigencia
+                </Boton>
+              ) : null}
               {ficha.publicada ? (
                 <Boton
                   variante="secundario"
@@ -97,19 +125,27 @@ export function PanelPublicacion({ curso, publicacion, prepararAlCargar = false 
               {curso.eliminado ? 'El curso está eliminado.' : 'El curso no está activo.'} Solo se puede publicar un curso activo y no eliminado.
             </Alerta>
           ) : null}
-          {vigencia === 'programada' && ficha && hoy ? (
+          {datos.publicable && ficha && vigencia === 'programada' && ficha.publicada ? (
             <Alerta tipo="aviso">
-              <strong>Publicación programada:</strong> se mostrará desde el {fecha(ficha.vigente_desde)}. Para mostrarla hoy, cambia «Vigente desde» a {fecha(hoy)} y vuelve a publicar.
+              <strong>Publicación programada:</strong> se mostrará desde el {fecha(ficha.vigente_desde)}. Para mostrarla hoy, cambia «Vigente desde» a {hoy ? fecha(hoy) : 'hoy'} y vuelve a publicar.
             </Alerta>
           ) : null}
-          {vigencia === 'vencida' && ficha ? (
+          {datos.publicable && ficha && vigencia === 'vencida' && ficha.publicada ? (
             <Alerta tipo="aviso">
-              <strong>Publicación vencida:</strong> dejó de mostrarse después del {fecha(ficha.vigente_hasta)}. Actualiza la vigencia y vuelve a publicar para mostrarla de nuevo.
+              <strong>Publicación vencida:</strong> dejó de mostrarse después del {fecha(ficha.vigente_hasta)}. Usa «Renovar vigencia» para mostrarla de nuevo.
             </Alerta>
           ) : null}
-          {vigencia === 'vigente' && ficha ? (
-            <p className="text-sm text-muted-foreground">Visible en la web hasta el {fecha(ficha.vigente_hasta)}, mientras el curso siga activo.</p>
+          {datos.publicable && ficha && (motivo === 'autor_sin_permiso' || motivo === 'catalogo_apagado') ? (
+            <Alerta tipo="aviso">
+              <strong>La web no la muestra:</strong> {EXPLICACION_OCULTA[motivo]}
+            </Alerta>
           ) : null}
+          {datos.publicable && ficha && !ficha.publicada ? (
+            <Alerta tipo="info">
+              La ficha está guardada pero <strong>no se muestra</strong> en la web (borrador o retirada). Usa «Revisar y publicar» cuando esté lista.
+            </Alerta>
+          ) : null}
+          {visible && ficha ? <p className="text-sm text-muted-foreground">Visible en la web hasta el {fecha(ficha.vigente_hasta)}, mientras el curso siga activo.</p> : null}
           {ficha === null ? (
             <EstadoVacio
               integrado
@@ -136,6 +172,7 @@ export function PanelPublicacion({ curso, publicacion, prepararAlCargar = false 
           <FormularioFicha
             curso={curso}
             datos={datos}
+            renovar={renovar}
             onOcupado={setOcupado}
             onCancelar={() => setEditando(false)}
             onExpirada={() => router.refresh()}

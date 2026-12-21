@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\PublicarCursoRequest;
 use App\Models\Curso;
 use App\Models\CursoPublicacion;
+use App\Services\CatalogoPublicoCursos;
 use App\Services\ImagenesCursos;
 use App\Services\PublicacionCursos;
 use App\Services\SugerenciasFichaCurso;
@@ -54,6 +55,8 @@ final class CursoPublicacionController extends Controller implements HasMiddlewa
             'ficha' => $ficha === null ? null : self::ficha($ficha),
             // Solo lectura: datos del curso con los que se rellena el formulario. Nada se guarda sin que la persona lo publique.
             'sugerencias' => $this->sugerencias->sugerencias($modelo),
+            // Lo que ve hoy el público, con las mismas condiciones que la web (vigencia, curso activo, quien autorizó).
+            'visibilidad' => CatalogoPublicoCursos::diagnosticoDe($modelo, $ficha),
         ]])->header('ETag', $revision)->header('Cache-Control', 'no-store, private');
     }
 
@@ -65,13 +68,16 @@ final class CursoPublicacionController extends Controller implements HasMiddlewa
 
         $this->publicacion->publicar(
             $modelo,
-            $request->safe()->except('confirmacion_publica'),
+            $request->safe()->except(['confirmacion_publica', 'publicar']),
             $actual,
             fn (Curso $bloqueado, ?CursoPublicacion $ficha) => $this->comprobarRevision($request, $bloqueado, $ficha),
+            $request->publica(),
         );
 
         return response()->json([
-            'message' => 'La ficha pública fue autorizada. Su visibilidad depende de la vigencia indicada y del estado del curso.',
+            'message' => $request->publica()
+                ? 'La ficha pública fue autorizada. Su visibilidad depende de la vigencia indicada y del estado del curso.'
+                : 'La ficha se guardó como borrador: todavía no se muestra en la web.',
         ] + Entrada::lista($this->show($curso)->getData(true)));
     }
 

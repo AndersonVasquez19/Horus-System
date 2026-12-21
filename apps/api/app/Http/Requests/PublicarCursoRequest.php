@@ -40,8 +40,16 @@ class PublicarCursoRequest extends FormRequest
             'inscripcion' => ['nullable', 'string', 'max:400', 'not_regex:/[<>]/u'],
             'vigente_desde' => ['required', 'date_format:Y-m-d', 'after_or_equal:2020-01-01', 'before_or_equal:2035-12-31'],
             'vigente_hasta' => ['required', 'date_format:Y-m-d', ...$comparaConDesde, 'after_or_equal:'.now('America/Lima')->toDateString(), 'before_or_equal:2035-12-31'],
-            'confirmacion_publica' => ['accepted'],
+            // `publicar=false` guarda un borrador (la ficha no se muestra); la confirmación solo importa al publicar.
+            'publicar' => ['sometimes', 'boolean'],
+            'confirmacion_publica' => $this->publica() ? ['accepted'] : ['sometimes', 'boolean'],
         ];
+    }
+
+    /** `true` salvo que la petición pida guardar como borrador. */
+    public function publica(): bool
+    {
+        return $this->boolean('publicar', true);
     }
 
     /** En pantalla el campo `resumen` se llama «Descripción», igual que en el curso. @return array<string, string> */

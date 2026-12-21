@@ -1,12 +1,15 @@
 'use client';
 
-import { BookPlus, CalendarDays, Eye, Globe, Link2, MessageSquareText, Trash2, UserPlus } from 'lucide-react';
+import { BookPlus, CalendarDays, ExternalLink, Eye, Globe, Link2, MessageSquareText, Trash2, UserPlus } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { ElementoMenuFila } from '@/components/panel/menu-fila';
 import { usePuede } from '@/components/shared/sesion-panel-contexto';
 import { useAvisos } from '@/components/shared/ui/avisos';
+import { EtiquetaEstado } from '@/components/panel/etiqueta-estado';
 import { Boton } from '@/components/shared/ui/boton';
+import { Button } from '@/components/ui/button';
 import { Dialogo, DialogoConfirmacion } from '@/components/shared/ui/dialogo';
 import { useOperacionPanel } from '@/components/shared/use-operacion-panel';
 import { Seccion } from '@/components/panel/seccion';
@@ -15,6 +18,7 @@ import type { CursoDetalle, CursoResumen } from '@/features/academico/tipos';
 import { rutas } from '@/lib/panel/rutas';
 import { copiarAlPortapapeles, mensajeFichaCurso } from '@/lib/panel/whatsapp-plantillas';
 import { FormularioCurso } from './formulario-curso';
+import { estadoWeb, EXPLICACION_OCULTA } from './publicacion/comun';
 
 /** Sección del catálogo público donde aparece un curso publicado (web pública, fuera del panel). */
 const RUTA_CATALOGO_PUBLICO = '/educacion/cursos#catalogo-cursos';
@@ -83,7 +87,10 @@ export function DialogoEditarCurso({ curso, onCerrar }: { curso: CursoDetalle; o
   );
 }
 
-/** Lo que se comparte con quien pide informes: el mensaje para WhatsApp y, si está publicado, el enlace del catálogo. */
+/**
+ * Lo que se comparte con quien pide informes: el mensaje para WhatsApp y, si la web lo muestra hoy, el enlace del catálogo
+ * (la web no tiene una dirección por curso: la ficha se abre dentro del catálogo).
+ */
 export function CompartirCurso({ curso }: { curso: CursoDetalle }) {
   const { mostrar } = useAvisos();
 
@@ -99,7 +106,7 @@ export function CompartirCurso({ curso }: { curso: CursoDetalle }) {
       duracionHoras: curso.duracion_horas,
       precio: curso.precio,
       descripcion: curso.descripcion,
-      urlPublica: curso.publicado ? urlCatalogoPublico() : null,
+      urlPublica: curso.visible_en_web ? urlCatalogoPublico() : null,
     });
 
   return (
@@ -107,12 +114,54 @@ export function CompartirCurso({ curso }: { curso: CursoDetalle }) {
       <Boton variante="secundario" icono={<MessageSquareText aria-hidden="true" />} onClick={() => void copiar(informes(), 'Ficha del curso copiada para WhatsApp.')}>
         Copiar informes
       </Boton>
-      {curso.publicado ? (
+      {curso.visible_en_web ? (
         <Boton variante="secundario" icono={<Link2 aria-hidden="true" />} onClick={() => void copiar(urlCatalogoPublico(), 'Enlace del catálogo público copiado.')}>
-          Copiar enlace público
+          Copiar enlace del catálogo
         </Boton>
       ) : null}
     </>
+  );
+}
+
+/**
+ * «Publicación web» en la ficha del curso: qué ve hoy el público y el acceso directo a la ficha pública (con
+ * `cursos.publicar`). Sin ese permiso solo informa.
+ */
+export function SeccionPublicacionWeb({ curso }: { curso: CursoDetalle }) {
+  const puedePublicar = usePuede('cursos.publicar');
+  const motivo = curso.motivo_oculta;
+
+  return (
+    <Seccion
+      id="ficha-publicacion-web"
+      titulo="Publicación web"
+      descripcion="La ficha pública que se muestra en el sitio web y en el chatbot."
+      acciones={<EtiquetaEstado dominio="publicacionWeb" valor={estadoWeb(curso)} />}
+    >
+      <div className="space-y-3">
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          {curso.visible_en_web ? 'La web muestra este curso hoy.' : motivo ? EXPLICACION_OCULTA[motivo] : 'La ficha no está publicada.'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {puedePublicar && !curso.eliminado ? (
+            <Button asChild variant="outline" size="sm">
+              <Link href={rutas.cursos.publicacion(curso.id)}>
+                <Globe aria-hidden="true" />
+                Gestionar publicación web
+              </Link>
+            </Button>
+          ) : null}
+          {curso.visible_en_web ? (
+            <Button asChild variant="outline" size="sm">
+              <a href={RUTA_CATALOGO_PUBLICO} target="_blank" rel="noopener noreferrer">
+                <ExternalLink aria-hidden="true" />
+                Ver en la web
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </Seccion>
   );
 }
 

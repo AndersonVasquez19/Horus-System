@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Models\Curso;
+use App\Models\CursoPublicacion;
 use App\Models\User;
 use App\Support\Entrada;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +96,74 @@ class CatalogoPublicoCursos
         }
 
         return null;
+    }
+
+    /**
+     * Identificadores de quienes hoy pueden autorizar fichas: la web solo muestra las que autorizó alguien que aún conserva
+     * `cursos.publicar`. Se calcula una vez por petición HTTP (no por curso).
+     *
+     * @return list<int>
+     */
+    public static function autoresVigentes(): array
+    {
+        $atributos = request()->attributes;
+        $guardado = $atributos->get('catalogo_autores_vigentes');
+        if (is_array($guardado)) {
+            /** @var list<int> $guardado */
+            return $guardado;
+        }
+
+        try {
+            $ids = array_values(User::permission('cursos.publicar')->pluck('users.id')->map(fn (mixed $id): int => Entrada::entero($id))->all());
+        } catch (PermissionDoesNotExist) {
+            $ids = [];
+        }
+        $atributos->set('catalogo_autores_vigentes', $ids);
+
+        return $ids;
+    }
+
+    /**
+     * Qué ve hoy el público de este curso, con las MISMAS condiciones que la web (`consultarFilas(true)`): el panel lo
+     * usa para no decir «publicado» de una ficha que la web no muestra. `motivo` es null si es visible.
+     *
+     * @param  array{publicada: bool, vigente_desde: string, vigente_hasta: string, autorizado_por: ?int, autorizado_at: ?string}|null  $ficha
+     * @return array{visible: bool, motivo: 'curso_eliminado'|'curso_inactivo'|'no_publicada'|'programada'|'vencida'|'catalogo_apagado'|'autor_sin_permiso'|null}
+     */
+    public static function diagnostico(bool $cursoEliminado, string $cursoEstado, ?array $ficha): array
+    {
+        $hoy = now('America/Lima')->toDateString();
+        $motivo = match (true) {
+            $cursoEliminado => 'curso_eliminado',
+            $cursoEstado !== 'activo' => 'curso_inactivo',
+            $ficha === null || ! $ficha['publicada'] => 'no_publicada',
+            $ficha['vigente_desde'] > $hoy => 'programada',
+            $ficha['vigente_hasta'] < $hoy => 'vencida',
+            ! config('catalogo-publico.enabled', false) => 'catalogo_apagado',
+            $ficha['autorizado_por'] === null
+                || $ficha['autorizado_at'] === null
+                || $ficha['autorizado_at'] > now()->toDateTimeString()
+                || ! in_array($ficha['autorizado_por'], self::autoresVigentes(), true) => 'autor_sin_permiso',
+            default => null,
+        };
+
+        return ['visible' => $motivo === null, 'motivo' => $motivo];
+    }
+
+    /**
+     * Igual que {@see diagnostico()} a partir del curso y su ficha (cargada o no).
+     *
+     * @return array{visible: bool, motivo: 'curso_eliminado'|'curso_inactivo'|'no_publicada'|'programada'|'vencida'|'catalogo_apagado'|'autor_sin_permiso'|null}
+     */
+    public static function diagnosticoDe(Curso $curso, ?CursoPublicacion $ficha): array
+    {
+        return self::diagnostico($curso->trashed(), (string) $curso->estado, $ficha === null ? null : [
+            'publicada' => (bool) $ficha->publicada,
+            'vigente_desde' => $ficha->vigente_desde->toDateString(),
+            'vigente_hasta' => $ficha->vigente_hasta->toDateString(),
+            'autorizado_por' => $ficha->autorizado_por === null ? null : Entrada::entero($ficha->autorizado_por),
+            'autorizado_at' => $ficha->autorizado_at?->toDateTimeString(),
+        ]);
     }
 
     /** @return list<stdClass> */

@@ -3,7 +3,7 @@ import { TarjetaKpi } from '@/components/panel/tarjeta-kpi';
 import type { CursoDetalle } from '@/features/academico/tipos';
 import { etiqueta, fecha, moneda, numero, plural } from '@/lib/panel/formato';
 import { rutas } from '@/lib/panel/rutas';
-import { CompartirCurso, SeccionEliminarCurso } from '../acciones';
+import { CompartirCurso, SeccionEliminarCurso, SeccionPublicacionWeb } from '../acciones';
 
 /** Pestaña «Resumen»: las cifras del curso, sus datos académicos y lo que se comparte con quien pide informes. */
 export function ResumenCurso({ curso }: { curso: CursoDetalle }) {
@@ -35,6 +35,8 @@ export function ResumenCurso({ curso }: { curso: CursoDetalle }) {
           ]}
         />
       </Seccion>
+
+      {!curso.eliminado ? <SeccionPublicacionWeb curso={curso} /> : null}
 
       {!curso.eliminado ? (
         <Seccion id="ficha-compartir" titulo="Compartir" descripcion="Para responder a quien pide informes.">

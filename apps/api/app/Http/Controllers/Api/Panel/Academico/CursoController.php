@@ -11,6 +11,7 @@ use App\Models\Curso;
 use App\Models\Estudiante;
 use App\Models\Matricula;
 use App\Models\TransaccionPago;
+use App\Services\CatalogoPublicoCursos;
 use App\Services\GestionCursos;
 use App\Services\GestionPagos;
 use App\Support\AuditoriaAcademica;
@@ -46,6 +47,9 @@ final class CursoController extends Controller implements HasMiddleware
     public const MODALIDADES = ['presencial', 'semipresencial', 'virtual', 'hibrido'];
 
     /** Acciones de auditoría que forman el historial de un curso (incluida su ficha pública). */
+    /** Ficha con lo necesario para saber si la web la muestra. */
+    private const FICHA = 'publicacion:id,curso_id,publicada,vigente_desde,vigente_hasta,autorizado_por,autorizado_at';
+
     private const ACCIONES_HISTORIAL = [
         'curso_creado',
         'curso_actualizado',
@@ -53,6 +57,7 @@ final class CursoController extends Controller implements HasMiddleware
         'curso_restaurado',
         'curso_publicado',
         'curso_despublicado',
+        'curso_publicacion_borrador',
         'curso_publicacion_imagen_actualizada',
         'curso_publicacion_imagen_eliminada',
     ];
@@ -104,7 +109,7 @@ final class CursoController extends Controller implements HasMiddleware
             ucfirst((string) $c->modalidad),
             $c->duracion_horas,
             (float) $c->precio,
-            $c->publicacion?->publicada === true ? 'Sí' : 'No',
+            CatalogoPublicoCursos::diagnosticoDe($c, $c->publicacion)['visible'] ? 'Sí' : 'No',
             ucfirst((string) $c->estado),
         ]);
 
@@ -134,12 +139,12 @@ final class CursoController extends Controller implements HasMiddleware
             ucfirst((string) $c->modalidad),
             $c->duracion_horas.' h',
             ConfiguracionSistema::monto($c->precio),
-            $c->publicacion?->publicada === true ? 'Publicado' : 'Privado',
+            CatalogoPublicoCursos::diagnosticoDe($c, $c->publicacion)['visible'] ? 'Publicado' : 'Privado',
             ucfirst((string) $c->estado),
         ])->all());
 
         $activos = $cursos->where('estado', 'activo')->count();
-        $publicados = $cursos->filter(fn (Curso $c): bool => $c->publicacion?->publicada === true)->count();
+        $publicados = $cursos->filter(fn (Curso $c): bool => CatalogoPublicoCursos::diagnosticoDe($c, $c->publicacion)['visible'])->count();
 
         return ExportacionPdfListado::responder(
             'cursos',
@@ -285,7 +290,7 @@ final class CursoController extends Controller implements HasMiddleware
     /** @return array{0: Builder<Curso>, 1: array<string, mixed>, 2: string} */
     private function consultaFiltrada(Request $request): array
     {
-        $query = Curso::query()->with('publicacion:id,curso_id,publicada')->conOfertaDeConvocatorias();
+        $query = Curso::query()->with(self::FICHA)->conOfertaDeConvocatorias();
 
         $eliminados = $request->boolean('eliminados');
         if ($eliminados) {
@@ -315,10 +320,22 @@ final class CursoController extends Controller implements HasMiddleware
             // «Con cupos» = con al menos una convocatoria abierta o en curso con cupo libre.
             $query->conConvocatoriaMatriculable();
         }
-        if ($publicado === '1') {
-            $query->whereHas('publicacion', fn ($q) => $q->where('publicada', true));
-        } elseif ($publicado === '0') {
-            $query->whereDoesntHave('publicacion', fn ($q) => $q->where('publicada', true));
+        if ($publicado !== '') {
+            // «Publicado» = la web lo muestra hoy (mismas condiciones que CatalogoPublicoCursos::diagnostico).
+            $visible = function (Builder $q): void {
+                if (! config('catalogo-publico.enabled', false)) {
+                    $q->whereRaw('1 = 0');
+
+                    return;
+                }
+                $hoy = now('America/Lima')->toDateString();
+                $q->where('cursos.estado', 'activo')->whereNull('cursos.deleted_at')
+                    ->whereHas('publicacion', fn ($f) => $f->where('publicada', true)
+                        ->whereDate('vigente_desde', '<=', $hoy)->whereDate('vigente_hasta', '>=', $hoy)
+                        ->whereNotNull('autorizado_at')->where('autorizado_at', '<=', now())
+                        ->whereIn('autorizado_por', CatalogoPublicoCursos::autoresVigentes()));
+            };
+            $publicado === '1' ? $query->where($visible) : $query->whereNot($visible);
         }
 
         $orden = Listado::ordenar($query, $request, self::ORDENABLES, 'nombre');
@@ -375,7 +392,7 @@ final class CursoController extends Controller implements HasMiddleware
     /** @return array<string, mixed> */
     private function detalle(Curso $modelo): array
     {
-        $modelo->loadMissing('publicacion:id,curso_id,publicada');
+        $modelo->loadMissing(self::FICHA);
         $totalEstudiantes = $modelo->estudiantes()->count();
         $estudiantes = $modelo->estudiantes()
             ->orderBy('apellidos')
@@ -425,6 +442,9 @@ final class CursoController extends Controller implements HasMiddleware
     /** @return array<string, mixed> */
     private static function resumen(Curso $curso): array
     {
+        $curso->loadMissing(self::FICHA);
+        $visibilidad = CatalogoPublicoCursos::diagnosticoDe($curso, $curso->publicacion);
+
         return [
             'id' => $curso->id,
             'codigo' => $curso->codigo,
@@ -435,6 +455,9 @@ final class CursoController extends Controller implements HasMiddleware
             'modalidad' => $curso->modalidad,
             'estado' => $curso->estado,
             'publicado' => $curso->relationLoaded('publicacion') && (bool) ($curso->publicacion->publicada ?? false),
+            // Lo que ve hoy el público: «publicado» solo dice que la ficha está autorizada.
+            'visible_en_web' => $visibilidad['visible'],
+            'motivo_oculta' => $visibilidad['motivo'],
             'enlace_grupo_whatsapp' => Curso::enlaceGrupoVisible($curso->enlace_grupo_whatsapp),
             // Los cupos viven en las convocatorias (05/12/2026): el curso informa cuántas tiene abiertas y sus cupos libres.
             'convocatorias_abiertas' => Entrada::entero(self::conOferta($curso)->getAttribute('convocatorias_abiertas') ?? 0),

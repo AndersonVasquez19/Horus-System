@@ -50,10 +50,16 @@ export const ESTADOS = {
     inactivo: e('Inactivo', 'aviso'),
     archivado: e('Eliminado', 'neutro'),
   },
-  /** Visibilidad pública del curso en el catálogo. */
-  visibilidad: {
-    publicado: e('Publicado', 'exito'),
-    privado: e('Privado', 'neutro'),
+  /** Lo que la web pública muestra hoy de un curso (el motivo viene de Laravel, `motivo_oculta`). */
+  publicacionWeb: {
+    visible: e('Visible en la web', 'exito'),
+    programada: e('Programada', 'info'),
+    vencida: e('Vigencia vencida', 'aviso'),
+    no_publicada: e('No publicada', 'neutro'),
+    curso_inactivo: e('Oculta · curso inactivo', 'aviso'),
+    curso_eliminado: e('Oculta · curso eliminado', 'neutro'),
+    autor_sin_permiso: e('Oculta · falta autorización', 'peligro'),
+    catalogo_apagado: e('Oculta · catálogo apagado', 'aviso'),
   },
   publicacion: {
     sin_ficha: e('Sin ficha', 'neutro'),

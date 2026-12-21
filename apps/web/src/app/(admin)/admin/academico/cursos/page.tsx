@@ -13,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { EsqueletoFichaModal, ModalFicha } from '@/features/academico/comun/ficha-modal';
 import { BotonNuevoCurso, MenuFilaCurso } from '@/features/academico/cursos/acciones';
 import { ContenidoFichaCurso } from '@/features/academico/cursos/ficha/contenido';
+import { estadoWeb } from '@/features/academico/cursos/publicacion/comun';
 import type { CursoResumen } from '@/features/academico/tipos';
 import { consultarPanel } from '@/lib/panel/api-servidor';
 import { ETIQUETAS, etiqueta, moneda, numero, plural } from '@/lib/panel/formato';
@@ -125,13 +126,8 @@ function columnas(consulta: string): readonly ColumnaTabla<CursoResumen>[] {
     {
       id: 'publicacion',
       cabecera: 'Publicación web',
-      // Un curso eliminado nunca se ve en la web ni en el chatbot, aunque conserve su ficha autorizada para cuando se restaure.
-      celda: (c) =>
-        c.eliminado ? (
-          <EtiquetaTono tono="neutro" texto="Oculto (curso eliminado)" />
-        ) : (
-          <EtiquetaEstado dominio="visibilidad" valor={c.publicado ? 'publicado' : 'privado'} />
-        ),
+      // Lo que la web muestra HOY: una ficha autorizada puede estar vencida, programada o sin quien la respalde.
+      celda: (c) => <EtiquetaEstado dominio="publicacionWeb" valor={estadoWeb(c)} />,
     },
     {
       id: 'estado',

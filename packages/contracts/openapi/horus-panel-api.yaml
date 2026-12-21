@@ -281,7 +281,7 @@ paths:
     get:
       tags: [academico]
       summary: "Ficha pública del curso y su revisión (cabecera `ETag`)"
-      description: "Permiso: `cursos.publicar`. La publicación es una autorización editorial distinta de activar el curso."
+      description: "Permiso: `cursos.publicar`. La publicación es una autorización editorial distinta de activar el curso. `data.visibilidad` ({visible, motivo}) dice qué ve hoy la web con las mismas condiciones del catálogo: `motivo` es `curso_eliminado`, `curso_inactivo`, `no_publicada`, `programada`, `vencida`, `catalogo_apagado` o `autor_sin_permiso` (quien autorizó ya no tiene `cursos.publicar` o su cuenta no existe). El listado y el detalle de cursos exponen lo mismo como `visible_en_web` y `motivo_oculta`; `publicado` solo indica que la ficha está autorizada."
       parameters:
         - { name: curso, in: path, required: true, schema: { type: integer, minimum: 1 } }
       responses:
@@ -291,7 +291,7 @@ paths:
         '404': { description: "El recurso no existe o fue eliminado", content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     put:
       tags: [academico]
-      summary: "Guarda y autoriza la ficha pública (obliga a `confirmacion_publica`)"
+      summary: "Guarda y autoriza la ficha pública (obliga a `confirmacion_publica`), o la guarda como borrador con `publicar=false`"
       description: "Permiso: `cursos.publicar`. La revisión es obligatoria: `If-Match` o el campo `_revision` (el BFF reenvía solo el campo)."
       parameters:
         - { name: curso, in: path, required: true, schema: { type: integer, minimum: 1 } }
@@ -2369,7 +2369,7 @@ components:
         estado: { type: string, enum: [activo, inactivo, archivado], description: "Al crear solo `activo` o `inactivo`; `archivado` se admite al editar" }
     FichaCursoEntrada:
       type: object
-      required: [titulo, resumen, modalidad, vigente_desde, vigente_hasta, confirmacion_publica, _revision]
+      required: [titulo, resumen, modalidad, vigente_desde, vigente_hasta, _revision]
       properties:
         titulo: { type: string }
         resumen: { type: string }
@@ -2378,7 +2378,8 @@ components:
         inscripcion: { type: [string, 'null'] }
         vigente_desde: { type: string, format: date }
         vigente_hasta: { type: string, format: date }
-        confirmacion_publica: { type: boolean, description: Debe ser verdadero }
+        publicar: { type: boolean, default: true, description: "Con `false` se guarda como borrador (la ficha no se muestra) y no exige la confirmación; se rechaza (422) si la ficha ya está publicada: para ocultarla, usar `retirar`." }
+        confirmacion_publica: { type: boolean, description: "Debe ser verdadero al publicar (`publicar` omitido o verdadero)" }
         _revision: { type: string }
     EstudianteEntrada:
       type: object
