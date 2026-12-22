@@ -1,14 +1,48 @@
 {
   "name": "horus-system",
   "private": true,
-  "description": "Atajos de orquestación del monorepo. Sin dependencias ni lockfile: cada aplicación gestiona las suyas.",
+  "type": "module",
+  "description": "Horus System — Monolito Laravel 13 + Inertia.js v2 + Vue 3 + Reka UI + shadcn-vue",
   "scripts": {
-    "gateway": "node ops/gateway/gateway.mjs",
-    "gateway:test": "node --test ops/gateway/gateway.test.mjs",
-    "api:test": "cd apps/api && php artisan test --parallel --compact",
-    "api:test:serial": "cd apps/api && php artisan test --compact",
-    "web:dev": "pnpm --dir apps/web run dev",
-    "web:build": "pnpm --dir apps/web run build",
-    "web:verify": "pnpm --dir apps/web run verify:assets"
+    "dev": "vite",
+    "dev:all": "node scripts/dev.mjs",
+    "dev:queue": "node scripts/dev.mjs --with-queue",
+    "dev:win": "powershell -ExecutionPolicy Bypass -File scripts/dev.ps1",
+    "build": "vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint resources/js",
+    "check": "vue-tsc --noEmit && eslint resources/js && vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.1.0",
+    "@fontsource-variable/geist-mono": "^5.1.0",
+    "@fontsource-variable/montserrat": "^5.1.0",
+    "@fontsource/poppins": "^5.1.0",
+    "@inertiajs/vue3": "^2.0.0",
+    "@tanstack/vue-query": "^5.66.0",
+    "@tanstack/vue-table": "^8.21.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-vue-next": "^0.475.0",
+    "pinia": "^3.0.0",
+    "reka-ui": "^2.2.0",
+    "tailwind-merge": "^3.0.0",
+    "tw-animate-css": "^1.2.5",
+    "vue": "^3.5.13",
+    "vue-sonner": "^1.3.0",
+    "ziggy-js": "^2.5.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@vitejs/plugin-vue": "^5.2.0",
+    "eslint": "^9.20.0",
+    "eslint-plugin-vue": "^9.32.0",
+    "laravel-vite-plugin": "^1.2.0",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.24.0",
+    "vite": "^6.1.0",
+    "vue-tsc": "^2.2.0"
   }
 }

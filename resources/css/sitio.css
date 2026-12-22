@@ -1,0 +1,94 @@
+@import "@fontsource-variable/montserrat";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme {
+  --color-ink: #0A2540;
+  --color-ink-light: #153A59;
+  --color-ink-dark: #0A1929;
+  --color-gold: #C9A961;
+  --color-gold-text: #856424;
+  --color-gold-light: #E8DCC4;
+  --color-niebla: #EEF1F5;
+  --color-hilo: #D5DCE5;
+  --color-tinta-suave: #44546A;
+  --color-sobre-tinta: #BFCBDA;
+  --font-heading: "Montserrat Variable", "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --shadow-reposo: 0 1px 2px rgba(10, 37, 64, 0.06), 0 8px 24px -12px rgba(10, 37, 64, 0.18);
+  --ease-salida: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --foco: #C9A961;
+}
+
+.superficie-clara {
+  --foco: #0A2540;
+}
+
+*:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+}
+
+.listas-manta {
+  height: 16px;
+  width: 100%;
+  background: linear-gradient(
+    to bottom,
+    #0A1929 0 3px,
+    #C9A961 3px 5px,
+    #0A2540 5px 8px,
+    #C9A961 8px 9px,
+    #0A2540 9px 11px,
+    #C9A961 11px 13px,
+    #0A1929 13px 16px
+  );
+}
+
+.listas-fina {
+  height: 5px;
+  width: 100%;
+  background: linear-gradient(
+    to bottom,
+    #C9A961 0 2px,
+    transparent 2px 4px,
+    #C9A961 4px 5px
+  );
+}
+
+.trama-rombos {
+  background-color: #0A1929;
+  background-image:
+    linear-gradient(135deg, rgba(201, 169, 97, 0.25) 25%, transparent 25%),
+    linear-gradient(225deg, rgba(201, 169, 97, 0.25) 25%, transparent 25%),
+    linear-gradient(45deg, rgba(201, 169, 97, 0.25) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(201, 169, 97, 0.25) 25%, #0A1929 25%);
+  background-position: 12px 0, 12px 0, 0 0, 0 0;
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .subrayado-hilo {
+    transform-origin: left;
+    animation: tensar-hilo 1.2s var(--ease-salida) 0.2s both;
+  }
+  .hilo-tenso {
+    transform-origin: left;
+    animation: tensar-hilo 1.1s var(--ease-salida) both;
+  }
+}
+
+@keyframes tensar-hilo {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

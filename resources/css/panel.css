@@ -1,0 +1,126 @@
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-primary: #1b4469;
+  --color-primary-hover: #133354;
+  --color-primary-soft: #eaf1f8;
+  --color-primary-foreground: #ffffff;
+  --color-ring: #346a9e;
+  --color-brand-gold: #c9a24b;
+
+  --color-background: #f4f6f9;
+  --color-card: #ffffff;
+  --color-sidebar: #e4ecf5;
+  --color-sidebar-border: #d3dfec;
+  --color-sidebar-hover: #d6e2ef;
+  --color-sidebar-text: #3f5068;
+  --color-sidebar-group: #2b5580;
+  --color-sidebar-icon: #4f6584;
+
+  --color-muted: #f1f4f8;
+  --color-accent: #eef2f7;
+  --color-foreground: #0f1b2d;
+  --color-muted-foreground: #4a5a70;
+  --color-subtle-foreground: #5f6e83;
+  --color-border: #e2e7ee;
+  --color-border-strong: #cbd4df;
+  --color-input: #8792a3;
+
+  --color-success-bg: #ecf8f1;
+  --color-success-fg: #146c3a;
+  --color-success-solid: #1f9d55;
+  --color-warning-bg: #fff6e5;
+  --color-warning-fg: #8a4b05;
+  --color-warning-solid: #e0950f;
+  --color-danger-bg: #fdf0ef;
+  --color-danger-fg: #a8251a;
+  --color-danger-solid: #c9342a;
+  --color-info-bg: #edf4fd;
+  --color-info-fg: #1d4f9e;
+  --color-progress-bg: #f3f0fd;
+  --color-progress-fg: #5b32b8;
+  --color-neutral-bg: #f1f4f8;
+  --color-neutral-fg: #46546a;
+
+  --font-sans: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+
+  --radius-control: 8px;
+  --radius-card: 10px;
+  --radius-panel: 14px;
+
+  --shadow-card: 0 1px 2px 0 rgb(15 27 45 / 0.05);
+  --shadow-float: 0 2px 6px -2px rgb(15 27 45 / 0.08), 0 10px 28px -8px rgb(15 27 45 / 0.16);
+}
+
+:root {
+  color-scheme: light;
+}
+
+*:focus-visible {
+  outline: 2px solid #346a9e;
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.shadow-card {
+  box-shadow: var(--shadow-card);
+}
+
+.shadow-float {
+  box-shadow: var(--shadow-float);
+}
+
+/* Animaciones sutiles para overlays, sheets, popovers y diálogos Reka UI */
+@keyframes panel-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes panel-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes panel-slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes panel-slide-out-right {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+@keyframes panel-slide-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes panel-pop-in {
+  from { opacity: 0; transform: scale(0.97) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.panel-overlay[data-state="open"] { animation: panel-fade-in 160ms ease-out; }
+.panel-overlay[data-state="closed"] { animation: panel-fade-out 140ms ease-in; }
+.panel-sheet-right[data-state="open"] { animation: panel-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.panel-sheet-right[data-state="closed"] { animation: panel-slide-out-right 160ms ease-in; }
+.panel-sheet-left[data-state="open"] { animation: panel-slide-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1); }
+.panel-popover[data-state="open"] { animation: panel-pop-in 140ms ease-out; }
+
+/* Scrollbar discreta */
+.panel-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.panel-scroll::-webkit-scrollbar-track { background: transparent; }
+.panel-scroll::-webkit-scrollbar-thumb { background: #cbd4df; border-radius: 9999px; }
+.panel-scroll::-webkit-scrollbar-thumb:hover { background: #9aa7b8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-overlay,
+  .panel-sheet-right,
+  .panel-sheet-left,
+  .panel-popover {
+    animation: none !important;
+  }
+}
